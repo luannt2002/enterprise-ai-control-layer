@@ -8,6 +8,7 @@
 //	eais trace    -tenant T <trace_id>                    in bảng vết S0→S10 của một lượt
 //	eais trace diff -tenant T <id1> <id2>                 chỉ bước ĐẦU TIÊN mà hai lượt cho kết quả khác nhau
 //	eais quarantine -tenant T <mã lần nạp>                báo cáo bản ghi cách ly của một lần nạp
+//	eais gaps     -tenant T                               báo cáo lỗ hổng kho: lượt chưa trả lời được từ kho, theo ngày / chủ đề
 //
 // Cờ đứng TRƯỚC đối số (quy ước gói flag). Mã thoát: 0 xong · 1 không tìm thấy / hai vết khác nhau / lỗi chạy · 2 dùng sai hoặc cấu hình sai.
 package main
@@ -39,6 +40,7 @@ const usageText = `eais — ứng dụng EAIS (Enterprise AI Integration Referen
   eais trace -tenant T <trace_id>              in bảng vết S0→S10 của một lượt
   eais trace diff -tenant T <id1> <id2>        bước đầu tiên hai lượt cho kết quả khác nhau
   eais quarantine -tenant T <mã lần nạp>       báo cáo bản ghi cách ly của một lần nạp
+  eais gaps -tenant T                          báo cáo lỗ hổng kho (INSUFFICIENT_EVIDENCE / OUT_OF_SCOPE / SOURCE_CONFLICT, bản bị cổng nạp giữ)
 
 Cờ đứng trước đối số. DSN: EAIS_PG_ADMIN_DSN (vai quản trị, chỉ cho migrate), EAIS_PG_DSN (vai ứng dụng eais_app, cho mọi lệnh khác).
 `
@@ -69,6 +71,8 @@ func runCtx(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return cmdTrace(ctx, args[1:], stdout, stderr)
 	case "quarantine":
 		return cmdQuarantine(ctx, args[1:], stdout, stderr)
+	case "gaps":
+		return cmdGaps(ctx, args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usageText)
 		return 0

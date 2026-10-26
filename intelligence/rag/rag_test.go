@@ -96,8 +96,9 @@ func TestRetrieveLuatDauVaCumNghiVan(t *testing.T) {
 func TestRetrieveTatDinh(t *testing.T) {
 	var docs []Document
 	for i := range 30 {
+		// "sổ <i>": chữ mỗi đoạn khác nhau (đoạn trùng chữ bị khử trước top-k) mà tập từ khớp câu hỏi vẫn như nhau.
 		docs = append(docs, Document{ID: fmt.Sprintf("D%02d", i), Tenant: "a", Title: "Ghi chép", ACL: []string{"director"},
-			Body: "kho xuất cảm biến chênh lệch biên bản đối soát nhiên liệu\nmột dòng khác hẳn"})
+			Body: fmt.Sprintf("kho xuất cảm biến chênh lệch biên bản đối soát nhiên liệu sổ %d\nmột dòng khác hẳn", i)})
 	}
 	// Tài liệu đệm cho mỗi từ một tần suất khác nhau ⇒ IDF khác nhau ⇒ thứ tự cộng mới đổi được bit cuối.
 	words := strings.Fields("kho xuất cảm biến chênh lệch biên bản đối soát nhiên liệu")

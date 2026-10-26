@@ -2,6 +2,7 @@ package rag
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -48,5 +49,53 @@ func TestRetrieveChuDeNuaNgoaiKho(t *testing.T) {
 	}
 	if n := hoi("bê tông thải rác"); n != 0 {
 		t.Errorf("đúng 2/4 từ của chủ đề ngoài kho: phải im, được %d đoạn", n)
+	}
+}
+
+// Từ CHUNG (có ở MỌI tài liệu người hỏi thấy, kho ≥ 2 tài liệu — "quy trình" trong tiêu đề mọi tài liệu) không phải bằng chứng chủ đề có trong kho: câu
+// hỏi chỉ trùng kho ở từ chung và vài từ lẻ thì vẫn im. Đối chứng: câu về tài liệu có thật, cùng từ chung, vẫn có đoạn.
+func TestRetrieveChuDeTuChungKhongLaBangChung(t *testing.T) {
+	d := func(id, title, body string) Document {
+		return Document{ID: id, Tenant: "a", Title: title, ACL: []string{"r"}, Body: body}
+	}
+	ix := NewMemoryIndex("a", []Document{
+		d("A", "Quy trình đặt phòng họp", "1. Người đặt gửi yêu cầu trên lịch chung trước một ngày.\n2. Thư ký xác nhận phòng trong buổi sáng."),
+		d("B", "Quy trình hoàn ứng công tác", "1. Nộp chứng từ cho kế toán trong năm ngày sau chuyến đi.\n2. Kế toán chuyển khoản sau khi trưởng phòng ký."),
+		d("C", "Quy trình đăng ký ca trực", "1. Nhân viên đăng ký ca với tổ trưởng vào thứ sáu.\n2. Tổ trưởng cấp lịch trực cho tuần sau."),
+	})
+	hoi := func(q string) ([]contracts.Evidence, contracts.RetrievalReport) {
+		var rep contracts.RetrievalReport
+		ctx := contracts.WithKnowledgeQuery(context.Background(), contracts.KnowledgeQuery{AsOf: time.Now(), Topic: q, Report: &rep})
+		ev, err := ix.Retrieve(ctx, principal("a", "r"), q, 3)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ev, rep
+	}
+	// [quy, trình] chung; [cấp, gửi] có (nghĩa khác); [thẻ, xe] không có: 2 / 4 từ không chung vắng mặt ⇒ im.
+	if ev, rep := hoi("Quy trình cấp thẻ gửi xe thế nào?"); len(ev) != 0 || !strings.Contains(rep.Silence, "2 / 4") || !strings.Contains(rep.Silence, "2 từ chung") {
+		t.Errorf("chủ đề ngoài kho (từ chung không tính): muốn 0 đoạn, im '2 / 4' kèm '2 từ chung', được %v %q", ids(ev), rep.Silence)
+	}
+	if ev, _ := hoi("Quy trình đặt phòng họp cần xác nhận khi nào?"); len(ev) == 0 || ev[0].Source.DocumentID != "A" {
+		t.Errorf("chủ đề có trong kho: phải có đoạn của A, được %v", ids(ev))
+	}
+}
+
+// Chữ chung phải có ở MỌI tài liệu người hỏi thấy: chữ ở quá nửa mà không ở mọi tài liệu vẫn tính là có trong kho — nếu không, câu hỏi
+// khẩu ngữ (nhiều chữ đệm không có trong kho) về một tài liệu có thật bị im oan.
+func TestRetrieveChuDeTuChungPhaiCoOMoiTaiLieu(t *testing.T) {
+	d := func(id, title, body string) Document {
+		return Document{ID: id, Tenant: "a", Title: title, ACL: []string{"r"}, Body: body}
+	}
+	ix := NewMemoryIndex("a", []Document{
+		d("A", "Quy trình đặt phòng họp", "1. Người đặt gửi yêu cầu trên lịch chung trước một ngày.\n2. Thư ký xác nhận phòng trong buổi sáng."),
+		d("B", "Quy trình hoàn ứng công tác", "1. Nộp chứng từ cho kế toán trong năm ngày sau chuyến đi.\n2. Kế toán chuyển khoản sau khi trưởng phòng ký."),
+		d("C", "Hướng dẫn ca trực", "1. Nhân viên đăng ký ca với tổ trưởng vào thứ sáu."),
+	})
+	// [quy, trình] ở 2 / 3 tài liệu: không phải chữ chung; 4 / 9 từ vắng mặt < nửa ⇒ không im.
+	q := "Quy trình đặt phòng họp gấp thì liên hệ ai?"
+	ctx := contracts.WithKnowledgeQuery(context.Background(), contracts.KnowledgeQuery{AsOf: time.Now(), Topic: q})
+	if ev, err := ix.Retrieve(ctx, principal("a", "r"), q, 3); err != nil || len(ev) == 0 || ev[0].Source.DocumentID != "A" {
+		t.Errorf("chữ ở 2 / 3 tài liệu không được coi là chữ chung: muốn đoạn của A, được %v %v", ids(ev), err)
 	}
 }

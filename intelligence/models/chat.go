@@ -57,39 +57,10 @@ func packEvidence(req Request) string {
 // Generate gửi câu hỏi + bằng chứng, nhận câu trả lời kèm id bằng chứng đã dùng. answer rỗng = model nói bằng chứng không trả lời
 // được: bản nháp rỗng, không lỗi.
 func (m *Chat) Generate(ctx context.Context, req Request) (contracts.Draft, error) {
-	in := struct {
-		Model       string        `json:"model"`
-		MaxTokens   int           `json:"max_tokens"`
-		Temperature *float64      `json:"temperature,omitempty"`
-		Messages    []chatMessage `json:"messages"`
-	}{m.Model, m.MaxTokens, m.Temperature, []chatMessage{{"system", chatSystem}, {"user", packEvidence(req)}}}
-	var out struct {
-		Choices []struct {
-			Message struct {
-				Content string `json:"content"`
-			} `json:"message"`
-			FinishReason string `json:"finish_reason"`
-		} `json:"choices"`
-		Usage struct {
-			PromptTokens     int `json:"prompt_tokens"`
-			CompletionTokens int `json:"completion_tokens"`
-		} `json:"usage"`
-	}
-	h := http.Header{"Authorization": {"Bearer " + m.APIKey}}
-	if err := m.post(ctx, strings.TrimRight(m.BaseURL, "/")+"/chat/completions", h, in, &out); err != nil {
+	text, usage, err := m.complete(ctx, chatSystem, packEvidence(req))
+	if err != nil {
 		return contracts.Draft{}, err
 	}
-	// Không có lựa chọn, bị cắt vì max_tokens, hay bị bộ lọc của nhà cung cấp chặn: không phải câu trả lời của model (như Messages).
-	if len(out.Choices) == 0 || (out.Choices[0].FinishReason != "stop" && out.Choices[0].FinishReason != "") || out.Choices[0].Message.Content == "" {
-		reason := ""
-		if len(out.Choices) > 0 {
-			reason = out.Choices[0].FinishReason
-		}
-		return contracts.Draft{}, contracts.Label(contracts.ThirdParty(m.Provider, contracts.KindBadResponse),
-			fmt.Errorf("phản hồi không có câu trả lời trọn vẹn của model (%d lựa chọn, finish_reason %q)", len(out.Choices), reason))
-	}
-	text := out.Choices[0].Message.Content
-	usage := contracts.Usage{InputTokens: out.Usage.PromptTokens, OutputTokens: out.Usage.CompletionTokens}
 	var ans struct {
 		Answer      *string  `json:"answer"`
 		EvidenceIDs []string `json:"evidence_ids"`
@@ -104,4 +75,40 @@ func (m *Chat) Generate(ctx context.Context, req Request) (contracts.Draft, erro
 		d.Claims = []contracts.Claim{{Text: d.Text, EvidenceIDs: ans.EvidenceIDs}}
 	}
 	return d, nil
+}
+
+// complete gửi một lượt chỉ dẫn hệ thống + nội dung người dùng, trả chữ trả lời của model (đã kiểm là câu trả lời trọn vẹn) và lượng token.
+func (m *Chat) complete(ctx context.Context, system, user string) (string, contracts.Usage, error) {
+	in := struct {
+		Model       string        `json:"model"`
+		MaxTokens   int           `json:"max_tokens"`
+		Temperature *float64      `json:"temperature,omitempty"`
+		Messages    []chatMessage `json:"messages"`
+	}{m.Model, m.MaxTokens, m.Temperature, []chatMessage{{"system", system}, {"user", user}}}
+	var out struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+			FinishReason string `json:"finish_reason"`
+		} `json:"choices"`
+		Usage struct {
+			PromptTokens     int `json:"prompt_tokens"`
+			CompletionTokens int `json:"completion_tokens"`
+		} `json:"usage"`
+	}
+	h := http.Header{"Authorization": {"Bearer " + m.APIKey}}
+	if err := m.post(ctx, strings.TrimRight(m.BaseURL, "/")+"/chat/completions", h, in, &out); err != nil {
+		return "", contracts.Usage{}, err
+	}
+	// Không có lựa chọn, bị cắt vì max_tokens, hay bị bộ lọc của nhà cung cấp chặn: không phải câu trả lời của model (như Messages).
+	if len(out.Choices) == 0 || (out.Choices[0].FinishReason != "stop" && out.Choices[0].FinishReason != "") || out.Choices[0].Message.Content == "" {
+		reason := ""
+		if len(out.Choices) > 0 {
+			reason = out.Choices[0].FinishReason
+		}
+		return "", contracts.Usage{}, contracts.Label(contracts.ThirdParty(m.Provider, contracts.KindBadResponse),
+			fmt.Errorf("phản hồi không có câu trả lời trọn vẹn của model (%d lựa chọn, finish_reason %q)", len(out.Choices), reason))
+	}
+	return out.Choices[0].Message.Content, contracts.Usage{InputTokens: out.Usage.PromptTokens, OutputTokens: out.Usage.CompletionTokens}, nil
 }

@@ -218,10 +218,11 @@ func (ix *MemoryIndex) hybrid(ctx context.Context, pr contracts.Principal, query
 		}
 		return nil, ix.notice(id, kind, pr)
 	}
-	out, rep := []contracts.Evidence{}, report(ctx)
+	out, rep, dup := []contracts.Evidence{}, report(ctx), dupText()
 	for _, x := range pool {
 		switch {
 		case serving[x.c.doc.ID] != 1 || !servable(x.c.doc, today):
+		case dup(x.c): // chữ trùng đoạn xếp trước: không chiếm chỗ top-k, không đếm vượt
 		case len(out) < k:
 			out = append(out, evidenceOf(x.c, x.score))
 		case x.score >= sem.MinScore: // cùng nghĩa với đường từ khoá: chỉ đếm đoạn đạt ngưỡng

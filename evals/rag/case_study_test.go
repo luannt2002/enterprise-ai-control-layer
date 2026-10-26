@@ -2,6 +2,8 @@ package ragcases
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,7 +35,9 @@ import (
 // postgres) → PG → chỉ mục → pipeline S0–S10 cho từng câu; ghi vết từng bước (traces), đánh giá, và TẦNG SAI ĐẦU TIÊN của câu trượt.
 // Bộ câu ở định dạng bất kỳ (JSON / YAML) đọc qua bảng ánh xạ trường của cấu hình — không mã riêng cho từng định dạng.
 // Động cơ: mặc định trên máy (từ khoá + model giả, không gửi gì ra ngoài); động cơ thật chỉ khi EAIS_RAG_DONG_CO=1 VÀ cấu hình không
-// khai chi_tren_may (dữ liệu khách không được rời máy). Kết quả ghi vào thư mục "ra" của cấu hình — không vào repo.
+// khai chi_tren_may (dữ liệu khách không được rời máy) — model thật, truy hồi lai khi có EAIS_EMBED_PROVIDER, không thì từ khoá. Kết quả
+// ghi vào thư mục "ra" của cấu hình — không vào repo — kèm dấu cấu hình của lượt chạy (dauCauHinh); lượt lỗi hạ tầng / bên thứ ba là
+// "không chấm được", không phải "sai" (haTang).
 func TestCaseStudy(t *testing.T) {
 	path := os.Getenv("EAIS_RAG_CASE")
 	if path == "" {
@@ -81,14 +85,14 @@ func TestCaseStudy(t *testing.T) {
 	var gw models.Gateway = &models.Extractive{}
 	dongCo := "trên máy (từ khoá + model giả)"
 	if os.Getenv("EAIS_RAG_DONG_CO") == "1" && !run.ChiTrenMay {
-		s.Semantic = semanticTuMoiTruong(t)
-		if gw, err = models.New(models.ConfigFromEnv()); err != nil {
+		if gw, dongCo, err = dongCoThat(t, s); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := s.EmbedKnowledge(ctx, tid); err != nil {
-			t.Fatalf("nhúng kho: %v", err)
+		if s.Semantic != nil {
+			if _, _, err := s.EmbedKnowledge(ctx, tid); err != nil {
+				t.Fatalf("nhúng kho: %v", err)
+			}
 		}
-		dongCo = "thật (cấu hình .env: truy hồi lai + model)"
 	}
 	t.Cleanup(func() {
 		_ = s.Load(tctx, nil, nil, nil)
@@ -105,6 +109,20 @@ func TestCaseStudy(t *testing.T) {
 	truy := &truyGhi{inner: s}
 	a := &pipeline.Ask{RT: &rtThu, Deps: pipeline.Deps{Directory: s, Facts: s, Knowledge: truy, Model: gw,
 		Now: func() time.Time { return day.Add(10 * time.Hour) }}}
+	// đo đúng luồng ứng dụng dựng (cmd/eais setAsk): dự phòng S4 theo pack (D-RAG-03), lớp viết lại câu hỏi khi EAIS_REWRITE_* đặt (D-RAG-06) —
+	// trừ cấu hình chi_tren_may (dữ liệu không rời máy)
+	if name := rtThu.KnowledgeFallback; name != "" {
+		a.Deps.IntentFallback = pipeline.KnowledgeProbe{Knowledge: truy, Name: name, MinCover: pipeline.ProbeMinCover}
+		dongCo += " · dự phòng S4 theo pack"
+	}
+	if os.Getenv("EAIS_REWRITE_PROVIDER") != "" && !run.ChiTrenMay && rtThu.KnowledgeFallback != "" { // như app: pack phải bật đường tri thức
+		r, err := models.NewRewriter(models.ServiceFromEnv("REWRITE"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.Deps.Rewriter, a.Deps.History = r, pipeline.NewMemoryHistory(5)
+		dongCo += " · viết lại câu hỏi bằng model (EAIS_REWRITE_*)"
+	}
 
 	ra, err := filepath.Abs(resolvePath(base, run.Ra))
 	if err != nil {
@@ -116,6 +134,7 @@ func TestCaseStudy(t *testing.T) {
 	if err := os.MkdirAll(ra, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	dau, tungBien := dauCauHinh(rt.PackVersion, os.Environ(), models.ConfigFromEnv())
 	jl, err := os.Create(filepath.Join(ra, "ket-qua.jsonl"))
 	if err != nil {
 		t.Fatal(err)
@@ -139,9 +158,9 @@ func TestCaseStudy(t *testing.T) {
 			pr := contracts.Principal{ID: "nguoi-hoi", TenantID: tid, Kind: contracts.PrincipalUser, Roles: vai}
 			truy.reset()
 			t0 := time.Now()
-			out, herr := a.Handle(tctx, pr, contracts.AskRequest{ConversationID: bo.Ten, MessageID: c.Ma, Text: c.Hoi})
+			out, herr := a.Handle(tctx, pr, contracts.AskRequest{ConversationID: bo.Ten + "/" + c.Ma, MessageID: c.Ma, Text: c.Hoi})
 			kq := danhGia(bo.Ten, c, out, herr, truy.lan())
-			kq.Ms = time.Since(t0).Milliseconds()
+			kq.Ms, kq.CauHinh = time.Since(t0).Milliseconds(), dau
 			vet := ""
 			if herr == nil {
 				rec := traces.NewRecord(traces.Turn{Decision: out.Decision, Spans: out.Spans, TotalMs: out.TotalMs,
@@ -149,6 +168,7 @@ func TestCaseStudy(t *testing.T) {
 				kq.Buoc = rec.Steps
 				vet = traces.FormatTable(rec)
 			}
+			kq = haTang(kq, herr, kq.Buoc)
 			// Số thứ tự đứng trước: hai mã khác nhau làm sạch ra cùng tên ("a/b", "a_b") không ghi đè vết của nhau.
 			if err := os.WriteFile(filepath.Join(boDir, fmt.Sprintf("%03d-%s.txt", i+1, tenTep(c.Ma))), []byte(kq.tieuDe()+"\n"+vet), 0o644); err != nil {
 				t.Fatal(err)
@@ -158,7 +178,7 @@ func TestCaseStudy(t *testing.T) {
 			all = append(all, kq)
 		}
 	}
-	tong := tongHop(all, dongCo, len(docs), giu)
+	tong := tongHop(all, dongCo, len(docs), giu, khoiCauHinh(dau, rt.PackVersion, tungBien))
 	if err := os.WriteFile(filepath.Join(ra, "tong-hop.md"), []byte(tong), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -386,12 +406,16 @@ type ketQuaCa struct {
 	TruyHoi           []bangChungNgan
 	TruyHoiTrung      bool
 	Dat               bool
-	KhongCham         bool   // ca không khai kỳ vọng nào: ghi kết cục, không tính đạt / trượt
+	KhongCham         bool   // ca không khai kỳ vọng nào, hoặc không chấm được vì hạ tầng (HaTang): ghi kết cục, không tính đạt / trượt
 	TangSai           string // rỗng khi đạt
 	LyDo              string
 	Loi               string `json:",omitempty"`
 	Ms                int64
 	Buoc              []traces.Step
+	// HaTang: KHÔNG CHẤM ĐƯỢC vì hạ tầng (haTang) — luôn kèm KhongCham, để bộ chấm đọc ket-qua.jsonl bỏ qua thay vì đếm là sai.
+	HaTang bool `json:",omitempty"`
+	// CauHinh: dấu cấu hình của lượt chạy (dauCauHinh) — so hai lượt "cùng mốc" mà khác dấu là so hai cấu hình.
+	CauHinh string
 }
 
 type bangChungNgan struct {
@@ -647,6 +671,8 @@ func danhGia(bo string, c caChung, out pipeline.Outcome, herr error, tr lanTruy)
 func (k ketQuaCa) tieuDe() string {
 	dat := "ĐẠT"
 	switch {
+	case k.HaTang:
+		dat = "KHÔNG CHẤM ĐƯỢC — hạ tầng"
 	case k.KhongCham:
 		dat = "KHÔNG CHẤM"
 	case !k.Dat:
@@ -669,25 +695,29 @@ func (k ketQuaCa) tieuDe() string {
 }
 
 // tongHop: theo bộ, theo nhóm câu, theo tầng sai đầu tiên; kèm danh sách câu trượt để mở vết.
-func tongHop(all []ketQuaCa, dongCo string, nDocs int, giu []string) string {
+func tongHop(all []ketQuaCa, dongCo string, nDocs int, giu []string, cauHinh string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Tổng hợp case study\n\nĐộng cơ: %s · kho %d tài liệu · %d câu.\n\n", dongCo, nDocs, len(all))
+	fmt.Fprintf(&b, "# Tổng hợp case study\n\n%sĐộng cơ: %s · kho %d tài liệu · %d câu.\n\n", cauHinh, dongCo, nDocs, len(all))
 	fmt.Fprintf(&b, "Tài liệu bị cổng chất lượng GIỮ LẠI (không phục vụ): %d\n", len(giu))
 	for _, g := range giu {
 		fmt.Fprintf(&b, "- %s\n", g)
 	}
 	b.WriteString("\n")
 	type dem struct{ dat, tong int }
-	var cham []ketQuaCa
+	var cham, haTangCa []ketQuaCa
 	khongCham := 0
 	for _, k := range all {
-		if k.KhongCham {
+		switch {
+		case k.HaTang:
+			haTangCa = append(haTangCa, k)
+		case k.KhongCham:
 			khongCham++
-		} else {
+		default:
 			cham = append(cham, k)
 		}
 	}
-	fmt.Fprintf(&b, "Không chấm (ca không khai kỳ vọng): %d câu — không tính vào bảng dưới.\n\n", khongCham)
+	fmt.Fprintf(&b, "Không chấm (ca không khai kỳ vọng): %d câu — không tính vào bảng dưới.\n", khongCham)
+	fmt.Fprintf(&b, "Không chấm được — hạ tầng (lỗi hạ tầng / bên thứ ba, KHÔNG phải sai của hệ): %d câu — không tính vào bảng dưới, chạy lại khi hạ tầng ổn.\n\n", len(haTangCa))
 	theo := func(key func(ketQuaCa) string) ([]string, map[string]*dem) {
 		m := map[string]*dem{}
 		var keys []string
@@ -735,6 +765,12 @@ func tongHop(all []ketQuaCa, dongCo string, nDocs int, giu []string) string {
 			fmt.Fprintf(&b, "- %s/%s [%s] %s — %s\n", k.Bo, k.Ma, orDash(k.Nhom), k.TangSai, catNgan(k.Hoi, 120))
 		}
 	}
+	if len(haTangCa) > 0 {
+		b.WriteString("\n## Câu không chấm được — hạ tầng\n\n")
+		for _, k := range haTangCa {
+			fmt.Fprintf(&b, "- %s/%s — %s\n", k.Bo, k.Ma, k.LyDo)
+		}
+	}
 	return b.String()
 }
 
@@ -767,4 +803,90 @@ func resolvePath(base, p string) string {
 		return p
 	}
 	return filepath.Join(base, p)
+}
+
+// nhanBenThuBa: tiền tố nhãn lỗi bên thứ ba (contracts.ThirdParty) như luồng hỏi viết vào lý do của vết khi nuốt lỗi đó.
+const nhanBenThuBa = "third_party:"
+
+// haTang đánh dấu lượt KHÔNG CHẤM ĐƯỢC vì hạ tầng: Handle lỗi với nhãn hạ tầng, hay lỗi bên thứ ba thuộc loại tạm thời (hết hạn mức, 5xx, không tới
+// được, quá giờ) — câu trả lời của lượt đó không nói gì về hệ. Bài học từ một bản RAG thất bại: 26% câu bị tính "sai" thật ra là lỗi HTTP của nhà
+// cung cấp. KHÔNG loại (soát độc lập 26/10): đầu ra model sai khuôn (bad_response) và 4xx là lỗi tầng MODEL / cấu hình — vẫn chấm là sai; lỗi bên
+// thứ ba mà luồng hỏi đã nuốt (dự phòng S4, viết lại câu hỏi, phần tri thức của HYBRID) — lượt vẫn có câu trả lời, vẫn chấm, kèm cờ ở lý do.
+func haTang(kq ketQuaCa, herr error, steps []traces.Step) ketQuaCa {
+	if nhan := contracts.FaultOf(herr); herr != nil && loiTamThoi(nhan) {
+		kq.KhongCham, kq.HaTang, kq.Dat, kq.TangSai = true, true, false, ""
+		kq.LyDo = "không chấm được — hạ tầng: " + catNgan(nhan, 200)
+		return kq
+	}
+	for _, s := range steps {
+		if strings.Contains(s.Reason, nhanBenThuBa) {
+			kq.LyDo += " · có lỗi bên thứ ba bị nuốt ở " + s.Stage + " (vẫn chấm)"
+			break
+		}
+	}
+	return kq
+}
+
+// loiTamThoi: nhãn hạ tầng, hay lỗi bên thứ ba loại tạm thời — chạy lại khi hạ tầng ổn thì có thể khác.
+func loiTamThoi(nhan string) bool {
+	if strings.HasPrefix(nhan, contracts.Infra("")) {
+		return true
+	}
+	if !strings.HasPrefix(nhan, nhanBenThuBa) {
+		return false
+	}
+	kind := nhan[strings.LastIndex(nhan, ":")+1:]
+	return kind == contracts.KindRateLimit || kind == contracts.KindUnavailable || kind == contracts.KindUnreachable || kind == contracts.KindTimeout ||
+		strings.HasPrefix(kind, "http_5")
+}
+
+// tienToCauHinh: biến môi trường quyết định động cơ của lượt chạy.
+var tienToCauHinh = []string{"EAIS_MODEL", "EAIS_EMBED", "EAIS_RERANK", "EAIS_RAG", "EAIS_REWRITE"}
+
+// dauCauHinh là dấu cấu hình của lượt chạy: từng biến thuộc tienToCauHinh (tên + 12 ký tự đầu sha256 của GIÁ TRỊ — không in giá trị,
+// khoá nằm trong đó), cấu hình model HIỆU LỰC (models.ConfigFromEnv: gồm cả tiền tố tương thích cũ nó còn đọc khi biến EAIS_MODEL cùng
+// tên vắng — chỉ băm biến EAIS_ thì đổi model qua đường đó không đổi dấu) và phiên bản pack, gộp thành một dấu chung. Hai lượt "cùng
+// mốc" khác dấu là hai cấu hình khác nhau (một bản RAG thất bại từng đổi model giữa các lượt cùng mốc mà không ai biết).
+func dauCauHinh(packVersion string, env []string, model models.Config) (chung string, tung []string) {
+	h := sha256.New()
+	for _, kv := range slices.Sorted(slices.Values(env)) {
+		k, v, _ := strings.Cut(kv, "=")
+		if !slices.ContainsFunc(tienToCauHinh, func(p string) bool { return strings.HasPrefix(k, p) }) {
+			continue
+		}
+		sum := sha256.Sum256([]byte(v))
+		tung = append(tung, k+" "+hex.EncodeToString(sum[:6]))
+		fmt.Fprintf(h, "%s=%x\n", k, sum)
+	}
+	m := sha256.Sum256(fmt.Appendf(nil, "%#v", model))
+	tung = append(tung, "(model hiệu lực) "+hex.EncodeToString(m[:6]))
+	fmt.Fprintf(h, "model=%x\npack=%s\n", m, packVersion)
+	return hex.EncodeToString(h.Sum(nil)), tung
+}
+
+// khoiCauHinh là đoạn đầu của tong-hop.md: dấu chung, phiên bản pack, băm từng biến.
+func khoiCauHinh(chung, packVersion string, tung []string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Dấu cấu hình: `%s` · pack `%s` · biến %s* và cấu hình model hiệu lực (chỉ băm giá trị):\n", chung, packVersion, strings.Join(tienToCauHinh, "* / "))
+	for _, x := range tung {
+		fmt.Fprintf(&b, "- `%s`\n", x)
+	}
+	return b.String() + "\n"
+}
+
+// dongCoThat dựng động cơ thật từ môi trường: model luôn từ EAIS_MODEL_*; truy hồi lai (nhúng + xếp lại) chỉ khi EAIS_EMBED_PROVIDER có —
+// trống thì giữ truy hồi từ khoá ("model thật, truy hồi từ khoá"). Rerank mà không có embedding là cấu hình sai, không lặng lẽ bỏ rerank.
+func dongCoThat(t *testing.T, s *pgstore.Store) (models.Gateway, string, error) {
+	gw, err := models.New(models.ConfigFromEnv())
+	if err != nil {
+		return nil, "", err
+	}
+	if os.Getenv("EAIS_EMBED_PROVIDER") == "" {
+		if os.Getenv("EAIS_RERANK_PROVIDER") != "" {
+			return nil, "", errors.New("EAIS_RERANK_PROVIDER đặt mà EAIS_EMBED_PROVIDER trống: xếp lại chỉ chạy trên đường lai")
+		}
+		return gw, "thật: model .env, truy hồi từ khoá (EAIS_EMBED_PROVIDER trống)", nil
+	}
+	s.Semantic = semanticTuMoiTruong(t)
+	return gw, "thật (cấu hình .env: truy hồi lai + model)", nil
 }

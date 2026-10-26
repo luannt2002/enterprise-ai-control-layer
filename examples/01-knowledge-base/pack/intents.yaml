@@ -1,6 +1,8 @@
 # Một ý định duy nhất: câu hỏi về quy trình / quy định nội bộ, trả lời bằng đoạn tài liệu người hỏi được đọc.
 unmatched_route: REJECT
 unmatched_template: out_of_scope
+# Dự phòng S4 (D-RAG-03): câu luật không nhận ra ý định mà kho có đoạn người hỏi được đọc thì chuyển sang ý định này. Bỏ dòng = tắt.
+knowledge_fallback: hoi_so_tay
 intents:
   - name: hoi_so_tay
     label: quy trình nội bộ

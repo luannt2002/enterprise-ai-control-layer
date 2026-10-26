@@ -31,6 +31,9 @@ type metricsFile struct {
 type intentsFile struct {
 	UnmatchedRoute    string `yaml:"unmatched_route"`
 	UnmatchedTemplate string `yaml:"unmatched_template"`
+	// KnowledgeFallback: ý định tri thức (route RAG) mà dự phòng S4 chuyển câu sang khi luật không nhận ra ý định mà chỉ mục có đoạn
+	// người hỏi được đọc (pipeline.KnowledgeProbe, D-RAG-03). Rỗng = tắt (mặc định).
+	KnowledgeFallback string `yaml:"knowledge_fallback"`
 	// NarrowParent: kiểu thực thể cha để router gỡ bí danh mơ hồ theo ngữ cảnh ("máy 07 của dự án A"), kèm tên gọi trong vết (F-005).
 	NarrowParent router.ParentType `yaml:"narrow_parent"`
 	// ConfirmMarkers: cụm biến câu hỏi số liệu thành câu XÁC NHẬN một con số người dùng đưa ra
@@ -118,6 +121,8 @@ type Runtime struct {
 	ClaimNeutral []string
 	// QuantityMarkers: cụm cho biết câu hỏi đòi một lượng ("bao nhiêu").
 	QuantityMarkers []string
+	// KnowledgeFallback: ý định tri thức của dự phòng S4 (knowledge_fallback ở intents.yaml); rỗng = tắt.
+	KnowledgeFallback string
 }
 
 // Now trả thời điểm hiện tại theo múi giờ của tenant.
@@ -198,6 +203,11 @@ func loadQuerySections(dir string, rt *Runtime) []string {
 					if err := intent.ValidSignal(sig, func(dim string) bool { return len(rt.Normalizer.UnitsOf(dim)) > 0 }); err != nil {
 						problems = append(problems, fmt.Sprintf("intents.yaml: unsupported_meanings %q: %v", u.Name, err))
 					}
+				}
+			}
+			if f := inf.KnowledgeFallback; f != "" {
+				if d, ok := set.Def(f); !ok || contracts.RouteKind(d.Route) != contracts.RouteRAG {
+					problems = append(problems, fmt.Sprintf("intents.yaml: knowledge_fallback %q không phải ý định route RAG của pack", f))
 				}
 			}
 			set.SetOptions(intent.Options{
@@ -303,6 +313,7 @@ func loadQuerySections(dir string, rt *Runtime) []string {
 		rt.ConfirmMarkers = inf.ConfirmMarkers
 		rt.ClaimNeutral = inf.ClaimNeutralWords
 		rt.QuantityMarkers = inf.QuantityMarkers
+		rt.KnowledgeFallback = inf.KnowledgeFallback
 	}
 
 	if err := meta.DecodeStrict(filepath.Join(dir, "policy.yaml"), &rt.Policy); err != nil {

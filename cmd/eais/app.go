@@ -85,6 +85,10 @@ type app struct {
 	dataRoot string
 	clock    func() time.Time // nil = đồng hồ của tenant
 	model    *meteredModel
+	// rewriter, history: lớp viết lại câu hỏi bằng model + lịch sử hội thoại (D-RAG-06) — nil khi EAIS_REWRITE_PROVIDER trống. Dựng MỘT lần ở
+	// newApp: setAsk dựng Ask mới mỗi lần nạp, đặt lịch sử ở đó là xoá sạch hội thoại sau mỗi lần nạp.
+	rewriter pipeline.QueryRewriter
+	history  pipeline.ConversationHistory
 	log      *slog.Logger
 	// afterRead chỉ để test: chạy sau khi bộ nạp đã đọc hết nguồn, trước khi băm lại thư mục (chèn thay đổi dữ liệu giữa chừng).
 	afterRead func()
@@ -114,6 +118,18 @@ func newApp(cfg config, st store, log *slog.Logger) (*app, error) {
 		return nil, err
 	}
 	a := &app{rt: rt, sm: sm, st: st, dataRoot: cfg.Data, model: &meteredModel{inner: &models.Extractive{}, name: "extractive"}, log: log}
+	// pack phải tự bật đường tri thức (knowledge_fallback): pack chưa bật — như pack tham chiếu construction, S4 chỉ bằng luật (D-AI-02) — không gọi model
+	// dù biến môi trường có đặt
+	if os.Getenv("EAIS_REWRITE_PROVIDER") != "" && rt.KnowledgeFallback == "" {
+		log.Warn("EAIS_REWRITE_PROVIDER đặt nhưng pack không bật knowledge_fallback: lớp viết lại TẮT", "pack", cfg.Pack)
+	} else if os.Getenv("EAIS_REWRITE_PROVIDER") != "" {
+		r, err := models.NewRewriter(models.ServiceFromEnv("REWRITE"))
+		if err != nil {
+			return nil, fmt.Errorf("cấu hình viết lại câu hỏi (EAIS_REWRITE_*): %w", err)
+		}
+		a.rewriter, a.history = meteredRewriter{inner: r}, pipeline.NewMemoryHistory(rewriteTurns)
+		log.Warn("BẬT viết lại câu hỏi: câu hỏi + các lượt hỏi đáp trước của cùng hội thoại (có chữ trích tài liệu) gửi ra dịch vụ ngoài")
+	}
 	if a.clock, err = parseClock(cfg, rt); err != nil {
 		return nil, err
 	}
@@ -186,12 +202,17 @@ func (a *app) tenantID() string { return a.rt.Meta.Tenant }
 
 func (a *app) tenantDir() string { return filepath.Join(a.dataRoot, a.tenantID()) }
 
-// setAsk dựng luồng hỏi trên kho cho phiên bản dữ liệu dv. Model luôn là model tất định (extractive): ứng dụng này KHÔNG có đường
-// nào tới model trả tiền (docs/PROMPT-BUILD-EAIS.md §9.3; test TestKhongCoDuongGoiModelThat giữ điều đó).
+// setAsk dựng luồng hỏi trên kho cho phiên bản dữ liệu dv. Model SINH CÂU luôn là model tất định (extractive): S8 không có đường tới model
+// trả tiền (docs/PROMPT-BUILD-EAIS.md §9.3; test TestKhongCoDuongGoiModelThat giữ điều đó). Ngoại lệ duy nhất (D-RAG-06): lớp viết lại câu hỏi
+// khi EAIS_REWRITE_* được đặt — model chỉ đề xuất câu hỏi, câu trả lời vẫn do S8 trích. Dự phòng S4 bật theo pack (knowledge_fallback,
+// D-RAG-03): dò chính kho tri thức của lượt, không gọi model.
 func (a *app) setAsk(dv string) {
-	a.ask.Store(&pipeline.Ask{RT: a.rt, Deps: pipeline.Deps{
-		Directory: a.st, Facts: a.st, Knowledge: a.st, Model: a.model, DataVersion: dv, Now: a.clock,
-	}})
+	d := pipeline.Deps{Directory: a.st, Facts: a.st, Knowledge: a.st, Model: a.model, DataVersion: dv, Now: a.clock,
+		Rewriter: a.rewriter, History: a.history}
+	if name := a.rt.KnowledgeFallback; name != "" {
+		d.IntentFallback = pipeline.KnowledgeProbe{Knowledge: a.st, Name: name, MinCover: pipeline.ProbeMinCover}
+	}
+	a.ask.Store(&pipeline.Ask{RT: a.rt, Deps: d})
 }
 
 // dataVersionNow là phiên bản dữ liệu nền mà app đang nhớ (lúc dựng, hoặc lúc nạp xong gần nhất của chính app này). Vết KHÔNG lấy từ đây khi kho có
@@ -443,6 +464,25 @@ func (m *meteredModel) Generate(ctx context.Context, req models.Request) (contra
 		acc.mu.Unlock()
 	}
 	return d, err
+}
+
+// rewriteTurns là số lượt mỗi hội thoại mà lịch sử giữ. shortcut: lịch sử trong bộ nhớ một tiến trình (mất khi khởi động lại, không chia sẻ giữa
+// các bản chạy), chuyển sang PG khi chạy nhiều bản.
+const rewriteTurns = 3 // = số lượt trước lớp viết lại dùng (pipeline)
+
+// meteredRewriter đếm lời gọi viết lại câu hỏi vào usage của lượt, như meteredModel: lời gọi lỗi cũng tính.
+type meteredRewriter struct{ inner pipeline.QueryRewriter }
+
+func (m meteredRewriter) Rewrite(ctx context.Context, req pipeline.RewriteRequest) (pipeline.RewriteResult, error) {
+	r, err := m.inner.Rewrite(ctx, req)
+	if acc, ok := ctx.Value(usageKey{}).(*usageAcc); ok {
+		acc.mu.Lock()
+		acc.calls++
+		acc.tokens.InputTokens += r.Usage.InputTokens
+		acc.tokens.OutputTokens += r.Usage.OutputTokens
+		acc.mu.Unlock()
+	}
+	return r, err
 }
 
 // record là bản ghi usage của lượt traceID (calls = 0 khi route không cần model — ghi đúng như vậy).

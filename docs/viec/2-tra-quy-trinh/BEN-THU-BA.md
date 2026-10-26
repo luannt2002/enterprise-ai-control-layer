@@ -16,6 +16,7 @@
 | LLM sinh câu trả lời (S8) | chat completions | `intelligence/models/chat.go` | `EAIS_MODEL_PROVIDER=chat_completions` + `EAIS_MODEL_*` |
 | Embedding (truy hồi lai) | `/embeddings` | `intelligence/models/embed.go`, `intelligence/rag/semantic.go`, bảng `document_vectors` (0008) | `EAIS_EMBED_*` |
 | Rerank (xếp lại nhóm đầu) | `/rerank` | `intelligence/models/embed.go` | `EAIS_RERANK_*` |
+| Viết lại câu hỏi nối tiếp (đầu luồng hỏi, trước phân loại / truy hồi) | chat completions | `intelligence/models` (hàm dựng từ vai REWRITE) + `core/pipeline` (`Deps.Rewriter`, `Deps.History`) | `EAIS_REWRITE_*`; ứng dụng đã nối (D-RAG-06), chỉ cho pack bật `knowledge_fallback`; cổng `TestKhongCoDuongGoiModelThat` chỉ nới đúng vai này |
 
   Đường dùng chúng hôm nay: `evals/rag/dong_co_that_test.go` (bật bằng `EAIS_RAG_DONG_CO=1`) — cùng PG, cùng chỉ mục, cùng pipeline
   S0–S10 như ứng dụng, chỉ khác chỗ dựng.
@@ -54,9 +55,10 @@ Dữ liệu gửi đi: CHỈ bộ S7 giả lập và một văn bản pháp quy 
 | 4 | **Đọc PDF chữ** (`pdftotext`) | nạp tài liệu tri thức PDF | đã cài (dùng cho nạp báo cáo); chưa nối cho tri thức | khi có tài liệu PDF thật | đưa tài liệu thật để đo độ phủ chữ | không |
 | 5 | **Đọc DOCX / XLSX** | nạp tài liệu tri thức | chưa | khi có tài liệu thật dạng Word / Excel | đưa tài liệu thật | không (nếu chạy trên máy) |
 | 6 | **OCR** | PDF scan, ảnh chụp tài liệu | chưa | chỉ khi tài liệu thật là bản scan | có tài liệu scan không; API hay máy | CÓ với API |
-| 7 | **LLM nhỏ** cho làm giàu đoạn / viết lại câu hỏi nối tiếp | chất lượng truy hồi | chưa | chỉ khi đo thấy đoạn đúng không được tìm vì thiếu ngữ cảnh | như #1 | như #1 |
+| 7 | **LLM nhỏ** cho làm giàu đoạn (viết lại câu hỏi: xem #10) | chất lượng truy hồi | chưa | chỉ khi đo thấy đoạn đúng không được tìm vì thiếu ngữ cảnh | như #1 | như #1 |
 | 8 | **Nhà cung cấp dự phòng** | khi nhà cung cấp chính lỗi | chưa | sau khi #1–#3 chạy thật trong ứng dụng | chọn nhà cung cấp thứ hai, **đã thử thật** | như #1 |
 | 9 | **Model quyết định có kiểu** (giao thức `typed_questions`: state + câu hỏi đóng → xác suất từng nhãn; không sinh chữ) | S4 phân loại ý định khi luật không ra kế hoạch; chấm "đoạn có trả lời được câu hỏi không" sau truy hồi | client `intelligence/models/decide.go` + bộ đo (`evals/rag`: `TestS4PhuongAn` B2–B4, `TestChamDoan` A/B/C); **ứng dụng KHÔNG dùng** | bộ độc lập 24/10 (ROADMAP-RAG 10.2b): S4 không thắng phương án tất định B1 đủ cổng; chấm đoạn chặn 8/8 câu lọt của đường từ khoá nhưng loại oan đoạn của câu hai ý — chỉ mở lại khi vòng sau (chấm theo phần tri thức, chế độ bóng) đạt trên bộ MỚI | khoá + ngân sách (đã cấp 24/10 cho thử nghiệm); chính sách gửi dữ liệu (máy chủ ở nước ngoài, không dùng dữ liệu khách để huấn luyện theo điều khoản; lưu "khi còn cần", không ghi số ngày) | **CÓ**: câu hỏi (S4); câu hỏi + đoạn ĐÃ qua lọc quyền (chấm đoạn) |
+| 10 | **Viết lại câu hỏi nối tiếp** (vai REWRITE, giao thức chat completions) | biến câu hỏi phụ thuộc lượt trước ("còn bản cũ?") thành câu đứng một mình trước khi luồng hỏi phân loại / truy hồi, để S4 và truy hồi thấy đủ chủ đề | lớp viết lại + lịch sử hội thoại (`core/pipeline`) và hàm dựng từ `EAIS_REWRITE_*` (`intelligence/models`) có; **ứng dụng đã nối** (D-RAG-06, chủ dự án 26/10), chỉ cho pack bật `knowledge_fallback`, mặc định tắt (biến trống) | đặt `EAIS_REWRITE_*` + pack bật `knowledge_fallback` | nhà cung cấp + model; khoá (ngoài repo); ngân sách lượt; số lượt lịch sử gửi đi | **CÓ**: câu hỏi hiện tại + tối đa 3 cặp hỏi / đáp trước của cùng hội thoại (CHỈ lượt route tri thức; lượt số liệu không vào lịch sử), mỗi câu ≤ 1.000 ký tự, + từ khoá ý định tri thức của pack. Câu / lượt mang chuỗi giống bí mật không gửi. Không gửi đoạn truy hồi, nhưng câu đáp của lượt tri thức chứa chữ trích từ tài liệu (người hỏi được đọc) |
 
 ## 4. Luật
 

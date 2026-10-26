@@ -30,6 +30,22 @@ go test -count=1 ./examples/01-knowledge-base/
 Test PostgreSQL bị bỏ qua khi thiếu `EAIS_PG_ADMIN_DSN` / `EAIS_PG_DSN`. Đặt hai biến đó (xem `deploy/docker-compose.yml`)
 để chạy nó.
 
+## Dự phòng S4 bật ở pack này
+
+`pack/intents.yaml` khai `knowledge_fallback: hoi_so_tay` (D-RAG-03): câu mà luật từ khoá không nhận ra ý định nào, nhưng kho có
+đoạn người hỏi được đọc, đi route tri thức thay vì "ngoài phạm vi". Không gọi model. Câu ngoài kho vẫn ngoài phạm vi. Bỏ dòng đó là
+tắt. Pack tham chiếu `tenants/construction` không khai dòng này nên giữ tắt.
+
+Ví dụ: "Nghỉ ốm đột xuất thì báo cho ai?" không chứa từ khoá nào của `hoi_so_tay`. Tắt thì `OUT_OF_SCOPE`; bật thì trích
+`QT-NGHI-PHEP`. Test dựng app (`cmd/eais`, đúng chỗ app dựng luồng hỏi) với pack này, không cần PG:
+
+```sh
+go test -count=1 -run TestDuPhongS4TheoPack ./cmd/eais/
+```
+
+Báo cáo lỗ hổng kho (`eais gaps`) trên pack này, cần PG: `go test -count=1 -run TestLoHongKho ./cmd/eais/`. `eais serve` /
+`eais ingest` chưa nhận pack này (pack không có `sources.yaml`).
+
 ## Giới hạn đã biết
 
 - Pack chỉ có tài liệu vẫn phải có `lexicon.yaml` / `metrics.yaml` (được phép rỗng): lõi đọc mọi tệp của pack và báo lỗi khi

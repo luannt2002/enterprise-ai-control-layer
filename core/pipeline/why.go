@@ -730,8 +730,8 @@ func (a *Ask) noteHybridSkipped(why *traces.Why, outcome contracts.Outcome) {
 
 // noteExit ghi S8 cho mọi nhánh thoát sớm của answerKnowledge (gọi bằng defer ở đầu fail, sau khi fail đã đặt resp): kết cục mà nhánh CHỌN (đọc từ chính đối số
 // của fail), mẫu câu thật và bản nháp của nó. rejected = S9 loại bản nháp của model (không phải thoát sớm): dòng của S9 / S10 nói chuyện đó, không ghi ở đây.
-// HYBRID không đổi kết cục — fail chỉ nối mẩu hybrid_no_knowledge vào câu số liệu.
-func (a *Ask) noteExit(ctx context.Context, why *traces.Why, hybrid bool, name string, outcome contracts.Outcome, resp *contracts.AskResponse, rejected bool) {
+// HYBRID không đổi kết cục — fail chỉ nối mẩu hybrid_no_knowledge vào câu số liệu. part là nhãn ý của câu hỏi nhiều ý ("ý 2: "; rỗng = câu một ý).
+func (a *Ask) noteExit(ctx context.Context, why *traces.Why, hybrid bool, part, name string, outcome contracts.Outcome, resp *contracts.AskResponse, rejected bool) {
 	if a.noWhy || rejected {
 		return
 	}
@@ -741,6 +741,6 @@ func (a *Ask) noteExit(ctx context.Context, why *traces.Why, hybrid bool, name s
 		a.noteTemplateDraft(ctx, why, "tri thức: ", "hybrid_no_knowledge", a.fragment("hybrid_no_knowledge", nil))
 		return
 	}
-	n.Reason("kết cục nhánh đã chọn: %s (mẫu câu %s)", outcome, name)
-	a.noteTemplateDraft(ctx, why, "", name, resp.Answer)
+	n.Reason("%skết cục nhánh đã chọn: %s (mẫu câu %s)", part, outcome, name)
+	a.noteTemplateDraft(ctx, why, part, name, resp.Answer)
 }

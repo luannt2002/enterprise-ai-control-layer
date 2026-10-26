@@ -306,6 +306,15 @@ func (s *Set) WeakKeywords() []string {
 	return out
 }
 
+// Names trả tên các ý định theo thứ tự khai.
+func (s *Set) Names() []string {
+	out := make([]string, 0, len(s.defs))
+	for _, d := range s.defs {
+		out = append(out, d.Name)
+	}
+	return out
+}
+
 // Def trả định nghĩa của một ý định.
 func (s *Set) Def(name string) (Def, bool) {
 	for _, d := range s.defs {

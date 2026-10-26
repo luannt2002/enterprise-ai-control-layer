@@ -199,13 +199,14 @@ func TestTenantSlug(t *testing.T) {
 // CỔNG: ứng dụng này KHÔNG có đường gọi model trả tiền. Mã không-test của cmd/eais chỉ được dùng models.Extractive (và kiểu Gateway /
 // Request), không chuỗi nào nhắc biến môi trường của model thật, khoá API hay điểm cuối của giao thức model (mã chỉ biết giao thức, nên cổng
 // cũng chỉ so theo giao thức). Thêm đường gọi model thật vào đây là đổi luật chi tiền (docs/PROMPT-BUILD-EAIS.md §9.3): phải đi qua cổng,
-// không lẻn qua một cờ.
+// không lẻn qua một cờ. Ngoại lệ đã quyết (D-RAG-06, chủ dự án 26/10): lớp viết lại câu hỏi — models.NewRewriter trên ĐÚNG vai
+// models.ServiceFromEnv("REWRITE"); vai khác (sinh câu, nhúng, xếp lại) vẫn bị cấm.
 func TestKhongCoDuongGoiModelThat(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("không đọc được mã của cmd/eais: %v", err)
 	}
-	allowed := map[string]bool{"Extractive": true, "Gateway": true, "Request": true}
+	allowed := map[string]bool{"Extractive": true, "Gateway": true, "Request": true, "NewRewriter": true, "ServiceFromEnv": true}
 	forbiddenText := []string{"EAIS_MODEL", "_API_KEY", "/v1/messages", "/chat/completions"}
 	sawExtractive := false
 	for _, f := range files {
@@ -217,10 +218,36 @@ func TestKhongCoDuongGoiModelThat(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		pkg := "" // tên cục bộ của gói models trong tệp (kể cả bí danh); dot-import thì không soát được ⇒ cấm (soát độc lập 26/10)
+		for _, im := range tree.Imports {
+			if strings.HasSuffix(strings.Trim(im.Path.Value, `"`), "/intelligence/models") {
+				pkg = "models"
+				if im.Name != nil {
+					pkg = im.Name.Name
+				}
+				if pkg == "." || pkg == "_" {
+					t.Errorf("%s: import gói models bằng %q — cổng không soát được", fset.Position(im.Pos()), pkg)
+				}
+			}
+		}
+		rewriteCall := map[*ast.SelectorExpr]bool{} // models.ServiceFromEnv("REWRITE") gọi TRỰC TIẾP — mọi cách dùng khác (gán biến, vai khác) bị cấm
+		ast.Inspect(tree, func(n ast.Node) bool {
+			if x, ok := n.(*ast.CallExpr); ok && len(x.Args) == 1 {
+				if sel, ok := x.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "ServiceFromEnv" {
+					if lit, ok := x.Args[0].(*ast.BasicLit); ok && lit.Value == `"REWRITE"` {
+						rewriteCall[sel] = true
+					}
+				}
+			}
+			return true
+		})
 		ast.Inspect(tree, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.SelectorExpr:
-				if id, ok := x.X.(*ast.Ident); ok && id.Name == "models" {
+				if id, ok := x.X.(*ast.Ident); ok && id.Name == pkg && x.Sel.Name == "ServiceFromEnv" && !rewriteCall[x] {
+					t.Errorf("%s: models.ServiceFromEnv chỉ được gọi trực tiếp với vai \"REWRITE\"", fset.Position(x.Pos()))
+				}
+				if id, ok := x.X.(*ast.Ident); ok && id.Name == pkg {
 					if !allowed[x.Sel.Name] {
 						t.Errorf("%s: models.%s — đường tới model ngoài Extractive", fset.Position(x.Pos()), x.Sel.Name)
 					}

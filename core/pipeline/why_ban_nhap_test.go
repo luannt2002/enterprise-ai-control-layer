@@ -247,7 +247,7 @@ func TestNoteExitChiGhiNhanhThoatSom(t *testing.T) {
 	resp := &contracts.AskResponse{Outcome: contracts.OutcomeInsufficientEvidence, Answer: "Chưa có tài liệu bạn được xem trả lời được câu hỏi này."}
 	run := func(a *Ask, hybrid, rejected bool) traces.Notes {
 		var why traces.Why
-		a.noteExit(context.Background(), &why, hybrid, "no_knowledge", contracts.OutcomeInsufficientEvidence, resp, rejected)
+		a.noteExit(context.Background(), &why, hybrid, "", "no_knowledge", contracts.OutcomeInsufficientEvidence, resp, rejected)
 		return why.Generate
 	}
 	a := &Ask{RT: rt}

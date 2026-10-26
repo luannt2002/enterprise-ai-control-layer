@@ -112,3 +112,47 @@ func TestCatBangHeaderKhongDayDiemMoiHang(t *testing.T) {
 		}
 	}
 }
+
+// Câu dẫn ":" đứng ngay trên một bảng (dòng trống ở giữa vẫn tính): đoạn của câu dẫn mang theo header + mọi hàng, để câu hỏi trúng câu
+// dẫn không nhận về mỗi "…như sau:". Mã đoạn giữ nguyên (vị trí dòng câu dẫn), hàng vẫn là đoạn riêng, điểm vẫn chỉ chấm chữ của câu
+// dẫn. Bảng làm đoạn dài quá maxGroup thì không mang (một phần bảng đọc như cả bảng).
+func TestCauDanTruocBangMangTheoHang(t *testing.T) {
+	body := "1. Người đề nghị lập phiếu.\n2. Mức xử lý theo số ngày nộp trễ:\n\n| Số ngày trễ | Mức xử lý |\n|---|---|\n| Từ 1 đến 3 ngày | Nhắc nhở |\n| Trên 3 ngày | Cảnh cáo |\n3. Lưu hồ sơ."
+	ix := NewMemoryIndex("a", []Document{{ID: "D", Tenant: "a", Version: 1, Status: StatusApproved, Title: "Quy định nộp hồ sơ", ACL: []string{"r"}, Body: body}})
+	var got []string
+	for _, c := range ix.chunks {
+		got = append(got, fmt.Sprintf("%d:%s", c.seq, c.text))
+	}
+	want := []string{
+		"0:1. Người đề nghị lập phiếu.",
+		"1:2. Mức xử lý theo số ngày nộp trễ:\n| Số ngày trễ | Mức xử lý |\n| Từ 1 đến 3 ngày | Nhắc nhở |\n| Trên 3 ngày | Cảnh cáo |",
+		"5:| Số ngày trễ | Mức xử lý |\n| Từ 1 đến 3 ngày | Nhắc nhở |",
+		"6:| Số ngày trễ | Mức xử lý |\n| Trên 3 ngày | Cảnh cáo |",
+		"7:3. Lưu hồ sơ.",
+	}
+	if g, w := strings.Join(got, "\n---\n"), strings.Join(want, "\n---\n"); g != w {
+		t.Errorf("đoạn:\n%s\nmuốn:\n%s", g, w)
+	}
+	ev, err := ix.Retrieve(context.Background(), principal("a", "r"), "Mức xử lý khi nộp trễ đúng 3 ngày là gì?", 3)
+	if err != nil || len(ev) == 0 || ev[0].ID != "D@v1#1" || !strings.Contains(ev[0].Text, "Nhắc nhở") || !strings.Contains(ev[0].Text, "Cảnh cáo") {
+		t.Errorf("câu dẫn đứng đầu phải mang cả bảng, mã D@v1#1: %v %v", ids(ev), err)
+	}
+	// Bảng mang theo không cộng điểm cho câu dẫn: câu chỉ trúng chữ của một hàng thì hàng đó đứng đầu.
+	if ev, err := ix.Retrieve(context.Background(), principal("a", "r"), "Cảnh cáo áp dụng khi nào?", 3); err != nil || len(ev) == 0 || ev[0].ID != "D@v1#6" {
+		t.Errorf("câu trúng chữ của hàng: muốn D@v1#6 đứng đầu, được %v %v", ids(ev), err)
+	}
+	// Câu dẫn không có bảng ngay dưới (dòng chữ chen giữa), và bảng quá trần: đoạn câu dẫn như cũ.
+	dai := ""
+	for i := range 40 {
+		dai += fmt.Sprintf("| Trường hợp số %d có mô tả khá dài | Mức %d |\n", i, i)
+	}
+	for name, b := range map[string]string{
+		"chữ chen giữa": "Mức xử lý như sau:\nGhi chú chung.\n| A | B |\n|---|---|\n| 1 | 2 |",
+		"bảng quá trần": "Mức xử lý như sau:\n| A | B |\n|---|---|\n" + dai,
+	} {
+		ix := NewMemoryIndex("a", []Document{{ID: "D", Tenant: "a", Title: "T", ACL: []string{"r"}, Body: b}})
+		if c := ix.chunks[0]; c.seq != 0 || c.text != "Mức xử lý như sau:" {
+			t.Errorf("%s: đoạn câu dẫn phải đứng một mình, được %d:%q", name, c.seq, c.text)
+		}
+	}
+}

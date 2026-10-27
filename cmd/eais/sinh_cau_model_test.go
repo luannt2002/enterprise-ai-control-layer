@@ -16,6 +16,7 @@ import (
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/models"
+	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
 // mayModelGia là máy chủ giao thức chat giả của vai ANSWER. Chế độ "ok": trả lời bằng đoạn bằng chứng ĐẦU TIÊN trong thẻ (tiền tố "MÔ HÌNH:"),
@@ -298,6 +299,28 @@ func TestSinhCauModelHybridKhongGoiModel(t *testing.T) {
 	}
 	if r.Route != want.Route || r.Outcome != want.Outcome || r.Answer != want.Answer || m.n.Load() != 0 || u.Calls != 0 {
 		t.Errorf("pack bật model: HYBRID phải y hệt khi không bật, 0 yêu cầu tới model, usage 0 lời gọi; được %s %q, %d yêu cầu, %+v", r.Route, r.Answer, m.n.Load(), u)
+	}
+}
+
+// Câu hỏi mang chuỗi giống bí mật (khoá API, mật khẩu…) không gửi ra model — như lớp viết lại (D-RAG-06, hoi_thoai.go): lượt đó trích nguyên văn bằng
+// mẫu thường, 0 yêu cầu tới model, usage 0 lời gọi, vết S8 ghi lý do (soát KO-5S, P2-3).
+func TestSinhCauModelBiMatKhongGui(t *testing.T) {
+	const hoi = qRAG + " api_key=Abcd1234xyz9876qwe"
+	if traces.Sanitize(hoi) == hoi {
+		t.Fatal("tiền đề: bộ che phải nhận chuỗi này là bí mật")
+	}
+	m := newMayModelGia(t)
+	datBienAnswer(t, m.srv.URL)
+	e, err := s8Env(t, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, u, vet := hoiS8(t, e, tokEng, hoi)
+	if r.Outcome != contracts.OutcomeResolved || !strings.Contains(r.Answer, "24 giờ") || !strings.Contains(r.Answer, nhanMau) || strings.Contains(r.Answer, nhanMauModel) {
+		t.Errorf("câu mang bí mật: muốn câu trích nguyên văn bằng mẫu thường, được %s %q", r.Outcome, r.Answer)
+	}
+	if m.n.Load() != 0 || u.Calls != 0 || !strings.Contains(vet, "dự phòng — câu có chuỗi giống bí mật, không gửi ra ngoài") {
+		t.Errorf("câu mang bí mật: muốn 0 yêu cầu tới model, usage 0 lời gọi, vết ghi lý do; được %d yêu cầu, %+v", m.n.Load(), u)
 	}
 }
 

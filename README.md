@@ -213,7 +213,7 @@ S6  lọc tenant · vai · phạm vi (cùng một vai) · bản hiệu lực t�
     câu gõ KHÔNG dấu: nhúng + xếp lại bằng câu khôi phục dấu theo CẶP từ của tài liệu người hỏi thấy
     thông báo phiên bản thay cho đoạn khi tài liệu khớp nhất có ≥ 2 bản cùng hiệu lực (xung đột) / không bản nào hiệu lực
 S7  giá trị có kiểu của từng đoạn; quyết định trước model: không có / xung đột / lỗi ⇒ mẫu câu, 0 lời gọi model
-S8  model (app: trích nguyên văn, hoặc model khi pack bật answer_model + EAIS_ANSWER_* — model lỗi hay bản nháp sai khuôn thì trích; bộ đo: gateway theo giao thức chat completions, bằng chứng bọc thẻ có mã, vô hiệu thẻ giả trong nội dung)
+S8  model (app: trích nguyên văn, hoặc model khi pack bật answer_model + EAIS_ANSWER_* cho câu RAG thuần — câu HYBRID trích nguyên văn, không gọi model; model lỗi, bản nháp sai khuôn hay câu mang chuỗi giống bí mật thì trích; bộ đo: gateway theo giao thức chat completions, bằng chứng bọc thẻ có mã, vô hiệu thẻ giả trong nội dung)
 S9  claim → đúng id đã đưa · số / mã có trong bằng chứng · chặn lượng nhiên liệu lấy từ tài liệu
 S10 câu trả lời + nguồn (mã, phiên bản, vị trí) + vết; S6 ghi đường truy xuất, số đoạn thấy, hạng + điểm, lý do im
     (KHÔNG đếm tài liệu ngoài quyền: người hỏi đọc được vết của chính mình — "không có" = "không được xem")

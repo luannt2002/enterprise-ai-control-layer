@@ -516,8 +516,9 @@ const (
 // answerFallback là S8 bằng model (D-RAG-08), chỉ route RAG thuần có bằng chứng tài liệu (pipeline chỉ gọi S8 khi S7 còn đoạn). Phần tài liệu của
 // câu HYBRID không ra model: trích nguyên văn như khi pack không bật. Lượt RAG trích nguyên văn (dự phòng) — lỗi bên thứ ba không làm hỏng lượt — khi
 // model lỗi (hết giờ, 4xx / 5xx, phản hồi rỗng / không đọc được), trả bản nháp SAI KHUÔN (văn xuôi, thiếu answer, không gắn được bằng chứng đã đưa:
-// validation.Bound) hay hạn lượt không đủ. Từ chối đúng khuôn (Refused) là câu trả lời của model, giữ. Usage của lượt chỉ tính lời gọi thật sự gửi
-// tới model. Đường 2 của D-RAG-08 — không tài liệu nào trả lời được thì trả lời chung bằng model — CHƯA có: câu đó vẫn ra mẫu câu "không có".
+// validation.Bound), hạn lượt không đủ, hay câu hỏi mang chuỗi giống bí mật (traces.Sanitize — không gửi ra ngoài, như lớp viết lại). Từ chối đúng
+// khuôn (Refused) là câu trả lời của model, giữ. Usage của lượt chỉ tính lời gọi thật sự gửi tới model. Đường 2 của D-RAG-08 — không tài liệu nào
+// trả lời được thì trả lời chung bằng model — CHƯA có: câu đó vẫn ra mẫu câu "không có".
 type answerFallback struct {
 	model  models.Gateway
 	budget time.Duration
@@ -532,8 +533,15 @@ func (f answerFallback) Generate(ctx context.Context, req models.Request) (contr
 	if dl, ok := ctx.Deadline(); ok {
 		budget = min(budget, time.Until(dl)-answerReserve)
 	}
-	reason := "hạn lượt không đủ, không gọi model"
-	if budget > 0 {
+	var reason string
+	switch {
+	case traces.Sanitize(req.Question) != req.Question: // như lớp viết lại (D-RAG-06): câu mang chuỗi giống bí mật không gửi ra dịch vụ ngoài
+		reason = "câu có chuỗi giống bí mật, không gửi ra ngoài"
+		f.log.Warn("model sinh câu: câu hỏi mang chuỗi giống bí mật, không gửi ra ngoài; lượt này trích nguyên văn")
+	case budget <= 0:
+		reason = "hạn lượt không đủ, không gọi model"
+		f.log.Warn("model sinh câu: hạn lượt còn không đủ, không gọi model; lượt này trích nguyên văn")
+	default:
 		mctx, cancel := context.WithTimeout(ctx, budget)
 		d, err := f.model.Generate(mctx, req)
 		cancel()
@@ -541,8 +549,6 @@ func (f answerFallback) Generate(ctx context.Context, req models.Request) (contr
 		if reason = f.unusable(d, err, req.Evidence); reason == "" {
 			return d, nil
 		}
-	} else {
-		f.log.Warn("model sinh câu: hạn lượt còn không đủ, không gọi model; lượt này trích nguyên văn")
 	}
 	// Bản nháp trích mang Verbatim nên câu giao dùng mẫu thường; tên model ghi lý do vào vết S8 ("do model extractive (dự phòng — …) diễn đạt").
 	x, err := (&models.Extractive{}).Generate(ctx, req)

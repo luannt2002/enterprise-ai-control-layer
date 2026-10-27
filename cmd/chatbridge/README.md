@@ -9,6 +9,10 @@ Có hai bộ trả lời, chọn bằng `EAIS_CHATBRIDGE_MODE`:
 | `llm` (mặc định) | gọi model qua giao thức chat completions: `POST <LLM_BASE_URL>/chat/completions`. Thân chỉ có `model`, `messages` và `max_tokens` (khi đặt). Lịch sử hội thoại giữ trong bộ nhớ. |
 | `eais` | gọi `POST <EAIS_URL>/v1/ask` của EAIS: `{"text", "conversation_id": "<tiền tố>/<conversation_id>", "message_id"}`. |
 
+**Định tuyến theo phòng.** `EAIS_CHATBRIDGE_EAIS_ROOMS` (danh sách `conversation_id`, ngăn bằng dấu phẩy) là các phòng LUÔN đi `eais`; phòng khác đi `llm` (`MODE` phải là `llm`, xem dưới). Một tiến trình phục vụ cả hai. Phòng EAIS mà EAIS lỗi hoặc hết giờ thì nhận câu bận, KHÔNG rơi về model. Lịch sử `llm` không có lượt nào của phòng EAIS. Mục không phải `conversation_id` (1–32 chữ số, không bắt đầu bằng `0`: bên chat không gửi id dạng `02`) là lỗi khởi động. Dòng `đang nghe` in danh sách phòng đi EAIS để người chạy soát.
+
+**Mọi phòng EAIS dùng chung MỘT token, tức một principal của MỘT tenant EAIS**: các phòng trong danh sách cùng đọc kho của tenant đó. Vì vậy `EAIS_ROOMS` chỉ đi với `MODE=llm`; `MODE=eais` kèm `EAIS_ROOMS` là lỗi khởi động, vì mọi phòng ngoài danh sách cũng sẽ hỏi kho của tenant đó.
+
 ## Hợp đồng
 
 Mọi tên trường và giới hạn nằm ở MỘT chỗ: `contract.go`. Hợp đồng đổi thì sửa tệp đó.
@@ -89,8 +93,9 @@ Mọi biến có tiền tố `EAIS_CHATBRIDGE_`.
 | `LLM_SYSTEM_PROMPT` | | câu ngắn tiếng Việt | lời dặn hệ thống |
 | `LLM_MAX_TOKENS` | | `0` (không gửi) | `max_tokens` |
 | `HISTORY_TURNS` | | `6` | số lượt hỏi–đáp nhớ cho mỗi hội thoại; `0` là tắt |
-| `EAIS_URL` | khi `eais` | | URL gốc của EAIS; cầu tự nối `/v1/ask` |
-| `EAIS_TOKEN` | khi `eais` | | token Bearer gọi EAIS |
+| `EAIS_ROOMS` | | (rỗng) | các `conversation_id` luôn đi `eais`, ngăn bằng dấu phẩy; chỉ với `MODE=llm` |
+| `EAIS_URL` | khi `eais` hoặc có `EAIS_ROOMS` | | URL gốc của EAIS; cầu tự nối `/v1/ask` |
+| `EAIS_TOKEN` | khi `eais` hoặc có `EAIS_ROOMS` | | token Bearer gọi EAIS |
 | `CONVERSATION_PREFIX` | | `chat` | tiền tố của `conversation_id` khi gửi sang EAIS |
 
 ## Cấu hình phía ứng dụng chat

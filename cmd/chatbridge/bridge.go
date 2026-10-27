@@ -92,6 +92,16 @@ func newBridge(cfg config, log *slog.Logger) *bridge {
 	return b
 }
 
+// answererFor chọn bộ trả lời theo phòng: phòng trong EAIS_ROOMS luôn hỏi EAIS — EAIS lỗi thì process gửi câu bận, không có đường nào rơi về
+// bộ trả lời mặc định (dữ liệu của phòng đó không được ra model). Phòng khác dùng bộ của MODE; lịch sử llm vì vậy không bao giờ có lượt của
+// phòng EAIS.
+func (b *bridge) answererFor(in inbound) answerer {
+	if b.cfg.EAISRooms[in.ConversationID] {
+		return &eaisAnswerer{b: b}
+	}
+	return b.ans
+}
+
 func (b *bridge) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -278,7 +288,7 @@ func (b *bridge) process(in inbound) {
 		return
 	}
 	ctx, cancel := context.WithDeadline(b.base, in.ExpiresAt.Add(-b.reserve))
-	answer, traceID, err := b.ans.ask(ctx, in)
+	answer, traceID, err := b.answererFor(in).ask(ctx, in)
 	cancel()
 	parts := splitAnswer(answer)
 	outcome, cause := "answered", ""
@@ -312,7 +322,7 @@ func (b *bridge) deliver(in inbound, body []byte, parts []string, cut int, outco
 	defer func() { <-b.sending }()
 	status, attempts, cbErr := b.callback(in, body)
 	if cbErr == nil && outcome == "answered" {
-		b.ans.delivered(in, strings.Join(parts, "\n\n"))
+		b.answererFor(in).delivered(in, strings.Join(parts, "\n\n"))
 	}
 	lv, cbCause := slog.LevelInfo, ""
 	if cbErr != nil || outcome != "answered" {

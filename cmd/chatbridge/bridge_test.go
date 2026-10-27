@@ -1364,3 +1364,127 @@ func TestCallbackThuLanCuoiTruocHan(t *testing.T) {
 		}
 	}
 }
+
+// eaisOK là EAIS giả trả answer (trace_id tr-<lần>).
+func eaisOK(answer string) func(int, http.ResponseWriter, *http.Request) {
+	return func(n int, w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"answer": answer, "trace_id": fmt.Sprintf("tr-%d", n), "outcome": "RESOLVED"})
+	}
+}
+
+// Định tuyến THEO PHÒNG, một tiến trình hai chế độ: MODE mặc định (llm), EAIS_ROOMS=2,7. Phòng 2 đi EAIS (conversation_id có tiền tố, token
+// EAIS), câu trả lời qua cùng splitAnswer như llm (bỏ markdown, chia đoạn); phòng 5 đi model. Lịch sử llm không có lượt nào của phòng 2: lời
+// gửi model của phòng 5 chỉ có system + câu hỏi, và hội thoại "2" không có lịch sử.
+func TestDinhTuyenTheoPhong(t *testing.T) {
+	ea := newRecorder(t, eaisOK("**Theo tài liệu A:** ý một.\n\nÝ hai."))
+	e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"EAIS_ROOMS": " 2, 7 ,", "EAIS_URL": ea.srv.URL})
+	ask := func(room, reqID, q string) callbackBody {
+		t.Helper()
+		before := e.chat.hits()
+		if c := e.post(e.body(map[string]any{"conversation_id": room, "request_id": reqID, "question": q})); c != http.StatusAccepted {
+			t.Fatalf("phòng %s: webhook %d", room, c)
+		}
+		e.b.wg.Wait()
+		return e.callbackN(before)
+	}
+	if cb := ask("2", "r-2a", "hỏi kho phòng 2"); !slices.Equal(cb.Answers, []string{"Theo tài liệu A: ý một.", "Ý hai."}) {
+		t.Errorf("phòng 2: callback %q, muốn câu EAIS đã chia tin, bỏ markdown", cb.Answers)
+	}
+	if ea.hits() != 1 || e.up.hits() != 0 {
+		t.Fatalf("phòng 2: EAIS %d lần, model %d lần; muốn 1 và 0", ea.hits(), e.up.hits())
+	}
+	var sent struct {
+		Text           string `json:"text"`
+		ConversationID string `json:"conversation_id"`
+	}
+	if err := json.Unmarshal(ea.bodyN(t, 0), &sent); err != nil || sent.Text != "hỏi kho phòng 2" || sent.ConversationID != "chat/2" {
+		t.Errorf("thân gửi EAIS = %+v (%v)", sent, err)
+	}
+	if _, auth, _ := ea.snap(); auth[0] != "Bearer "+testEAISTok {
+		t.Errorf("phòng 2 gọi EAIS với auth %q", auth[0])
+	}
+	if cb := ask("5", "r-5", "hỏi phòng 5"); cb.text() != "đáp model" {
+		t.Errorf("phòng 5: callback %q, muốn câu của model", cb.Answers)
+	}
+	if ea.hits() != 1 || e.up.hits() != 1 {
+		t.Fatalf("phòng 5: EAIS %d lần, model %d lần; muốn 1 và 1", ea.hits(), e.up.hits())
+	}
+	if _, msgs := chatReq(t, e.up.bodyN(t, 0)); len(msgs) != 2 || msgs[1].Content != "[người 300] hỏi phòng 5" {
+		t.Errorf("lời gửi model của phòng 5 lẫn lượt khác: %+v", msgs)
+	}
+	if cb := ask("7", "r-7", "hỏi kho phòng 7"); ea.hits() != 2 || e.up.hits() != 1 || len(cb.Answers) != 2 {
+		t.Errorf("phòng 7: EAIS %d lần, model %d lần, callback %q", ea.hits(), e.up.hits(), cb.Answers)
+	}
+	if h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now()); len(h) != 0 {
+		t.Errorf("lịch sử llm có lượt của phòng EAIS: %+v", h)
+	}
+	if h := e.b.ans.(*llmAnswerer).hist.get("5", time.Now()); len(h) != 2 {
+		t.Errorf("phòng 5 (llm) phải nhớ lượt vừa rồi, có %+v", h)
+	}
+}
+
+// Phòng EAIS mà EAIS lỗi (500, 4xx, 200 không phải JSON) hoặc treo tới hạn: câu bận; EAIS trả câu rỗng: không gửi gì. Mọi ca: model giả
+// KHÔNG nhận lời gọi nào — dữ liệu của phòng đó không được ra model.
+func TestPhongEAISLoiKhongRoiVeModel(t *testing.T) {
+	for name, reply := range map[string]func(int, http.ResponseWriter, *http.Request){
+		"500":                 statuses(500),
+		"401":                 statuses(401),
+		"400":                 statuses(400),
+		"treo":                func(_ int, _ http.ResponseWriter, r *http.Request) { <-r.Context().Done() },
+		"200 không phải JSON": func(_ int, w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("<html>bận</html>")) },
+		"rỗng":                eaisOK(""),
+	} {
+		ea := newRecorder(t, reply)
+		e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"EAIS_ROOMS": "2", "EAIS_URL": ea.srv.URL})
+		e.b.reserve = 300 * time.Millisecond
+		e.post(e.body(map[string]any{"conversation_id": "2", "expires_at": time.Now().Add(time.Second).Format(time.RFC3339Nano)}))
+		e.b.wg.Wait()
+		if ea.hits() != 1 || e.up.hits() != 0 {
+			t.Errorf("%s: EAIS %d lần, model %d lần; muốn 1 và 0", name, ea.hits(), e.up.hits())
+		}
+		if name == "rỗng" {
+			if e.chat.hits() != 0 {
+				t.Errorf("rỗng: không có gì để gửi mà vẫn callback %d lần", e.chat.hits())
+			}
+		} else if e.chat.hits() != 1 || e.callbackN(0).text() != busyAnswer {
+			t.Errorf("%s: callback %d lần, muốn đúng 1 câu bận:\n%s", name, e.chat.hits(), e.logs)
+		}
+	}
+}
+
+// EAIS_ROOMS: mục không phải conversation_id (kể cả số 0 đứng đầu, bên chat không bao giờ gửi dạng đó) là lỗi khởi động — bỏ qua thì phòng đó
+// lặng lẽ đi model; có phòng thì phải có URL / token EAIS dù MODE là llm; MODE=eais kèm EAIS_ROOMS bị từ chối (mọi phòng sẽ hỏi kho của
+// tenant đó); vắng thì không phòng nào đi EAIS.
+func TestCauHinhPhongEAIS(t *testing.T) {
+	load := func(vars map[string]string) (config, error) {
+		return loadConfig(func(k string) string { return vars[strings.TrimPrefix(k, envPrefix)] })
+	}
+	base := map[string]string{"KEY": "k", "CALLBACK_HOSTS": "a:1", "LLM_BASE_URL": "http://127.0.0.1:1", "LLM_MODEL": "m"}
+	if c, err := load(base); err != nil || len(c.EAISRooms) != 0 || c.EAISURL != "" {
+		t.Errorf("không đặt EAIS_ROOMS: %+v %v", c.EAISRooms, err)
+	}
+	vars := maps.Clone(base)
+	vars["EAIS_ROOMS"] = "2,7"
+	if _, err := load(vars); err == nil || !strings.Contains(err.Error(), "EAIS_URL") || !strings.Contains(err.Error(), "EAIS_TOKEN") {
+		t.Errorf("có phòng EAIS mà thiếu URL / token: %v", err)
+	}
+	vars["EAIS_URL"], vars["EAIS_TOKEN"] = "http://127.0.0.1:2", "t"
+	eaisMode := maps.Clone(vars)
+	eaisMode["MODE"] = "eais"
+	if _, err := load(eaisMode); err == nil || !strings.Contains(err.Error(), "EAIS_ROOMS chỉ dùng với MODE=llm") {
+		t.Errorf("MODE=eais kèm EAIS_ROOMS phải bị từ chối: %v", err)
+	}
+	delete(eaisMode, "EAIS_ROOMS")
+	if _, err := load(eaisMode); err != nil {
+		t.Errorf("MODE=eais không kèm EAIS_ROOMS vẫn chạy được: %v", err)
+	}
+	if c, err := load(vars); err != nil || c.Mode != "llm" || len(c.EAISRooms) != 2 || !c.EAISRooms["2"] || !c.EAISRooms["7"] || c.EAISURL != "http://127.0.0.1:2/v1/ask" {
+		t.Errorf("EAIS_ROOMS=2,7: %+v %q %v", c.EAISRooms, c.EAISURL, err)
+	}
+	for _, bad := range []string{"2;7", "2 7", "phong-2", "../2", strings.Repeat("1", maxIDDigits+1), "02", "0", "2,007"} {
+		vars["EAIS_ROOMS"] = bad
+		if _, err := load(vars); err == nil || !strings.Contains(err.Error(), "EAIS_ROOMS") {
+			t.Errorf("EAIS_ROOMS=%q mà không lỗi: %v", bad, err)
+		}
+	}
+}

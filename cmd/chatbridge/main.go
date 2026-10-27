@@ -1,6 +1,7 @@
 // chatbridge là cầu webhook: ứng dụng chat gửi câu hỏi (thành viên tag bot), cầu trả 202 ngay, hỏi một bộ trả lời ở nền rồi POST câu trả
 // lời về callback_url. Hai bộ trả lời, chọn bằng EAIS_CHATBRIDGE_MODE: "llm" (mặc định — model qua giao thức chat completions, có lịch sử
-// hội thoại trong bộ nhớ) và "eais" (POST /v1/ask của EAIS). Cấu hình hoàn toàn từ biến môi trường (README.md cùng thư mục).
+// hội thoại trong bộ nhớ) và "eais" (POST /v1/ask của EAIS). Phòng trong EAIS_CHATBRIDGE_EAIS_ROOMS luôn đi "eais" (chỉ với MODE=llm). Cấu hình
+// hoàn toàn từ biến môi trường (README.md cùng thư mục).
 package main
 
 import (
@@ -8,11 +9,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"os/signal"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -36,7 +39,8 @@ type config struct {
 	CallbackHosts map[string]bool // "host:port" (chữ thường) được phép làm đích callback
 	MaxInflight   int             // số worker hỏi bộ trả lời cùng lúc
 	QueueSize     int             // trần hàng đợi việc đã nhận (202) chưa có worker; đầy thì 503
-	Mode          string          // "llm" | "eais"
+	Mode          string          // "llm" | "eais": bộ trả lời của phòng không nằm trong EAISRooms (có EAISRooms thì phải là "llm")
+	EAISRooms     map[string]bool // conversation_id luôn đi EAIS (lỗi thì câu bận, KHÔNG rơi về model)
 
 	LLMURL       string // <BASE_URL>/chat/completions
 	LLMModel     string
@@ -62,7 +66,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		Addr: get("ADDR", "127.0.0.1:18190"), Key: get("KEY", ""), Mode: get("MODE", "llm"),
 		LLMModel: get("LLM_MODEL", ""), LLMKey: get("LLM_API_KEY", ""), SystemPrompt: get("LLM_SYSTEM_PROMPT", defaultSystemPrompt),
 		EAISToken: get("EAIS_TOKEN", ""), ConvPrefix: get("CONVERSATION_PREFIX", "chat"),
-		CallbackHosts: map[string]bool{},
+		CallbackHosts: map[string]bool{}, EAISRooms: map[string]bool{},
 	}
 	var errs []error
 	need := func(k, v string) {
@@ -94,17 +98,34 @@ func loadConfig(getenv func(string) string) (config, error) {
 	if len(c.CallbackHosts) == 0 {
 		errs = append(errs, fmt.Errorf("thiếu %sCALLBACK_HOSTS (danh sách host:port, ngăn bằng dấu phẩy)", envPrefix))
 	}
+	// Mục sai là lỗi khởi động, không bỏ qua: bỏ qua thì phòng đó lặng lẽ đi model.
+	for _, r := range strings.Split(get("EAIS_ROOMS", ""), ",") {
+		if r = strings.TrimSpace(r); r == "" {
+			continue
+		}
+		if !digits(r) || r[0] == '0' { // bên chat gửi id không có số 0 đứng đầu: "02" không bao giờ khớp phòng 2
+			errs = append(errs, fmt.Errorf("%sEAIS_ROOMS: %q không phải conversation_id (1–%d chữ số, không bắt đầu bằng 0)", envPrefix, r, maxIDDigits))
+			continue
+		}
+		c.EAISRooms[r] = true
+	}
 	switch c.Mode {
 	case "llm":
 		c.LLMURL = endpoint(get("LLM_BASE_URL", ""), "/chat/completions", "LLM_BASE_URL", &errs)
 		need("LLM_MODEL", c.LLMModel)
 		c.MaxTokens = num("LLM_MAX_TOKENS", "0", 0)
 		c.HistoryTurns = num("HISTORY_TURNS", "6", 0)
-	case "eais":
-		c.EAISURL = endpoint(get("EAIS_URL", ""), "/v1/ask", "EAIS_URL", &errs)
-		need("EAIS_TOKEN", c.EAISToken)
+	case "eais": // URL / token EAIS đọc ngay dưới, chung với ca có EAIS_ROOMS
 	default:
 		errs = append(errs, fmt.Errorf("%sMODE phải là llm hoặc eais, gặp %q", envPrefix, c.Mode))
+	}
+	// MODE=eais đưa MỌI phòng vào EAIS bằng cùng token (cùng tenant) với các phòng EAIS: phòng ngoài danh sách sẽ đọc được kho của tenant đó.
+	if c.Mode == "eais" && len(c.EAISRooms) > 0 {
+		errs = append(errs, fmt.Errorf("%sEAIS_ROOMS chỉ dùng với MODE=llm (MODE=eais cho mọi phòng hỏi kho của cùng một tenant)", envPrefix))
+	}
+	if c.Mode == "eais" || len(c.EAISRooms) > 0 {
+		c.EAISURL = endpoint(get("EAIS_URL", ""), "/v1/ask", "EAIS_URL", &errs)
+		need("EAIS_TOKEN", c.EAISToken)
 	}
 	return c, errors.Join(errs...)
 }
@@ -132,7 +153,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "chatbridge:", err)
 		os.Exit(1)
 	}
-	fmt.Printf("đang nghe %s (chế độ %s)\n", ln.Addr(), cfg.Mode)
+	fmt.Printf("đang nghe %s (chế độ %s, phòng đi EAIS: %v)\n", ln.Addr(), cfg.Mode, slices.Sorted(maps.Keys(cfg.EAISRooms)))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	dropped := serve(ctx, b, ln, log)

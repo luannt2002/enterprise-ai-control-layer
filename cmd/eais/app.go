@@ -81,6 +81,7 @@ type config struct {
 type app struct {
 	rt       *tenant.Runtime
 	sm       ingestion.SourceMap
+	docsOnly bool // pack không có sources.yaml: tenant chỉ có tài liệu (docs/ + acl.json), không nạp số liệu / danh mục thực thể
 	st       store
 	dataRoot string
 	clock    func() time.Time // nil = đồng hồ của tenant
@@ -114,10 +115,17 @@ func newApp(cfg config, st store, log *slog.Logger) (*app, error) {
 		return nil, fmt.Errorf("pack %s: tenant %q không hợp lệ (chữ thường, số, gạch ngang / dưới)", cfg.Pack, rt.Meta.Tenant)
 	}
 	sm, err := ingestion.LoadSources(filepath.Join(cfg.Pack, "sources.yaml"), rt)
-	if err != nil {
+	docsOnly := errors.Is(err, fs.ErrNotExist)
+	if docsOnly && len(rt.Metrics.MetricIDs()) > 0 { // pack có chỉ số mà mất sources.yaml: chặn, không phục vụ số liệu rỗng trong im lặng
+		return nil, fmt.Errorf("pack %s khai chỉ số nhưng thiếu sources.yaml: %w", cfg.Pack, err)
+	}
+	if err != nil && !docsOnly {
 		return nil, err
 	}
-	a := &app{rt: rt, sm: sm, st: st, dataRoot: cfg.Data, model: &meteredModel{inner: &models.Extractive{}, name: "extractive"}, log: log}
+	if docsOnly {
+		log.Info("pack chỉ tài liệu (không có sources.yaml): chỉ nạp docs/", "pack", cfg.Pack)
+	}
+	a := &app{rt: rt, sm: sm, docsOnly: docsOnly, st: st, dataRoot: cfg.Data, model: &meteredModel{inner: &models.Extractive{}, name: "extractive"}, log: log}
 	// pack phải tự bật đường tri thức (knowledge_fallback): pack chưa bật — như pack tham chiếu construction, S4 chỉ bằng luật (D-AI-02) — không gọi model
 	// dù biến môi trường có đặt
 	if os.Getenv("EAIS_REWRITE_PROVIDER") != "" && rt.KnowledgeFallback == "" {
@@ -343,6 +351,7 @@ type ingestReport struct {
 	DataVersion   string `json:"data_version"`
 	PackVersion   string `json:"pack_version"`
 	Observations  int    `json:"observations"`
+	Documents     int    `json:"documents"` // số bản tài liệu đã nạp (kể cả bản bị cổng chất lượng giữ)
 	Quarantined   int    `json:"quarantined"`
 	NewQuarantine int    `json:"quarantine_new"` // bản ghi cách ly GHI MỚI; 0 khi nạp lại cùng mã
 	// Held: số bản tài liệu cổng chất lượng giữ lại (chờ soát, KHÔNG được công bố ở lần nạp này); Holds: "mã@vN: lý do" của từng bản (F-018).
@@ -365,17 +374,22 @@ func (a *app) ingest(ctx context.Context) (ingestReport, error) {
 	if err != nil {
 		return ingestReport{}, err
 	}
-	res, err := ingestion.Ingest(ctx, dir, a.rt, a.sm, ingestion.PdfToText{})
-	if err != nil {
-		return ingestReport{}, err
-	}
-	directory, err := ingestion.LoadDirectory(dir, a.sm)
-	if err != nil {
-		return ingestReport{}, err
+	var res ingestion.Result
+	var directory entityresolution.MemoryDirectory
+	if !a.docsOnly {
+		if res, err = ingestion.Ingest(ctx, dir, a.rt, a.sm, ingestion.PdfToText{}); err != nil {
+			return ingestReport{}, err
+		}
+		if directory, err = ingestion.LoadDirectory(dir, a.sm); err != nil {
+			return ingestReport{}, err
+		}
 	}
 	docs, err := rag.LoadMarkdown(filepath.Join(dir, "docs"), tenantID)
 	if err != nil {
 		return ingestReport{}, err
+	}
+	if a.docsOnly && len(docs) == 0 { // nạp THAY dữ liệu của tenant: pack chỉ tài liệu mà không có tài liệu nào thì kho thành rỗng
+		return ingestReport{}, contracts.Errorf(contracts.FaultData, fmt.Sprintf("pack chỉ tài liệu nhưng %s không có tài liệu .md nào — không nạp, để kho cũ không bị thay bằng rỗng", filepath.Join(dir, "docs")))
 	}
 	if a.afterRead != nil {
 		a.afterRead()
@@ -388,7 +402,7 @@ func (a *app) ingest(ctx context.Context) (ingestReport, error) {
 		return ingestReport{}, contracts.Errorf(contracts.FaultData, "dữ liệu nguồn đổi trong lúc nạp; chạy lại")
 	}
 	rep := ingestReport{LoadID: loadIDOf(before, a.rt.PackVersion, buildRevision()), DataVersion: before, PackVersion: a.rt.PackVersion,
-		Observations: len(res.Observations), Quarantined: len(res.Quarantined)}
+		Observations: len(res.Observations), Documents: len(docs), Quarantined: len(res.Quarantined)}
 	recs := make([]pgstore.QuarantineRecord, 0, len(res.Quarantined))
 	for _, q := range res.Quarantined {
 		recs = append(recs, pgstore.QuarantineRecord{Key: q.Key, Source: q.Source, Reason: q.Reason, Detail: q.Detail})

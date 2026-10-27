@@ -15,7 +15,8 @@ import (
 )
 
 // exampleApp dựng app với pack của examples/01-knowledge-base trên kho st: nạp tài liệu dưới docsDir cho tenant của rt rồi dựng luồng hỏi
-// qua setAsk — đúng chỗ newApp / ingest dựng nó. Không qua newApp: pack ví dụ chỉ có tài liệu, không có sources.yaml mà newApp đòi.
+// qua setAsk — đúng chỗ newApp / ingest dựng nó. Không qua newApp để nạp thẳng từ docsDir (không dựng <data>/<tenant>/); đường newApp → ingest
+// của pack chỉ tài liệu có test riêng (TestPackChiTaiLieu).
 func exampleApp(t *testing.T, st store, rt *tenant.Runtime, docsDir string) *app {
 	t.Helper()
 	docs, err := rag.LoadMarkdown(docsDir, rt.Meta.Tenant)

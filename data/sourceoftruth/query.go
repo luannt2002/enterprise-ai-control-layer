@@ -295,6 +295,11 @@ func (c *Catalog) combine(ctx context.Context, store Store, id, label, opName, l
 	if res.NeedsReview || left.Total == nil || right.Total == nil {
 		return res, nil // thiếu một vế thì không có chênh lệch nào để báo
 	}
+	// Cấp nhóm cũng vậy: thực thể chỉ có một vế mà vẫn cộng vào vế đó thì "chênh lệch" gồm cả phần thiếu dữ liệu (máy không gắn cảm biến
+	// làm cả lượng kho xuất của nó thành chênh lệch). Có thực thể thiếu một vế trong kỳ ⇒ báo thiếu như khi hỏi riêng thực thể đó.
+	if !slices.Equal(subjects(left.Evidence), subjects(right.Evidence)) {
+		return res, nil
+	}
 	op, sym := decimal.Sub, "−"
 	if opName == "add" {
 		op, sym = decimal.Add, "+"
@@ -316,6 +321,18 @@ func (c *Catalog) combine(ctx context.Context, store Store, id, label, opName, l
 		Period:  PeriodKey(from, to),
 	})
 	return res, nil
+}
+
+// subjects trả các thực thể có fact trong bằng chứng của một truy vấn chỉ số, sắp xếp, không trùng.
+func subjects(ev []contracts.Evidence) []string {
+	var out []string
+	for _, e := range ev {
+		if e.Kind == contracts.EvidenceFact {
+			out = append(out, e.Subject)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // MemoryStore là Store trong bộ nhớ — cho test và dữ liệu giả lập.

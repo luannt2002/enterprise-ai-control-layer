@@ -51,6 +51,10 @@ func readRows(path string, f FileSpec, x TextExtractor) ([]map[string]string, er
 	return nil, fmt.Errorf("định dạng %q không hỗ trợ", f.Format)
 }
 
+// rowProblem là cột ảo mang lý do một hàng / dòng không đọc trọn được (ô thừa ngoài tiêu đề, dòng PDF sai mẫu): bộ nạp đưa bản ghi đó vào
+// cách ly kèm lý do, không cắt bớt hay bỏ im lặng. Byte NUL đứng đầu nên không trùng tên cột nào của tệp.
+const rowProblem = "\x00row_problem"
+
 func table(header []string, rows [][]string) []map[string]string {
 	var out []map[string]string
 	for _, r := range rows {
@@ -61,6 +65,16 @@ func table(header []string, rows [][]string) []map[string]string {
 			} else {
 				m[strings.TrimSpace(h)] = "" // ô cuối trống: excelize/CSV cắt bớt — vẫn là một ô rỗng
 			}
+		}
+		// ô có chữ ngoài các cột của tiêu đề: "4,1" không đặt trong ngoặc kép thành hai ô, lấy ô đầu là 4 L — cách ly, không cắt im lặng
+		var extra []string
+		for _, x := range r[min(len(r), len(header)):] {
+			if strings.TrimSpace(x) != "" {
+				extra = append(extra, x)
+			}
+		}
+		if len(extra) > 0 {
+			m[rowProblem] = fmt.Sprintf("hàng có %d ô, tiêu đề có %d cột: ô thừa %q", len(r), len(header), extra)
 		}
 		out = append(out, m)
 	}
@@ -75,8 +89,11 @@ func readCSV(path string) ([]map[string]string, error) {
 	r := csv.NewReader(bytes.NewReader(b))
 	r.FieldsPerRecord = -1
 	recs, err := r.ReadAll()
-	if err != nil || len(recs) == 0 {
+	if err != nil {
 		return nil, err
+	}
+	if len(recs) == 0 { // không cả dòng tiêu đề: tệp hỏng hay xuất dở, không phải "nguồn không có bản ghi"
+		return nil, contracts.Errorf(contracts.FaultData, "tệp rỗng, không có dòng tiêu đề")
 	}
 	return table(recs[0], recs[1:]), nil
 }
@@ -88,8 +105,11 @@ func readXLSX(path, sheet string) ([]map[string]string, error) {
 	}
 	defer f.Close()
 	rows, err := f.GetRows(sheet)
-	if err != nil || len(rows) == 0 {
+	if err != nil {
 		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, contracts.Errorf(contracts.FaultData, "trang "+sheet+" rỗng, không có dòng tiêu đề")
 	}
 	return table(rows[0], rows[1:]), nil
 }
@@ -164,17 +184,30 @@ func readJSONL(path string) ([]map[string]string, error) {
 // pdfLine là một dòng bản ghi của báo cáo ngày: "<n>. <chữ>".
 var pdfLine = regexp.MustCompile(`^\s*(\d+)\.\s+(.+?)\s*$`)
 
-// readPDFLines trả mỗi dòng bản ghi thành {record_id: n, text: chữ}.
+// readPDFLines trả mỗi dòng bản ghi thành {record_id: n, text: chữ}. Dòng không rỗng khác mẫu (trừ dòng tiêu đề đứng đầu) thành bản ghi
+// mang rowProblem, khoá "L<thứ tự dòng>" như unit_key của hợp đồng 0a (§2.4) — trước đây bị bỏ im lặng ("máy 03 thêm 500 L" thiếu số thứ tự).
 func readPDFLines(path string, x TextExtractor) ([]map[string]string, error) {
 	txt, err := x.PDFText(path)
 	if err != nil {
 		return nil, err
 	}
 	var out []map[string]string
-	for _, l := range strings.Split(txt, "\n") {
+	started := false // đã qua dòng không rỗng đầu tiên: dòng đó là tiêu đề "Báo cáo ngày …" khi nó không phải dòng bản ghi
+	for i, l := range strings.Split(txt, "\n") {
+		text := strings.TrimSpace(l)
+		if text == "" {
+			continue
+		}
 		if m := pdfLine.FindStringSubmatch(l); m != nil {
 			out = append(out, map[string]string{"record_id": m[1], "text": m[2]})
+		} else if started {
+			out = append(out, map[string]string{"record_id": "L" + strconv.Itoa(i+1), "text": text,
+				rowProblem: fmt.Sprintf("dòng %q không theo mẫu \"<n>. <chữ>\" của báo cáo ngày", text)})
 		}
+		started = true
+	}
+	if !started { // PDF scan chưa có lớp chữ, hay tệp hỏng: không phải "báo cáo không có dòng nào"
+		return nil, contracts.Errorf(contracts.FaultData, "PDF không có chữ nào (bản scan chưa có lớp chữ?)")
 	}
 	return out, nil
 }

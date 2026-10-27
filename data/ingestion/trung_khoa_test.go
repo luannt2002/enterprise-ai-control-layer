@@ -16,6 +16,7 @@ func TestBanGhiTrungKhoaVaoCachLy(t *testing.T) {
 		",EX-03,2026-10-19,200,L\n"+
 		",EX-03,2026-10-19,300,L\n"+ // hai dòng cùng không có record_id
 		"R-2,EX-03,2026-10-19,50,L\n")
+	boSungTepRong(t, dir)
 	res := ingest(t, dir)
 	obs := map[string]string{}
 	for _, o := range res.Observations {

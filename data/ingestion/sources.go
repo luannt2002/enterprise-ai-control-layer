@@ -24,6 +24,8 @@ const (
 	ReasonUnitDimension   = "unit_dimension"
 	ReasonUnparseable     = "unparseable"
 	ReasonDuplicate       = "duplicate" // khoá bản ghi (tệp + record_id) trùng một bản ghi đã gặp
+	// ReasonPossibleDuplicate: nghi gửi lại (TR3 của hợp đồng 0a, cùng mã lý do): chờ người xét, không vào tổng.
+	ReasonPossibleDuplicate = "possible_duplicate"
 )
 
 // FileSpec là một tệp của một nguồn.
@@ -31,6 +33,8 @@ type FileSpec struct {
 	Path   string `yaml:"path"`   // tương đối trong thư mục tenant; cho phép glob (reports/*.pdf)
 	Format string `yaml:"format"` // csv | xlsx | json | jsonl | pdf_lines
 	Sheet  string `yaml:"sheet"`  // chỉ cho xlsx
+	// Optional: tệp cố định được phép vắng (một dạng xuất chỉ có ở vài lần giao). Không khai thì tệp cố định vắng làm lần nạp dừng.
+	Optional bool `yaml:"optional"`
 }
 
 // SourceSpec là ánh xạ của một loại nguồn: đọc ở đâu, cột nào là trường chuẩn nào, mang nghĩa

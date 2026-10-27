@@ -17,7 +17,7 @@ sources:
     files:
       - {path: warehouse.csv, format: csv}
       - {path: warehouse.xlsx, format: xlsx, sheet: PhieuXuat}
-      - {path: warehouse.json, format: json}
+      - {path: warehouse.json, format: json, optional: true}  # dạng xuất chỉ có ở vài lần giao (CONTRACT §4)
     fields: {record_id: record_id, entity: equipment_code, date: issue_date, quantity: quantity, unit: unit}
     entity_namespace: warehouse_slip
 

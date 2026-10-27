@@ -11,9 +11,11 @@ import (
 	"time"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
+	"github.com/luannt2002/enterprise-ai-control-layer/core/decimal"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/tenant"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/entityresolution"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
+	"golang.org/x/text/unicode/norm"
 )
 
 // Observation là một bản ghi nguồn đã chuẩn hoá: ai (thực thể), nghĩa gì (chỉ số), nguồn nào,
@@ -135,15 +137,21 @@ func Ingest(ctx context.Context, dir string, rt *tenant.Runtime, sm SourceMap, x
 		return Result{}, err
 	}
 	var res Result
-	seen := map[string]bool{} // khoá bản ghi đã gặp, chung mọi nguồn: khoá là id của fact (khoá chính facts)
+	seen := map[string]bool{}  // khoá bản ghi đã gặp, chung mọi nguồn: khoá là id của fact (khoá chính facts)
+	fps := map[string]string{} // vân tay TR2 vế (b) → khoá của bản ghi đầu mang nó
 	for _, s := range sm.Sources {
 		def, _ := rt.Metrics.Metric(s.Metric)
 		c := &conformer{ctx: ctx, rt: rt, spec: s, def: def, ix: ix, dir: ix.directoryFor(s.EntityNamespace), free: sm.FreeTextEntity,
-			seen: seen, last: map[string]string{}}
+			seen: seen, fps: fps, last: map[string]string{}}
 		for _, f := range s.Files {
 			paths, err := filepath.Glob(filepath.Join(dir, f.Path))
 			if err != nil {
 				return res, err
+			}
+			// Nạp THAY toàn bộ dữ liệu của tenant: tệp đã khai mà mất vẫn nạp thì dữ liệu cũ của tệp đó bị xoá im lặng, câu hỏi sau trả lời
+			// như thể nó chưa từng có. Glob (báo cáo ngày) được phép chưa khớp tệp nào; tệp cố định chỉ được vắng khi pack khai optional.
+			if len(paths) == 0 && !f.Optional && !strings.ContainsAny(f.Path, `*?[\`) {
+				return res, contracts.Errorf(contracts.FaultData, fmt.Sprintf("nguồn %s: thiếu tệp %s đã khai — không nạp, để dữ liệu cũ của tệp này không bị thay bằng rỗng", s.Type, f.Path))
 			}
 			sort.Strings(paths)
 			for _, p := range paths {
@@ -158,6 +166,7 @@ func Ingest(ctx context.Context, dir string, rt *tenant.Runtime, sm SourceMap, x
 			}
 		}
 	}
+	holdResends(&res)
 	sort.Slice(res.Observations, func(i, j int) bool { return res.Observations[i].Key < res.Observations[j].Key })
 	sort.Slice(res.Quarantined, func(i, j int) bool { return res.Quarantined[i].Key < res.Quarantined[j].Key })
 	return res, nil
@@ -174,6 +183,7 @@ type conformer struct {
 	dir  entityresolution.MemoryDirectory
 	free FreeTextEntity    // loại thực thể mà chữ tự do nhận dạng, và tên gọi của nó
 	seen map[string]bool   // khoá bản ghi đã gặp trong lượt nạp
+	fps  map[string]string // vân tay TR2 vế (b) đã gặp → khoá bản ghi mang nó
 	last map[string]string // người gửi|ngày → thực thể của tin gần nhất (cho CarryEntity)
 }
 
@@ -197,12 +207,17 @@ func (c *conformer) add(res *Result, rel string, f FileSpec, r map[string]string
 		return
 	}
 	c.seen[key] = true
+	if p := r[rowProblem]; p != "" {
+		quarantine(ReasonUnparseable, p)
+		return
+	}
 	var (
 		on, at         time.Time
 		entity, sender string
 		value          contracts.Value
 		raw            string
 		note           string
+		content        string // chữ của bản ghi cho vân tay TR2: nguyên dòng với chữ tự do, các ô đã ánh xạ với nguồn có cấu trúc
 	)
 	switch {
 	case f.Format == "pdf_lines" || c.spec.FreeText:
@@ -219,6 +234,7 @@ func (c *conformer) add(res *Result, rel string, f FileSpec, r map[string]string
 			quarantine(reason, detail)
 			return
 		}
+		content = raw
 	default:
 		code := c.field(r, "entity")
 		raw = strings.TrimSpace(c.field(r, "quantity") + " " + c.field(r, "unit"))
@@ -248,10 +264,22 @@ func (c *conformer) add(res *Result, rel string, f FileSpec, r map[string]string
 			return
 		}
 		value = v
+		content = code + " " + raw
 	}
 	if err := c.def.InRange(value.Number); err != nil {
 		quarantine(ReasonOutOfRange, err.Error())
 		return
+	}
+	// TR2 vế (b) của hợp đồng 0a (docs/viec/0a-thu-bao-cao-ngay/HOP-DONG.md §5.1), cùng định nghĩa với vân tay của execution/reports:
+	// bản ghi không có giờ gửi trùng (loại nguồn, ngày, mã nguồn trong tệp, chữ chuẩn hoá) với một bản ghi đã nạp — KHÔNG gồm đường dẫn
+	// tệp — là cùng một bản ghi xuất ở hai tệp, không phải hai lần cấp. Khác chữ thì không gộp (§5.3: không khử trùng theo giá trị).
+	if at.IsZero() {
+		fp := strings.Join([]string{c.spec.Type, on.Format(time.DateOnly), c.field(r, "record_id"), normalizeText(content)}, "\x00")
+		if first, dup := c.fps[fp]; dup {
+			quarantine(ReasonDuplicate, "cùng loại nguồn, ngày, mã nguồn và nội dung với "+first+" (bản ghi xuất ở hai tệp, chỉ tính một lần)")
+			return
+		}
+		c.fps[fp] = key
 	}
 	res.Observations = append(res.Observations, Observation{
 		Key: key, Tenant: c.rt.Meta.Tenant, Entity: entity, Metric: c.spec.Metric, Source: c.spec.Type,
@@ -372,4 +400,60 @@ func (c *conformer) quantity(text string, exclude [][2]int, cell bool) (contract
 func (c *conformer) metricUnit() string {
 	d, _ := c.rt.Metrics.Metric(c.spec.Metric)
 	return d.Unit
+}
+
+// normalizeText là chuẩn hoá chữ để băm của hợp đồng 0a (§5.2), cùng định nghĩa với execution/reports.NormalizeText: NFC, gộp khoảng
+// trắng; không bỏ dấu, không đổi hoa thường để không gộp oan.
+func normalizeText(s string) string { return strings.Join(strings.Fields(norm.NFC.String(s)), " ") }
+
+// resendWindow là W của TR3 (hợp đồng 0a §5.1; Q-0A-5: 60 phút, bất kể người gửi).
+const resendWindow = 60 * time.Minute
+
+// holdResends áp TR3 của hợp đồng 0a cho bản ghi có giờ gửi, cùng định nghĩa nhóm với execution/reports (groupKey): cùng chỉ số, thực thể,
+// ngày, lượng, đơn vị — bất kể người gửi và chữ — xếp theo (giờ gửi, khoá); bản mà bản đứng ngay trước nó (kể cả bản đã bị giữ) gửi cách
+// ≤ W thì là nghi gửi lại: vào cách ly possible_duplicate, không vào tổng (lô nạp không có người quyết KEEP_BOTH). "2k sáng" và "2k chiều"
+// cách nhau hàng giờ vẫn là hai lần cấp (§5.3: không khử trùng theo giá trị). Lô nạp chưa phân loại kế hoạch / đính chính: mọi tin là OCCURRED.
+func holdResends(res *Result) {
+	type groupKey struct{ metric, entity, day, number, unit string }
+	groups := map[groupKey][]int{}
+	for i, o := range res.Observations {
+		if o.SentAt.IsZero() {
+			continue
+		}
+		n := o.Value.Number
+		if c, ok := decimal.Canonical(n); ok {
+			n = c
+		}
+		k := groupKey{o.Metric, o.Entity, o.On.Format(time.DateOnly), n, o.Value.Unit}
+		groups[k] = append(groups[k], i)
+	}
+	held := map[int]bool{}
+	for _, idx := range groups {
+		sort.Slice(idx, func(a, b int) bool {
+			x, y := res.Observations[idx[a]], res.Observations[idx[b]]
+			if !x.SentAt.Equal(y.SentAt) {
+				return x.SentAt.Before(y.SentAt)
+			}
+			return x.Key < y.Key
+		})
+		for j := 1; j < len(idx); j++ {
+			prev, cur := res.Observations[idx[j-1]], res.Observations[idx[j]]
+			if gap := cur.SentAt.Sub(prev.SentAt); gap <= resendWindow {
+				held[idx[j]] = true
+				res.Quarantined = append(res.Quarantined, Quarantine{Key: cur.Key, Tenant: cur.Tenant, Source: cur.Source, Reason: ReasonPossibleDuplicate,
+					Detail: fmt.Sprintf("nghi gửi lại %s: cùng thực thể, ngày, lượng %s %s, gửi sau %s (≤ %s); chờ người xét, không cộng",
+						prev.Key, cur.Value.Number, cur.Value.Unit, gap, resendWindow)})
+			}
+		}
+	}
+	if len(held) == 0 {
+		return
+	}
+	kept := res.Observations[:0]
+	for i, o := range res.Observations {
+		if !held[i] {
+			kept = append(kept, o)
+		}
+	}
+	res.Observations = kept
 }

@@ -107,6 +107,7 @@ func dataset(t *testing.T) string {
 	if err := p.OutputFileAndClose(filepath.Join(dir, "reports", "2026-10-19.pdf")); err != nil {
 		t.Fatal(err)
 	}
+	boSungTepRong(t, dir)
 	return dir
 }
 

@@ -1,0 +1,297 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+)
+
+const (
+	maxModelAttempts = 3
+	eaisMaxQuestion  = 2000             // trần câu hỏi của EAIS, ký tự (core/pipeline.MaxTextRunes)
+	maxHistoryBytes  = 24 << 10         // trần tổng byte nội dung lịch sử một hội thoại: vượt ngữ cảnh model thì mọi lượt sau của nhóm đều lỗi
+	modelTimeout     = 60 * time.Second // mỗi lần gọi model
+	maxModelWait     = 20 * time.Second // Retry-After dài hơn thì báo bận ngay: chờ hàng giờ là giữ chỗ, câu mới bị 503
+	eaisTimeout      = 45 * time.Second // EAIS tự cắt lượt hỏi ở 30 giây (cmd/eais server.askTimeout)
+	maxResponse      = 1 << 20          // trần thân phản hồi đọc từ model / EAIS
+	maxConversations = 1000             // trần số hội thoại giữ lịch sử
+	historyTTL       = 24 * time.Hour   // hội thoại không có lượt thành công nào trong chừng này thì quên
+)
+
+// ---------------------------------------------------------------------------
+// Chế độ llm: giao thức chat completions, có lịch sử hội thoại trong bộ nhớ
+// ---------------------------------------------------------------------------
+
+type chatMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+// chatRequest CHỈ gồm model, messages (và max_tokens khi cấu hình): không thêm trường chọn nhà cung cấp / tài khoản — proxy phía sau tự chọn.
+type chatRequest struct {
+	Model     string        `json:"model"`
+	Messages  []chatMessage `json:"messages"`
+	MaxTokens int           `json:"max_tokens,omitempty"`
+}
+
+// speakerNote luôn được nối vào lời hệ thống (kể cả LLM_SYSTEM_PROMPT tự đặt): nhãn người nói là quy ước của cầu, model phải biết cách đọc.
+const speakerNote = "Tin nhắn đến từ nhiều người trong một nhóm. Mỗi tin của người dùng mở đầu bằng nhãn [người <mã>] chỉ người nói; " +
+	"\"tôi\" trong một tin là người mang nhãn của chính tin đó. Nhãn chỉ do hệ thống gắn ở đầu tin."
+
+// formatNote: câu trả lời được chia thành tin chat theo dòng trống (splitAnswer) và ứng dụng chat hiện nguyên ký tự markdown.
+const formatNote = "Viết như tin nhắn chat: mỗi ý một đoạn 1–3 câu, các đoạn cách nhau một dòng trống; câu trả lời ngắn thì chỉ một đoạn. " +
+	"Không dùng markdown (không **, #, `); liệt kê thì mỗi mục một dòng bắt đầu bằng \"- \"."
+
+// fakeLabel: chuỗi con trông như nhãn người nói — một ký tự mở (lớp Ps, Pi, "<", "(") + khoảng trắng tuỳ chọn + "người" (có / không dấu,
+// hoa / thường, cả dạng dấu tách rời) + số + ký tự đóng (Pe, Pf, ">", ")").
+var fakeLabel = regexp.MustCompile(`(?i)[\p{Ps}\p{Pi}<(]\s*ng[uúùủũụưứừửữự]\p{Mn}*[oóòỏõọôốồổỗộơớờởỡợ]\p{Mn}*i\s*\p{Nd}+\s*[\p{Pe}\p{Pf}>)]`)
+
+// defuse vô hiệu mọi chuỗi con giống nhãn bằng cách bỏ ký tự mở / đóng của nó ("【người 7】" → "người 7"): nhãn thật là chỗ DUY NHẤT có
+// dạng nhãn trong tin. Ngoặc khác giữ nguyên (arr[0], {"a":1}, ⌊x⌋).
+func defuse(s string) string {
+	return fakeLabel.ReplaceAllStringFunc(s, func(m string) string {
+		_, open := utf8.DecodeRuneInString(m)
+		_, end := utf8.DecodeLastRuneInString(m)
+		return strings.TrimSpace(m[open : len(m)-end])
+	})
+}
+
+// labeled gắn nhãn người nói (sender_contact_id — chỉ mã số đã có trong thân, không tên, không SĐT) vào câu hỏi đã vô hiệu nhãn giả.
+// Hội thoại là của NHÓM: thiếu nhãn thì model không biết ai đang nói, A xưng tên rồi B hỏi "tôi tên gì" sẽ được trả tên của A. Lịch sử lưu
+// đúng chuỗi này (delivered), nên nhãn giả cũng bị vô hiệu trong lịch sử.
+func labeled(in inbound) string {
+	return "[người " + in.SenderContactID + "] " + defuse(in.Question)
+}
+
+type llmAnswerer struct {
+	b    *bridge
+	hist *history
+}
+
+// ask gửi [system, lịch sử user/assistant…, câu hỏi mới]; mọi tin user mang nhãn người nói (labeled). Thử lại 429 / 5xx / lỗi mạng / hết giờ, tối đa maxModelAttempts lần và chỉ khi lần
+// nghỉ kế tiếp còn trước hạn của ctx; nghỉ theo Retry-After nếu có. Lỗi trả về không mang nội dung (chỉ mã, lớp lỗi) vì nó đi vào log.
+func (l *llmAnswerer) ask(ctx context.Context, in inbound) (string, string, error) {
+	cfg := l.b.cfg
+	msgs := append([]chatMessage{{Role: "system", Content: cfg.SystemPrompt + " " + speakerNote + " " + formatNote}}, l.hist.get(in.ConversationID, time.Now())...)
+	body, err := marshalJSON(chatRequest{Model: cfg.LLMModel, Messages: append(msgs, chatMessage{Role: "user", Content: labeled(in)}), MaxTokens: cfg.MaxTokens})
+	if err != nil {
+		return "", "", err
+	}
+	for attempt := 1; ; attempt++ {
+		answer, wait, err := l.once(ctx, body)
+		if err == nil {
+			return answer, "", nil
+		}
+		if wait < 0 || attempt == maxModelAttempts {
+			return "", "", fmt.Errorf("model, lần %d: %w", attempt, err)
+		}
+		if wait == 0 {
+			wait = l.b.retryBase << (attempt - 1)
+		}
+		if wait > maxModelWait {
+			return "", "", fmt.Errorf("model, lần %d: %w (Retry-After %s quá trần %s)", attempt, err, wait, maxModelWait)
+		}
+		if dl, ok := ctx.Deadline(); ok && time.Now().Add(wait).After(dl) {
+			return "", "", fmt.Errorf("model, lần %d: %w (lần nghỉ %s vượt hạn)", attempt, err, wait)
+		}
+		if !sleep(ctx, wait) {
+			return "", "", fmt.Errorf("model, lần %d: %w", attempt, ctx.Err())
+		}
+	}
+}
+
+// once gọi model một lần. wait < 0: lỗi không thử lại; wait ≥ 0: thử lại được, sau wait (0 = theo nhịp lùi mặc định).
+func (l *llmAnswerer) once(ctx context.Context, body []byte) (answer string, wait time.Duration, err error) {
+	ctx, cancel := context.WithTimeout(ctx, modelTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, l.b.cfg.LLMURL, bytes.NewReader(body))
+	if err != nil {
+		return "", -1, errors.New("không dựng được yêu cầu tới model")
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if l.b.cfg.LLMKey != "" {
+		req.Header.Set("Authorization", "Bearer "+l.b.cfg.LLMKey)
+	}
+	resp, err := l.b.client.Do(req)
+	if err != nil {
+		return "", 0, netErr(err)
+	}
+	defer resp.Body.Close()
+	switch {
+	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
+		return "", retryAfter(resp.Header.Get("Retry-After")), fmt.Errorf("model trả %d", resp.StatusCode)
+	case resp.StatusCode != http.StatusOK:
+		return "", -1, fmt.Errorf("model trả %d", resp.StatusCode)
+	}
+	var out struct {
+		Choices []struct {
+			Message chatMessage `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponse)).Decode(&out); err != nil {
+		return "", -1, errors.New("phản hồi của model không phải JSON chat completions")
+	}
+	if len(out.Choices) == 0 {
+		return "", 0, nil // không có lựa chọn nào = câu trả lời rỗng, không phải lỗi để thử lại
+	}
+	return out.Choices[0].Message.Content, 0, nil
+}
+
+// retryAfter đọc Retry-After (số giây hoặc ngày giờ HTTP); không có / sai thì 0 (theo nhịp lùi mặc định).
+func retryAfter(v string) time.Duration {
+	if s, err := strconv.Atoi(v); err == nil && s >= 0 {
+		return time.Duration(s) * time.Second
+	}
+	if t, err := http.ParseTime(v); err == nil {
+		return max(time.Until(t), 0)
+	}
+	return 0
+}
+
+// delivered lưu lượt vào lịch sử CHỈ sau khi callback được nhận: lượt người dùng không thấy thì không làm ngữ cảnh cho lượt sau.
+func (l *llmAnswerer) delivered(in inbound, answer string) {
+	l.hist.add(in.ConversationID, labeled(in), defuse(answer), time.Now()) // model có thể chép nhãn giả vào câu trả lời
+}
+
+// history giữ N lượt hỏi–đáp gần nhất theo conversation_id, trong bộ nhớ: trần số hội thoại (đầy thì bỏ hội thoại lâu nhất không dùng), trần
+// tổng byte mỗi hội thoại (maxHistoryBytes, bỏ lượt cũ nhất) và TTL.
+// shortcut: mất khi khởi động lại và không chia sẻ giữa nhiều bản cầu chạy song song — chuyển sang kho bền khi cần nhiều bản hoặc giữ qua khởi động lại.
+type history struct {
+	mu    sync.Mutex
+	turns int
+	cap   int
+	ttl   time.Duration
+	m     map[string]*conversation
+}
+
+type conversation struct {
+	msgs []chatMessage // cặp user, assistant xen kẽ
+	used time.Time
+}
+
+func newHistory(turns, capacity int, ttl time.Duration) *history {
+	return &history{turns: turns, cap: capacity, ttl: ttl, m: map[string]*conversation{}}
+}
+
+func (h *history) get(id string, now time.Time) []chatMessage {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	c := h.m[id]
+	if c == nil {
+		return nil
+	}
+	if now.Sub(c.used) >= h.ttl {
+		delete(h.m, id)
+		return nil
+	}
+	return append([]chatMessage(nil), c.msgs...)
+}
+
+func (h *history) add(id, question, answer string, now time.Time) {
+	if h.turns == 0 {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	c := h.m[id]
+	if c == nil {
+		if len(h.m) >= h.cap {
+			h.evict(now)
+		}
+		c = &conversation{}
+		h.m[id] = c
+	}
+	c.msgs = append(c.msgs, chatMessage{Role: "user", Content: question}, chatMessage{Role: "assistant", Content: answer})
+	if n := len(c.msgs) - 2*h.turns; n > 0 {
+		c.msgs = append([]chatMessage(nil), c.msgs[n:]...)
+	}
+	for len(c.msgs) > 0 && msgBytes(c.msgs) > maxHistoryBytes {
+		c.msgs = c.msgs[2:] // bỏ lượt (user, assistant) cũ nhất
+	}
+	c.used = now
+}
+
+func msgBytes(msgs []chatMessage) (n int) {
+	for _, m := range msgs {
+		n += len(m.Content)
+	}
+	return n
+}
+
+// evict bỏ mọi hội thoại quá TTL; vẫn đầy thì bỏ hội thoại lâu nhất không dùng.
+func (h *history) evict(now time.Time) {
+	var oldest string
+	for id, c := range h.m {
+		if now.Sub(c.used) >= h.ttl {
+			delete(h.m, id)
+		} else if oldest == "" || c.used.Before(h.m[oldest].used) {
+			oldest = id
+		}
+	}
+	if len(h.m) >= h.cap {
+		delete(h.m, oldest)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Chế độ eais: POST /v1/ask
+// ---------------------------------------------------------------------------
+
+type eaisAnswerer struct{ b *bridge }
+
+// ask gọi EAIS một lần, KHÔNG thử lại: /v1/ask ghi vết và lịch sử hội thoại mỗi lượt, gọi lại sau một lần hết giờ có thể thành hai lượt.
+// Thân đúng ba trường của askRequest (cmd/eais/server.go; EAIS từ chối trường lạ). Lỗi → bridge gửi busyAnswer. Câu hỏi dài quá trần của
+// EAIS thì KHÔNG gọi EAIS mà trả câu cố định: người hỏi vẫn nhận hồi âm (trả 400 cho bên chat thì không ai biết).
+func (e *eaisAnswerer) ask(ctx context.Context, in inbound) (string, string, error) {
+	if utf8.RuneCountInString(in.Question) > eaisMaxQuestion {
+		return tooLongAnswer, "", nil
+	}
+	cfg := e.b.cfg
+	body, err := marshalJSON(struct {
+		Text           string `json:"text"`
+		ConversationID string `json:"conversation_id"`
+		MessageID      string `json:"message_id"`
+	}{in.Question, cfg.ConvPrefix + "/" + in.ConversationID, in.MessageID})
+	if err != nil {
+		return "", "", err
+	}
+	ctx, cancel := context.WithTimeout(ctx, eaisTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.EAISURL, bytes.NewReader(body))
+	if err != nil {
+		return "", "", errors.New("không dựng được yêu cầu tới EAIS")
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+cfg.EAISToken)
+	resp, err := e.b.client.Do(req)
+	if err != nil {
+		return "", "", fmt.Errorf("EAIS: %w", netErr(err))
+	}
+	defer resp.Body.Close()
+	traceID := resp.Header.Get("X-Trace-Id")
+	if resp.StatusCode != http.StatusOK {
+		return "", traceID, fmt.Errorf("EAIS trả %d", resp.StatusCode)
+	}
+	var out struct {
+		Answer  string `json:"answer"`
+		TraceID string `json:"trace_id"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponse)).Decode(&out); err != nil {
+		return "", traceID, errors.New("phản hồi của EAIS không phải JSON")
+	}
+	return out.Answer, out.TraceID, nil
+}
+
+func (e *eaisAnswerer) delivered(inbound, string) {}
+
+var tooLongAnswer = fmt.Sprintf("Câu hỏi dài quá %d ký tự nên hệ thống chưa xử lý được, vui lòng hỏi ngắn hơn.", eaisMaxQuestion)

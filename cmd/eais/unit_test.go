@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -269,6 +270,161 @@ func TestKhongCoDuongGoiModelThat(t *testing.T) {
 	}
 	if !sawExtractive {
 		t.Error("cổng vô nghĩa: không thấy models.Extractive trong mã — kiểm lại cách quét")
+	}
+}
+
+// CỔNG cầu chat (cmd/chatbridge): cầu ĐƯỢC gọi model (chế độ llm); cổng giữ để model, điểm cuối và khoá chỉ đến từ env. Quét mọi tệp .go
+// không-test dưới cmd/chatbridge (cả gói con). Chặn:
+//   - chuỗi chứa "://", chuỗi bắt đầu "//" có dấu chấm trong phần host, literal url.URL có Scheme / Host;
+//   - ghi các trường cấu hình mang điểm cuối / model / khoá ngoài loadConfig, hoặc không đúng dạng get("<TÊN>", "") /
+//     endpoint(get("<TÊN>", ""), …) (mặc định rỗng);
+//   - chatRequest không lấy Model từ .LLMModel; chuỗi đúng bằng "model" (khoá map, m["model"]); chuỗi chứa một chữ của chatTextCam
+//     (thẻ struct không tính);
+//   - Header.Set / Add ngoài Content-Type: application/json và Authorization: "Bearer " + .LLMKey / .EAISToken; SetBasicAuth.
+//
+// KHÔNG chặn (giới hạn đã biết): chuỗi ghép từng mảnh ("https" + ":" + "//", "mo" + "del"); url.URL dựng rồi gán Scheme / Host sau;
+// Header[...] hay http.Header{...} gán thẳng; giá trị lấy từ hằng / biến đặt tên (Model: tenModel); sửa thân bằng byte không chứa chữ cấm.
+func TestKhongCoDuongGoiModelThatCauChat(t *testing.T) {
+	var files []string
+	err := filepath.WalkDir("../chatbridge", func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(p, ".go") {
+			files = append(files, p)
+		}
+		return err
+	})
+	if err != nil || len(files) == 0 {
+		t.Fatalf("không đọc được mã của cmd/chatbridge: %v", err)
+	}
+	envField := map[string]bool{"Key": true, "LLMURL": true, "LLMModel": true, "LLMKey": true, "EAISURL": true, "EAISToken": true}
+	fromEnv := func(e ast.Expr) bool { // get(<chuỗi>, "") hoặc endpoint(get(<chuỗi>, ""), …)
+		c, ok := e.(*ast.CallExpr)
+		if ok && len(c.Args) > 0 {
+			if f, ok := c.Fun.(*ast.Ident); ok && f.Name == "endpoint" {
+				c, ok = c.Args[0].(*ast.CallExpr)
+			}
+		}
+		if !ok || len(c.Args) != 2 {
+			return false
+		}
+		f, _ := c.Fun.(*ast.Ident)
+		k, _ := c.Args[0].(*ast.BasicLit)
+		d, _ := c.Args[1].(*ast.BasicLit)
+		return f != nil && f.Name == "get" && k != nil && k.Kind == token.STRING && d != nil && d.Value == `""`
+	}
+	sel := func(e ast.Expr, names ...string) bool {
+		s, ok := e.(*ast.SelectorExpr)
+		return ok && slices.Contains(names, s.Sel.Name)
+	}
+	isHeader := func(e ast.Expr) bool { // req.Header hoặc w.Header()
+		if c, ok := e.(*ast.CallExpr); ok {
+			e = c.Fun
+		}
+		return sel(e, "Header")
+	}
+	chatTextCam := []string{`"model"`, "EAIS_MODEL", "/v1/messages", "api-key"}
+	written, models, auths := map[string]bool{}, 0, 0
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		fset := token.NewFileSet()
+		tree, err := parser.ParseFile(fset, f, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, decl := range tree.Decls {
+			fn := ""
+			if d, ok := decl.(*ast.FuncDecl); ok {
+				fn = d.Name.Name
+			}
+			write := func(field string, at ast.Node, val ast.Expr) {
+				written[field] = true
+				if fn != "loadConfig" || !fromEnv(val) {
+					t.Errorf("%s: %s chỉ được ghi trong loadConfig, từ get(\"<TÊN>\", \"\") — model / điểm cuối / khoá chỉ từ env", fset.Position(at.Pos()), field)
+				}
+			}
+			tags := map[*ast.BasicLit]bool{}
+			ast.Inspect(decl, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.Field:
+					tags[x.Tag] = x.Tag != nil
+				case *ast.BasicLit:
+					s, _ := strconv.Unquote(x.Value)
+					if x.Kind != token.STRING || tags[x] {
+						return true
+					}
+					host, _, _ := strings.Cut(strings.TrimPrefix(s, "//"), "/")
+					if strings.Contains(s, "://") || (strings.HasPrefix(s, "//") && strings.Contains(host, ".")) {
+						t.Errorf("%s: chuỗi dạng URL — URL chỉ được đến từ env: %q", fset.Position(x.Pos()), s)
+					}
+					if strings.EqualFold(s, "model") {
+						t.Errorf("%s: chuỗi \"model\" — model chỉ đi qua chatRequest.Model (env)", fset.Position(x.Pos()))
+					}
+					for _, bad := range chatTextCam {
+						if strings.Contains(strings.ToUpper(s), strings.ToUpper(bad)) {
+							t.Errorf("%s: chuỗi chứa chữ cấm %q: %q", fset.Position(x.Pos()), bad, s)
+						}
+					}
+				case *ast.KeyValueExpr:
+					if k, ok := x.Key.(*ast.Ident); ok && envField[k.Name] {
+						write(k.Name, x, x.Value)
+					}
+				case *ast.AssignStmt:
+					for i, l := range x.Lhs {
+						if s, ok := l.(*ast.SelectorExpr); ok && envField[s.Sel.Name] && i < len(x.Rhs) {
+							write(s.Sel.Name, x, x.Rhs[i])
+						}
+					}
+				case *ast.CompositeLit:
+					if sel(x.Type, "URL") {
+						for _, el := range x.Elts {
+							if kv, _ := el.(*ast.KeyValueExpr); kv != nil {
+								if k, _ := kv.Key.(*ast.Ident); k != nil && (k.Name == "Scheme" || k.Name == "Host") {
+									t.Errorf("%s: url.URL dựng với %s — URL chỉ được đến từ env", fset.Position(x.Pos()), k.Name)
+								}
+							}
+						}
+					}
+					if id, ok := x.Type.(*ast.Ident); ok && id.Name == "chatRequest" {
+						models++
+						fromCfg := false
+						for _, el := range x.Elts {
+							if kv, _ := el.(*ast.KeyValueExpr); kv != nil {
+								k, _ := kv.Key.(*ast.Ident)
+								fromCfg = fromCfg || (k != nil && k.Name == "Model" && sel(kv.Value, "LLMModel"))
+							}
+						}
+						if !fromCfg {
+							t.Errorf("%s: chatRequest phải lấy Model từ .LLMModel (env)", fset.Position(x.Pos()))
+						}
+					}
+				case *ast.CallExpr:
+					if sel(x.Fun, "SetBasicAuth") {
+						t.Errorf("%s: SetBasicAuth — khoá chỉ đi qua Authorization: Bearer + env", fset.Position(x.Pos()))
+					}
+					if f, ok := x.Fun.(*ast.SelectorExpr); ok && len(x.Args) == 2 && (f.Sel.Name == "Set" || f.Sel.Name == "Add") && isHeader(f.X) {
+						k, _ := x.Args[0].(*ast.BasicLit)
+						v, _ := x.Args[1].(*ast.BasicLit)
+						b, _ := x.Args[1].(*ast.BinaryExpr)
+						var p *ast.BasicLit
+						if b != nil {
+							p, _ = b.X.(*ast.BasicLit)
+						}
+						switch {
+						case k != nil && k.Value == `"Content-Type"` && v != nil && v.Value == `"application/json"`:
+						case k != nil && k.Value == `"Authorization"` && p != nil && b.Op == token.ADD && p.Value == `"Bearer "` && sel(b.Y, "LLMKey", "EAISToken"):
+							auths++
+						default:
+							t.Errorf("%s: tiêu đề HTTP chỉ được là Content-Type: application/json hoặc Authorization: \"Bearer \" + .LLMKey / .EAISToken (env)", fset.Position(x.Pos()))
+						}
+					}
+				}
+				return true
+			})
+		}
+	}
+	if len(written) != len(envField) || models == 0 || auths < 2 { // rỗng không phải xanh
+		t.Errorf("cổng vô nghĩa: ghi %v / %d trường cấu hình, %d chatRequest, %d Authorization — kiểm lại cách quét", written, len(envField), models, auths)
 	}
 }
 

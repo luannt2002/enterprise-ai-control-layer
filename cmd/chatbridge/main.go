@@ -1,0 +1,164 @@
+// chatbridge là cầu webhook: ứng dụng chat gửi câu hỏi (thành viên tag bot), cầu trả 202 ngay, hỏi một bộ trả lời ở nền rồi POST câu trả
+// lời về callback_url. Hai bộ trả lời, chọn bằng EAIS_CHATBRIDGE_MODE: "llm" (mặc định — model qua giao thức chat completions, có lịch sử
+// hội thoại trong bộ nhớ) và "eais" (POST /v1/ask của EAIS). Cấu hình hoàn toàn từ biến môi trường (README.md cùng thư mục).
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/signal"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+)
+
+const envPrefix = "EAIS_CHATBRIDGE_"
+
+// Tắt: Shutdown HTTP (≤ shutdownHTTP, chờ handler đang chạy) rồi drain (≤ shutdownGrace, sau đó huỷ việc còn dở). Tổng tối đa ~20 giây.
+const (
+	shutdownHTTP  = 10 * time.Second
+	shutdownGrace = 10 * time.Second
+)
+
+const defaultSystemPrompt = "Bạn là trợ lý AI trong một nhóm chat. Trả lời ngắn gọn, đúng trọng tâm, bằng tiếng Việt. " +
+	"Không bịa thông tin; không chắc thì nói là không biết."
+
+type config struct {
+	Addr          string
+	Key           string          // khoá Bearer bên chat phải gửi
+	CallbackHosts map[string]bool // "host:port" (chữ thường) được phép làm đích callback
+	MaxInflight   int             // số worker hỏi bộ trả lời cùng lúc
+	QueueSize     int             // trần hàng đợi việc đã nhận (202) chưa có worker; đầy thì 503
+	Mode          string          // "llm" | "eais"
+
+	LLMURL       string // <BASE_URL>/chat/completions
+	LLMModel     string
+	LLMKey       string // tuỳ chọn
+	SystemPrompt string
+	MaxTokens    int // 0 = không gửi max_tokens
+	HistoryTurns int
+
+	EAISURL    string // <EAIS_URL>/v1/ask
+	EAISToken  string
+	ConvPrefix string
+}
+
+// loadConfig đọc cấu hình qua getenv (tên biến không kèm tiền tố). Thiếu biến bắt buộc của chế độ đang chọn thì lỗi: cầu không chạy nửa vời.
+func loadConfig(getenv func(string) string) (config, error) {
+	get := func(k, def string) string {
+		if v := strings.TrimSpace(getenv(envPrefix + k)); v != "" {
+			return v
+		}
+		return def
+	}
+	c := config{
+		Addr: get("ADDR", "127.0.0.1:18190"), Key: get("KEY", ""), Mode: get("MODE", "llm"),
+		LLMModel: get("LLM_MODEL", ""), LLMKey: get("LLM_API_KEY", ""), SystemPrompt: get("LLM_SYSTEM_PROMPT", defaultSystemPrompt),
+		EAISToken: get("EAIS_TOKEN", ""), ConvPrefix: get("CONVERSATION_PREFIX", "chat"),
+		CallbackHosts: map[string]bool{},
+	}
+	var errs []error
+	need := func(k, v string) {
+		if v == "" {
+			errs = append(errs, fmt.Errorf("thiếu %s%s", envPrefix, k))
+		}
+	}
+	num := func(k, def string, min int) int {
+		n, err := strconv.Atoi(get(k, def))
+		if err != nil || n < min {
+			errs = append(errs, fmt.Errorf("%s%s phải là số nguyên ≥ %d", envPrefix, k, min))
+		}
+		return n
+	}
+	need("KEY", c.Key)
+	c.MaxInflight = num("MAX_INFLIGHT", "8", 1)
+	c.QueueSize = num("QUEUE_SIZE", "256", 1)
+	for _, h := range strings.Split(get("CALLBACK_HOSTS", ""), ",") {
+		if h = strings.TrimSpace(h); h == "" {
+			continue
+		}
+		host, port, err := net.SplitHostPort(strings.ToLower(h))
+		if p, perr := strconv.Atoi(port); err != nil || host == "" || perr != nil || p < 1 || p > 65535 {
+			errs = append(errs, fmt.Errorf("%sCALLBACK_HOSTS: %q không phải host:port", envPrefix, h))
+			continue
+		}
+		c.CallbackHosts[net.JoinHostPort(host, port)] = true
+	}
+	if len(c.CallbackHosts) == 0 {
+		errs = append(errs, fmt.Errorf("thiếu %sCALLBACK_HOSTS (danh sách host:port, ngăn bằng dấu phẩy)", envPrefix))
+	}
+	switch c.Mode {
+	case "llm":
+		c.LLMURL = endpoint(get("LLM_BASE_URL", ""), "/chat/completions", "LLM_BASE_URL", &errs)
+		need("LLM_MODEL", c.LLMModel)
+		c.MaxTokens = num("LLM_MAX_TOKENS", "0", 0)
+		c.HistoryTurns = num("HISTORY_TURNS", "6", 0)
+	case "eais":
+		c.EAISURL = endpoint(get("EAIS_URL", ""), "/v1/ask", "EAIS_URL", &errs)
+		need("EAIS_TOKEN", c.EAISToken)
+	default:
+		errs = append(errs, fmt.Errorf("%sMODE phải là llm hoặc eais, gặp %q", envPrefix, c.Mode))
+	}
+	return c, errors.Join(errs...)
+}
+
+// endpoint ghép URL gốc (http/https, có host) với đường dẫn.
+func endpoint(base, path, name string, errs *[]error) string {
+	u, err := url.Parse(base)
+	if base == "" || err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		*errs = append(*errs, fmt.Errorf("%s%s phải là URL http(s) có host", envPrefix, name))
+		return ""
+	}
+	return strings.TrimRight(base, "/") + path
+}
+
+func main() {
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	cfg, err := loadConfig(os.Getenv)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "chatbridge: cấu hình sai:\n"+err.Error())
+		os.Exit(2)
+	}
+	b := newBridge(cfg, log)
+	ln, err := net.Listen("tcp", cfg.Addr)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "chatbridge:", err)
+		os.Exit(1)
+	}
+	fmt.Printf("đang nghe %s (chế độ %s)\n", ln.Addr(), cfg.Mode)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	dropped := serve(ctx, b, ln, log)
+	log.Info("đã dừng", "câu trả lời bị bỏ lúc tắt", dropped)
+}
+
+// serve phục vụ tới khi ctx huỷ, rồi tắt theo thứ tự: Shutdown (ngừng nhận, CHỜ handler đang chạy xong) rồi mới drain (việc đã nhận chạy nốt
+// trong shutdownGrace, còn dở thì huỷ và đếm). srv.Serve trả về NGAY khi Shutdown bắt đầu, nên phải chờ kênh shut: drain sớm hơn thì một
+// handler còn đang đọc thân có thể đưa việc vào sau khi drain đã đếm xong, và việc đó mất khi tiến trình thoát.
+func serve(ctx context.Context, b *bridge, ln net.Listener, log *slog.Logger) int64 {
+	srv := &http.Server{Handler: b.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
+		WriteTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	shut := make(chan struct{})
+	go func() {
+		<-ctx.Done()
+		sctx, scancel := context.WithTimeout(context.Background(), shutdownHTTP)
+		defer scancel()
+		_ = srv.Shutdown(sctx)
+		close(shut)
+	}()
+	if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+		log.Error("server dừng", "lỗi", err.Error())
+		cancel()
+	}
+	<-shut
+	return b.drain(shutdownGrace)
+}

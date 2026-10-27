@@ -45,6 +45,9 @@ type SourceSpec struct {
 	// TieuDe: dòng nào của thân là TIÊU ĐỀ mục cấp mấy (vd văn bản pháp quy: "^Chương" cấp 1, "^Mục" cấp 2, "^Điều" cấp 3). Lúc nạp,
 	// dòng khớp được viết thành tiêu đề markdown; chỉ mục dùng chúng làm đường dẫn mục của mỗi đoạn. Không áp cho bảng tính.
 	TieuDe []HeadingRule `yaml:"tieu_de"`
+	// Ten: tên tài liệu (files; path phải khớp đúng MỘT tệp) — tên trong trích dẫn và câu trả lời. Tệp .txt / .pdf xuất từ nơi khác thường mở
+	// đầu bằng tên cơ quan / quốc hiệu chứ không bằng tên văn bản, nên khi khai tên thì dòng đầu của tệp là NỘI DUNG, không bị lấy làm tiêu đề.
+	Ten string `yaml:"ten"`
 }
 
 // HeadingRule: dòng (đã bỏ khoảng trắng hai đầu) khớp Mau là tiêu đề cấp Cap (1..5).
@@ -252,6 +255,9 @@ func filesSource(pdfText func(string) (string, error)) SourceFactory {
 			if len(paths) == 0 {
 				return nil, fmt.Errorf("mẫu %s không khớp tệp nào", spec.Path)
 			}
+			if spec.Ten != "" && len(paths) != 1 { // một tên cho nhiều tệp: trích dẫn của tài liệu này mang tên tài liệu kia
+				return nil, fmt.Errorf("ten khai cho một tài liệu mà mẫu %s khớp %d tệp", spec.Path, len(paths))
+			}
 			slices.Sort(paths)
 			out := make([]Document, 0, len(paths))
 			for _, p := range paths {
@@ -263,10 +269,20 @@ func filesSource(pdfText func(string) (string, error)) SourceFactory {
 				if err != nil {
 					return nil, fmt.Errorf("%s: %w", p, err)
 				}
-				d, fm, err := parseDocText(p, text, tenant, strings.EqualFold(filepath.Ext(p), ".md"))
+				ext := strings.ToLower(filepath.Ext(p))
+				var dropped []string
+				if ext == ".pdf" {
+					text, dropped = pdfClean(text, res)
+				}
+				// .md ("# tiêu đề") và .csv (dòng tên tệp do csvAsTable viết) có dòng tiêu đề theo quy ước: tên khai thay nó, không giữ lại
+				d, fm, err := parseDocText(p, text, tenant, ext == ".md", spec.Ten == "" || ext == ".md" || ext == ".csv")
 				if err != nil {
 					return nil, err
 				}
+				if spec.Ten != "" {
+					d.Title = spec.Ten
+				}
+				d.Dropped = dropped
 				if !fm {
 					d.Version, d.Status, d.EffectiveFrom, d.EffectiveTo, d.Scope = spec.Version, spec.Status, spec.EffectiveFrom, spec.EffectiveTo, spec.Scope
 				}
@@ -326,7 +342,7 @@ func csvAsTable(p string) (string, error) {
 }
 
 func (s SourceSpec) hasDefaults() bool {
-	return len(s.ACL) > 0 || s.Version != 0 || s.Status != "" || s.EffectiveFrom != "" || s.EffectiveTo != "" || len(s.Scope) > 0
+	return len(s.ACL) > 0 || s.Version != 0 || s.Status != "" || s.EffectiveFrom != "" || s.EffectiveTo != "" || len(s.Scope) > 0 || s.Ten != ""
 }
 
 // globEscape thoát ký tự mẫu của filepath.Match trong phần đường dẫn là chữ.

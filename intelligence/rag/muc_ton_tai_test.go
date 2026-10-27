@@ -91,3 +91,44 @@ func TestMucKhongTonTai(t *testing.T) {
 		t.Errorf("kho không có tiêu đề: luật không được chạy, được %v %+v", err, rep)
 	}
 }
+
+// Mục con nêu kèm mục cha ("Khoản 555 Điều 5"): Điều 5 có thật nên luật mục không tồn tại cũ không bắt. Từ "khoản" là từ
+// của hệ đánh số con mà CHÍNH tài liệu dùng ("khoản 4 Điều 20"); Điều 5 có dòng "1." "2." mà không có "555." ⇒ im. Khoản có thật thì trả lời;
+// mục cha không có dòng đánh số nào (Điều 57; dòng "4." dưới tiêu đề khác không phải của nó), hay tài liệu không tự dùng "khoản <số> Điều <số>",
+// thì luật không quyết (không đoán "ngày 30 Điều 5" là mục con). Chữ: Thông tư 09/2020/TT-NHNN.
+func TestMucConKhongTonTai(t *testing.T) {
+	than := "#### Điều 4. Phân loại thông tin\n" +
+		"Thông tin xử lý, lưu trữ thông qua hệ thống thông tin được phân loại theo thuộc tính bí mật như sau:\n" +
+		"1. Thông tin công cộng là thông tin được công khai cho tất cả các đối tượng mà không cần xác định danh tính, địa chỉ cụ thể của các đối tượng đó;\n" +
+		"#### Điều 5. Phân loại hệ thống thông tin\n" +
+		"1. Đối với hệ thống thông tin cung cấp dịch vụ trực tuyến cho khách hàng, các tổ chức thực hiện phân loại theo quy định tại Nghị định số 85/2016/NĐ-CP.\n" +
+		" 2. Hệ thống thông tin cấp độ 1 là hệ thống thông tin phục vụ hoạt động nội bộ của tổ chức và chỉ xử lý thông tin công cộng.\n" +
+		"#### Điều 57. Tổ chức thực hiện\n" +
+		"Chánh Văn phòng, Cục trưởng Cục Công nghệ thông tin chịu trách nhiệm tổ chức thực hiện Thông tư này.\n" +
+		"#### Nơi nhận\n" +
+		"4. Lưu: VP, PC, CNTT.\n"
+	dan := "#### Điều 56. Hiệu lực thi hành\n2. Điểm b khoản 4 Điều 20 có hiệu lực thi hành kể từ ngày 01 tháng 01 năm 2022.\n"
+	ks := contracts.Principal{ID: "u", TenantID: "t", Kind: contracts.PrincipalUser, Roles: []string{"ks"}}
+	hoi := func(body, q string) ([]contracts.Evidence, contracts.RetrievalReport) {
+		t.Helper()
+		ix := NewMemoryIndex("t", []Document{{ID: "TT09", Tenant: "t", Title: "Thông tư 09/2020/TT-NHNN", ACL: []string{"ks"}, Body: body}})
+		var rep contracts.RetrievalReport
+		ev, err := ix.Retrieve(contracts.WithKnowledgeQuery(context.Background(), contracts.KnowledgeQuery{Report: &rep}), ks, q, 3)
+		if err != nil {
+			t.Fatalf("%q: %v", q, err)
+		}
+		return ev, rep
+	}
+	if ev, rep := hoi(than+dan, "Khoản 555 Điều 5 yêu cầu gì?"); len(ev) != 0 || !strings.Contains(rep.Silence, "khoản 555 điều 5") {
+		t.Errorf("khoản không có trong Điều 5: muốn im, được %v %q", ids(ev), rep.Silence)
+	}
+	for body, q := range map[string]string{
+		than + dan: "Khoản 2 Điều 5 yêu cầu gì?",         // khoản có thật
+		than:       "Khoản 555 Điều 5 yêu cầu gì?",       // tài liệu không tự dùng "khoản <số> Điều <số>"
+		dan + than: "Khoản 3 Điều 57 quy định những gì?", // Điều 57 không có dòng đánh số
+	} {
+		if _, rep := hoi(body, q); strings.Contains(rep.Silence, "không có trong tài liệu") {
+			t.Errorf("%q: luật mục con không được quyết, được im %q", q, rep.Silence)
+		}
+	}
+}

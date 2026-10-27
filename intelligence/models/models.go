@@ -5,6 +5,8 @@ package models
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 	"sync"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
@@ -31,6 +33,17 @@ type Extractive struct {
 
 // Generate trả đoạn bằng chứng đầu tiên, kèm claim trỏ về đúng bằng chứng đó; không có bằng
 // chứng thì trả bản nháp rỗng (không claim — cổng kiểm sẽ chặn).
+//
+// Đoạn kế là PHẦN TIẾP của cùng một câu dẫn thì được nối theo, mỗi đoạn một claim: câu dẫn ":" có quá nhiều mục con bị cắt theo trần độ dài
+// thành nhiều đoạn, đoạn nào cũng mở lại bằng câu dẫn — chép một đoạn là thiếu ý ("Điều 2 có bao nhiêu định nghĩa": 14 định nghĩa nằm ở 3
+// đoạn). Phần tiếp = cùng tài liệu@bản, cùng các dòng đầu tới hết câu dẫn; đoạn nối bỏ các dòng đầu chung, phần còn lại nguyên văn. Không nối:
+//   - hai khoản cùng điều — chung đường dẫn mục mà không chung câu dẫn: mỗi khoản là một ý riêng, hạng 2 không phải phần còn lại của hạng 1;
+//   - phần tiếp mang lượng / tiền (Values do S7 điền): model này không biết chiều đo nào pack cấm lấy từ tài liệu, nối vào thì câu trả lời
+//     đang đúng bị S9 chặn cả câu (QUANTITY_FROM_DOCUMENT). Bỏ phần tiếp thì câu trả lời NÓI RA (skippedNote): danh sách chỉ trích một phần
+//     mà im lặng là để người đọc hiểu danh sách chỉ có các mục đã trích (P5).
+//
+// shortcut: lượng mà bộ chuẩn hoá không đọc ra (bộ đếm độc lập của S9 vẫn bắt) thì không thấy ở Values — nối vẫn có thể làm câu bị chặn;
+// chặn hẳn cần S9 thử lại với đoạn đầu khi bản nháp nhiều claim bị loại (pipeline).
 func (m *Extractive) Generate(_ context.Context, req Request) (contracts.Draft, error) {
 	m.mu.Lock()
 	m.calls++
@@ -39,7 +52,40 @@ func (m *Extractive) Generate(_ context.Context, req Request) (contracts.Draft, 
 		return contracts.Draft{Model: "extractive"}, nil
 	}
 	e := req.Evidence[0]
-	return contracts.Draft{Text: e.Text, Model: "extractive", Claims: []contracts.Claim{{Text: e.Text, EvidenceIDs: []string{e.ID}}}}, nil
+	d := contracts.Draft{Text: e.Text, Model: "extractive", Claims: []contracts.Claim{{Text: e.Text, EvidenceIDs: []string{e.ID}}}}
+	head, skipped := strings.Split(e.Text, "\n"), false
+	for _, x := range req.Evidence[1:] {
+		lines, n := strings.Split(x.Text, "\n"), 0
+		for n < len(head) && n < len(lines)-1 && lines[n] == head[n] {
+			n++
+		}
+		rest := strings.Join(lines[n:], "\n")
+		if n == 0 || !lead(lines[n-1]) || strings.TrimSpace(rest) == "" || x.Source.DocumentID != e.Source.DocumentID ||
+			x.Source.DocumentVersion != e.Source.DocumentVersion {
+			continue
+		}
+		if slices.ContainsFunc(x.Values, func(v contracts.Value) bool {
+			return v.Kind == contracts.ValueQuantity || v.Kind == contracts.ValueMoney
+		}) {
+			skipped = true
+			continue
+		}
+		d.Text += "\n" + rest
+		d.Claims = append(d.Claims, contracts.Claim{Text: rest, EvidenceIDs: []string{x.ID}})
+	}
+	if skipped {
+		d.Text += "\n" + skippedNote
+	}
+	return d, nil
+}
+
+// skippedNote: câu báo danh sách còn mục không trích. Không mang số (S9 kiểm mọi số của câu trả lời) và không phải claim — không trỏ bằng chứng nào.
+const skippedNote = "(Còn mục khác của danh sách này bị bỏ qua vì mang số liệu không trích từ tài liệu được — xem nguyên văn tài liệu.)"
+
+// lead: dòng là câu dẫn của một danh sách — kết thúc bằng dấu hai chấm.
+func lead(l string) bool {
+	l = strings.TrimSpace(l)
+	return strings.HasSuffix(l, ":") || strings.HasSuffix(l, "：")
 }
 
 // Calls trả số lần đã gọi kể từ lần Reset gần nhất.

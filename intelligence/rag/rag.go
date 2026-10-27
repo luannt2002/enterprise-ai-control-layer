@@ -52,6 +52,10 @@ type Document struct {
 	Hold string
 	// RemovedColumns: cột bảng chủ tài liệu bỏ CÓ CHỦ ĐÍCH so với bản trước — cổng không coi là mất cột.
 	RemovedColumns []string
+	// Dropped: dòng bị bỏ lúc nạp, mỗi dòng kèm trang + lý do (chữ PDF: số trang, đầu / chân trang lặp — pdfClean); Collect trả cho nơi gọi, không
+	// chữ nào mất mà không đếm được. Chỉ nguồn files (.pdf) đặt trường này; cmd/eais nạp tài liệu bằng LoadMarkdown (không có PDF) nên chưa có gì
+	// để báo — nơi gọi nạp PDF (hiện là bộ đo case study) phải báo số dòng bỏ theo lý do, không in nội dung dòng. Chỉ có ở lần nạp, không lưu vào kho.
+	Dropped []string
 }
 
 // Thông báo phiên bản là kiểu của contract (core/contracts), để pipeline xử lý mà không phụ thuộc vào gói này.
@@ -817,9 +821,9 @@ func (ix *MemoryIndex) Retrieve(ctx context.Context, pr contracts.Principal, que
 	// Kho không nói tới điều được hỏi: từ nửa số từ nội dung của CHỦ ĐỀ trở lên (câu bỏ con số / ngày / mã — pipeline tách) không
 	// có trong đoạn nào người hỏi thấy ⇒ không đoạn nào là bằng chứng, dù một chữ trùng hợp vượt MinScore ("tục" trong "liên tục").
 	// Không thì câu trả lời chép nguyên văn một đoạn lạc đề và qua được bước kiểm (S7-BO-CA-DOC-LAP.md §2, "Biết im").
-	// Từ CHUNG — có ở MỌI tài liệu người hỏi thấy, từ hai tài liệu trở lên ("quy trình" trong tiêu đề mọi quy trình; IDF theo tài liệu ở
-	// mức thấp nhất) — có mặt cũng không cho biết kho nói về chủ đề nào, nên không tính vào hai vế; chủ đề chỉ gồm từ chung thì luật này
-	// không quyết. Đếm theo TÀI LIỆU (mã), không theo đoạn: tài liệu nhiều đoạn không biến chữ riêng của nó thành chữ chung. "Mọi" chứ không
+	// Từ CHUNG — có ở MỌI tài liệu người hỏi thấy, từ commonMinDocs tài liệu trở lên ("quy trình" trong tiêu đề mọi quy trình; IDF theo tài
+	// liệu ở mức thấp nhất) — có mặt cũng không cho biết kho nói về chủ đề nào, nên không tính vào hai vế; chủ đề chỉ gồm từ chung thì luật
+	// này không quyết. Đếm theo TÀI LIỆU (mã), không theo đoạn: tài liệu nhiều đoạn không biến chữ riêng của nó thành chữ chung. "Mọi" chứ không
 	// "quá nửa": ở quá nửa, âm tiết của từ ghép ("báo" của "báo cáo", "báo giá") thành chữ chung và câu hỏi khẩu ngữ (nhiều chữ đệm không
 	// có trong kho) bị im oan (đo trên bộ S7 phát triển).
 	if tq := queryTerms(topic); len(tq) > 0 {
@@ -842,7 +846,7 @@ func (ix *MemoryIndex) Retrieve(ctx context.Context, pr contracts.Principal, que
 			switch n := len(in[t]); {
 			case n == 0:
 				unknown++
-			case n > 1 && n == len(docs):
+			case len(docs) >= commonMinDocs && n == len(docs):
 				common++
 			}
 		}
@@ -918,12 +922,19 @@ func (ix *MemoryIndex) Retrieve(ctx context.Context, pr contracts.Principal, que
 	return out, nil
 }
 
+// commonMinDocs: số tài liệu người hỏi thấy tối thiểu để "có ở mọi tài liệu" là bằng chứng một từ là từ KHUNG của kho. Với hai tài liệu, đó chỉ
+// là MỘT lần trùng giữa hai văn bản ("số" của "số báo cáo" và của "số liệu"): bỏ từ đó khỏi hai vế làm câu hỏi đúng chủ đề bị im.
+const commonMinDocs = 3
+
 // numbered: "<từ> <nhãn>" — nhãn là số Ả Rập, hoặc la mã / một chữ cái A–Z VIẾT HOA đúng như gõ ("Điều 18", "Chương II", "Mục A");
 // sau nhãn là hết chuỗi hoặc ký tự không phải chữ / số ("**Điều 25**", "Điều 7/"). Chữ thường và chữ có dấu không là nhãn ("những điều
 // vi phạm", "Mục Ý kiến"). numberedRange: khoảng "tầng 3–5" — mọi số trong khoảng đều là có.
+// subRef: mục con nêu kèm mục cha "<từ> <số> <từ> <nhãn>" ("khoản 2 Điều 5"); itemNo: dòng mục đánh số "2." / "2)" trong thân một mục.
 var (
 	numbered      = regexp.MustCompile(`(\pL+)\s+([0-9]+|[IVXLCDM]+|[A-Z])(?:$|[^\pL\pN])`)
 	numberedRange = regexp.MustCompile(`(\pL+)\s+([0-9]+)\s*[-–—]\s*([0-9]+)(?:$|[^\pL\pN])`)
+	subRef        = regexp.MustCompile(`(\pL+)\s+([0-9]+)\s+(\pL+)\s+([0-9]+|[IVXLCDM]+|[A-Z])(?:$|[^\pL\pN])`)
+	itemNo        = regexp.MustCompile(`^([0-9]{1,3})[.)]\s`)
 )
 
 // sectionRef chuẩn hoá một mục đánh số để so: từ chữ thường GIỮ DẤU ("mục" ≠ "mức"), la mã → số, bỏ số 0 đầu.
@@ -950,25 +961,37 @@ func sectionRef(word, label string) string {
 	return strings.ToLower(normalization.NFC(word)) + " " + label
 }
 
-// lazySections giữ, cho từng tài liệu, tiền tố đánh số của tiêu đề trong thân (từ đầu của tiêu đề bắt đầu bằng "<từ> <nhãn>") và MỌI
-// mục đánh số xuất hiện ở tiêu đề + thân (kể cả dẫn chiếu "Điều 25 Luật …"); dựng một lần ở lần cần đầu tiên.
+// lazySections giữ, cho từng tài liệu, tiền tố đánh số của tiêu đề trong thân (từ đầu của tiêu đề bắt đầu bằng "<từ> <nhãn>"), MỌI
+// mục đánh số xuất hiện ở tiêu đề + thân (kể cả dẫn chiếu "Điều 25 Luật …"), từ của mục con mà chính tài liệu dùng kèm tiền tố tiêu đề
+// ("khoản 1 Điều 5" ⇒ "khoản điều") và số các dòng "1." "2." … ngay dưới mỗi tiêu đề đánh số; dựng một lần ở lần cần đầu tiên.
 type lazySections struct {
 	once     sync.Once
 	prefixes map[*Document]map[string]int
 	occurs   map[*Document]map[string]bool
+	subs     map[*Document]map[string]bool
+	items    map[*Document]map[string]map[string]bool
 }
 
 func (ix *MemoryIndex) sectionsOf() *lazySections {
 	s := ix.sections
 	s.once.Do(func() {
 		s.prefixes, s.occurs = map[*Document]map[string]int{}, map[*Document]map[string]bool{}
+		s.subs, s.items = map[*Document]map[string]bool{}, map[*Document]map[string]map[string]bool{}
 		for _, d := range ix.docs {
-			ps, oc := map[string]int{}, map[string]bool{}
+			ps, oc, sub, its := map[string]int{}, map[string]bool{}, map[string]bool{}, map[string]map[string]bool{}
+			cur := "" // tiêu đề đánh số gần nhất (mục đang đọc); tiêu đề khác mở mục khác
 			for _, l := range strings.Split(d.Body, "\n") {
 				if h := headingRe.FindStringSubmatch(strings.TrimSpace(l)); h != nil {
+					cur = ""
 					if m := numbered.FindStringSubmatchIndex(h[2]); m != nil && m[0] == 0 {
-						ps[strings.Fields(sectionRef(h[2][m[2]:m[3]], h[2][m[4]:m[5]]))[0]]++
+						cur = sectionRef(h[2][m[2]:m[3]], h[2][m[4]:m[5]])
+						ps[strings.Fields(cur)[0]]++
 					}
+				} else if m := itemNo.FindStringSubmatch(strings.TrimSpace(l)); m != nil && cur != "" {
+					if its[cur] == nil {
+						its[cur] = map[string]bool{}
+					}
+					its[cur][strings.Fields(sectionRef("x", m[1]))[1]] = true
 				}
 			}
 			text := normalization.NFC(d.Title + "\n" + d.Body)
@@ -982,7 +1005,12 @@ func (ix *MemoryIndex) sectionsOf() *lazySections {
 					oc[sectionRef(m[1], strconv.Itoa(n))] = true
 				}
 			}
-			s.prefixes[d], s.occurs[d] = ps, oc
+			for _, m := range subRef.FindAllStringSubmatch(text, -1) {
+				if p := strings.Fields(sectionRef(m[3], m[4]))[0]; ps[p] > 0 {
+					sub[strings.Fields(sectionRef(m[1], m[2]))[0]+" "+p] = true
+				}
+			}
+			s.prefixes[d], s.occurs[d], s.subs[d], s.items[d] = ps, oc, sub, its
 		}
 	})
 	return s
@@ -997,6 +1025,27 @@ func (ix *MemoryIndex) missingSections(query string, vis map[*Document]bool) str
 	allCaps := strings.ToUpper(q) == q // câu viết HOA toàn bộ: chữ cái / la mã không phân biệt được với chữ thường ⇒ chỉ nhận nhãn số
 	sec := ix.sectionsOf()
 	var refs []string
+	// Mục con nêu kèm mục cha ("Khoản 555 Điều 5") — từ của mục con là từ tài liệu người hỏi thấy TỰ dùng như thế ("khoản 1 Điều 5"): mục cha có
+	// các dòng đánh số mà không dòng nào mang số được hỏi ⇒ mục con không có, dù mục cha có. Mục cha không có dòng đánh số thì không quyết.
+	for _, m := range subRef.FindAllStringSubmatchIndex(q, -1) {
+		if allCaps && (q[m[8]] < '0' || q[m[8]] > '9') {
+			continue
+		}
+		child, parent := sectionRef(q[m[2]:m[3]], q[m[4]:m[5]]), sectionRef(q[m[6]:m[7]], q[m[8]:m[9]])
+		c, p := strings.Fields(child), strings.Fields(parent)[0]
+		known, listed, has := false, false, false
+		for d, sub := range sec.subs {
+			if vis[d] {
+				known = known || sub[c[0]+" "+p]
+				listed = listed || len(sec.items[d][parent]) > 0
+				has = has || sec.items[d][parent][c[1]]
+			}
+		}
+		if known && listed && !has {
+			refs = append(refs, child+" "+parent)
+			q = q[:m[0]] + strings.Repeat(" ", m[1]-m[0]) + q[m[1]:] // mục cha đã xét cùng mục con: vòng dưới không tính nó là "có"
+		}
+	}
 	for _, m := range numbered.FindAllStringSubmatch(q, -1) {
 		if allCaps && (m[2][0] < '0' || m[2][0] > '9') {
 			continue
@@ -1103,7 +1152,7 @@ func loadMarkdown(dir, tenant string) ([]Document, error) {
 		if err != nil {
 			return nil, err
 		}
-		d, _, err := parseDocText(p, string(b), tenant, true)
+		d, _, err := parseDocText(p, string(b), tenant, true, true)
 		if err != nil {
 			return nil, err
 		}
@@ -1124,8 +1173,9 @@ func loadMarkdown(dir, tenant string) ([]Document, error) {
 }
 
 // parseDocText dựng tài liệu từ chữ của MỘT tệp: mã = tên tệp bỏ đuôi; khi allowFM, phần đầu giữa hai dòng "---" (nếu có, fm = true)
-// khai mã / bản / trạng thái / hiệu lực / phạm vi; dòng đầu của thân là tiêu đề ("# " tuỳ chọn). Chưa gắn ACL.
-func parseDocText(p, raw, tenant string, allowFM bool) (d Document, fm bool, err error) {
+// khai mã / bản / trạng thái / hiệu lực / phạm vi; khi titleLine, dòng đầu của thân là tiêu đề ("# " tuỳ chọn), không thì cả thân là nội
+// dung (tiêu đề do nơi gọi đặt). Chưa gắn ACL.
+func parseDocText(p, raw, tenant string, allowFM, titleLine bool) (d Document, fm bool, err error) {
 	d = Document{ID: strings.TrimSuffix(filepath.Base(p), filepath.Ext(p)), Tenant: tenant}
 	// Tệp lưu kèm BOM hay CRLF vẫn phải nhận ra phần đầu: lỡ thì bản nháp nạp như tài liệu không phiên bản
 	// (coi như đã duyệt) và bị phục vụ.
@@ -1148,6 +1198,10 @@ func parseDocText(p, raw, tenant string, allowFM bool) (d Document, fm bool, err
 		d.Version, _ = strconv.Atoi(f.Version) // parseFrontMatter đã kiểm
 		d.Status, d.EffectiveFrom, d.EffectiveTo, d.Scope, d.RemovedColumns = f.Status, f.EffectiveFrom, f.EffectiveTo, f.Scope, f.RemovedColumns
 		text, fm = body, true
+	}
+	if !titleLine {
+		d.Body = text
+		return d, fm, nil
 	}
 	title, body, _ := strings.Cut(text, "\n")
 	d.Title, d.Body = strings.TrimSpace(strings.TrimPrefix(title, "#")), body

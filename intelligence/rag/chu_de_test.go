@@ -99,3 +99,21 @@ func TestRetrieveChuDeTuChungPhaiCoOMoiTaiLieu(t *testing.T) {
 		t.Errorf("chữ ở 2 / 3 tài liệu không được coi là chữ chung: muốn đoạn của A, được %v %v", ids(ev), err)
 	}
 }
+
+// Kho chỉ có HAI tài liệu người hỏi thấy: chữ có ở cả hai chỉ là một lần trùng, không phải chữ khung của kho — không được bỏ khỏi hai vế.
+// Ví dụ: "số" (của "số báo cáo hiện trường" và của "số liệu") bị coi là chữ chung ⇒ 3 / 6 từ vắng mặt ⇒ câu đúng chủ đề bị im; tính "số" thì 3 / 7 < nửa.
+func TestRetrieveChuDeHaiTaiLieuKhongCoTuChung(t *testing.T) {
+	d := func(id, title, body string) Document {
+		return Document{ID: id, Tenant: "a", Title: title, ACL: []string{"r"}, Body: body}
+	}
+	ix := NewMemoryIndex("a", []Document{
+		d("SOP-FUEL-01", "Quy trình xử lý chênh lệch nhiên liệu", "1. Khi lượng xuất kho và lượng tiêu thụ đo được của một máy lệch nhau quá dung sai trong một ngày, tổ trưởng kho lập biên bản đối soát trong vòng 24 giờ.\n2. Phiếu xuất kho là chứng từ có thẩm quyền cho lượng xuất; số báo cáo hiện trường chỉ dùng để tham khảo."),
+		d("GHI-CHU", "Ghi chú nội bộ", "Số liệu tồn kho cập nhật vào cuối tuần."),
+	})
+	q := "theo quy trình số đội báo có giá trị gì?"
+	var rep contracts.RetrievalReport
+	ctx := contracts.WithKnowledgeQuery(context.Background(), contracts.KnowledgeQuery{AsOf: time.Now(), Topic: q, Report: &rep})
+	if ev, err := ix.Retrieve(ctx, principal("a", "r"), q, 3); err != nil || len(ev) == 0 || ev[0].ID != "SOP-FUEL-01#1" {
+		t.Errorf("hai tài liệu: \"số\" không phải chữ chung, phải có đoạn 2 của SOP-FUEL-01; được %v %v im %q", ids(ev), err, rep.Silence)
+	}
+}

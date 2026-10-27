@@ -6,7 +6,9 @@
 # Cuối lượt (F-014, lỗ của đợt gộp D-RAG-05): cổng SKIP của CI — scripts/kiem-skip-test.py với scripts/cong/skip-cho-phep.txt — khi gói là
 # ./... (chạy một phần thì mục cho phép của gói không chạy thành THỪA giả). So THÂN test (F-034): đặt CONG_MOC=<cây mốc, đường tuyệt đối>
 # [CONG_DOI_CO_CHU_Y=<tệp "<tên> <lý do>">] thì chạy thêm scripts/cong/so-than — đổi kỳ vọng mà giữ tên chỉ hiện ở đó, so_ten.py không thấy.
-# Mã thoát: 0 khi go test, cổng SKIP và so thân (nếu chạy) đều 0; 1 nếu không.
+# Cổng WIN đường bộ nhớ (tenants/construction/win/winreport/cong: 117 / H1 / H3 / H4, ca ĐỎ so THEO TÊN với do-moc.txt cạnh nó) chạy khi gói là ./...
+# — TestWinRatchet chỉ chấm bộ 117, hồi quy ở H1 / H3 / H4 từng lọt qua cổng xanh. Đầu ra winreport ở <tệp json ra>.win/.
+# Mã thoát: 0 khi go test, cổng SKIP, cổng WIN và so thân (nếu chạy) đều 0; 1 nếu không.
 set -u
 T=$1 OUT=$2 DB=${3:-eais} PKGS=${4:-./...}
 H=${EAIS_PG_HOST:-127.0.0.1} PORT=${EAIS_PG_PORT:-25432}
@@ -22,8 +24,10 @@ echo "go test rc=$rc"
 if [ "$PKGS" = ./... ]; then
 	python3 -I scripts/kiem-skip-test.py "$OUT" --cho-phep scripts/cong/skip-cho-phep.txt
 	r=$?; echo "kiem-skip-test rc=$r"; [ $r = 0 ] || rc=1
+	go run ./tenants/construction/win/winreport/cong -ra "$OUT.win" .
+	r=$?; echo "win-cong rc=$r"; [ $r = 0 ] || rc=1
 else
-	echo "kiem-skip-test: KHÔNG chạy (gói $PKGS, không phải ./...) — cổng gộp phải chạy đủ ./..."
+	echo "kiem-skip-test, win-cong: KHÔNG chạy (gói $PKGS, không phải ./...) — cổng gộp phải chạy đủ ./..."
 fi
 if [ -n "${CONG_MOC:-}" ]; then
 	go run ./scripts/cong/so-than "$CONG_MOC" . ${CONG_DOI_CO_CHU_Y:+"$CONG_DOI_CO_CHU_Y"}

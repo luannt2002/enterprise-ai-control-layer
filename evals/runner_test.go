@@ -94,3 +94,33 @@ func TestViNumber(t *testing.T) {
 		}
 	}
 }
+
+// Số kỳ vọng so với SỐ CHÍNH theo giá trị và vị trí, không bằng chuỗi con: đột biến đảo thẩm quyền nguồn đưa số của nguồn thua lên làm số
+// chính, số đúng lùi về phần "Nguồn khác lệch số" — phép so chuỗi con vẫn cho đạt (27 ca của bộ nhớ 117 / H1 / H3 / H4).
+func TestRunWinSoChinhTheoGiaTriVaViTri(t *testing.T) {
+	for _, c := range []struct {
+		so, donVi, traLoi string
+		dat               bool
+	}{
+		{"3850", "L", "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất.", true},
+		{"3850", "L", "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.900 L. Nguồn khác lệch số: phiếu xuất kho 3.850 L; đã dùng nguồn có thẩm quyền cao nhất.", false},
+		{"3850", "L", "Không. Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 3.850 L, không phải 4.000 L.", true},
+		{"4000", "L", "Không. Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 3.850 L, không phải 4.000 L.", false},
+		{"3850", "L", "Dầu kho xuất của Máy xúc EX-03: 13.850 L.", false},       // chuỗi con
+		{"3850", "L", "Dầu kho xuất của Máy xúc EX-03: 3.850,0 L.", true},       // cùng giá trị, viết khác
+		{"3850", "L", "Dầu kho xuất của Máy xúc EX-03: 3.850 lít.", false},      // không đúng đơn vị kỳ vọng: không có số chính
+		{"3850", "L", "Máy xúc EX-03 ngày 19/10/2026 có 3.850 bản ghi.", false}, // số đúng nhưng không mang đơn vị
+		{"24", "giờ", "Trích văn bản quy trình: 1. Khi lượng xuất kho lệch quá dung sai, tổ trưởng kho lập biên bản trong vòng 24 giờ.", true},
+		{"-150", "L", "Dầu kho xuất chênh -150 L so với dầu đội báo.", true},
+		{"-150", "L", "Dầu kho xuất chênh 150 L so với dầu đội báo.", false},
+		{"0.5", "L", "Hao hụt của Máy xúc EX-03: 0,5 L.", true},
+	} {
+		cases := []WinCase{{ID: "c", FailureClass: "semantic", Principal: "p", Question: "q",
+			Expect: WinExpect{Route: "SQL_QUERY", Outcome: "RESOLVED", Value: &WinValue{Number: c.so, Unit: c.donVi}}}}
+		r := RunWin(context.Background(), fixedAsker{"q": {Route: "SQL_QUERY", Outcome: "RESOLVED", Answer: c.traLoi}}, cases,
+			map[string]contracts.Principal{"p": {}}).Results[0]
+		if r.Pass != c.dat {
+			t.Errorf("số %s %s trong %q: đạt = %v, muốn %v (%v)", c.so, c.donVi, c.traLoi, r.Pass, c.dat, r.Problems)
+		}
+	}
+}

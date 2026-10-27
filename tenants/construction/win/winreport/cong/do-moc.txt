@@ -1,0 +1,34 @@
+# Mốc của cổng WIN đường bộ nhớ (go run ./tenants/construction/win/winreport/cong): ca ĐỎ đã biết, mỗi dòng "<bộ> <mã ca>", bộ = tên tệp ca bỏ .yaml.
+# Lấy từ winreport -v của main c4f6f6e (dữ liệu sinh functional, seed 42): 117 0 đỏ · H1 8 · H3 12 · H4 10.
+# Ca ĐỎ không có ở đây = hồi quy ⇒ cổng đỏ. Ca ở đây mà hết đỏ ⇒ cổng in lời nhắc: XOÁ dòng đó (mốc chỉ được bớt, như passing.txt chỉ được thêm).
+# Không thêm dòng để làm xanh cổng: ca đỏ mới phải sửa ở mã, hoặc ghi lý do trong cùng commit thêm dòng.
+h1 WIN-I-201
+h1 WIN-I-234
+h1 WIN-I-263
+h1 WIN-I-264
+h1 WIN-I-303
+h1 WIN-I-348
+h1 WIN-I-387
+h1 WIN-I-392
+h3 WIN-I-507
+h3 WIN-I-509
+h3 WIN-I-548
+h3 WIN-I-564
+h3 WIN-I-565
+h3 WIN-I-602
+h3 WIN-I-607
+h3 WIN-I-632
+h3 WIN-I-645
+h3 WIN-I-646
+h3 WIN-I-650
+h3 WIN-I-658
+h4 WIN-I-705
+h4 WIN-I-717
+h4 WIN-I-806
+h4 WIN-I-808
+h4 WIN-I-835
+h4 WIN-I-837
+h4 WIN-I-838
+h4 WIN-I-841
+h4 WIN-I-847
+h4 WIN-I-848

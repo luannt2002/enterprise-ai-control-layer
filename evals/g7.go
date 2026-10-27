@@ -317,6 +317,15 @@ func mcnemar(eais, baseline []Report) G7McNemarResult {
 	return res
 }
 
+// McNemarExact là p chính xác HAI PHÍA của phép kiểm McNemar trên b, c cặp bất đồng: min(1, 2·P(X ≥ max(b, c))), X ~ Binomial(b + c, 1/2);
+// không có cặp bất đồng nào thì 1.
+func McNemarExact(b, c int) float64 {
+	if b+c == 0 {
+		return 1
+	}
+	return math.Min(1, 2*binomialTail(b+c, max(b, c)))
+}
+
 // binomialTail là P(X ≥ x) với X ~ Binomial(n, 1/2), tính bằng log để không tràn số.
 func binomialTail(n, x int) float64 {
 	p := 0.0

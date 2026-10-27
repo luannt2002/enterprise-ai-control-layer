@@ -89,6 +89,11 @@ jobs:
       - name: Không test nào bị SKIP hay FAIL
         run: python3 -I scripts/kiem-skip-test.py test.json --cho-phep scripts/cong/skip-cho-phep.txt
 
+      # TestWinRatchet chỉ chấm bộ 117: hồi quy ở H1 / H3 / H4 từng lọt qua CI xanh. Bước này chấm winreport đường bộ nhớ trên 117 / H1 / H3 / H4
+      # và so ca ĐỎ theo TÊN với tenants/construction/win/winreport/cong/do-moc.txt (đỏ mới ⇒ đỏ; bộ rỗng ⇒ đỏ). [ĐO máy dev 26/10: 9–11 s cả dựng.]
+      - name: Cổng WIN bộ nhớ (117 / H1 / H3 / H4, ca đỏ theo tên)
+        run: go run ./tenants/construction/win/winreport/cong .
+
       - name: Cổng danh tính và cổng kiến trúc
         run: go test -count=1 -run 'TestDanhTinh|TestSharedCodeHasNoTenantLiterals|TestSharedCodeHasNoDomainLiterals|TestRequestTypesHaveNoTenantField' .
 

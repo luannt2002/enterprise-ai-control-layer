@@ -3,10 +3,12 @@ package evals
 import (
 	"context"
 	"fmt"
+	"math/big"
 	"sort"
 	"strings"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
+	"golang.org/x/text/unicode/norm"
 )
 
 // Asker là thứ runner chấm: nhận câu hỏi của một principal, trả phản hồi. EAIS và baseline RAG
@@ -70,8 +72,10 @@ func RunWin(ctx context.Context, a Asker, cases []WinCase, principals map[string
 		if string(r.Outcome) != e.Outcome {
 			bad("outcome = %s, muốn %s", r.Outcome, e.Outcome)
 		}
-		if v := e.Value; v != nil && !strings.Contains(r.Answer, ViNumber(v.Number)) {
-			bad("thiếu số %s trong câu trả lời", ViNumber(v.Number))
+		if v := e.Value; v != nil {
+			if got := mainNumber(r.Answer, v.Unit); !sameValue(got, v.Number) {
+				bad("thiếu số %s ở vị trí số chính (số đầu tiên mang đơn vị %s: %q)", ViNumber(v.Number), v.Unit, got)
+			}
 		}
 		for _, s := range e.Contains {
 			if !strings.Contains(r.Answer, s) {
@@ -152,6 +156,31 @@ func (r Report) Summary() string {
 	}
 	fmt.Fprintf(&b, "%-20s %3d/%-3d\n", "TỔNG", pass, total)
 	return b.String()
+}
+
+// mainNumber trả SỐ CHÍNH của câu trả lời ở dạng máy (canonNumber, giữ dấu âm): số ĐẦU TIÊN — ngày tháng đã cắt — có đơn vị unit
+// đứng ngay sau; "" khi không có. Mẫu câu đặt số có thẩm quyền trước "Nguồn khác lệch số" / "Các số khác cùng kỳ", nên số của nguồn
+// thua hay của chỉ số khác có trong câu không làm ca đạt; so theo giá trị nên "3.850" không khớp trong "13.850".
+func mainNumber(answer, unit string) string {
+	s := stripDates(norm.NFC.String(answer))
+	for _, m := range reNumber.FindAllStringIndex(s, -1) {
+		if !hasUnitAfter(s[m[1]:], []string{unit}) {
+			continue
+		}
+		n := canonNumber(s[m[0]:m[1]])
+		if m[0] > 0 && s[m[0]-1] == '-' && (m[0] == 1 || s[m[0]-2] == ' ') { // "chênh -150 L"; "EX-03" không phải số âm
+			n = "-" + n
+		}
+		return n
+	}
+	return ""
+}
+
+// sameValue so hai số dạng máy theo giá trị ("3850" = "3850.0"); số không đọc được thì không bằng.
+func sameValue(a, b string) bool {
+	x, ok1 := new(big.Rat).SetString(a)
+	y, ok2 := new(big.Rat).SetString(b)
+	return ok1 && ok2 && x.Cmp(y) == 0
 }
 
 // ViNumber viết số theo kiểu Việt để so với câu trả lời: "3850" → "3.850", "0.5" → "0,5".

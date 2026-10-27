@@ -1436,8 +1436,10 @@ func TestPhongEAISLoiKhongRoiVeModel(t *testing.T) {
 	} {
 		ea := newRecorder(t, reply)
 		e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"EAIS_ROOMS": "2", "EAIS_URL": ea.srv.URL})
-		e.b.reserve = 300 * time.Millisecond
-		e.post(e.body(map[string]any{"conversation_id": "2", "expires_at": time.Now().Add(time.Second).Format(time.RFC3339Nano)}))
+		// "treo": lời gọi EAIS bị huỷ ở expires_at − reserve (1 giây sau khi gửi), còn 2 giây cho callback câu bận — biên rộng để không chập
+		// chờn dưới tải; bỏ reserve thì callback rơi sau expires_at và ca này đỏ.
+		e.b.reserve = 2 * time.Second
+		e.post(e.body(map[string]any{"conversation_id": "2", "expires_at": time.Now().Add(3 * time.Second).Format(time.RFC3339Nano)}))
 		e.b.wg.Wait()
 		if ea.hits() != 1 || e.up.hits() != 0 {
 			t.Errorf("%s: EAIS %d lần, model %d lần; muốn 1 và 0", name, ea.hits(), e.up.hits())
@@ -1452,7 +1454,35 @@ func TestPhongEAISLoiKhongRoiVeModel(t *testing.T) {
 	}
 }
 
-// EAIS_ROOMS: mục không phải conversation_id (kể cả số 0 đứng đầu, bên chat không bao giờ gửi dạng đó) là lỗi khởi động — bỏ qua thì phòng đó
+// conversation_id có số 0 đứng đầu ("02", "002") là CÙNG phòng 2 (bên chat dùng id số int64): EAIS_ROOMS=2 thì vẫn đi EAIS, model không nhận
+// lời gọi nào. Tra theo chuỗi nguyên văn thì "02" đi model — mở cửa khi giả định "bên chat không gửi 02" sai.
+func TestPhongEAISSoKhongDauVanDiEAIS(t *testing.T) {
+	for _, room := range []string{"02", "002"} {
+		ea := newRecorder(t, eaisOK("đáp kho"))
+		e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"EAIS_ROOMS": "2", "EAIS_URL": ea.srv.URL})
+		if c := e.post(e.body(map[string]any{"conversation_id": room})); c != http.StatusAccepted {
+			t.Fatalf("phòng %q: webhook %d", room, c)
+		}
+		e.b.wg.Wait()
+		if ea.hits() != 1 || e.up.hits() != 0 {
+			t.Errorf("phòng %q với EAIS_ROOMS=2: EAIS %d lần, model %d lần; muốn 1 và 0", room, ea.hits(), e.up.hits())
+		}
+	}
+	// chiều ngược: chỉ bỏ số 0 ĐẦU — "20" (Trim cả hai đầu thành "2") hay "0" / "00" (thành rỗng) không phải phòng 2, đi model
+	for _, room := range []string{"20", "0", "00"} {
+		ea := newRecorder(t, eaisOK("đáp kho"))
+		e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"EAIS_ROOMS": "2", "EAIS_URL": ea.srv.URL})
+		if c := e.post(e.body(map[string]any{"conversation_id": room})); c != http.StatusAccepted {
+			t.Fatalf("phòng %q: webhook %d", room, c)
+		}
+		e.b.wg.Wait()
+		if ea.hits() != 0 || e.up.hits() != 1 {
+			t.Errorf("phòng %q với EAIS_ROOMS=2: EAIS %d lần, model %d lần; muốn 0 và 1", room, ea.hits(), e.up.hits())
+		}
+	}
+}
+
+// EAIS_ROOMS: mục không phải conversation_id dạng chuẩn (kể cả số 0 đứng đầu: định tuyến bỏ số 0 đầu của id đến rồi mới tra) là lỗi khởi động — bỏ qua thì phòng đó
 // lặng lẽ đi model; có phòng thì phải có URL / token EAIS dù MODE là llm; MODE=eais kèm EAIS_ROOMS bị từ chối (mọi phòng sẽ hỏi kho của
 // tenant đó); vắng thì không phòng nào đi EAIS.
 func TestCauHinhPhongEAIS(t *testing.T) {

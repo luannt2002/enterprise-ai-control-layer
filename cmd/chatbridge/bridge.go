@@ -94,9 +94,9 @@ func newBridge(cfg config, log *slog.Logger) *bridge {
 
 // answererFor chọn bộ trả lời theo phòng: phòng trong EAIS_ROOMS luôn hỏi EAIS — EAIS lỗi thì process gửi câu bận, không có đường nào rơi về
 // bộ trả lời mặc định (dữ liệu của phòng đó không được ra model). Phòng khác dùng bộ của MODE; lịch sử llm vì vậy không bao giờ có lượt của
-// phòng EAIS.
+// phòng EAIS. Tra theo id đã bỏ số 0 đứng đầu: bên chat dùng id số (int64), "02" là phòng 2 — tra nguyên văn thì câu đó đi model.
 func (b *bridge) answererFor(in inbound) answerer {
-	if b.cfg.EAISRooms[in.ConversationID] {
+	if b.cfg.EAISRooms[strings.TrimLeft(in.ConversationID, "0")] {
 		return &eaisAnswerer{b: b}
 	}
 	return b.ans

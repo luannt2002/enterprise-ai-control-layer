@@ -103,7 +103,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		if r = strings.TrimSpace(r); r == "" {
 			continue
 		}
-		if !digits(r) || r[0] == '0' { // bên chat gửi id không có số 0 đứng đầu: "02" không bao giờ khớp phòng 2
+		if !digits(r) || r[0] == '0' { // khoá phải ở dạng chuẩn: answererFor bỏ số 0 đầu của id đến rồi mới tra, khoá "02" không bao giờ khớp
 			errs = append(errs, fmt.Errorf("%sEAIS_ROOMS: %q không phải conversation_id (1–%d chữ số, không bắt đầu bằng 0)", envPrefix, r, maxIDDigits))
 			continue
 		}

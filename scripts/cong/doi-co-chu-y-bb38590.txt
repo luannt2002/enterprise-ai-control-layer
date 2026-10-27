@@ -1,0 +1,3 @@
+# Khai báo test / khai báo của *_test.go đổi THÂN có chủ ý so với mốc bb38590 (KO-3): gói KO-3b (27/10).
+# Dùng: go run ./scripts/cong/so-than <cây bb38590> <cây mới> scripts/cong/doi-co-chu-y-bb38590.txt
+TestPhongEAISLoiKhongRoiVeModel nới biên thời gian ca "treo" (reserve 300 ms → 2 s, hạn 1 s → 3 s); kỳ vọng không đổi — gói KO-3b

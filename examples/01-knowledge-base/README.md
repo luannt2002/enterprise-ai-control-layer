@@ -1,7 +1,7 @@
 # Ví dụ 01 — kho tri thức trung tính
 
-**Độ chín: TESTED trên dữ liệu GIẢ LẬP.** Chạy trong test (động cơ RAG, PostgreSQL, trọn luồng hỏi S0–S10). Chưa nối vào
-ứng dụng `cmd/eais`, chưa đo bằng bộ câu độc lập, chưa có người dùng thật (không phải BUSINESS_VALIDATED).
+**Độ chín: TESTED trên dữ liệu GIẢ LẬP.** Chạy trong test (động cơ RAG, PostgreSQL, trọn luồng hỏi S0–S10, đường
+`eais ingest` / `eais serve` của `cmd/eais`). Chưa đo bằng bộ câu độc lập, chưa có người dùng thật (không phải BUSINESS_VALIDATED).
 
 Ví dụ này chứng minh RAG chạy mà **không cần pack tham chiếu** ở `tenants/`: không số liệu, không thực thể, không đọc tệp nào
 của miền khác (`go list -deps -test ./examples/01-knowledge-base/` không có gói nào dưới `tenants/`).
@@ -43,8 +43,11 @@ Ví dụ: "Nghỉ ốm đột xuất thì báo cho ai?" không chứa từ khoá
 go test -count=1 -run TestDuPhongS4TheoPack ./cmd/eais/
 ```
 
-Báo cáo lỗ hổng kho (`eais gaps`) trên pack này, cần PG: `go test -count=1 -run TestLoHongKho ./cmd/eais/`. `eais serve` /
-`eais ingest` chưa nhận pack này (pack không có `sources.yaml`).
+Báo cáo lỗ hổng kho (`eais gaps`) trên pack này, cần PG: `go test -count=1 -run TestLoHongKho ./cmd/eais/`.
+
+`eais ingest` / `eais serve` nhận pack này: pack không có `sources.yaml` là pack chỉ tài liệu, chỉ nạp `<data>/so-tay-mau/docs/`
+(chép `docs/` của ví dụ vào đó). Pack khai chỉ số mà thiếu `sources.yaml` vẫn bị chặn. Test đi đúng đường đó (ca qua PG cần hai
+biến PG ở trên): `go test -count=1 -run TestPackChiTaiLieu ./cmd/eais/`.
 
 ## Giới hạn đã biết
 

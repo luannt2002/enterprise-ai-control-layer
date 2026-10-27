@@ -213,7 +213,7 @@ S6  lọc tenant · vai · phạm vi (cùng một vai) · bản hiệu lực t�
     câu gõ KHÔNG dấu: nhúng + xếp lại bằng câu khôi phục dấu theo CẶP từ của tài liệu người hỏi thấy
     thông báo phiên bản thay cho đoạn khi tài liệu khớp nhất có ≥ 2 bản cùng hiệu lực (xung đột) / không bản nào hiệu lực
 S7  giá trị có kiểu của từng đoạn; quyết định trước model: không có / xung đột / lỗi ⇒ mẫu câu, 0 lời gọi model
-S8  model (app: trích nguyên văn; bộ đo: gateway theo giao thức chat completions, bằng chứng bọc thẻ có mã, vô hiệu thẻ giả trong nội dung)
+S8  model (app: trích nguyên văn, hoặc model khi pack bật answer_model + EAIS_ANSWER_* — model lỗi hay bản nháp sai khuôn thì trích; bộ đo: gateway theo giao thức chat completions, bằng chứng bọc thẻ có mã, vô hiệu thẻ giả trong nội dung)
 S9  claim → đúng id đã đưa · số / mã có trong bằng chứng · chặn lượng nhiên liệu lấy từ tài liệu
 S10 câu trả lời + nguồn (mã, phiên bản, vị trí) + vết; S6 ghi đường truy xuất, số đoạn thấy, hạng + điểm, lý do im
     (KHÔNG đếm tài liệu ngoài quyền: người hỏi đọc được vết của chính mình — "không có" = "không được xem")
@@ -304,7 +304,7 @@ go test ./... -count=1 && scripts/scale-smoke.sh
 
 Trước khi chạy **Một lệnh** (dưới) trong cùng shell: `unset EAIS_PG_ADMIN_DSN EAIS_PG_DSN` — đã `export` cả hai biến này thì `scripts/chay-thu.sh` ghi thẳng vào PG đó mà không hỏi.
 
-Ứng dụng `eais` (một binary: HTTP + CLI) chạy trên PostgreSQL với dữ liệu giả lập seed 42. Mặc định **không gọi model**: luồng hỏi dùng model tất định (extractive) và ứng dụng không có cờ hay đường nào tới model trả tiền. Cần: Go (theo `go.mod`), Docker, `curl`, `python3`, `pdftotext` (`poppler-utils`), `flock` (util-linux; tuỳ chọn cho script — thiếu thì script chạy không có khoá dự án và in cảnh báo —, nhưng bắt buộc cho bộ test `go test ./cmd/eais/`; macOS: `brew install flock`).
+Ứng dụng `eais` (một binary: HTTP + CLI) chạy trên PostgreSQL với dữ liệu giả lập seed 42. Mặc định **không gọi model**: luồng hỏi dùng model tất định (extractive). Đường tới model chỉ có hai, đều phải đặt biến môi trường, mặc định tắt: viết lại câu hỏi (`EAIS_REWRITE_*`, pack bật `knowledge_fallback`) và sinh câu S8 (`EAIS_ANSWER_*`, pack bật `answer_model: true` ở `pack.yaml` — chỉ khi có đoạn tài liệu làm bằng chứng; câu không tài liệu nào trả lời được CHƯA có đường trả lời bằng model). Cần: Go (theo `go.mod`), Docker, `curl`, `python3`, `pdftotext` (`poppler-utils`), `flock` (util-linux; tuỳ chọn cho script — thiếu thì script chạy không có khoá dự án và in cảnh báo —, nhưng bắt buộc cho bộ test `go test ./cmd/eais/`; macOS: `brew install flock`).
 
 **Một lệnh** (dựng PG → migrate → sinh seed 42 → nạp → chạy server nền → smoke E2E bằng curl → dừng server):
 

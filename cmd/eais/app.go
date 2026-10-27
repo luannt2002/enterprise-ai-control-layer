@@ -29,6 +29,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
+	"github.com/luannt2002/enterprise-ai-control-layer/reliability/validation"
 )
 
 // store là phần của kho mà ứng dụng dùng; *pgstore.Store hiện thực. Giao diện hẹp để test chèn được lỗi (ghi vết thất bại, panic
@@ -75,6 +76,8 @@ type config struct {
 	Data  string // thư mục gốc dữ liệu: <Data>/<tenant>/… (đầu ra của bộ sinh, hoặc dữ liệu nguồn của tenant)
 	World string // world.yaml: nguồn principal dev và đồng hồ "world" (chỉ cần khi serve)
 	Now   string // "" = đồng hồ thật của tenant · "world" = ngày tham chiếu của world.yaml + 10 giờ (như đường đo WIN) · RFC3339
+	// Answer: dựng model sinh câu S8 (D-RAG-08) khi pack + biến môi trường bật — chỉ lệnh serve; ingest không hỏi nên không dựng, không kiểm EAIS_ANSWER_*
+	Answer bool
 }
 
 // app gom những gì dùng chung giữa CLI và HTTP: runtime của pack, bản đồ nguồn, kho, luồng hỏi.
@@ -137,6 +140,21 @@ func newApp(cfg config, st store, log *slog.Logger) (*app, error) {
 		}
 		a.rewriter, a.history = meteredRewriter{inner: r}, pipeline.NewMemoryHistory(rewriteTurns)
 		log.Warn("BẬT viết lại câu hỏi: câu hỏi + các lượt hỏi đáp trước của cùng hội thoại (có chữ trích tài liệu) gửi ra dịch vụ ngoài")
+	}
+	// D-RAG-08: S8 sinh câu bằng model CHỈ khi pack bật answer_model VÀ EAIS_ANSWER_PROVIDER đặt (biến còn lại thiếu = lỗi cấu hình, chặn lúc khởi
+	// động). Thiếu một trong hai — như pack tham chiếu construction — thì trích nguyên văn, 0 lời gọi model.
+	switch answer := os.Getenv("EAIS_ANSWER_PROVIDER") != ""; {
+	case !cfg.Answer: // lệnh không hỏi (ingest): không dựng model, không kiểm EAIS_ANSWER_*
+	case answer != rt.Meta.AnswerModel:
+		log.Warn("model sinh câu S8 TẮT: cần cả pack bật answer_model lẫn EAIS_ANSWER_PROVIDER", "pack", cfg.Pack, "answer_model", rt.Meta.AnswerModel,
+			"EAIS_ANSWER_PROVIDER", answer)
+	case answer:
+		g, err := models.NewAnswerer(models.ServiceFromEnv("ANSWER"))
+		if err != nil {
+			return nil, fmt.Errorf("cấu hình model sinh câu (EAIS_ANSWER_*): %w", err)
+		}
+		a.model = &meteredModel{inner: answerFallback{model: g, budget: answerBudget, log: log}, name: g.Name()}
+		log.Warn("BẬT model sinh câu S8: câu hỏi + các đoạn bằng chứng người hỏi được đọc gửi ra dịch vụ ngoài")
 	}
 	if a.clock, err = parseClock(cfg, rt); err != nil {
 		return nil, err
@@ -210,10 +228,10 @@ func (a *app) tenantID() string { return a.rt.Meta.Tenant }
 
 func (a *app) tenantDir() string { return filepath.Join(a.dataRoot, a.tenantID()) }
 
-// setAsk dựng luồng hỏi trên kho cho phiên bản dữ liệu dv. Model SINH CÂU luôn là model tất định (extractive): S8 không có đường tới model
-// trả tiền (docs/PROMPT-BUILD-EAIS.md §9.3; test TestKhongCoDuongGoiModelThat giữ điều đó). Ngoại lệ duy nhất (D-RAG-06): lớp viết lại câu hỏi
-// khi EAIS_REWRITE_* được đặt — model chỉ đề xuất câu hỏi, câu trả lời vẫn do S8 trích. Dự phòng S4 bật theo pack (knowledge_fallback,
-// D-RAG-03): dò chính kho tri thức của lượt, không gọi model.
+// setAsk dựng luồng hỏi trên kho cho phiên bản dữ liệu dv. Model SINH CÂU mặc định là model tất định (extractive): không có đường tới model
+// trả tiền (docs/PROMPT-BUILD-EAIS.md §9.3; test TestKhongCoDuongGoiModelThat giữ điều đó). Hai ngoại lệ đã quyết: lớp viết lại câu hỏi
+// khi EAIS_REWRITE_* được đặt (D-RAG-06) — model chỉ đề xuất câu hỏi; S8 sinh câu bằng model khi pack bật answer_model và EAIS_ANSWER_* được
+// đặt (D-RAG-08, answerFallback). Dự phòng S4 bật theo pack (knowledge_fallback, D-RAG-03): dò chính kho tri thức của lượt, không gọi model.
 func (a *app) setAsk(dv string) {
 	d := pipeline.Deps{Directory: a.st, Facts: a.st, Knowledge: a.st, Model: a.model, DataVersion: dv, Now: a.clock,
 		Rewriter: a.rewriter, History: a.history}
@@ -468,16 +486,86 @@ type usageAcc struct {
 
 func (m *meteredModel) Generate(ctx context.Context, req models.Request) (contracts.Draft, error) {
 	d, err := m.inner.Generate(ctx, req)
+	if _, own := m.inner.(answerFallback); !own { // answerFallback tự đếm: chỉ lời gọi thật sự gửi tới model, không đếm câu trích
+		countUsage(ctx, d.Usage)
+	}
+	return d, err
+}
+
+// countUsage cộng MỘT lời gọi model và token của nó vào usage của lượt trong ctx.
+func countUsage(ctx context.Context, u contracts.Usage) {
 	if acc, ok := ctx.Value(usageKey{}).(*usageAcc); ok {
 		acc.mu.Lock()
 		acc.calls++ // lời gọi lỗi cũng tính: tiền (nếu có) đã tiêu
-		acc.tokens.InputTokens += d.Usage.InputTokens
-		acc.tokens.OutputTokens += d.Usage.OutputTokens
-		acc.tokens.CacheRead += d.Usage.CacheRead
-		acc.tokens.CacheWrite += d.Usage.CacheWrite
+		acc.tokens.InputTokens += u.InputTokens
+		acc.tokens.OutputTokens += u.OutputTokens
+		acc.tokens.CacheRead += u.CacheRead
+		acc.tokens.CacheWrite += u.CacheWrite
 		acc.mu.Unlock()
 	}
-	return d, err
+}
+
+// answerBudget là trần của MỘT lời gọi model sinh câu (kể cả thử lại); answerReserve là phần hạn lượt chừa cho các bước sau S8 (trích dự phòng, S9,
+// S10). Lời gọi chỉ được dùng tới hạn của lượt trừ answerReserve: câu nhiều ý gọi S8 một lần mỗi ý, cộng lớp viết lại, tổng vẫn không vượt hạn lượt —
+// ý nào tới lượt mà hạn còn lại không đủ thì không gọi model (dự phòng ngay, không tính lời gọi).
+const (
+	answerBudget  = 10 * time.Second
+	answerReserve = 3 * time.Second
+)
+
+// answerFallback là S8 bằng model (D-RAG-08), chỉ route RAG thuần có bằng chứng tài liệu (pipeline chỉ gọi S8 khi S7 còn đoạn). Phần tài liệu của
+// câu HYBRID không ra model: trích nguyên văn như khi pack không bật. Lượt RAG trích nguyên văn (dự phòng) — lỗi bên thứ ba không làm hỏng lượt — khi
+// model lỗi (hết giờ, 4xx / 5xx, phản hồi rỗng / không đọc được), trả bản nháp SAI KHUÔN (văn xuôi, thiếu answer, không gắn được bằng chứng đã đưa:
+// validation.Bound) hay hạn lượt không đủ. Từ chối đúng khuôn (Refused) là câu trả lời của model, giữ. Usage của lượt chỉ tính lời gọi thật sự gửi
+// tới model. Đường 2 của D-RAG-08 — không tài liệu nào trả lời được thì trả lời chung bằng model — CHƯA có: câu đó vẫn ra mẫu câu "không có".
+type answerFallback struct {
+	model  models.Gateway
+	budget time.Duration
+	log    *slog.Logger
+}
+
+func (f answerFallback) Generate(ctx context.Context, req models.Request) (contracts.Draft, error) {
+	if req.Hybrid { // câu có vế số liệu nghiệp vụ: không ra model (D-RAG-08) — trích như khi pack không bật, không phải dự phòng
+		return (&models.Extractive{}).Generate(ctx, req)
+	}
+	budget := f.budget
+	if dl, ok := ctx.Deadline(); ok {
+		budget = min(budget, time.Until(dl)-answerReserve)
+	}
+	reason := "hạn lượt không đủ, không gọi model"
+	if budget > 0 {
+		mctx, cancel := context.WithTimeout(ctx, budget)
+		d, err := f.model.Generate(mctx, req)
+		cancel()
+		countUsage(ctx, d.Usage)
+		if reason = f.unusable(d, err, req.Evidence); reason == "" {
+			return d, nil
+		}
+	} else {
+		f.log.Warn("model sinh câu: hạn lượt còn không đủ, không gọi model; lượt này trích nguyên văn")
+	}
+	// Bản nháp trích mang Verbatim nên câu giao dùng mẫu thường; tên model ghi lý do vào vết S8 ("do model extractive (dự phòng — …) diễn đạt").
+	x, err := (&models.Extractive{}).Generate(ctx, req)
+	x.Model += " (dự phòng — " + reason + ")"
+	return x, err
+}
+
+// unusable là lý do không dùng được bản nháp model trả ("" = dùng được), và ghi log lý do đó. Log không chứa chữ model viết.
+func (f answerFallback) unusable(d contracts.Draft, err error, ev []contracts.Evidence) string {
+	if err != nil {
+		fault, msg := traces.SanitizeError(err)
+		if fault == contracts.FaultCode { // 4xx khác 429 (401 / 403 / 404…): khoá, model hay điểm cuối sai — lỗi cấu hình, mọi lượt sẽ như vậy
+			f.log.Error("model sinh câu bị từ chối: lỗi CẤU HÌNH — kiểm EAIS_ANSWER_* (khoá / model / điểm cuối); lượt này trích nguyên văn", "fault", fault, "lỗi", msg)
+		} else {
+			f.log.Warn("model sinh câu lỗi: lượt này trích nguyên văn", "fault", fault, "lỗi", msg)
+		}
+		return "model lỗi " + fault
+	}
+	if v := validation.Bound(d, ev); !d.Refused && len(v) > 0 {
+		f.log.Warn("model sinh câu trả bản nháp sai khuôn: lượt này trích nguyên văn", "vi_pham", v[0].Code, "so_claim", len(d.Claims))
+		return "bản nháp sai khuôn " + v[0].Code
+	}
+	return ""
 }
 
 // rewriteTurns là số lượt mỗi hội thoại mà lịch sử giữ. shortcut: lịch sử trong bộ nhớ một tiến trình (mất khi khởi động lại, không chia sẻ giữa

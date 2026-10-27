@@ -57,3 +57,24 @@ func TestLoadPackMauModel(t *testing.T) {
 		}
 	}
 }
+
+// Pack bật answer_model (D-RAG-08) thì mẫu câu của MỌI ý định tri thức phải có bản <mẫu>_model: thiếu thì câu model viết ra bằng mẫu gốc — mẫu
+// gốc có thể ghi "trích nguyên văn" (KO-5A P2-9). Chặn lúc nạp; pack không bật thì không đòi.
+func TestLoadPackAnswerModelCanMauModel(t *testing.T) {
+	tmpl := validTemplates + "  knowledge_answer: \" Theo {title}: {procedure}\"\n" +
+		"  no_knowledge: \"Chưa có tài liệu.\"\n  hybrid_no_knowledge: \" Chưa có tài liệu cho phần quy trình.\"\n" + mauPhienBan
+	load := func(meta, extra string) (*Runtime, error) {
+		return Load(writePack(t, fullPack(map[string]string{"pack.yaml": meta, "intents.yaml": validIntents + ragIntent, "templates.yaml": tmpl + extra})))
+	}
+	if _, err := load(validMeta, ""); err != nil {
+		t.Fatalf("pack không bật answer_model, không mẫu _model: phải nạp được: %v", err)
+	}
+	bat := validMeta + "answer_model: true\n"
+	if _, err := load(bat, ""); err == nil || !strings.Contains(err.Error(), "knowledge_answer_model") || !strings.Contains(err.Error(), "answer_model") {
+		t.Errorf("pack bật answer_model mà thiếu knowledge_answer_model: Load phải lỗi nêu tên mẫu, được %v", err)
+	}
+	rt, err := load(bat, "  knowledge_answer_model: \" Theo {title} (diễn đạt lại): {procedure}\"\n")
+	if err != nil || !rt.Meta.AnswerModel {
+		t.Fatalf("pack bật answer_model có đủ mẫu _model: phải nạp được, AnswerModel = true; được %v", err)
+	}
+}

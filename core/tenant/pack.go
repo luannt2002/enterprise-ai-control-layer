@@ -352,6 +352,11 @@ func loadQuerySections(dir string, rt *Runtime) []string {
 			needed = append(needed, d.Template)
 		}
 		rag = rag || contracts.RouteKind(d.Route) == contracts.RouteRAG
+		// pack bật model sinh câu (answer_model, D-RAG-08): câu tri thức model viết ra bằng <mẫu>_model — thiếu thì mẫu gốc (có thể ghi "trích
+		// nguyên văn") gắn lên chữ model viết
+		if _, ok := tf.Templates[d.Template+"_model"]; rt.Meta.AnswerModel && contracts.RouteKind(d.Route) == contracts.RouteRAG && !ok {
+			problems = append(problems, fmt.Sprintf("templates.yaml: pack bật answer_model nhưng ý định tri thức %s thiếu mẫu %s_model", d.Name, d.Template))
+		}
 	}
 	if rag {
 		needed = append(needed, knowledgeTemplates...)

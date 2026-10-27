@@ -16,6 +16,9 @@ import (
 type Request struct {
 	Question string
 	Evidence []contracts.Evidence
+	// Hybrid: phần tài liệu của câu HYBRID — câu mang cả vế số liệu nghiệp vụ. Model sinh câu của ứng dụng không nhận lượt này (D-RAG-08): nó trích
+	// nguyên văn. Gateway của bộ đo không xét cờ.
+	Hybrid bool
 }
 
 // Gateway sinh một bản nháp từ bằng chứng.
@@ -49,10 +52,10 @@ func (m *Extractive) Generate(_ context.Context, req Request) (contracts.Draft, 
 	m.calls++
 	m.mu.Unlock()
 	if len(req.Evidence) == 0 {
-		return contracts.Draft{Model: "extractive"}, nil
+		return contracts.Draft{Model: "extractive", Verbatim: true}, nil
 	}
 	e := req.Evidence[0]
-	d := contracts.Draft{Text: e.Text, Model: "extractive", Claims: []contracts.Claim{{Text: e.Text, EvidenceIDs: []string{e.ID}}}}
+	d := contracts.Draft{Text: e.Text, Model: "extractive", Verbatim: true, Claims: []contracts.Claim{{Text: e.Text, EvidenceIDs: []string{e.ID}}}}
 	head, skipped := strings.Split(e.Text, "\n"), false
 	for _, x := range req.Evidence[1:] {
 		lines, n := strings.Split(x.Text, "\n"), 0

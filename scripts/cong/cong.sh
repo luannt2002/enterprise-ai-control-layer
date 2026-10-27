@@ -14,7 +14,7 @@ T=$1 OUT=$2 DB=${3:-eais} PKGS=${4:-./...}
 H=${EAIS_PG_HOST:-127.0.0.1} PORT=${EAIS_PG_PORT:-25432}
 export GOMAXPROCS=${GOMAXPROCS:-2} GOMEMLIMIT=${GOMEMLIMIT:-2GiB}
 export EAIS_PG_ADMIN_DSN="postgres://postgres@$H:$PORT/$DB?sslmode=disable" EAIS_PG_DSN="postgres://eais_app@$H:$PORT/$DB?sslmode=disable"
-unset $(env | grep -oE '^EAIS_(RAG|MODEL|EMBED|RERANK|DECIDE|REWRITE)[A-Z_]*') 2>/dev/null
+unset $(env | grep -oE '^EAIS_(RAG|MODEL|EMBED|RERANK|DECIDE|REWRITE|ANSWER)[A-Z_]*') 2>/dev/null
 cd "$T" || exit 2
 TAM=$(mktemp -d)
 if [ -e docs/DEBUG-LO-TRINH.md ]; then mv docs/DEBUG-LO-TRINH.md "$TAM/"; trap 'mv "$TAM/DEBUG-LO-TRINH.md" "'"$T"'/docs/DEBUG-LO-TRINH.md"' EXIT; fi

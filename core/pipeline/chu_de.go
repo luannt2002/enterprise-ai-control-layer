@@ -16,7 +16,8 @@ import (
 // hay mọi vế đều mang từ khoá) — khi đó dùng cả câu như cũ. Vế cắt ở dấu , ; . ? ! có khoảng trắng hay hết câu theo sau ("1,5 lít" không bị cắt). Vế
 // số liệu (máy nào, hôm nào, bao nhiêu lít) không phải điều tài liệu được hỏi: để nó trong chủ đề thì chữ của nửa số liệu bị chỉ mục đếm là "từ
 // ngoài kho" và phần quy trình bị im oan. Chỉ đổi câu TRUY XUẤT và phía câu hỏi của S9 kiểm đối tượng; ngày hỏi tài liệu, câu đưa model và S9 kiểm số
-// vẫn theo câu gốc (answerKnowledge).
+// vẫn theo câu gốc (answerKnowledge) — vì vậy model sinh câu của ứng dụng KHÔNG nhận phần tri thức của HYBRID (models.Request.Hybrid, D-RAG-08): tách vế
+// không chắc (câu một vế, nối bằng "và") thì câu gốc còn vế số liệu.
 func knowledgePart(raw string, keywords []string) string {
 	var clauses []string
 	start := 0

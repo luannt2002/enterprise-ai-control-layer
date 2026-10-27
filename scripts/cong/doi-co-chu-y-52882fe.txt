@@ -1,0 +1,3 @@
+# Khai báo test / khai báo của *_test.go đổi THÂN có chủ ý so với mốc 52882fe (KO-5A): gói KO-5s (D-RAG-08, 27/10).
+# Dùng: go run ./scripts/cong/so-than <cây 52882fe> <cây mới> scripts/cong/doi-co-chu-y-52882fe.txt
+TestKhongCoDuongGoiModelThat mở thêm đúng vai ANSWER theo D-RAG-08 và CHẶT hơn bản cũ: NewRewriter / NewAnswerer chỉ được gọi đúng dạng NewX(models.ServiceFromEnv("<vai của nó>")) (đối số khác — struct ẩn danh, biến, vai khác — hay nhắc hàm dựng ở chỗ khác đều đỏ; soát KO-5S P1-1); kỳ vọng cấm vai khác / chuỗi biến model / điểm cuối không đổi — gói KO-5s

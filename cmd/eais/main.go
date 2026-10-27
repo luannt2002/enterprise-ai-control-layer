@@ -208,6 +208,7 @@ func serveDev(ctx context.Context, cfg config, addr string, principals map[strin
 		return 1
 	}
 	defer st.Close()
+	cfg.Answer = true // serve là lệnh hỏi duy nhất: chỉ ở đây mới dựng model sinh câu S8 (D-RAG-08)
 	a, err := newApp(cfg, st, log)
 	if err != nil {
 		fmt.Fprintln(stderr, "serve:", traces.Sanitize(err.Error()))
@@ -222,7 +223,7 @@ func serveDev(ctx context.Context, cfg config, addr string, principals map[strin
 	}
 	// code_version cũng là GIAO DIỆN với scripts/chay-thu.sh: script đối chiếu nó với phiên bản đã nhúng bằng -ldflags (TestServeDevChayThat canh).
 	log.Warn("CHẾ ĐỘ DEV — CHỈ DEV: token dev là thông tin công khai (dev-<tenant>-<principal>), chỉ nghe loopback, không dùng ngoài máy dev",
-		"tenant", a.tenantID(), "principals", len(principals), "model", "extractive (không gọi model trả tiền)", "code_version", buildRevision())
+		"tenant", a.tenantID(), "principals", len(principals), "model", a.model.name, "code_version", buildRevision())
 	// Dòng này là GIAO DIỆN với scripts/chay-thu.sh: script chỉ gọi địa chỉ mà chính server của nó báo ở đây (cổng "0" do hệ điều hành chọn,
 	// và một server khác đang giữ cổng không bị gọi nhầm). Đổi định dạng dòng này phải đổi cả script (TestServeDevChayThat canh định dạng).
 	fmt.Fprintf(stdout, "đang nghe http://%s\n", ln.Addr())

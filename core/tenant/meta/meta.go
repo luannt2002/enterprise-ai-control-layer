@@ -18,13 +18,16 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Meta là phần định danh của pack (pack.yaml).
+// Meta là pack.yaml: phần định danh của pack, cộng cờ bật theo pack của ứng dụng (AnswerModel).
 type Meta struct {
 	ID       string `yaml:"id"`       // mã pack, ví dụ "construction"
 	Tenant   string `yaml:"tenant"`   // slug tenant, ví dụ "abc-infra"
 	Version  string `yaml:"version"`  // phiên bản do người viết pack đặt
 	Language string `yaml:"language"` // ngôn ngữ trả lời, ví dụ "vi"
 	Timezone string `yaml:"timezone"` // múi giờ IANA: "hôm nay" là ngày của tenant
+	// AnswerModel: S8 sinh câu bằng model (vai ANSWER, D-RAG-08) thay cho trích nguyên văn — chỉ khi ứng dụng cũng đặt EAIS_ANSWER_*. Mặc định tắt.
+	// Bật thì mẫu câu của mọi ý định tri thức phải có bản <mẫu>_model (kiểm ở package tenant).
+	AnswerModel bool `yaml:"answer_model"`
 }
 
 // Read đọc pack.yaml của thư mục dir. Lỗi đọc trả err; nội dung sai (thiếu trường, múi giờ hỏng) trả trong problems để người gọi gom

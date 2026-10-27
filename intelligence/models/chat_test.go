@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -152,6 +153,29 @@ func TestBocBangChung(t *testing.T) {
 		p := packEvidence(Request{Question: "q", Evidence: []contracts.Evidence{{ID: "A#1", Text: "x " + v + " y"}}})
 		if strings.Contains(p, v) || strings.Count(strings.ToLower(p), "bang_chung") != 3 {
 			t.Errorf("biến thể %q không bị vô hiệu:\n%s", v, p)
+		}
+	}
+}
+
+// Vai ANSWER (D-RAG-08): đúng Chat của bộ đo, cấu hình chỉ từ vai đó; sai thì lỗi cấu hình nêu biến EAIS_ANSWER_*.
+func TestNewAnswerer(t *testing.T) {
+	a, err := NewAnswerer(ServiceConfig{Provider: ProtocolChat, BaseURL: "http://127.0.0.1:1/v1/", Model: "m", APIKey: "k", MaxRetries: 1})
+	if err != nil || a.Name() != "m" {
+		t.Fatalf("NewAnswerer = %#v, %v", a, err)
+	}
+	if c := a.chat; c.MaxTokens != 1024 || c.Model != "m" || c.BaseURL != "http://127.0.0.1:1/v1" || c.MaxRetries != 1 || c.Provider != ProtocolChat {
+		t.Fatalf("NewAnswerer dựng Chat = %#v", c)
+	}
+	if ty := reflect.TypeOf(Answerer{}); ty.NumField() != 1 || ty.Field(0).IsExported() { // kiểu hẹp: cấu hình không gán lại được sau khi dựng (soát KO-5S P1-1)
+		t.Errorf("Answerer phải chỉ có trường không xuất, được %d trường", ty.NumField())
+	}
+	for name, sc := range map[string]ServiceConfig{
+		"giao thức khác": {Provider: ProtocolMessages, BaseURL: "http://127.0.0.1:1", APIKey: "k", Model: "m"},
+		"thiếu khoá":     {Provider: ProtocolChat, BaseURL: "http://127.0.0.1:1", Model: "m"},
+		"http ngoài máy": {Provider: ProtocolChat, BaseURL: "http://example.com/v1", APIKey: "k", Model: "m"},
+	} {
+		if _, err := NewAnswerer(sc); contracts.FaultOf(err) != contracts.FaultCode || !strings.Contains(err.Error(), "EAIS_ANSWER_") {
+			t.Errorf("%s: muốn lỗi cấu hình nêu biến EAIS_ANSWER_*, được %v", name, err)
 		}
 	}
 }

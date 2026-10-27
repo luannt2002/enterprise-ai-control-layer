@@ -286,7 +286,7 @@ func (a *Ask) Handle(ctx context.Context, pr contracts.Principal, req contracts.
 		if plan.Route == contracts.RouteHybrid && resp.Outcome == contracts.OutcomeResolved {
 			kdef, _ := a.RT.Intents.Def(cls.Knowledge)
 			// câu TRUY XUẤT của phần tri thức chỉ gồm vế mang ý định tri thức (knowledgePart; không tách được thì cả câu); ngày hỏi tài liệu, câu đưa model và S9
-			// kiểm số vẫn theo câu gốc — riêng S9 kiểm đối tượng theo vế tri thức (kin)
+			// kiểm số vẫn theo câu gốc — riêng S9 kiểm đối tượng theo vế tri thức (kin). Model sinh câu của ứng dụng không nhận phần này (Request.Hybrid).
 			kin := in
 			if part := knowledgePart(in.Raw, kdef.Keywords); part != "" {
 				kin = a.RT.Normalizer.Normalize(part, normalization.Options{Now: now})
@@ -783,9 +783,10 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 	for i := range ev {
 		ev[i].Values = a.valuesOf(ev[i].Text, now)
 	}
-	// S8 — model diễn đạt (đề xuất, chưa phải câu trả lời)
+	// S8 — model diễn đạt (đề xuất, chưa phải câu trả lời). Phần tri thức của HYBRID mang cờ Hybrid: model sinh câu của ứng dụng không nhận câu có vế
+	// số liệu nghiệp vụ (D-RAG-08) — nó trích nguyên văn.
 	draft, err := traces.Measure(tr, "generate", func() (contracts.Draft, error) {
-		return a.Deps.Model.Generate(ctx, models.Request{Question: in.Raw, Evidence: ev})
+		return a.Deps.Model.Generate(ctx, models.Request{Question: in.Raw, Evidence: ev, Hybrid: hybrid})
 	})
 	if err != nil {
 		if hybrid {
@@ -849,7 +850,7 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 	noteCited(why, prefix, ev, cited)
 	resp.Citations = append(resp.Citations, cited...)
 	vars := map[string]string{"title": cited[0].Source.Name, "procedure": draft.Text}
-	if draft.Model != "extractive" { // model viết lại: mẫu chính có thể ghi "trích nguyên văn"; pack khai <mẫu>_model thì dùng mẫu đó
+	if !draft.Verbatim { // model viết lại: mẫu chính có thể ghi "trích nguyên văn"; pack khai <mẫu>_model thì dùng mẫu đó
 		if _, ok := a.RT.Templates[tmpl+"_model"]; ok {
 			tmpl += "_model"
 			why.Respond.Reason("%smẫu câu %s: bản nháp do model %s viết lại, không phải trích nguyên văn", prefix, tmpl, draft.Model)

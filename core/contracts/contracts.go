@@ -490,6 +490,9 @@ type Draft struct {
 	// Refused = model trả ĐÚNG khuôn và nói bằng chứng không trả lời được (answer rỗng). Bản nháp rỗng KHÔNG có cờ này là đầu ra hỏng
 	// (sai khuôn, khoảng trắng, null) — đi qua S9 và bị chặn, không được hiểu là "không có" (soát độc lập 23/10, như C2 F-04).
 	Refused bool `json:"refused,omitempty"`
+	// Verbatim = chữ của bản nháp là nguyên văn bằng chứng (model tất định trích), không phải model viết lại: câu giao dùng mẫu chính, không dùng
+	// mẫu <mẫu>_model. Tên model (Model) chỉ để ghi vết — lượt dự phòng ghi lý do vào đó.
+	Verbatim bool `json:"verbatim,omitempty"`
 }
 
 // Severity là mức nghiêm trọng (docs/CONVENTIONS.md §4.4).

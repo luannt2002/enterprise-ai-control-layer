@@ -200,14 +200,18 @@ func TestTenantSlug(t *testing.T) {
 // CỔNG: ứng dụng này KHÔNG có đường gọi model trả tiền. Mã không-test của cmd/eais chỉ được dùng models.Extractive (và kiểu Gateway /
 // Request), không chuỗi nào nhắc biến môi trường của model thật, khoá API hay điểm cuối của giao thức model (mã chỉ biết giao thức, nên cổng
 // cũng chỉ so theo giao thức). Thêm đường gọi model thật vào đây là đổi luật chi tiền (docs/PROMPT-BUILD-EAIS.md §9.3): phải đi qua cổng,
-// không lẻn qua một cờ. Ngoại lệ đã quyết (D-RAG-06, chủ dự án 26/10): lớp viết lại câu hỏi — models.NewRewriter trên ĐÚNG vai
-// models.ServiceFromEnv("REWRITE"); vai khác (sinh câu, nhúng, xếp lại) vẫn bị cấm.
+// không lẻn qua một cờ. Ngoại lệ đã quyết (chủ dự án 26/10): lớp viết lại câu hỏi (D-RAG-06) và S8 sinh câu theo pack (D-RAG-08). Hai hàm dựng
+// đó CHỈ được gọi đúng dạng models.NewRewriter(models.ServiceFromEnv("REWRITE")) / models.NewAnswerer(models.ServiceFromEnv("ANSWER")): đối
+// số khác (struct ẩn danh, biến, cấu hình của vai khác, giá trị từ gói khác) hay nhắc hàm dựng ở chỗ khác (gán hàm cho biến) đều đỏ. Cấu hình
+// không đổi được SAU khi dựng vì hai hàm trả kiểu hẹp không có trường xuất — điều đó do trình biên dịch chặn (TestNewAnswerer giữ kiểu hẹp),
+// không phải cổng này. Vai khác (nhúng, xếp lại, quyết định) vẫn bị cấm. Cổng KHÔNG soát: kết quả hàm dựng được đem đi đâu trong app.
 func TestKhongCoDuongGoiModelThat(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("không đọc được mã của cmd/eais: %v", err)
 	}
-	allowed := map[string]bool{"Extractive": true, "Gateway": true, "Request": true, "NewRewriter": true, "ServiceFromEnv": true}
+	allowed := map[string]bool{"Extractive": true, "Gateway": true, "Request": true, "NewRewriter": true, "NewAnswerer": true, "ServiceFromEnv": true}
+	roleOf := map[string]string{"NewRewriter": `"REWRITE"`, "NewAnswerer": `"ANSWER"`} // hàm dựng → vai DUY NHẤT nó được nhận
 	forbiddenText := []string{"EAIS_MODEL", "_API_KEY", "/v1/messages", "/chat/completions"}
 	sawExtractive := false
 	for _, f := range files {
@@ -231,22 +235,37 @@ func TestKhongCoDuongGoiModelThat(t *testing.T) {
 				}
 			}
 		}
-		rewriteCall := map[*ast.SelectorExpr]bool{} // models.ServiceFromEnv("REWRITE") gọi TRỰC TIẾP — mọi cách dùng khác (gán biến, vai khác) bị cấm
+		// Lượt 1 đánh dấu cặp hợp lệ: hàm dựng của gói models gọi với ĐÚNG MỘT đối số là models.ServiceFromEnv(<vai của nó>). Lượt 2: selector
+		// hàm dựng hay ServiceFromEnv nào không được đánh dấu thì đỏ.
+		roleCall := map[*ast.SelectorExpr]bool{}
 		ast.Inspect(tree, func(n ast.Node) bool {
-			if x, ok := n.(*ast.CallExpr); ok && len(x.Args) == 1 {
-				if sel, ok := x.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "ServiceFromEnv" {
-					if lit, ok := x.Args[0].(*ast.BasicLit); ok && lit.Value == `"REWRITE"` {
-						rewriteCall[sel] = true
-					}
-				}
+			outer, ok := n.(*ast.CallExpr)
+			if !ok || len(outer.Args) != 1 {
+				return true
+			}
+			ctor, ok := outer.Fun.(*ast.SelectorExpr)
+			inner, ok2 := outer.Args[0].(*ast.CallExpr)
+			if !ok || !ok2 || len(inner.Args) != 1 || roleOf[ctor.Sel.Name] == "" {
+				return true
+			}
+			if id, ok := ctor.X.(*ast.Ident); !ok || id.Name != pkg { // hàm dựng phải là của gói models, không phải hàm cùng tên ở gói khác
+				return true
+			}
+			sel, ok := inner.Fun.(*ast.SelectorExpr)
+			lit, ok2 := inner.Args[0].(*ast.BasicLit)
+			if !ok || !ok2 {
+				return true
+			}
+			if id, ok := sel.X.(*ast.Ident); ok && id.Name == pkg && sel.Sel.Name == "ServiceFromEnv" && lit.Value == roleOf[ctor.Sel.Name] {
+				roleCall[sel], roleCall[ctor] = true, true
 			}
 			return true
 		})
 		ast.Inspect(tree, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.SelectorExpr:
-				if id, ok := x.X.(*ast.Ident); ok && id.Name == pkg && x.Sel.Name == "ServiceFromEnv" && !rewriteCall[x] {
-					t.Errorf("%s: models.ServiceFromEnv chỉ được gọi trực tiếp với vai \"REWRITE\"", fset.Position(x.Pos()))
+				if id, ok := x.X.(*ast.Ident); ok && id.Name == pkg && (x.Sel.Name == "ServiceFromEnv" || roleOf[x.Sel.Name] != "") && !roleCall[x] {
+					t.Errorf("%s: models.%s chỉ được dùng đúng dạng NewRewriter(ServiceFromEnv(\"REWRITE\")) / NewAnswerer(ServiceFromEnv(\"ANSWER\"))", fset.Position(x.Pos()), x.Sel.Name)
 				}
 				if id, ok := x.X.(*ast.Ident); ok && id.Name == pkg {
 					if !allowed[x.Sel.Name] {

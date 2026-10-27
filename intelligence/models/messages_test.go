@@ -116,3 +116,30 @@ func TestNewTheoCauHinh(t *testing.T) {
 		t.Errorf("ConfigFromEnv = %+v", Config{Provider: c.Provider, Model: c.Model, MaxTokens: c.MaxTokens})
 	}
 }
+
+// Gateway Messages đưa TÊN NGUỒN của đoạn (tài liệu / bảng) cạnh mã đoạn: mã đoạn không nói đoạn thuộc đối tượng nào, thiếu tên nguồn thì model gán số
+// của bảng này cho đối tượng của bảng kia. Đoạn không có tên nguồn giữ dạng cũ "[mã] chữ".
+func TestMessagesDuaTenNguon(t *testing.T) {
+	var got messagesRequest
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(b, &got)
+		_, _ = io.WriteString(w, `{"content":[{"type":"text","text":"{\"answer\": \"\", \"evidence_ids\": []}"}]}`)
+	}))
+	defer srv.Close()
+	m := &Messages{Provider: ProtocolMessages, BaseURL: srv.URL, APIKey: "k", Model: "m", MaxTokens: 64}
+	_, err := m.Generate(context.Background(), Request{Question: "Sản lượng ca đêm?", Evidence: []contracts.Evidence{
+		{ID: "BANG-2#7", Text: "| Sản lượng (tấn) | 13 |", Source: contracts.SourceRef{Name: "Bảng 2. Sản lượng ca đêm"}},
+		{ID: "GHI#1", Text: "Ghi theo tấn."},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := got.Messages[0].Content
+	if !strings.Contains(c, "[BANG-2#7] (nguồn: Bảng 2. Sản lượng ca đêm) | Sản lượng (tấn) | 13 |") || !strings.Contains(c, "[GHI#1] Ghi theo tấn.") {
+		t.Errorf("bằng chứng gửi model phải mang tên nguồn: %q", c)
+	}
+	if !strings.Contains(got.System, "tên nguồn") {
+		t.Errorf("chỉ dẫn hệ thống phải dặn đọc tên nguồn: %q", got.System)
+	}
+}

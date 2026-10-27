@@ -286,7 +286,7 @@ func (a *Ask) Handle(ctx context.Context, pr contracts.Principal, req contracts.
 		if plan.Route == contracts.RouteHybrid && resp.Outcome == contracts.OutcomeResolved {
 			kdef, _ := a.RT.Intents.Def(cls.Knowledge)
 			// câu TRUY XUẤT của phần tri thức chỉ gồm vế mang ý định tri thức (knowledgePart; không tách được thì cả câu); ngày hỏi tài liệu, câu đưa model và S9
-			// vẫn theo câu gốc
+			// kiểm số vẫn theo câu gốc — riêng S9 kiểm đối tượng theo vế tri thức (kin)
 			kin := in
 			if part := knowledgePart(in.Raw, kdef.Keywords); part != "" {
 				kin = a.RT.Normalizer.Normalize(part, normalization.Options{Now: now})
@@ -837,10 +837,24 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 		fail("fallback_unverified", contracts.OutcomeSystemFailure, violations)
 		return nil
 	}
+	// S9 — đối tượng (nhóm loại trừ nhau của pack): câu trả lời mang dữ kiện của đối tượng khác cùng nhóm thì kho không có căn cứ cho đối tượng được
+	// hỏi — "không có", không phải lỗi hệ thống. Phía câu hỏi là câu truy xuất (query): vế tri thức của câu HYBRID — đối tượng ở vế số liệu không thuộc phần này.
+	if subj := validation.Subjects(query.Raw, draft, ev, a.RT.ExclusiveSubjects); len(subj) > 0 {
+		why.Context.Reject("%sbản nháp bị loại ở S9 nên không đoạn nào được trích dẫn", prefix)
+		a.noteRejected(ctx, why, prefix, draft.Text)
+		fail("no_knowledge", contracts.OutcomeInsufficientEvidence, subj)
+		return nil
+	}
 	cited := citations(draft, ev)
 	noteCited(why, prefix, ev, cited)
 	resp.Citations = append(resp.Citations, cited...)
 	vars := map[string]string{"title": cited[0].Source.Name, "procedure": draft.Text}
+	if draft.Model != "extractive" { // model viết lại: mẫu chính có thể ghi "trích nguyên văn"; pack khai <mẫu>_model thì dùng mẫu đó
+		if _, ok := a.RT.Templates[tmpl+"_model"]; ok {
+			tmpl += "_model"
+			why.Respond.Reason("%smẫu câu %s: bản nháp do model %s viết lại, không phải trích nguyên văn", prefix, tmpl, draft.Model)
+		}
+	}
 	if hybrid {
 		text := a.fragment(tmpl, vars)
 		if mark != "" { // P5 như câu tri thức thuần dưới đây: trả theo mốc của câu hỏi thì NÓI RA
@@ -908,7 +922,12 @@ func (a *Ask) answerParts(ctx context.Context, tr *traces.Trace, now time.Time, 
 		resp.Answer, resp.Outcome, resp.Verdict = strings.Join(texts, "\n"), lead.Outcome, v
 	default:
 		resp.Answer, resp.Outcome = a.render("no_knowledge", nil), contracts.OutcomeInsufficientEvidence
-		resp.Verdict = contracts.Verdict{Pass: true, Action: contracts.ActionAccept}
+		// ý bị S9 chặn (sai đối tượng) cũng ra "không có": giữ vi phạm trên phán quyết, như câu một ý (answerKnowledge)
+		v := contracts.Verdict{Pass: true, Action: contracts.ActionAccept}
+		if len(resp.Verdict.Violations) > 0 {
+			v = contracts.Verdict{Pass: false, Violations: resp.Verdict.Violations, Action: contracts.ActionFallback}
+		}
+		resp.Verdict = v
 	}
 	return nil
 }

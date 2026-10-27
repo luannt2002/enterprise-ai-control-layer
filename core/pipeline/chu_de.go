@@ -15,7 +15,8 @@ import (
 // knowledgePart trả phần TRI THỨC của câu HYBRID: các vế mang từ khoá của ý định tri thức, nối lại theo thứ tự; "" khi không tách được (không vế nào,
 // hay mọi vế đều mang từ khoá) — khi đó dùng cả câu như cũ. Vế cắt ở dấu , ; . ? ! có khoảng trắng hay hết câu theo sau ("1,5 lít" không bị cắt). Vế
 // số liệu (máy nào, hôm nào, bao nhiêu lít) không phải điều tài liệu được hỏi: để nó trong chủ đề thì chữ của nửa số liệu bị chỉ mục đếm là "từ
-// ngoài kho" và phần quy trình bị im oan. Chỉ đổi câu TRUY XUẤT; ngày hỏi tài liệu, câu đưa model và S9 vẫn theo câu gốc (answerKnowledge).
+// ngoài kho" và phần quy trình bị im oan. Chỉ đổi câu TRUY XUẤT và phía câu hỏi của S9 kiểm đối tượng; ngày hỏi tài liệu, câu đưa model và S9 kiểm số
+// vẫn theo câu gốc (answerKnowledge).
 func knowledgePart(raw string, keywords []string) string {
 	var clauses []string
 	start := 0

@@ -9,6 +9,7 @@ package tenant
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -66,6 +67,9 @@ type intentsFile struct {
 	// UnsupportedMeanings: các nghĩa hệ chưa hỗ trợ (tiền, dự báo, báo giá, cảnh báo, lệnh ghi, đánh giá): câu mang nghĩa đó được hỏi lại, nói rõ nghĩa nào
 	// chưa hỗ trợ, thay vì trả theo chỉ số còn lại. Có khai thì phải có mẫu unsupported_meaning và mẫu riêng của từng nghĩa.
 	UnsupportedMeanings []intent.Unsupported `yaml:"unsupported_meanings"`
+	// ExclusiveSubjects: nhóm đối tượng loại trừ nhau cho kiểm đối tượng của câu trả lời tri thức ở S9 (validation.Subjects). Mỗi nhóm có ≥ 2
+	// đối tượng, mỗi đối tượng là danh sách cụm gọi nó, ví dụ [[nghỉ phép năm], [nghỉ ốm]]. Vắng = không kiểm.
+	ExclusiveSubjects [][][]string `yaml:"exclusive_subjects"`
 }
 
 // confirmTemplates là các mẫu câu cần có khi pack khai confirm_markers.
@@ -123,6 +127,8 @@ type Runtime struct {
 	QuantityMarkers []string
 	// KnowledgeFallback: ý định tri thức của dự phòng S4 (knowledge_fallback ở intents.yaml); rỗng = tắt.
 	KnowledgeFallback string
+	// ExclusiveSubjects: nhóm đối tượng loại trừ nhau (exclusive_subjects ở intents.yaml); rỗng = S9 không kiểm đối tượng.
+	ExclusiveSubjects [][][]string
 }
 
 // Now trả thời điểm hiện tại theo múi giờ của tenant.
@@ -314,6 +320,8 @@ func loadQuerySections(dir string, rt *Runtime) []string {
 		rt.ClaimNeutral = inf.ClaimNeutralWords
 		rt.QuantityMarkers = inf.QuantityMarkers
 		rt.KnowledgeFallback = inf.KnowledgeFallback
+		problems = append(problems, checkExclusiveSubjects(inf.ExclusiveSubjects)...)
+		rt.ExclusiveSubjects = inf.ExclusiveSubjects
 	}
 
 	if err := meta.DecodeStrict(filepath.Join(dir, "policy.yaml"), &rt.Policy); err != nil {
@@ -375,9 +383,48 @@ func loadQuerySections(dir string, rt *Runtime) []string {
 		}
 	}
 	for name, text := range tf.Templates {
+		// <mẫu>_model: mẫu cho câu model viết lại (luồng tri thức) — phải có mẫu gốc và phải chứa {procedure}, không thì câu giao mất phần trả lời
+		if base, ok := strings.CutSuffix(name, "_model"); ok {
+			if _, has := tf.Templates[base]; !has {
+				problems = append(problems, fmt.Sprintf("templates.yaml: mẫu %s không có mẫu gốc %s", name, base))
+			}
+			if !strings.Contains(text, "{procedure}") {
+				problems = append(problems, fmt.Sprintf("templates.yaml: mẫu %s thiếu {procedure}", name))
+			}
+		}
 		for _, p := range placeholderNames(text) {
 			if !AllowedPlaceholders[p] {
 				problems = append(problems, fmt.Sprintf("templates.yaml: mẫu %s dùng biến lạ {%s}", name, p))
+			}
+		}
+	}
+	return problems
+}
+
+// checkExclusiveSubjects kiểm exclusive_subjects: nhóm ít hơn 2 đối tượng, đối tượng không có cụm, cụm rỗng đều là pack hỏng. Hai đối tượng cùng nhóm
+// cũng không được có cụm trùng nhau, chỉ khác dấu (câu gõ không dấu khớp cả hai), hay cụm này chứa cụm kia ("ca ngày lễ" chứa "ca ngày"): đoạn nào nêu
+// cụm dài cũng "nêu" luôn đối tượng kia — kiểm thành không bao giờ chặn.
+func checkExclusiveSubjects(groups [][][]string) []string {
+	var problems []string
+	for gi, g := range groups {
+		if len(g) < 2 {
+			problems = append(problems, fmt.Sprintf("intents.yaml: exclusive_subjects nhóm %d cần ít nhất 2 đối tượng", gi+1))
+		}
+		for si, s := range g {
+			if len(s) == 0 {
+				problems = append(problems, fmt.Sprintf("intents.yaml: exclusive_subjects nhóm %d đối tượng %d không có cụm nào", gi+1, si+1))
+			}
+			for _, p := range s {
+				if strings.TrimSpace(p) == "" {
+					problems = append(problems, fmt.Sprintf("intents.yaml: exclusive_subjects nhóm %d đối tượng %d có cụm rỗng", gi+1, si+1))
+					continue
+				}
+				for _, q := range slices.Concat(g[si+1:]...) {
+					sameFold := normalization.Fold(normalization.NFC(p)) == normalization.Fold(normalization.NFC(q))
+					if strings.TrimSpace(q) != "" && (sameFold || normalization.ContainsPhrase(p, q) || normalization.ContainsPhrase(q, p)) {
+						problems = append(problems, fmt.Sprintf("intents.yaml: exclusive_subjects nhóm %d: cụm %q và %q của hai đối tượng trùng, chỉ khác dấu hay chứa nhau", gi+1, p, q))
+					}
+				}
 			}
 		}
 	}

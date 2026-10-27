@@ -346,7 +346,8 @@ func BuildSteps(t Turn) []Step {
 		// Truy vấn chạy xong mà không đủ dữ liệu để trả lời: nguyên nhân của outcome INSUFFICIENT_EVIDENCE nằm Ở ĐÂY, S10 chỉ là hệ
 		// quả — bước lệch đầu tiên của vết phải là chặng đã gây ra nó (R1-03). Khi luồng hỏi xuất sourceoftruth.Result thì ghi hẳn
 		// "truy vấn không trả dữ liệu" thay cho suy ra từ outcome (làn 1).
-		if d.Outcome == string(contracts.OutcomeInsufficientEvidence) && !genSays(d.Why.Generate, ModelRefused) {
+		// Kiểm trượt (S9 chặn bản nháp sai đối tượng, verdict false) cũng ra INSUFFICIENT_EVIDENCE: nguyên nhân ở S9, không ở đây.
+		if d.Outcome == string(contracts.OutcomeInsufficientEvidence) && !genSays(d.Why.Generate, ModelRefused) && resp.Verdict.Pass {
 			s.Status = StatusDeviant
 			s.Decision = "đã truy vấn nguồn nhưng không đủ dữ liệu để trả lời"
 			s.Output = append(s.Output, fmt.Sprintf("không đủ dữ liệu: outcome %s, %d bằng chứng được trích dẫn", d.Outcome, len(d.Evidence)))

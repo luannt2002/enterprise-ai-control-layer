@@ -285,7 +285,14 @@ func (a *Ask) Handle(ctx context.Context, pr contracts.Principal, req contracts.
 		// được câu trả lời thì không nối thêm tài liệu vào.
 		if plan.Route == contracts.RouteHybrid && resp.Outcome == contracts.OutcomeResolved {
 			kdef, _ := a.RT.Intents.Def(cls.Knowledge)
-			if err := a.answerKnowledge(ctx, tr, now, a.RT.Policy.Holding(pr, kdef.Capability), in, kdef.Template, &resp, true, "", &why); err != nil {
+			// câu TRUY XUẤT của phần tri thức chỉ gồm vế mang ý định tri thức (knowledgePart; không tách được thì cả câu); ngày hỏi tài liệu, câu đưa model và S9
+			// vẫn theo câu gốc
+			kin := in
+			if part := knowledgePart(in.Raw, kdef.Keywords); part != "" {
+				kin = a.RT.Normalizer.Normalize(part, normalization.Options{Now: now})
+				why.Execute.Reason("tri thức: chỉ vế mang từ khoá của ý định %s đi truy xuất: %s", kdef.Name, contracts.Quote(part))
+			}
+			if err := a.answerKnowledge(ctx, tr, now, a.RT.Policy.Holding(pr, kdef.Capability), in, kin, kdef.Template, &resp, true, "", &why); err != nil {
 				return Outcome{}, err
 			}
 		} else if plan.Route == contracts.RouteHybrid {
@@ -296,10 +303,10 @@ func (a *Ask) Handle(ctx context.Context, pr contracts.Principal, req contracts.
 		kpr := a.RT.Policy.Holding(pr, def.Capability)
 		if len(rw.parts) > 1 {
 			err = a.answerParts(ctx, tr, now, kpr, rw.parts, "câu viết lại của model ở S4", plan.Template, &resp, &why)
-		} else if parts := normalization.SplitQuestions(in.Raw); len(parts) > 1 {
+		} else if parts := normalization.SplitQuestions(in.Raw); len(parts) > 1 && !a.sameLead(ctx, tr, now, kpr, parts, &why) {
 			err = a.answerParts(ctx, tr, now, kpr, parts, "tách tất định: các vế nối bằng “và” / “,” / “?”, mỗi vế có chữ hỏi", plan.Template, &resp, &why)
 		} else {
-			err = a.answerKnowledge(ctx, tr, now, kpr, in, plan.Template, &resp, false, "", &why)
+			err = a.answerKnowledge(ctx, tr, now, kpr, in, in, plan.Template, &resp, false, "", &why)
 		}
 		// ý của câu viết lại không qua rào: nói rõ còn ý chưa có tài liệu — KHÔNG chép chữ model viết ra câu giao (P3: chữ đó chưa được kiểm như câu trả lời)
 		if err == nil && resp.Outcome == contracts.OutcomeResolved && len(rw.dropped) > 0 {
@@ -671,8 +678,9 @@ func (a *Ask) answerMetric(ctx context.Context, tr *traces.Trace, now time.Time,
 // model diễn đạt, rồi kiểm — claim gắn bằng chứng, số có trong bằng chứng, không lượng nghiệp vụ
 // nào lấy từ tài liệu. hybrid = phần quy trình nối sau câu số liệu đã RESOLVED: phần này hỏng thì
 // chỉ bỏ phần này kèm ghi chú, không làm hỏng phần số liệu đã kiểm. part là nhãn ý trong vết khi đây là một ý của câu hỏi nhiều ý ("ý 2: "; xem answerParts).
+// query là câu dùng để TRUY XUẤT (chủ đề + câu truy vấn): vế tri thức của câu HYBRID, còn lại chính là in.
 func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Time, pr contracts.Principal,
-	in contracts.NormalizedInput, tmpl string, resp *contracts.AskResponse, hybrid bool, part string, why *traces.Why) error {
+	in, query contracts.NormalizedInput, tmpl string, resp *contracts.AskResponse, hybrid bool, part string, why *traces.Why) error {
 
 	fail := func(name string, outcome contracts.Outcome, violations []contracts.Violation) {
 		defer a.noteExit(ctx, why, hybrid, part, name, outcome, resp, len(violations) > 0)
@@ -698,18 +706,21 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 		return contracts.Errorf(contracts.FaultCode, "route tri thức cần chỉ mục tài liệu và gateway model")
 	}
 	// S6 — truy xuất (tenant + ACL tài liệu do capability tri thức kiểm)
-	asOf, mark := now, ""
-	if !hybrid { // HYBRID: mốc thời gian của câu thuộc phần số liệu
-		asOf, mark = knowledgeAsOf(in, now, askedText(ctx))
-	}
+	// Mốc người hỏi nêu quyết bản tài liệu. HYBRID: mốc thường là kỳ của phần số liệu ("EX-03 ngày 19/10 … rồi quy trình …"), quy trình áp dụng là bản hiệu
+	// lực vào mốc đó — nên mốc ở đâu trong câu cũng tính; câu tri thức thuần chỉ tính mốc mở đầu câu (askedMark)
+	asOf, mark := askedMark(in, now, askedText(ctx), hybrid)
 	var rep contracts.RetrievalReport
+	qin := a.expandAbbr(query, now) // truy xuất bằng câu đã mở viết tắt của pack
 	ev, err := traces.Measure(tr, "retrieve", func() ([]contracts.Evidence, error) {
-		kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: asOf, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(in), Report: &rep})
-		return a.Deps.Knowledge.Retrieve(kctx, pr, in.Raw, knowledgeK)
+		kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: asOf, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(qin), Report: &rep})
+		return a.Deps.Knowledge.Retrieve(kctx, pr, qin.Raw, knowledgeK)
 	})
 	prefix := part
 	if hybrid {
 		prefix = "tri thức: "
+	}
+	if qin.Raw != query.Raw {
+		why.Execute.Reason("%struy xuất bằng câu đã mở viết tắt của pack: %s", prefix, contracts.Quote(qin.Raw))
 	}
 	if mark != "" {
 		why.Execute.Reason("%sngày hỏi tài liệu: %s — cuối mốc %s của câu hỏi, không phải hôm nay", prefix, asOf.Format("02/01/2006"), contracts.Quote(mark))
@@ -794,10 +805,29 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 		return nil
 	}
 	a.noteModelDraft(ctx, why, prefix, draft.Model, draft.Text)
-	// S9 — kiểm
+	// S9 — kiểm. Số hiệu mục / văn bản mà câu trả lời nhắc lại ĐÚNG như người hỏi gõ ở lượt này ("Điều 11", "khoản 2" — sectionRefs) là tên chỗ được hỏi,
+	// không phải dữ kiện: số hiệu đó được che ĐÚNG vị trí của nó trước khi kiểm số. Mọi số khác — lượng, tiền, ngày, kể cả số người hỏi gõ — vẫn kiểm: câu trả
+	// lời tri thức là chữ tự do của model, model lặp lại số SAI của người hỏi ("báo trước 30 ngày đúng không?" → "Đúng, 30 ngày") phải bị chặn. Số hiệu lấy
+	// từ câu người hỏi gõ, không từ câu viết lại.
+	opts := normalization.Options{Now: now}
+	asked := map[string]bool{}
+	for _, r := range sectionRefs(a.RT.Normalizer.Normalize(askedText(ctx), opts)) {
+		asked[r.key] = true
+	}
+	numbers := draft // bản nháp đưa cho bước kiểm số
+	if len(asked) > 0 {
+		got := a.RT.Normalizer.Normalize(draft.Text, opts)
+		b := []byte(got.Raw)
+		for _, r := range sectionRefs(got) {
+			if asked[r.key] {
+				copy(b[r.num[0]:r.num[1]], strings.Repeat(" ", r.num[1]-r.num[0]))
+				numbers.Text = string(b)
+			}
+		}
+	}
 	violations, _ := traces.Measure(tr, "validate", func() ([]contracts.Violation, error) {
 		v := validation.Bound(draft, ev)
-		v = append(v, validation.Fidelity(a.RT.Normalizer, draft, contracts.ContextPackage{Evidence: ev}, nil, now)...)
+		v = append(v, validation.Fidelity(a.RT.Normalizer, numbers, contracts.ContextPackage{Evidence: ev}, nil, now)...)
 		v = append(v, validation.ForbidDimensions(a.RT.Normalizer, draft, a.factDimensions(), now)...)
 		return append(v, validation.ForbidUnitWords(draft.Text, a.factUnitWords())...), nil
 	})
@@ -812,7 +842,12 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 	resp.Citations = append(resp.Citations, cited...)
 	vars := map[string]string{"title": cited[0].Source.Name, "procedure": draft.Text}
 	if hybrid {
-		resp.Answer += a.fragment(tmpl, vars)
+		text := a.fragment(tmpl, vars)
+		if mark != "" { // P5 như câu tri thức thuần dưới đây: trả theo mốc của câu hỏi thì NÓI RA
+			text = fmt.Sprintf(" Theo mốc %s trong câu hỏi (văn bản áp dụng tại %s, có thể không phải bản đang hiệu lực hôm nay): %s",
+				contracts.Quote(mark), asOf.Format("02/01/2006"), strings.TrimLeft(text, " "))
+		}
+		resp.Answer += text
 		return nil
 	}
 	resp.Answer, resp.Outcome = a.render(tmpl, vars), contracts.OutcomeResolved
@@ -841,7 +876,7 @@ func (a *Ask) answerParts(ctx context.Context, tr *traces.Trace, now time.Time, 
 	for i, p := range parts {
 		r := contracts.AskResponse{Route: resp.Route, Intent: resp.Intent}
 		in := a.RT.Normalizer.Normalize(p, normalization.Options{Now: now})
-		if err := a.answerKnowledge(ctx, tr, now, pr, in, tmpl, &r, false, fmt.Sprintf("ý %d: ", i+1), why); err != nil {
+		if err := a.answerKnowledge(ctx, tr, now, pr, in, in, tmpl, &r, false, fmt.Sprintf("ý %d: ", i+1), why); err != nil {
 			return err
 		}
 		for _, c := range r.Citations {
@@ -878,10 +913,46 @@ func (a *Ask) answerParts(ctx context.Context, tr *traces.Trace, now time.Time, 
 	return nil
 }
 
+// sameLead báo mọi ý của câu nhiều ý có CÙNG đoạn dẫn đầu — đoạn đầu tiên mang đủ điều ý đó đòi (S7, normalization.AsksOf), truy xuất bằng đúng quyền, ngày
+// hỏi, chủ đề mà answerKnowledge dùng cho ý đó — và ghi vết khi có. Cùng đoạn thì các ý không cần bằng chứng khác nhau: tách chỉ tốn thêm lời gọi model
+// (hai ý cùng đoạn dẫn đầu → 2 lời gọi cho cùng bằng chứng), nên trả lời một lượt cho cả câu. Không gộp khi một ý hỏi lượng nghiệp vụ, không có đoạn, lỗi / thông báo
+// phiên bản (đường từng ý nói rõ ý đó), hay ý "bao lâu" mà đoạn dẫn đầu không nêu thời gian (answerKnowledge có thể xếp đoạn khác lên trước).
+func (a *Ask) sameLead(ctx context.Context, tr *traces.Trace, now time.Time, pr contracts.Principal, parts []string, why *traces.Why) bool {
+	if a.Deps.Knowledge == nil {
+		return false
+	}
+	lead := ""
+	for _, p := range parts {
+		in := a.RT.Normalizer.Normalize(p, normalization.Options{Now: now})
+		if a.asksFactQuantity(in, now) {
+			return false
+		}
+		asOf, _ := knowledgeAsOf(in, now, askedText(ctx))
+		qin := a.expandAbbr(in, now) // như answerKnowledge
+		kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: asOf, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(qin)})
+		ev, err := traces.Measure(tr, "retrieve", func() ([]contracts.Evidence, error) {
+			return a.Deps.Knowledge.Retrieve(kctx, pr, qin.Raw, knowledgeK)
+		})
+		need := normalization.AsksOf(in.Raw)
+		i := slices.IndexFunc(ev, func(e contracts.Evidence) bool { return len(need.Missing(e.Text)) == 0 })
+		if err != nil || i < 0 || (need.HowLong && !normalization.Timed(ev[i].Text)) || (lead != "" && ev[i].ID != lead) {
+			return false
+		}
+		lead = ev[i].ID
+	}
+	why.Execute.Reason("câu tách được %d ý nhưng mọi ý cùng đoạn dẫn đầu %s: không cần bằng chứng khác nhau, trả lời một lượt cho cả câu", len(parts), lead)
+	return true
+}
+
 // knowledgeAsOf trả ngày hỏi tài liệu của câu tri thức: câu nêu ĐÚNG MỘT mốc thời gian đã qua — kỳ / ngày S2 đọc được ("tháng 3/2025", "hôm qua") hay
 // "năm <số>" (normalization.PeriodQualifier) — thì là ngày cuối của mốc đó, kèm chữ của mốc; không mốc, nhiều mốc (không đoán mốc nào), mốc chưa qua: hôm nay.
 // shortcut: lấy bản hiệu lực ở CUỐI mốc — tài liệu đổi bản giữa mốc thì bản đầu mốc không được nhắc; nâng thành thông báo nhiều bản khi gặp ca thật.
 func knowledgeAsOf(in contracts.NormalizedInput, now time.Time, asked string) (time.Time, string) {
+	return askedMark(in, now, asked, false)
+}
+
+// askedMark là knowledgeAsOf; anywhere = mốc ở đâu trong câu cũng tính, không chỉ mốc mở đầu câu (phần tri thức của câu HYBRID).
+func askedMark(in contracts.NormalizedInput, now time.Time, asked string, anywhere bool) (time.Time, string) {
 	type mark struct {
 		raw string
 		end time.Time
@@ -904,7 +975,7 @@ func knowledgeAsOf(in contracts.NormalizedInput, now time.Time, asked string) (t
 	// mốc làm NGỮ CẢNH của cả câu ("Năm 2025, …", "Hồi năm 2024 …"), không phải điều kiện bên trong câu ("nhân viên vào làm năm 2025 thì …" — soát
 	// độc lập 26/10: lấy làm ngày hỏi thì trả bản đã thay thế mà không báo); và có trong câu NGƯỜI HỎI gõ (câu viết lại không thêm mốc được)
 	fa, fm := normalization.Fold(strings.ToLower(asked)), normalization.Fold(strings.ToLower(ms[0].raw))
-	if i := strings.Index(fa, fm); i < 0 || !leadingMark(fa[:i]) { // xét trên câu NGƯỜI HỎI gõ, không trên câu model viết lại
+	if i := strings.Index(fa, fm); i < 0 || (!anywhere && !leadingMark(fa[:i])) { // xét trên câu NGƯỜI HỎI gõ, không trên câu model viết lại
 		return now, ""
 	}
 	return ms[0].end, ms[0].raw

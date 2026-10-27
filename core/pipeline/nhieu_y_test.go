@@ -87,3 +87,17 @@ func TestKnowledgeNhieuYCungDoan(t *testing.T) {
 		t.Errorf("muốn một lần đoạn mật khẩu, được %s %q", r.Outcome, r.Answer)
 	}
 }
+
+// Hai ý cùng đoạn dẫn đầu thì không cần bằng chứng khác nhau — một lượt trả lời cho cả câu, MỘT lời gọi model, vết S6 nói vì sao
+// không tách. Hai ý khác đoạn (TestKnowledgeNhieuY) vẫn mỗi ý một lời gọi.
+func TestKnowledgeNhieuYCungDoanMotLoiGoi(t *testing.T) {
+	a, m := soTayAsk(t)
+	out := hoiSoTay(t, a, "quan-tri", "c1", "Mật khẩu quản trị dài bao nhiêu ký tự và mật khẩu quản trị đổi sau bao nhiêu ngày?")
+	r := out.Response
+	if r.Outcome != contracts.OutcomeResolved || !strings.Contains(r.Answer, "16 ký tự") || !strings.Contains(r.Answer, "90 ngày") || m.Calls() != 1 {
+		t.Errorf("muốn RESOLVED, đủ hai ý, 1 lời gọi model; được %s, %d lời gọi → %q", r.Outcome, m.Calls(), r.Answer)
+	}
+	if ex := strings.Join(out.Decision.Why.Execute.Reasons, "\n"); !strings.Contains(ex, "cùng đoạn dẫn đầu") || strings.Contains(ex, "ý 2: ") {
+		t.Errorf("vết S6 phải nói các ý cùng đoạn dẫn đầu và không truy xuất từng ý để trả lời: %q", ex)
+	}
+}

@@ -1,2 +1,11 @@
-# Không có đơn vị, thuật ngữ hay mã nào: kho chỉ có tài liệu.
+# Không có đơn vị hay mã nào: kho chỉ có tài liệu.
 units: []
+
+# Viết tắt điều / khoản của văn bản quy định ("Đ 5 K 1" = Điều 5 khoản 1). Pack chỉ khai nghĩa; mã mở viết tắt thành nhãn thuật ngữ khi truy xuất
+# tài liệu (chỉ mục so chữ của tài liệu, không biết viết tắt của tenant). Viết tắt so khớp đúng chữ hoa: "k", "đ" thường không bị mở.
+terms:
+  - {term: dieu, label: Điều, aliases: [điều]}
+  - {term: khoan, label: khoản, aliases: [khoản]}
+abbreviations:
+  - {abbr: Đ, meanings: [{term: dieu}]}
+  - {abbr: K, meanings: [{term: khoan}]}

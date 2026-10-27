@@ -1,6 +1,47 @@
 package pipeline
 
-import "github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
+import (
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
+	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
+)
+
+// knowledgePart trả phần TRI THỨC của câu HYBRID: các vế mang từ khoá của ý định tri thức, nối lại theo thứ tự; "" khi không tách được (không vế nào,
+// hay mọi vế đều mang từ khoá) — khi đó dùng cả câu như cũ. Vế cắt ở dấu , ; . ? ! có khoảng trắng hay hết câu theo sau ("1,5 lít" không bị cắt). Vế
+// số liệu (máy nào, hôm nào, bao nhiêu lít) không phải điều tài liệu được hỏi: để nó trong chủ đề thì chữ của nửa số liệu bị chỉ mục đếm là "từ
+// ngoài kho" và phần quy trình bị im oan. Chỉ đổi câu TRUY XUẤT; ngày hỏi tài liệu, câu đưa model và S9 vẫn theo câu gốc (answerKnowledge).
+func knowledgePart(raw string, keywords []string) string {
+	var clauses []string
+	start := 0
+	for i := 0; i < len(raw); i++ {
+		if strings.IndexByte(",;.?!", raw[i]) >= 0 && (i+1 == len(raw) || raw[i+1] == ' ' || raw[i+1] == '\n') {
+			clauses = append(clauses, raw[start:i+1])
+			start = i + 1
+		}
+	}
+	clauses = append(clauses, raw[start:])
+	var kept []string
+	n := 0
+	for _, c := range clauses {
+		if c = strings.TrimSpace(c); c == "" {
+			continue
+		}
+		n++
+		if slices.ContainsFunc(keywords, func(k string) bool { return normalization.ContainsPhrase(c, k) }) {
+			kept = append(kept, c)
+		}
+	}
+	if len(kept) == 0 || len(kept) == n {
+		return ""
+	}
+	return strings.Join(kept, " ")
+}
 
 // KnowledgeTopic là phần câu hỏi nói về CHỦ ĐỀ, đưa cho chỉ mục tri thức (contracts.KnowledgeQuery.Topic): câu gốc bỏ các span con
 // số, lượng, tiền, ngày, kỳ, giờ, mã mà S2 đã chuẩn hoá — đó là đối tượng của câu (máy nào, hôm nào, bao nhiêu), không phải điều tài
@@ -16,4 +57,76 @@ func KnowledgeTopic(in contracts.NormalizedInput) string {
 		}
 	}
 	return string(b)
+}
+
+// expandAbbr trả câu hỏi với mỗi viết tắt S2 đã phân định (span luật "abbr:…") thay bằng nhãn thuật ngữ của pack ("Đ 5 K 1" → "Điều 5 khoản 1"), đã
+// chuẩn hoá lại; không có viết tắt nào thì trả nguyên in. Chỉ mục tri thức so chữ của TÀI LIỆU, không biết viết tắt của tenant: "Đ", "K" là từ ngoài kho, câu
+// bị im oan ("chủ đề ngoài kho"). Bí danh của thuật ngữ không bị đổi: "nhiên liệu" vẫn là "nhiên liệu" — chữ tài liệu dùng.
+// Giới hạn đã biết: mở viết tắt KHÔNG chọn được điều / khoản — số hiệu điều, khoản không tham gia xếp hạng của chỉ mục (việc của capability tri thức),
+// nên "Điều 5 khoản 1 quy định gì?" có thể trích điều khác nhiều chữ "quy định" hơn, viết đủ hay viết tắt như nhau.
+func (a *Ask) expandAbbr(in contracts.NormalizedInput, now time.Time) contracts.NormalizedInput {
+	var b strings.Builder
+	last := 0
+	for _, sp := range in.Spans {
+		def, ok := a.RT.Normalizer.Term(sp.Value.Text)
+		if sp.Kind != contracts.ValueTerm || !strings.HasPrefix(sp.Rule, "abbr:") || !ok || def.Label == "" || sp.Start < last || sp.End > len(in.Raw) {
+			continue
+		}
+		b.WriteString(in.Raw[last:sp.Start] + def.Label)
+		last = sp.End
+	}
+	if last == 0 {
+		return in
+	}
+	return a.RT.Normalizer.Normalize(b.String()+in.Raw[last:], normalization.Options{Now: now})
+}
+
+// refLabels là nhãn đánh mục / số hiệu văn bản quy phạm tiếng Việt: lớp từ đóng của ngôn ngữ, không của một tenant (như chữ hỏi ở normalization/hoi_vi.go).
+var refLabels = []string{"điều", "khoản", "điểm", "mục", "chương", "phụ lục", "thông tư", "nghị định", "quyết định"}
+
+// refPattern: "<nhãn> [số] <số hiệu>" — nhãn có dấu hay gõ không dấu, không phân biệt hoa thường; số hiệu là chữ số, có thể nối bằng "." / "/" ("09/2020").
+// refNext: chữ mở đầu phần theo sau số hiệu mà vẫn kết thúc cụm — một nhãn số hiệu khác ("khoản 2 Điều 11") hay "của".
+var refPattern, refNext = func() (*regexp.Regexp, *regexp.Regexp) {
+	var alt []string
+	for _, l := range refLabels {
+		alt = append(alt, regexp.QuoteMeta(l), regexp.QuoteMeta(normalization.Fold(l)))
+	}
+	labels := strings.Join(alt, "|")
+	return regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])((` + labels + `)(?:\s+(?:số|so))?\s+(\d+(?:[./]\d+)*))`),
+		regexp.MustCompile(`(?i)^(?:` + labels + `|của|cua)(?:[^\p{L}\p{N}]|$)`)
+}()
+
+// sectionRef là một số hiệu trong câu đã chuẩn hoá: key = nhãn bỏ dấu viết thường + số hiệu ("dieu 11") để so câu hỏi với câu trả lời; num = vị trí byte
+// của số hiệu trong Raw.
+type sectionRef struct {
+	key string
+	num [2]int
+}
+
+// sectionRefs trả các số hiệu "<nhãn> [số] <số hiệu>" của in mà chắc là TÊN của chỗ được nhắc, không phải lượng: số hiệu chỉ gồm span số / mã nằm trọn trong
+// cụm, không chạm span lượng, tiền, ngày, kỳ nào S2 đọc ("khoản 5 triệu" là món tiền), và cụm dừng ở hết câu, dấu câu, một nhãn khác hay "của" (refNext).
+// Nhãn đồng âm với danh từ mang lượng ("khoản" = món tiền, "điểm" = điểm số) mà có chữ theo sau ("khoản 12 ngày", "Điều 30 ngày", "điểm 8 trở lên") thì
+// không phải số hiệu — số được kiểm như mọi số. Đánh đổi theo hướng an toàn: "Điều 11 quy định …" cũng bị kiểm, chặn oan khi đoạn trích không mang số 11.
+func sectionRefs(in contracts.NormalizedInput) []sectionRef {
+	var out []sectionRef
+	for _, m := range refPattern.FindAllStringSubmatchIndex(in.Raw, -1) {
+		ns, ne := m[6], m[7]
+		rest := strings.TrimLeft(in.Raw[ne:], " ")
+		if r, _ := utf8.DecodeRuneInString(rest); rest != "" && (unicode.IsLetter(r) || unicode.IsDigit(r)) && !refNext.MatchString(rest) {
+			continue
+		}
+		num := false
+		for _, sp := range in.Spans {
+			if sp.End <= ns || sp.Start >= ne {
+				continue
+			}
+			if num = (sp.Kind == contracts.ValueNumber || sp.Kind == contracts.ValueCode) && sp.Start >= ns && sp.End <= ne; !num {
+				break
+			}
+		}
+		if num {
+			out = append(out, sectionRef{key: normalization.Fold(strings.ToLower(in.Raw[m[4]:m[5]])) + " " + in.Raw[ns:ne], num: [2]int{ns, ne}})
+		}
+	}
+	return out
 }

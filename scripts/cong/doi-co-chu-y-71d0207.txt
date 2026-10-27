@@ -1,0 +1,16 @@
+# Khai báo test / khai báo của *_test.go đổi THÂN có chủ ý so với mốc 71d0207 (v5): gói E và I (27/10).
+# Dùng: go run ./scripts/cong/so-than <cây 71d0207> <cây mới> scripts/cong/doi-co-chu-y-71d0207.txt
+TestBanGhiTrungKhoaVaoCachLy thêm boSungTepRong dựng dữ liệu cho luật nạp đủ N tệp; kỳ vọng không đổi — gói I
+dataset hàm dựng dữ liệu của test nạp nguồn đổi theo luật nạp theo tệp — gói I
+TestCaseStudy khung bộ đo case study: định dạng bộ giữ lại, tầng DATA, cặp đối chứng, McNemar, giám khảo bóng — gói E
+caChung khung bộ đo case study — gói E
+cauHinhCa khung bộ đo case study — gói E
+danhGia khung bộ đo case study — gói E
+docBoCau khung bộ đo case study — gói E
+docCauHinhCa khung bộ đo case study — gói E
+ketQuaCa khung bộ đo case study — gói E
+ketQuaCa.tieuDe khung bộ đo case study — gói E
+khop so khớp đưa dấu thanh về cùng kiểu ở CẢ HAI phía trước khi so — gói E
+kiemCa khung bộ đo case study — gói E
+tongHop khung bộ đo case study — gói E
+truongCa khung bộ đo case study — gói E

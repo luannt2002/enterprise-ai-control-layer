@@ -64,7 +64,7 @@ func (e *Engine) Normalize(text string, opt Options) contracts.NormalizedInput {
 		opt.Now = time.Now()
 	}
 	// Raw là văn bản sau khi gấp ký tự "nhìn giống" (foldLookalikes) rồi NFC; mọi vị trí byte của span trỏ vào Raw.
-	raw := NFC(foldLookalikes(text))
+	raw := Raw(text)
 	toks := tokenize(raw)
 
 	var spans []contracts.Span
@@ -578,6 +578,10 @@ func openedBefore(s string, start int) bool {
 func quantityLike(text string) bool {
 	return strings.ContainsAny(text, ".,") || len(strings.TrimLeft(text, "-−")) >= 2
 }
+
+// Raw là phép gấp của S2 cho NormalizedInput.Raw: gấp ký tự nhìn giống (foldLookalikes) rồi NFC. Xuất ra để nơi khác cần ĐÚNG chữ mà S8 xét bí mật
+// (cầu chat — cmd/chatbridge) dùng chung một phép gấp, không tự liệt kê ký tự; Normalize gọi chính hàm này.
+func Raw(s string) string { return NFC(foldLookalikes(s)) }
 
 // foldLookalikes gấp các ký tự NHÌN GIỐNG về dạng mà luật đọc số và đơn vị hiểu, để một lượng viết lạ không
 // thoát khỏi chuẩn hoá: chữ số / dấu chấm / chữ cái toàn chiều rộng → ASCII; tab, NBSP, U+202F, U+3000… → dấu

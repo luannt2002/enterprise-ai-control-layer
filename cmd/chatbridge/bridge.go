@@ -92,12 +92,17 @@ func newBridge(cfg config, log *slog.Logger) *bridge {
 	return b
 }
 
-// answererFor chọn bộ trả lời theo phòng: phòng trong EAIS_ROOMS luôn hỏi EAIS — EAIS lỗi thì process gửi câu bận, không có đường nào rơi về
-// bộ trả lời mặc định (dữ liệu của phòng đó không được ra model). Phòng khác dùng bộ của MODE; lịch sử llm vì vậy không bao giờ có lượt của
-// phòng EAIS. Tra theo id đã bỏ số 0 đứng đầu: bên chat dùng id số (int64), "02" là phòng 2 — tra nguyên văn thì câu đó đi model.
+// answererFor chọn bộ trả lời theo phòng: phòng trong EAIS_ROOMS luôn hỏi EAIS trước — EAIS lỗi thì process gửi câu bận, KHÔNG BAO GIỜ rơi về
+// model. Chỉ khi EAIS_FALLBACK_LLM=1 và EAIS trả lời "không có tài liệu / ngoài phạm vi" thì phòng đó hỏi tiếp model (eaisAnswerer.fallback);
+// lịch sử llm vì vậy có lượt của phòng EAIS, nhưng CHỈ lượt dự phòng. Phòng khác dùng bộ của MODE. Mỗi việc một eaisAnswerer (giữ trạng thái
+// dự phòng của việc đó). Tra theo id đã bỏ số 0 đứng đầu: bên chat dùng id số (int64), "02" là phòng 2 — tra nguyên văn thì câu đó đi model.
 func (b *bridge) answererFor(in inbound) answerer {
 	if b.cfg.EAISRooms[strings.TrimLeft(in.ConversationID, "0")] {
-		return &eaisAnswerer{b: b}
+		e := &eaisAnswerer{b: b}
+		if b.cfg.EAISFallbackLLM {
+			e.llm, _ = b.ans.(*llmAnswerer) // loadConfig: cờ cần EAIS_ROOMS, mà EAIS_ROOMS cần MODE=llm
+		}
+		return e
 	}
 	return b.ans
 }
@@ -288,7 +293,8 @@ func (b *bridge) process(in inbound) {
 		return
 	}
 	ctx, cancel := context.WithDeadline(b.base, in.ExpiresAt.Add(-b.reserve))
-	answer, traceID, err := b.answererFor(in).ask(ctx, in)
+	a := b.answererFor(in)
+	answer, traceID, err := a.ask(ctx, in)
 	cancel()
 	parts := splitAnswer(answer)
 	outcome, cause := "answered", ""
@@ -313,16 +319,16 @@ func (b *bridge) process(in inbound) {
 		b.drop(in)
 		return
 	}
-	go b.deliver(in, body, parts, cut, outcome, cause, traceID, start)
+	go b.deliver(in, a, body, parts, cut, outcome, cause, traceID, start)
 }
 
-// deliver gửi callback, lưu lịch sử khi bên chat đã nhận (chỉ lượt trả lời thật) và ghi dòng kết cục (cut = số tin bị trần byte cắt / bỏ).
-func (b *bridge) deliver(in inbound, body []byte, parts []string, cut int, outcome, cause, traceID string, start time.Time) {
+// deliver gửi callback, lưu lịch sử khi bên chat đã nhận (chỉ lượt trả lời thật; a là bộ trả lời đã hỏi việc này) và ghi dòng kết cục (cut = số tin bị trần byte cắt / bỏ).
+func (b *bridge) deliver(in inbound, a answerer, body []byte, parts []string, cut int, outcome, cause, traceID string, start time.Time) {
 	defer b.wg.Done()
 	defer func() { <-b.sending }()
 	status, attempts, cbErr := b.callback(in, body)
 	if cbErr == nil && outcome == "answered" {
-		b.answererFor(in).delivered(in, strings.Join(parts, "\n\n"))
+		a.delivered(in, strings.Join(parts, "\n\n"))
 	}
 	lv, cbCause := slog.LevelInfo, ""
 	if cbErr != nil || outcome != "answered" {

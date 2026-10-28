@@ -9,7 +9,25 @@ Có hai bộ trả lời, chọn bằng `EAIS_CHATBRIDGE_MODE`:
 | `llm` (mặc định) | gọi model qua giao thức chat completions: `POST <LLM_BASE_URL>/chat/completions`. Thân chỉ có `model`, `messages` và `max_tokens` (khi đặt). Lịch sử hội thoại giữ trong bộ nhớ. |
 | `eais` | gọi `POST <EAIS_URL>/v1/ask` của EAIS: `{"text", "conversation_id": "<tiền tố>/<conversation_id>", "message_id"}`. |
 
-**Định tuyến theo phòng.** `EAIS_CHATBRIDGE_EAIS_ROOMS` (danh sách `conversation_id`, ngăn bằng dấu phẩy) là các phòng LUÔN đi `eais`; phòng khác đi `llm` (`MODE` phải là `llm`, xem dưới). Một tiến trình phục vụ cả hai. Phòng EAIS mà EAIS lỗi hoặc hết giờ thì nhận câu bận, KHÔNG rơi về model. Lịch sử `llm` không có lượt nào của phòng EAIS. Mục không phải `conversation_id` dạng chuẩn (1–32 chữ số, không bắt đầu bằng `0`) là lỗi khởi động. Id đến được tra sau khi bỏ số 0 đứng đầu: bên chat dùng id số, `02` là phòng `2` và đi EAIS như phòng `2`. Dòng `đang nghe` in danh sách phòng đi EAIS để người chạy soát.
+**Định tuyến theo phòng.** `EAIS_CHATBRIDGE_EAIS_ROOMS` (danh sách `conversation_id`, ngăn bằng dấu phẩy) là các phòng LUÔN đi `eais`; phòng khác đi `llm` (`MODE` phải là `llm`, xem dưới). Một tiến trình phục vụ cả hai. Phòng EAIS mà EAIS lỗi, hết giờ, trả không phải JSON hay trả câu rỗng thì nhận câu bận (rỗng: không gửi gì), KHÔNG BAO GIỜ rơi về model. Phòng EAIS chỉ rơi về model khi EAIS trả lời được mà nói "không có tài liệu / ngoài phạm vi" VÀ cờ `EAIS_FALLBACK_LLM=1` bật (cầu lai, mục dưới). Lịch sử `llm` chỉ có lượt của phòng EAIS khi đó (chỉ lượt dự phòng). Mục không phải `conversation_id` dạng chuẩn (1–32 chữ số, không bắt đầu bằng `0`) là lỗi khởi động. Id đến được tra sau khi bỏ số 0 đứng đầu: bên chat dùng id số, `02` là phòng `2` và đi EAIS như phòng `2`. Dòng `đang nghe` in danh sách phòng đi EAIS để người chạy soát.
+
+**Cầu lai (`EAIS_FALLBACK_LLM=1`, mặc định tắt).** Chỉ cho phòng trong `EAIS_ROOMS` (cờ bật mà không có phòng EAIS là lỗi khởi động), dùng cấu hình model sẵn có của cầu (`MODE=llm`). Cầu đọc thêm `outcome`, `route`, `verdict.pass` của phản hồi `/v1/ask`:
+
+| phản hồi EAIS | cầu gửi |
+|---|---|
+| lỗi HTTP, hết giờ, không phải JSON | câu bận; model 0 lời gọi |
+| câu rỗng (mọi kết cục) | không gửi gì; model 0 lời gọi |
+| `RESOLVED`, `CLARIFICATION_REQUIRED`, `PERMISSION_DENIED`, `SOURCE_CONFLICT`, `HUMAN_REVIEW_REQUIRED`, kết cục lạ / vắng | đúng câu EAIS |
+| `SYSTEM_FAILURE` | đúng câu EAIS: thường là S9 đã chặn một bản nháp có số không căn cứ, hỏi model là đưa rủi ro đó quay lại |
+| `OUT_OF_SCOPE` / `INSUFFICIENT_EVIDENCE` mà `verdict.pass` = false (vd. `SUBJECT_MISMATCH`: tài liệu có số của đối tượng khác cùng nhóm) | đúng câu EAIS: model sẽ trả số bịa cho đúng đối tượng được hỏi |
+| `OUT_OF_SCOPE` / `INSUFFICIENT_EVIDENCE` ở route khác `RAG` / `REJECT` (route số liệu `SQL_QUERY`, `CALCULATION`, `HYBRID_RETRIEVAL`, route lạ) | đúng câu EAIS (D-RAG-08: câu số liệu nghiệp vụ không bao giờ đi model) |
+| câu hỏi mang chuỗi giống bí mật (`traces.Sanitize`, bộ che S8 của EAIS dùng, nhận ra ở câu nguyên văn HOẶC ở chữ cầu sẽ gửi model, tức câu đã gắn nhãn người nói và vô hiệu nhãn giả — mỗi dạng xét bản gốc, bản gấp CHUNG với S8 (`normalization.Raw`, đúng phép gấp tạo `in.Raw` mà S8 xét; cầu không tự liệt kê ký tự) và thêm bản NFKC (rộng hơn, thiên an toàn), vì khoá viết toàn chiều rộng như `ｓｋ－…`, `api_key＝…`, đứng sau khoảng trắng lạ U+2028 / U+3000 hay có ký tự vô hình chen giữa chữ số chỉ lộ sau khi gấp), kết cục nào cũng vậy | đúng câu EAIS; model 0 lời gọi (D-RAG-06 / KO-5T: EAIS không gửi câu đó ra model, cầu cũng không) |
+| `OUT_OF_SCOPE` (route `REJECT`) / `INSUFFICIENT_EVIDENCE` (route `RAG`), `verdict.pass` = true, câu không mang chuỗi giống bí mật, cờ bật | hỏi model; gửi `FALLBACK_LABEL` + xuống dòng + câu model. Model lỗi / rỗng (kể cả chỉ gồm ký tự markdown mà bước chia tin bỏ hết — gửi đi sẽ chỉ còn nhãn): đúng câu "không có" của EAIS, không phải câu bận |
+
+- Lời dặn hệ thống của lượt dự phòng: `LLM_SYSTEM_PROMPT` (giữ vai), rồi `FALLBACK_SYSTEM_PROMPT` (mặc định viết chung, không tên khách hay ngành: trả lời đúng chuyên môn, nêu cơ chế và cách tự kiểm chứng, không bịa số liệu hay dữ kiện riêng của người hỏi, câu thiếu ngữ cảnh thì hỏi lại), rồi câu giải thích nhãn người nói và định dạng như chế độ `llm`.
+- Nhãn ở dòng đầu của tin đầu. Cầu chia / gộp / cắt tin từ CUỐI nên nhãn không mất. Nhãn không nên có ký tự markdown (`**`, `` ` ``, `#` đầu dòng): cầu bỏ chúng như với mọi câu trả lời.
+- Lượt dự phòng dùng lịch sử `llm` của chính phòng đó. Lịch sử chỉ ghi lượt dự phòng đã giao, đúng chữ đã giao (sau chia / cắt tin, như chế độ `llm`), bỏ nhãn; lượt EAIS trả lời có căn cứ không vào lịch sử, nên model không thấy tài liệu EAIS đã trích. Dữ liệu ra model: câu hỏi của lượt dự phòng và các lượt dự phòng trước đó của phòng; câu mang chuỗi giống bí mật không bao giờ là lượt dự phòng nên không vào lịch sử.
+- Mỗi lần xét dự phòng (kết cục `OUT_OF_SCOPE` / `INSUFFICIENT_EVIDENCE`, cờ bật, câu EAIS không rỗng) có một dòng log `dự phòng` với `eais_outcome`, `route`, `"kết quả"` (`dùng model`, `model lỗi, giữ EAIS`, `model rỗng, giữ EAIS`, `dự phòng bỏ qua: câu có chuỗi giống bí mật`, `giữ EAIS: S9 không thông qua`, `giữ EAIS: route không được dự phòng`), `lỗi` và `trace_id`; không câu hỏi, không câu trả lời. Đếm: `grep -c 'msg="dự phòng"'`.
 
 **Mọi phòng EAIS dùng chung MỘT token, tức một principal của MỘT tenant EAIS**: các phòng trong danh sách cùng đọc kho của tenant đó. Vì vậy `EAIS_ROOMS` chỉ đi với `MODE=llm`; `MODE=eais` kèm `EAIS_ROOMS` là lỗi khởi động, vì mọi phòng ngoài danh sách cũng sẽ hỏi kho của tenant đó.
 
@@ -56,7 +74,7 @@ Chế độ `eais`: EAIS nhận câu hỏi tối đa 2000 ký tự. Câu dài h�
 
 Hết lượt thử mà vẫn lỗi, cầu gửi câu cố định `Hệ thống AI đang bận, vui lòng thử lại sau.` Câu này không bịa nội dung, và người hỏi không phải chờ trong im lặng. Câu trả lời rỗng thì cầu không gửi callback.
 
-**Lịch sử (chế độ `llm`).**
+**Lịch sử (chế độ `llm` và lượt dự phòng của cầu lai).**
 
 - Cầu nhớ `HISTORY_TURNS` lượt gần nhất của mỗi `conversation_id`, xếp `user` / `assistant` trước câu hỏi mới.
 - Hội thoại là của cả NHÓM. Vì vậy mọi tin `user`, cả trong lịch sử lẫn lượt hiện tại, mở đầu bằng nhãn người nói `[người <sender_contact_id>]`. Lời hệ thống luôn được nối thêm một câu giải thích nhãn, kể cả khi đặt `LLM_SYSTEM_PROMPT` riêng: "tôi" là người mang nhãn của chính tin đó. Cầu chỉ gửi mã số có sẵn trong thân, không gửi tên hay số điện thoại.
@@ -64,13 +82,14 @@ Hết lượt thử mà vẫn lỗi, cầu gửi câu cố định `Hệ thống
 - Nó chỉ lưu lượt mà callback đã nhận `2xx`.
 - Trần là 1000 hội thoại, và 24 KiB nội dung mỗi hội thoại (vượt thì bỏ lượt cũ nhất). Hội thoại im quá 24 giờ thì bị quên.
 - Lịch sử mất khi khởi động lại. Nó cũng không chia sẻ giữa nhiều bản cầu chạy song song.
+- Phòng EAIS: lịch sử chỉ có lượt dự phòng của cầu lai (xem trên); cờ tắt thì không có lượt nào.
 
 ## An ninh
 
 - **Callback.** Chỉ `https`, hoặc `http` tới IP loopback viết bằng số (`127.0.0.0/8`, `::1`; tên `localhost` bị từ chối vì phải qua phân giải). `host:port` phải khớp đúng một mục của `CALLBACK_HOSTS`. URL có userinfo bị từ chối. Cầu không theo chuyển hướng.
 - **Khoá vào.** So bằng hằng thời gian, trên băm sha256 của khoá.
 - **Chống trùng.** Theo `request_id`, lưu trong bộ nhớ tới `expires_at`, trần 10 000 mục (đầy thì dọn mục hết hạn trước, vẫn đầy thì `503`).
-- **Log.** Chỉ ghi mã trạng thái, thời gian, `message_id` đã kiểm, lý do từ chối và `trace_id` của EAIS. Không ghi câu hỏi, câu trả lời, `request_id`, `callback_url` hay token. Mỗi việc được nhận lần đầu (`202` với `"status":"accepted"`) có đúng một dòng `việc xong` cùng `kết cục`: `answered`, `busy`, `empty`, `expired`, hoặc `dropped_shutdown` (bị huỷ lúc tắt, dù còn trong hàng đợi, đang hỏi hay đang gửi callback). `request_id` trùng (`202` với `"status":"duplicate"`) chỉ có dòng `webhook`, không có dòng `việc xong`. Trường `tin_bị_cắt` đếm số tin bị trần byte cắt bớt hoặc bỏ (trần mỗi tin, trần cả thân).
+- **Log.** Chỉ ghi mã trạng thái, thời gian, `message_id` đã kiểm, lý do từ chối và `trace_id` của EAIS. Không ghi câu hỏi, câu trả lời, `request_id`, `callback_url` hay token. Mỗi việc được nhận lần đầu (`202` với `"status":"accepted"`) có đúng một dòng `việc xong` cùng `kết cục`: `answered`, `busy`, `empty`, `expired`, hoặc `dropped_shutdown` (bị huỷ lúc tắt, dù còn trong hàng đợi, đang hỏi hay đang gửi callback). `request_id` trùng (`202` với `"status":"duplicate"`) chỉ có dòng `webhook`, không có dòng `việc xong`. Trường `tin_bị_cắt` đếm số tin bị trần byte cắt bớt hoặc bỏ (trần mỗi tin, trần cả thân). Cầu lai thêm dòng `dự phòng` (mục Cầu lai).
 - **Tắt cầu** (`SIGINT` / `SIGTERM`). Theo thứ tự: (1) ngừng nhận và chờ các yêu cầu HTTP đang xử lý xong, tối đa 10 giây; (2) đóng cửa nhận việc (`503`) rồi cho việc đã nhận chạy nốt, tối đa 10 giây; (3) hết hạn thì huỷ lời gọi model / EAIS, vòng gửi lại callback và việc còn trong hàng đợi (mỗi việc bị huỷ một dòng `dropped_shutdown`), rồi ghi `"câu trả lời bị bỏ lúc tắt"=<số>` vào log. Tổng thời gian dừng tối đa khoảng 20 giây. Chống trùng, hàng đợi và lịch sử nằm trong bộ nhớ, nên mất khi khởi động lại.
 - **Giới hạn đã biết: trần gửi của bên chat.** Bên chat kiểm trần gửi tin của tài khoản TRƯỚC khi nhận ra tin trùng, nên mỗi lần cầu gửi lại cả lô sau `429` vẫn tốn lượt cho các tin đã nhận; nhiều câu trả lời của cùng tài khoản cũng tranh nhau cùng xô lượt. Cầu chỉ giảm được bằng nhịp lùi; câu trả lời nhiều tin lúc tài khoản bận vẫn có thể tới muộn hoặc không tới trước `expires_at`. Sửa gốc nằm ở bên chat: kiểm trùng trước trần, hoặc chỉ tính lượt cho tin mới.
 - **Quyền.** Mọi thành viên chat dùng chung MỘT danh tính phía sau (token EAIS hoặc khoá model). Cầu không chuyển `sender_contact_id` thành quyền riêng.
@@ -94,6 +113,9 @@ Mọi biến có tiền tố `EAIS_CHATBRIDGE_`.
 | `LLM_MAX_TOKENS` | | `0` (không gửi) | `max_tokens` |
 | `HISTORY_TURNS` | | `6` | số lượt hỏi–đáp nhớ cho mỗi hội thoại; `0` là tắt |
 | `EAIS_ROOMS` | | (rỗng) | các `conversation_id` luôn đi `eais`, ngăn bằng dấu phẩy; chỉ với `MODE=llm` |
+| `EAIS_FALLBACK_LLM` | | `0` | `1`: cầu lai — phòng EAIS hỏi tiếp model khi EAIS trả lời "không có tài liệu / ngoài phạm vi"; cần `EAIS_ROOMS`. Giá trị khác `0` / `1` là lỗi khởi động |
+| `FALLBACK_SYSTEM_PROMPT` | | câu viết chung | lời dặn nối sau `LLM_SYSTEM_PROMPT` ở lượt dự phòng |
+| `FALLBACK_LABEL` | | `Kiến thức chung (không có trong tài liệu đã nạp) — cần kiểm chứng:` | nhãn đứng đầu câu dự phòng |
 | `EAIS_URL` | khi `eais` hoặc có `EAIS_ROOMS` | | URL gốc của EAIS; cầu tự nối `/v1/ask` |
 | `EAIS_TOKEN` | khi `eais` hoặc có `EAIS_ROOMS` | | token Bearer gọi EAIS |
 | `CONVERSATION_PREFIX` | | `chat` | tiền tố của `conversation_id` khi gửi sang EAIS |

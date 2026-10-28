@@ -1,6 +1,7 @@
 // chatbridge là cầu webhook: ứng dụng chat gửi câu hỏi (thành viên tag bot), cầu trả 202 ngay, hỏi một bộ trả lời ở nền rồi POST câu trả
 // lời về callback_url. Hai bộ trả lời, chọn bằng EAIS_CHATBRIDGE_MODE: "llm" (mặc định — model qua giao thức chat completions, có lịch sử
-// hội thoại trong bộ nhớ) và "eais" (POST /v1/ask của EAIS). Phòng trong EAIS_CHATBRIDGE_EAIS_ROOMS luôn đi "eais" (chỉ với MODE=llm). Cấu hình
+// hội thoại trong bộ nhớ) và "eais" (POST /v1/ask của EAIS). Phòng trong EAIS_CHATBRIDGE_EAIS_ROOMS luôn đi "eais" trước (chỉ với MODE=llm);
+// EAIS_CHATBRIDGE_EAIS_FALLBACK_LLM=1 thì phòng đó hỏi tiếp model khi EAIS trả lời "không có tài liệu / ngoài phạm vi" (cầu lai). Cấu hình
 // hoàn toàn từ biến môi trường (README.md cùng thư mục).
 package main
 
@@ -33,6 +34,15 @@ const (
 const defaultSystemPrompt = "Bạn là trợ lý AI trong một nhóm chat. Trả lời ngắn gọn, đúng trọng tâm, bằng tiếng Việt. " +
 	"Không bịa thông tin; không chắc thì nói là không biết."
 
+// defaultFallbackPrompt nối SAU lời dặn hệ thống (LLM_SYSTEM_PROMPT) ở lượt dự phòng của phòng EAIS. Viết chung: không tên khách, không ngành.
+const defaultFallbackPrompt = "Câu hỏi này không có trong tài liệu đã nạp nên bạn trả lời bằng kiến thức chung; giữ nguyên vai và cách xưng hô đã dặn ở trên. " +
+	"Trả lời đúng chuyên môn: nêu cơ chế hoặc nguyên nhân, và cách tự kiểm chứng. " +
+	"Không bịa số liệu hay dữ kiện riêng của người hỏi hoặc tổ chức của họ: chỉ nêu điều thường gặp và nói rõ đó là tham khảo. " +
+	"Câu hỏi thiếu ngữ cảnh (không rõ đang nói về cái gì) thì hỏi lại ngắn gọn thay vì đoán."
+
+// defaultFallbackLabel đứng đầu câu dự phòng (dòng đầu của tin đầu).
+const defaultFallbackLabel = "Kiến thức chung (không có trong tài liệu đã nạp) — cần kiểm chứng:"
+
 type config struct {
 	Addr          string
 	Key           string          // khoá Bearer bên chat phải gửi
@@ -40,7 +50,11 @@ type config struct {
 	MaxInflight   int             // số worker hỏi bộ trả lời cùng lúc
 	QueueSize     int             // trần hàng đợi việc đã nhận (202) chưa có worker; đầy thì 503
 	Mode          string          // "llm" | "eais": bộ trả lời của phòng không nằm trong EAISRooms (có EAISRooms thì phải là "llm")
-	EAISRooms     map[string]bool // conversation_id luôn đi EAIS (lỗi thì câu bận, KHÔNG rơi về model)
+	EAISRooms     map[string]bool // conversation_id luôn đi EAIS trước (lỗi thì câu bận, KHÔNG BAO GIỜ rơi về model)
+	// EAISFallbackLLM: phòng EAIS hỏi tiếp model khi EAIS trả lời "không có tài liệu / ngoài phạm vi" (cầu lai; cần EAISRooms, tức MODE=llm)
+	EAISFallbackLLM bool
+	FallbackPrompt  string // nối sau SystemPrompt ở lượt dự phòng
+	FallbackLabel   string // nhãn đầu câu dự phòng
 
 	LLMURL       string // <BASE_URL>/chat/completions
 	LLMModel     string
@@ -67,6 +81,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		LLMModel: get("LLM_MODEL", ""), LLMKey: get("LLM_API_KEY", ""), SystemPrompt: get("LLM_SYSTEM_PROMPT", defaultSystemPrompt),
 		EAISToken: get("EAIS_TOKEN", ""), ConvPrefix: get("CONVERSATION_PREFIX", "chat"),
 		CallbackHosts: map[string]bool{}, EAISRooms: map[string]bool{},
+		FallbackPrompt: get("FALLBACK_SYSTEM_PROMPT", defaultFallbackPrompt), FallbackLabel: get("FALLBACK_LABEL", defaultFallbackLabel),
 	}
 	var errs []error
 	need := func(k, v string) {
@@ -123,6 +138,16 @@ func loadConfig(getenv func(string) string) (config, error) {
 	if c.Mode == "eais" && len(c.EAISRooms) > 0 {
 		errs = append(errs, fmt.Errorf("%sEAIS_ROOMS chỉ dùng với MODE=llm (MODE=eais cho mọi phòng hỏi kho của cùng một tenant)", envPrefix))
 	}
+	// Cờ sai hay đặt mà không có phòng EAIS là lỗi khởi động: bỏ qua thì người chạy tưởng cầu lai đang bật.
+	switch v := get("EAIS_FALLBACK_LLM", "0"); {
+	case v == "1":
+		c.EAISFallbackLLM = true
+	case v != "0":
+		errs = append(errs, fmt.Errorf("%sEAIS_FALLBACK_LLM phải là 0 hoặc 1, gặp %q", envPrefix, v))
+	}
+	if c.EAISFallbackLLM && len(c.EAISRooms) == 0 {
+		errs = append(errs, fmt.Errorf("%sEAIS_FALLBACK_LLM=1 cần EAIS_ROOMS (và MODE=llm)", envPrefix))
+	}
 	if c.Mode == "eais" || len(c.EAISRooms) > 0 {
 		c.EAISURL = endpoint(get("EAIS_URL", ""), "/v1/ask", "EAIS_URL", &errs)
 		need("EAIS_TOKEN", c.EAISToken)
@@ -153,7 +178,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "chatbridge:", err)
 		os.Exit(1)
 	}
-	fmt.Printf("đang nghe %s (chế độ %s, phòng đi EAIS: %v)\n", ln.Addr(), cfg.Mode, slices.Sorted(maps.Keys(cfg.EAISRooms)))
+	fmt.Printf("đang nghe %s (chế độ %s, phòng đi EAIS: %v, dự phòng model: %v)\n", ln.Addr(), cfg.Mode, slices.Sorted(maps.Keys(cfg.EAISRooms)), cfg.EAISFallbackLLM)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	dropped := serve(ctx, b, ln, log)

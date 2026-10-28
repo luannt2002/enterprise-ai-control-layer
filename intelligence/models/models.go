@@ -19,6 +19,9 @@ type Request struct {
 	// Hybrid: phần tài liệu của câu HYBRID — câu mang cả vế số liệu nghiệp vụ. Model sinh câu của ứng dụng không nhận lượt này (D-RAG-08): nó trích
 	// nguyên văn. Gateway của bộ đo không xét cờ.
 	Hybrid bool
+	// Secret: câu người hỏi gõ hoặc câu đưa model (Question — đã chuẩn hoá, có thể là câu viết lại) mang chuỗi mà bộ làm sạch vết nhận ra là bí mật.
+	// Model sinh câu của ứng dụng không nhận lượt này (D-RAG-08); gateway của bộ đo không xét cờ.
+	Secret bool
 }
 
 // Gateway sinh một bản nháp từ bằng chứng.

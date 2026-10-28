@@ -324,6 +324,39 @@ func TestSinhCauModelBiMatKhongGui(t *testing.T) {
 	}
 }
 
+// Token bí mật đứng ngay sau một chữ toàn chiều rộng (soát KO-5T P2-1): ở câu người gõ có ranh giới từ nên bộ làm sạch nhận ra, còn ở in.Raw — chữ đã gấp
+// về ASCII dính liền — thì không. Phép kiểm phải xét cả câu gốc như lớp viết lại: 0 yêu cầu tới model, câu trích nguyên văn.
+func TestSinhCauModelBiMatSauChuToanKho(t *testing.T) {
+	const hoi = qRAG + " \uFF58sk-AAAAAAAAAAAAAAAAAAAA"
+	if traces.Sanitize(hoi) == hoi {
+		t.Fatal("tiền đề: bộ che phải nhận câu gốc là có bí mật")
+	}
+	m := newMayModelGia(t)
+	datBienAnswer(t, m.srv.URL)
+	e, err := s8Env(t, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, u, vet := hoiS8(t, e, tokEng, hoi)
+	if m.n.Load() != 0 || u.Calls != 0 || !strings.Contains(r.Answer, nhanMau) || !strings.Contains(vet, "dự phòng — câu có chuỗi giống bí mật, không gửi ra ngoài") {
+		t.Errorf("token sau chữ toàn chiều rộng: muốn 0 yêu cầu tới model, câu trích, vết ghi lý do; được %d yêu cầu, %+v, %s %q", m.n.Load(), u, r.Outcome, r.Answer)
+	}
+}
+
+// Lưới thứ hai: Request đến không mang cờ Secret (bên gọi khác pipeline) mà Question có chuỗi bộ làm sạch nhận ra thì answerFallback vẫn không gửi.
+func TestSinhCauModelBiMatLuoiThuHai(t *testing.T) {
+	var n atomic.Int32
+	dem := gatewayFunc(func(context.Context, models.Request) (contracts.Draft, error) {
+		n.Add(1)
+		return contracts.Draft{}, nil
+	})
+	f := answerFallback{model: dem, budget: answerBudget, log: slog.New(slog.DiscardHandler)}
+	d, err := f.Generate(context.Background(), models.Request{Question: "Hỏi api_key=Abcd1234xyz9876qwe", Evidence: []contracts.Evidence{{ID: "D#1", Text: "đoạn"}}})
+	if err != nil || n.Load() != 0 || !d.Verbatim || !strings.Contains(d.Model, "chuỗi giống bí mật") {
+		t.Errorf("Question mang bí mật, cờ Secret tắt: muốn không gọi model, trích dự phòng; được %d lời gọi, %+v %v", n.Load(), d, err)
+	}
+}
+
 // Trần mỗi lời gọi theo hạn còn lại của lượt (soát KO-5S P2-4, P2-F, P2-G): hạn còn ít hơn answerReserve thì KHÔNG gọi model — dự phòng ngay — và
 // usage của lượt không tính lời gọi nào (qua đúng meteredModel của app).
 func TestSinhCauModelTheoHanLuot(t *testing.T) {

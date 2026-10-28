@@ -784,9 +784,12 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 		ev[i].Values = a.valuesOf(ev[i].Text, now)
 	}
 	// S8 — model diễn đạt (đề xuất, chưa phải câu trả lời). Phần tri thức của HYBRID mang cờ Hybrid: model sinh câu của ứng dụng không nhận câu có vế
-	// số liệu nghiệp vụ (D-RAG-08) — nó trích nguyên văn.
+	// số liệu nghiệp vụ (D-RAG-08) — nó trích nguyên văn. Cờ Secret xét CẢ câu người gõ lẫn in.Raw, như lớp viết lại và vết (Handle): mẫu che neo `\b`,
+	// nên token ngay sau một chữ toàn chiều rộng chỉ nhận ra ở câu gốc (in.Raw đã gấp chữ đó về ASCII dính liền), khoá viết toàn chiều rộng chỉ ở in.Raw.
+	typed := askedText(ctx)
+	secret := traces.Sanitize(in.Raw) != in.Raw || traces.Sanitize(typed) != typed
 	draft, err := traces.Measure(tr, "generate", func() (contracts.Draft, error) {
-		return a.Deps.Model.Generate(ctx, models.Request{Question: in.Raw, Evidence: ev, Hybrid: hybrid})
+		return a.Deps.Model.Generate(ctx, models.Request{Question: in.Raw, Evidence: ev, Hybrid: hybrid, Secret: secret})
 	})
 	if err != nil {
 		if hybrid {

@@ -535,7 +535,7 @@ func (f answerFallback) Generate(ctx context.Context, req models.Request) (contr
 	}
 	var reason string
 	switch {
-	case traces.Sanitize(req.Question) != req.Question: // như lớp viết lại (D-RAG-06): câu mang chuỗi giống bí mật không gửi ra dịch vụ ngoài
+	case req.Secret || traces.Sanitize(req.Question) != req.Question: // như lớp viết lại (D-RAG-06): cờ của pipeline (câu gốc + câu đã chuẩn hoá); xét lại Question làm lưới thứ hai
 		reason = "câu có chuỗi giống bí mật, không gửi ra ngoài"
 		f.log.Warn("model sinh câu: câu hỏi mang chuỗi giống bí mật, không gửi ra ngoài; lượt này trích nguyên văn")
 	case budget <= 0:

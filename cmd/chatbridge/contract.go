@@ -5,7 +5,7 @@ package main
 //
 //   Vào:  POST /v1/hooks/chat-question, Authorization: Bearer <khoá chung>, Content-Type: application/json
 //         {"request_id","callback_url","question","conversation_id","message_id","sender_contact_id","sent_at"?,"expires_at"}
-//         cầu trả 202 khi ĐÃ NHẬN (chưa có câu trả lời).
+//         cầu trả 202 khi ĐÃ NHẬN (chưa có câu trả lời). Mỗi chỗ thành viên tag bot trong question là đúng chữ callTag ("@bot").
 //   Ra:   POST callback_url {"request_id": <nguyên văn>, "answers": [1..maxAnswerParts tin, mỗi tin 1..maxAnswerBytes byte]}, cả thân
 //         ≤ maxCallbackBody byte, trước expires_at; 429 thì chờ max(Retry-After, nhịp lùi), 5xx / lỗi mạng thì nghỉ lùi, rồi gửi lại ĐÚNG
 //         thân đó tới expires_at; 4xx khác thì thôi.
@@ -20,7 +20,10 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -270,4 +273,97 @@ func splitParts(s string) []string {
 func isHeading(p string) bool {
 	last, _ := utf8.DecodeLastRuneInString(p)
 	return !strings.Contains(p, "\n") && utf8.RuneCountInString(p) <= headingRunes && !strings.ContainsRune(".!…", last)
+}
+
+// callTag: ứng dụng chat thay mỗi chỗ tag bot trong question bằng đúng chữ này. Đó là dấu GỌI, không phải nội dung: để nguyên thì chữ "bot" làm lệch
+// truy hồi của EAIS ("@bot <câu>" ra đoạn lạc đề) và câu chỉ có tag rơi xuống model.
+const callTag = "@bot"
+
+// dropCallTag bỏ mọi callTag đứng thành token riêng — trước (xét chữ ĐÃ GIỮ, nên "@bot@bot" bỏ cả hai) và sau không dính chữ, số, dấu kết hợp hay "_":
+// "@bota", "@botanic", "a@bot.vn" giữ nguyên — cùng khoảng trắng ngang ngay sau nó; rồi gộp khoảng trắng thừa trong từng dòng và cắt phần thừa ở đầu câu
+// (leadingJunk: ", cho hỏi…" thành "cho hỏi…", "(@bot) hỏi" thành "hỏi"). Câu không có dấu gọi trả nguyên văn.
+func dropCallTag(q string) string {
+	var b strings.Builder
+	dropped := false
+	for i := 0; i < len(q); {
+		before, _ := utf8.DecodeLastRuneInString(b.String())
+		after, _ := utf8.DecodeRuneInString(q[min(i+len(callTag), len(q)):])
+		if strings.HasPrefix(q[i:], callTag) && !wordRune(before) && !wordRune(after) {
+			for i += len(callTag); i < len(q) && (q[i] == ' ' || q[i] == '\t'); i++ {
+			}
+			dropped = true
+			continue
+		}
+		b.WriteByte(q[i])
+		i++
+	}
+	if !dropped {
+		return q
+	}
+	lines := strings.Split(b.String(), "\n")
+	for i, l := range lines {
+		lines[i] = strings.Join(strings.Fields(l), " ")
+	}
+	return leadingJunk.ReplaceAllString(strings.TrimSpace(strings.Join(lines, "\n")), "")
+}
+
+// leadingJunk: khoảng trắng, dấu ngắt câu và cặp ngoặc RỖNG còn lại ở đầu câu sau khi bỏ dấu gọi. Không cắt "-" (số âm) hay ngoặc có nội dung.
+var leadingJunk = regexp.MustCompile(`^(?:[\s,;:.!?…]|\(\)|\[\]|\{\})+`)
+
+func wordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) || r == '_'
+}
+
+// callWords: thán từ gọi. Câu (đã bỏ dấu gọi) chỉ còn MỘT trong các cụm này — sau khi bỏ dấu câu, emoji, khoảng trắng — là chỉ gọi bot, không có gì
+// để hỏi: ơi, ơi ơi, alo (cả alo kéo dài: aloo, alooo…), a lô, ê, nè. Giữ NGẮN: lời chào có nội dung ("chào bạn", "hello") vẫn là câu hỏi thường.
+var callWords = regexp.MustCompile(`^(?:ơi(?: ơi)?|alo+|a lô|ê|nè)$`)
+
+// callOnly: q (đã bỏ dấu gọi) rỗng sau khi bỏ mọi thứ không phải chữ / số, hoặc chỉ còn một thán từ gọi (callWords).
+func callOnly(q string) bool {
+	w := strings.Join(strings.FieldsFunc(norm.NFC.String(strings.ToLower(q)), func(r rune) bool { return !wordRune(r) || r == '_' }), " ")
+	return w == "" || callWords.MatchString(w)
+}
+
+// imagePrev / imageNext: từ NGAY TRƯỚC / NGAY SAU "hình" / "ảnh" khiến nó là chữ trỏ tới ảnh kèm theo (refersToImage). Hai tập NGẮN, cố ý.
+var (
+	imagePrev = map[string]bool{"như": true, "trong": true, "xem": true, "ở": true, "theo": true, "cái": true, "tấm": true, "bức": true}
+	imageNext = map[string]bool{"trên": true, "này": true, "dưới": true, "đó": true, "kèm": true, "bên": true, "vừa": true, "có": true, "thì": true,
+		"em": true, "anh": true, "chị": true, "mình": true, "nha": true, "nhé": true, "ạ": true, "gửi": true, "giúp": true}
+)
+
+// refersToImage: phần chữ (đã bỏ dấu gọi) trỏ tới ảnh / hình kèm theo ("như hình trên", "trong ảnh có gì", "Ảnh này bị gì"). Payload chưa mang ảnh:
+// hỏi kho hay model thì câu trả lời đoán nội dung ảnh (ca thật: trả lời bằng một công thức khác hẳn công thức trong ảnh). Tiếng Việt ghép theo âm tiết
+// ("tình hình", "mô hình", "ảnh hưởng", "hình thành", "hình như" = có vẻ), nên "hình" / "ảnh" — CÓ DẤU, "anh" là đại từ — chỉ tính khi ĐỦ HAI phía: từ
+// ngay trước thuộc imagePrev hoặc nó đứng đầu câu (không có từ trước, hay ngăn với từ trước bằng dấu câu / xuống dòng), VÀ từ ngay sau thuộc imageNext
+// hoặc hết câu / dấu câu. Từ sau là số ("Ảnh 05" — tên tài liệu trong kho) hay từ khác thì không tính.
+// shortcut: nhận diện bằng tách từ + hai tập từ ngắn, lọt cách viết khác ("em gửi ảnh") — nâng lên khi payload có attachments[].
+func refersToImage(q string) bool {
+	q = norm.NFC.String(strings.ToLower(q))
+	type word struct {
+		s          string
+		start, end int
+	}
+	var ws []word
+	start := -1
+	for i, r := range q + " " {
+		if wordRune(r) {
+			if start < 0 {
+				start = i
+			}
+		} else if start >= 0 {
+			ws, start = append(ws, word{q[start:i], start, i}), -1
+		}
+	}
+	apart := func(a, b int) bool { return strings.Trim(q[a:b], " \t") != "" } // giữa hai từ có dấu câu / xuống dòng
+	for i, w := range ws {
+		if w.s != "hình" && w.s != "ảnh" {
+			continue
+		}
+		prevOK := i == 0 || apart(ws[i-1].end, w.start) || imagePrev[ws[i-1].s]
+		nextOK := i == len(ws)-1 || apart(w.end, ws[i+1].start) || imageNext[ws[i+1].s]
+		if prevOK && nextOK {
+			return true
+		}
+	}
+	return false
 }

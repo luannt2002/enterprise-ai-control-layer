@@ -44,6 +44,13 @@ type answerer interface {
 	delivered(in inbound, answer string)
 }
 
+// fixedAnswer trả một câu cố định của cầu: không hỏi EAIS hay model, không ghi lịch sử. kind ("call_only" | "image_ref") vào trường câu_cố_định của
+// dòng "việc xong" để đếm tỉ lệ khi chạy thật.
+type fixedAnswer struct{ text, kind string }
+
+func (f fixedAnswer) ask(context.Context, inbound) (string, string, error) { return f.text, "", nil }
+func (fixedAnswer) delivered(inbound, string)                              {}
+
 type bridge struct {
 	cfg     config
 	log     *slog.Logger
@@ -97,6 +104,12 @@ func newBridge(cfg config, log *slog.Logger) *bridge {
 // lịch sử llm vì vậy có lượt của phòng EAIS, nhưng CHỈ lượt dự phòng. Phòng khác dùng bộ của MODE. Mỗi việc một eaisAnswerer (giữ trạng thái
 // dự phòng của việc đó). Tra theo id đã bỏ số 0 đứng đầu: bên chat dùng id số (int64), "02" là phòng 2 — tra nguyên văn thì câu đó đi model.
 func (b *bridge) answererFor(in inbound) answerer {
+	if callOnly(in.Question) { // chỉ là lời gọi bot (mọi phòng, mọi chế độ): không hỏi EAIS hay model
+		return fixedAnswer{b.cfg.CallOnlyReply, "call_only"}
+	}
+	if refersToImage(in.Question) { // trỏ tới ảnh kèm theo mà payload không mang ảnh: không hỏi EAIS hay model
+		return fixedAnswer{b.cfg.ImageRefReply, "image_ref"}
+	}
 	if b.cfg.EAISRooms[strings.TrimLeft(in.ConversationID, "0")] {
 		e := &eaisAnswerer{b: b}
 		if b.cfg.EAISFallbackLLM {
@@ -292,6 +305,7 @@ func (b *bridge) process(in inbound) {
 		b.wg.Done()
 		return
 	}
+	in.Question = dropCallTag(in.Question) // trước MỌI nơi dùng câu hỏi: EAIS, model, lượt dự phòng, lịch sử
 	ctx, cancel := context.WithDeadline(b.base, in.ExpiresAt.Add(-b.reserve))
 	a := b.answererFor(in)
 	answer, traceID, err := a.ask(ctx, in)
@@ -330,7 +344,10 @@ func (b *bridge) deliver(in inbound, a answerer, body []byte, parts []string, cu
 	if cbErr == nil && outcome == "answered" {
 		a.delivered(in, strings.Join(parts, "\n\n"))
 	}
-	lv, cbCause := slog.LevelInfo, ""
+	lv, cbCause, fixed := slog.LevelInfo, "", ""
+	if f, ok := a.(fixedAnswer); ok {
+		fixed = f.kind
+	}
 	if cbErr != nil || outcome != "answered" {
 		lv = slog.LevelWarn
 	}
@@ -342,7 +359,7 @@ func (b *bridge) deliver(in inbound, a answerer, body []byte, parts []string, cu
 		outcome = "dropped_shutdown"
 	}
 	b.log.Log(context.Background(), lv, "việc xong", "message_id", in.MessageID, "kết cục", outcome, "số tin", len(parts), "tin_bị_cắt", cut, "lỗi trả lời", cause,
-		"callback_status", status, "callback_lần", attempts, "lỗi callback", cbCause, "ms", time.Since(start).Milliseconds(), "trace_id", traceID)
+		"callback_status", status, "callback_lần", attempts, "lỗi callback", cbCause, "ms", time.Since(start).Milliseconds(), "trace_id", traceID, "câu_cố_định", fixed)
 }
 
 var (

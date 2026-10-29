@@ -43,6 +43,15 @@ const defaultFallbackPrompt = "Câu hỏi này không có trong tài liệu đã
 // defaultFallbackLabel đứng đầu câu dự phòng (dòng đầu của tin đầu).
 const defaultFallbackLabel = "Kiến thức chung (không có trong tài liệu đã nạp) — cần kiểm chứng:"
 
+// defaultCallOnlyReply: câu cầu tự trả khi câu hỏi chỉ là lời gọi bot (callOnly). Câu đó có thể đến từ một ảnh chỉ kèm tag bot, mà payload chưa
+// mang ảnh: nói rõ là chưa xem được tệp kèm, không đoán nội dung.
+const defaultCallOnlyReply = "Em đây ạ. Em chưa xem được ảnh hay tệp kèm theo — anh/chị gõ giúp em câu hỏi hoặc mô tả nội dung nhé."
+
+// defaultImageRefReply: câu cầu tự trả khi câu hỏi trỏ tới ảnh / hình kèm theo (refersToImage) — payload chưa mang ảnh, hỏi kho hay model thì câu trả
+// lời đoán nội dung ảnh. Chỉ xin mô tả HIỆN TƯỢNG và lúc xuất hiện; không xin công thức / tỉ lệ / số liệu nội bộ (mời gõ vào nhóm chat là sai).
+const defaultImageRefReply = "Em chưa xem được ảnh trong tin nhắn nên chưa phân tích được. Anh/chị mô tả giúp em hiện tượng nhìn thấy trên mẫu " +
+	"(ví dụ nhăn, rỗ, hố, chảy, nứt…) và xuất hiện lúc nào nhé."
+
 type config struct {
 	Addr          string
 	Key           string          // khoá Bearer bên chat phải gửi
@@ -55,6 +64,8 @@ type config struct {
 	EAISFallbackLLM bool
 	FallbackPrompt  string // nối sau SystemPrompt ở lượt dự phòng
 	FallbackLabel   string // nhãn đầu câu dự phòng
+	CallOnlyReply   string // câu trả khi câu hỏi chỉ là lời gọi bot (không hỏi EAIS / model)
+	ImageRefReply   string // câu trả khi câu hỏi trỏ tới ảnh kèm theo (không hỏi EAIS / model)
 
 	LLMURL       string // <BASE_URL>/chat/completions
 	LLMModel     string
@@ -82,6 +93,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		EAISToken: get("EAIS_TOKEN", ""), ConvPrefix: get("CONVERSATION_PREFIX", "chat"),
 		CallbackHosts: map[string]bool{}, EAISRooms: map[string]bool{},
 		FallbackPrompt: get("FALLBACK_SYSTEM_PROMPT", defaultFallbackPrompt), FallbackLabel: get("FALLBACK_LABEL", defaultFallbackLabel),
+		CallOnlyReply: get("CALL_ONLY_REPLY", defaultCallOnlyReply), ImageRefReply: get("IMAGE_REF_REPLY", defaultImageRefReply),
 	}
 	var errs []error
 	need := func(k, v string) {

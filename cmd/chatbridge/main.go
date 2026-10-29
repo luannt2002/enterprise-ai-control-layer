@@ -55,7 +55,7 @@ const defaultImageRefReply = "Em chưa xem được ảnh trong tin nhắn nên 
 	"(ví dụ nhăn, rỗ, hố, chảy, nứt…) và xuất hiện lúc nào nhé."
 
 // defaultImagePrompt nối SAU lời dặn hệ thống (LLM_SYSTEM_PROMPT) ở lượt có ảnh. Viết chung: không tên khách, không ngành.
-const defaultImagePrompt = "Lượt này có kèm ảnh. Trước hết mô tả ngắn điều thật sự nhìn thấy trong ảnh, rồi mới trả lời câu hỏi. " +
+const defaultImagePrompt = "Lượt này có kèm ảnh; các ảnh theo thứ tự gửi, cũ trước. Trước hết mô tả ngắn điều thật sự nhìn thấy trong ảnh, rồi mới trả lời câu hỏi. " +
 	"Chỉ nói điều thấy được; không chắc vật gì thì nói là không chắc. Ảnh không đủ rõ để trả lời thì nói ảnh chưa đủ rõ và đề nghị chụp lại. " +
 	"Không bịa số, mã hay chữ không có trong ảnh; chỗ không đọc rõ thì ghi [không rõ]. Không có câu hỏi thì mô tả ảnh rồi hỏi lại cần giúp gì."
 

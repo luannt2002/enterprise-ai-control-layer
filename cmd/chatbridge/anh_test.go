@@ -97,12 +97,15 @@ func dataURI(mt string, b []byte) string {
 	return "data:" + mt + ";base64," + base64.StdEncoding.EncodeToString(b)
 }
 
-// anhKem dựng attachments[] kind=image (relation self — chính tin hỏi là ảnh) cho các URL.
+// anhKem dựng attachments[] kind=image (relation self — chính tin hỏi là ảnh) cho các URL. sent_at tăng 1 s mỗi phần tử, ảnh cuối = bây giờ: thứ tự
+// thời gian (cầu xếp ảnh cũ → mới, KO-18) trùng thứ tự danh sách; một mốc giờ cho cả lô nên không lật giây giữa vòng. Thứ tự bên chat thật (mới nhất
+// trước): TestAnhThuTuThoiGian.
 func anhKem(urls ...string) []map[string]any {
 	var out []map[string]any
+	now := time.Now().UTC()
 	for i, u := range urls {
 		out = append(out, map[string]any{"message_id": fmt.Sprint(40 + i), "kind": "image", "relation": "self", "url": u,
-			"sent_at": time.Now().UTC().Format(time.RFC3339)})
+			"sent_at": now.Add(time.Duration(i-len(urls)+1) * time.Second).Format(time.RFC3339)})
 	}
 	return out
 }
@@ -712,8 +715,9 @@ func TestAnhPhanTuSaiBiBo(t *testing.T) {
 	}
 }
 
-// relation=recent (ảnh gửi gần trước câu hỏi): chỉ đi đường ảnh khi câu (đã bỏ @bot) trỏ tới ảnh hoặc chỉ là lời gọi; câu tra kho thuần đi đường thường —
-// phòng EAIS hỏi EAIS, phòng llm hỏi model dạng chữ —, 0 lần tải. self / quoted luôn đi đường ảnh.
+// relation=recent (ảnh gửi gần trước câu hỏi) mà ảnh cũ hơn câu hỏi quá recentWindow (luật giờ KO-18 không áp, xem TestAnhRecentTheoGio): chỉ đi đường
+// ảnh khi câu (đã bỏ @bot) trỏ tới ảnh hoặc chỉ là lời gọi; câu tra kho thuần đi đường thường — phòng EAIS hỏi EAIS, phòng llm hỏi model dạng chữ —, 0 lần
+// tải. self / quoted luôn đi đường ảnh.
 func TestAnhRecent(t *testing.T) {
 	for _, c := range []struct {
 		room, rel, q string
@@ -729,7 +733,7 @@ func TestAnhRecent(t *testing.T) {
 	} {
 		e, s, ea := anhEnv(t, traAnh(pngAnh(8, 6)), chatOK("đáp"), nil)
 		att := anhKem("https://anh.example.com/a.png")
-		att[0]["relation"] = c.rel
+		att[0]["relation"], att[0]["sent_at"] = c.rel, time.Now().Add(-10*time.Minute).UTC().Format(time.RFC3339)
 		cbs := e.hoiAnh(c.room, "r-1", c.q, att)
 		gotAnh := s.hits.Load() == 1 && len(cbs) == 1 && strings.HasPrefix(cbs[0].text(), defaultImageLabel)
 		switch {
@@ -742,6 +746,102 @@ func TestAnhRecent(t *testing.T) {
 				t.Errorf("phòng llm, %q: tin cuối %+v", c.q, msgs[len(msgs)-1])
 			}
 		}
+	}
+}
+
+// relation=recent theo GIỜ (KO-18): câu hỏi có sent_at và ảnh recent gửi trong ≤ recentWindow (60 s) TRƯỚC câu hỏi ⇒ đường ảnh dù câu không nhắc chữ
+// "ảnh" (ca thật: đăng ảnh rồi 13–17 s sau gõ "nguyên nhân là gì"). 61 s, ảnh SAU câu hỏi, hay câu hỏi thiếu sent_at ⇒ luật chữ cũ: câu tra kho thuần đi
+// đường thường — phòng EAIS hỏi EAIS —, 0 lần tải.
+func TestAnhRecentTheoGio(t *testing.T) {
+	q := time.Now().UTC().Truncate(time.Second)
+	for _, c := range []struct {
+		ten    string
+		cau    any // sent_at của câu hỏi; nil = vắng
+		anhLuc time.Time
+		anh    bool
+	}{
+		{"cùng giây", q.Format(time.RFC3339), q, true},
+		{"ảnh trước 13 s", q.Format(time.RFC3339), q.Add(-13 * time.Second), true},
+		{"ảnh trước đúng 60 s", q.Format(time.RFC3339), q.Add(-60 * time.Second), true},
+		{"ảnh trước 61 s", q.Format(time.RFC3339), q.Add(-61 * time.Second), false},
+		{"ảnh sau câu 1 s", q.Format(time.RFC3339), q.Add(time.Second), false},
+		{"câu thiếu sent_at", nil, q.Add(-13 * time.Second), false},
+	} {
+		for _, room := range []string{"2", "5"} {
+			e, s, ea := anhEnv(t, traAnh(pngAnh(8, 6)), chatOK("đáp"), nil)
+			att := anhKem("https://anh.example.com/a.png")
+			att[0]["relation"], att[0]["sent_at"] = "recent", c.anhLuc.Format(time.RFC3339)
+			over := map[string]any{"conversation_id": room, "request_id": "r-1", "question": "@bot nguyên nhân là gì", "sent_at": c.cau, "attachments": att}
+			if code := e.post(e.body(over)); code != http.StatusAccepted {
+				t.Fatalf("%s, phòng %s: webhook %d", c.ten, room, code)
+			}
+			e.b.wg.Wait()
+			gotAnh := s.hits.Load() == 1 && e.chat.hits() == 1 && strings.HasPrefix(e.callbackN(0).text(), defaultImageLabel)
+			switch {
+			case gotAnh != c.anh:
+				t.Errorf("%s, phòng %s: đường ảnh %v (tải %d), muốn %v", c.ten, room, gotAnh, s.hits.Load(), c.anh)
+			case !c.anh && (s.hits.Load() != 0 || room == "2" && (ea.hits() != 1 || e.up.hits() != 0)):
+				t.Errorf("%s, phòng %s: tải %d, EAIS %d, model %d; muốn đường thường", c.ten, room, s.hits.Load(), ea.hits(), e.up.hits())
+			}
+		}
+	}
+}
+
+// Ảnh gửi model theo thứ tự THỜI GIAN, cũ → mới (KO-18): bên chat xếp mới nhất trước, mà câu "như hình trên" cần ảnh cũ đứng trước. Xếp theo sent_at của
+// từng ảnh; cùng sent_at thì đảo thứ tự nhận. Thứ tự nhận ở đây cố ý KHÔNG đơn điệu, để chỉ đảo thứ tự nhận, chỉ xếp theo sent_at hay giữ nguyên đều ra sai.
+// Máy chủ ảnh trả byte theo đường dẫn, nên phần ảnh gửi model buộc đúng với URL. Lời dặn ảnh mặc định nói thứ tự.
+func TestAnhThuTuThoiGian(t *testing.T) {
+	anh := map[string][]byte{"/a.png": pngAnh(1, 1), "/b.png": pngAnh(2, 1), "/c.png": pngAnh(3, 1), "/d.png": pngAnh(4, 1)}
+	e, _, _ := anhEnv(t, func(_ int, w http.ResponseWriter, r *http.Request) { _, _ = w.Write(anh[r.URL.Path]) }, chatOK("đáp"), nil)
+	att := anhKem("https://anh.example.com/c.png", "https://anh.example.com/d.png", "https://anh.example.com/b.png", "https://anh.example.com/a.png")
+	q := time.Now().UTC()
+	for i, lui := range []time.Duration{10 * time.Second, 0, 10 * time.Second, 30 * time.Second} { // nhận c, d (mới nhất), b (cùng giây với c), a (cũ nhất)
+		att[i]["sent_at"] = q.Add(-lui).Format(time.RFC3339)
+	}
+	e.hoiAnh("5", "r-1", "@bot như hình trên bị gì", att)
+	_, _, last := anhReq(t, e.up.bodyN(t, 0))
+	var got, want []string
+	for _, p := range last[1:] {
+		got = append(got, p.ImageURL.URL)
+	}
+	for _, k := range []string{"/a.png", "/b.png", "/c.png", "/d.png"} {
+		want = append(want, dataURI("image/png", anh[k]))
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("thứ tự ảnh gửi model sai: %d phần, muốn a, b, c, d", len(got))
+	}
+	if !strings.Contains(defaultImagePrompt, "theo thứ tự gửi, cũ trước") {
+		t.Error("lời dặn ảnh mặc định không nói thứ tự ảnh")
+	}
+}
+
+// attachments rất dài (KO-18): phần tử thứ maxAttachments+1 trở đi bị bỏ mà không cấp phát theo số phần tử — ~100 nghìn phần tử SỐ (ca xấu nhất: đọc-bỏ
+// phần tử số bằng json.Decoder cấp phát mỗi phần tử) trong trần thân thì số lần cấp phát của decodeInbound chỉ hơn mảng 5 phần tử một hằng nhỏ (bộ đệm bộ
+// giải mã nhân đôi: ~log₂ cỡ thân), không phải ~100 nghìn. Ngữ nghĩa giữ: giữ 4 phần tử đầu, một lý do bỏ "quá 4 phần tử".
+func TestAnhMangLonKhongCapPhatTuyenTinh(t *testing.T) {
+	js, _ := json.Marshal(map[string]any{"attachments": anhKem("https://a.example.com/1", "https://a.example.com/2", "https://a.example.com/3",
+		"https://a.example.com/4")})
+	body := func(extra int) []byte {
+		return []byte(strings.TrimSuffix(string(js), "]}") + strings.Repeat(",1", extra) + "]}")
+	}
+	nho, lon := body(1), body(100_000)
+	if len(lon) > maxBody {
+		t.Fatalf("thân %d byte vượt trần %d", len(lon), maxBody)
+	}
+	for extra, b := range map[int][]byte{1: nho, 100_000: lon} {
+		in, err := decodeInbound(b)
+		if err != nil || len(in.Attachments) != 4 || len(in.Dropped) != 1 || !strings.Contains(in.Dropped[0], "quá 4 phần tử") {
+			t.Errorf("%d phần tử thừa: lỗi %v, giữ %d, lý do %q", extra, err, len(in.Attachments), in.Dropped)
+		}
+	}
+	if _, err := decodeInbound([]byte(strings.TrimSuffix(string(lon), "]}") + ",{]}")); err == nil {
+		t.Error("JSON hỏng sau phần tử thứ 5 mà không lỗi: phần không đọc vẫn phải được kiểm cú pháp")
+	}
+	a := testing.AllocsPerRun(5, func() { _, _ = decodeInbound(nho) })
+	b := testing.AllocsPerRun(5, func() { _, _ = decodeInbound(lon) })
+	t.Logf("cấp phát: 5 phần tử %.0f, 100 004 phần tử %.0f", a, b)
+	if b > a+64 {
+		t.Errorf("cấp phát tăng theo số phần tử: 5 phần tử %.0f lần, 100 004 phần tử %.0f lần", a, b)
 	}
 }
 

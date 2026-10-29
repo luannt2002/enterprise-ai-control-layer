@@ -83,16 +83,33 @@ type attachment struct {
 var attachmentFields = map[string]bool{"message_id": false, "kind": false, "relation": false, "url": false, "mime_type": false,
 	"size_bytes": true, "width": true, "height": true, "file_name": false, "caption": false, "sent_at": false}
 
-// imageURLs: url của các tệp kind = "image", đúng thứ tự. relation "recent" (ảnh gửi gần trước câu hỏi, chưa chắc là của câu hỏi) chỉ tính khi câu hỏi
-// (đã bỏ dấu gọi) trỏ tới ảnh (refersToImage) hoặc chỉ là lời gọi (callOnly); không thì câu tra kho thuần sẽ bị đường ảnh giành mất. "self" / "quoted"
-// luôn tính.
+// recentWindow: ảnh relation "recent" gửi trong chừng này TRƯỚC câu hỏi thì tính cho câu hỏi dù câu không nhắc tới ảnh — đo thật 29/10: người hỏi đăng ảnh
+// rồi 13–17 s sau mới gõ "nguyên nhân là gì".
+const recentWindow = 60 * time.Second
+
+// imageURLs: url của các tệp kind = "image", xếp theo THỜI GIAN cũ → mới (bên chat xếp mới nhất trước; câu "như hình trên" cần ảnh cũ đứng trước): theo
+// sent_at, cùng sent_at thì đảo thứ tự nhận. relation "recent" (ảnh gửi gần trước câu hỏi, chưa chắc là của câu hỏi) chỉ tính khi câu hỏi (đã bỏ dấu gọi)
+// trỏ tới ảnh (refersToImage), chỉ là lời gọi (callOnly), hoặc câu hỏi có sent_at mà ảnh gửi trong ≤ recentWindow trước nó (ảnh không sau câu hỏi); không
+// thì câu tra kho thuần sẽ bị đường ảnh giành mất. "self" / "quoted" luôn tính.
 func (in inbound) imageURLs() []string {
 	recentOK := refersToImage(in.Question) || callOnly(in.Question)
-	var out []string
+	type img struct {
+		url string
+		at  time.Time
+	}
+	var imgs []img
 	for _, a := range in.Attachments {
-		if a.Kind == "image" && (a.Relation != "recent" || recentOK) {
-			out = append(out, a.URL)
+		at, _ := time.Parse(time.RFC3339, a.SentAt) // attachment.validate đã kiểm
+		d := in.SentAt.Sub(at)
+		if a.Kind == "image" && (a.Relation != "recent" || recentOK || !in.SentAt.IsZero() && d >= 0 && d <= recentWindow) {
+			imgs = append(imgs, img{a.URL, at})
 		}
+	}
+	slices.Reverse(imgs)
+	slices.SortStableFunc(imgs, func(x, y img) int { return x.at.Compare(y.at) })
+	var out []string
+	for _, i := range imgs {
+		out = append(out, i.url)
 	}
 	return out
 }
@@ -176,18 +193,24 @@ func decodeInbound(b []byte) (inbound, error) {
 // parseAttachments đọc giá trị (đã tách nguyên khối) của khoá attachments. Sai khuôn KHÔNG làm hỏng câu hỏi: 400 thì bên chat bỏ CẢ câu hỏi ở mọi phòng,
 // kể cả khi đường ảnh tắt. Vì vậy: null = vắng; không phải mảng ⇒ bỏ cả attachments; phần tử thứ maxAttachments+1 trở đi bị bỏ; phần tử sai (không phải
 // đối tượng, khoá lạ / trùng, sai kiểu, thiếu khoá bắt buộc, vượt trần — attachment.validate) bị bỏ riêng. Phần tử bị bỏ không bao giờ được tải. dropped:
-// lý do ngắn (≤ maxAttachments+1 mục, không URL) để cầu log.
+// lý do ngắn (≤ maxAttachments+1 mục, không URL) để cầu log. Duyệt từng phần tử và DỪNG ở phần tử thứ maxAttachments+1: raw đã là JSON hợp lệ (decodeInbound
+// kiểm cả khối), nên phần thừa không cần đọc — mảng ~100 nghìn phần tử trong trần thân không cấp phát theo số phần tử (giải mã cả mảng thì có; đọc-bỏ từng
+// phần tử số bằng Decoder cũng cấp phát mỗi phần tử).
 func parseAttachments(raw json.RawMessage) (kept []attachment, dropped []string) {
 	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		return nil, nil
 	}
-	var elems []json.RawMessage
-	if err := json.Unmarshal(raw, &elems); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if t, _ := dec.Token(); t != json.Delim('[') {
 		return nil, []string{"attachments không phải mảng: bỏ cả"}
 	}
-	for i, e := range elems {
+	for i := 0; dec.More(); i++ {
 		if i == maxAttachments {
-			return kept, append(dropped, fmt.Sprintf("quá %d phần tử: bỏ %d phần tử cuối", maxAttachments, len(elems)-maxAttachments))
+			return kept, append(dropped, fmt.Sprintf("quá %d phần tử: bỏ từ phần tử thứ %d", maxAttachments, maxAttachments+1))
+		}
+		var e json.RawMessage
+		if dec.Decode(&e) != nil { // không xảy ra: raw đã là JSON hợp lệ; thôi để không lặp mãi
+			break
 		}
 		a, err := decodeAttachment(e)
 		if err == nil {

@@ -4,8 +4,9 @@ package main
 // đồng thì chỉ sửa tệp này (và test của nó).
 //
 //   Vào:  POST /v1/hooks/chat-question, Authorization: Bearer <khoá chung>, Content-Type: application/json
-//         {"request_id","callback_url","question","conversation_id","message_id","sender_contact_id","sent_at"?,"expires_at"}
+//         {"request_id","callback_url","question","conversation_id","message_id","sender_contact_id","sent_at"?,"expires_at","attachments"?}
 //         cầu trả 202 khi ĐÃ NHẬN (chưa có câu trả lời). Mỗi chỗ thành viên tag bot trong question là đúng chữ callTag ("@bot").
+//         attachments (tuỳ chọn, ≤ maxAttachments): tệp đi kèm câu hỏi — CHỈ tham chiếu URL, không byte (xem attachment).
 //   Ra:   POST callback_url {"request_id": <nguyên văn>, "answers": [1..maxAnswerParts tin, mỗi tin 1..maxAnswerBytes byte]}, cả thân
 //         ≤ maxCallbackBody byte, trước expires_at; 429 thì chờ max(Retry-After, nhịp lùi), 5xx / lỗi mạng thì nghỉ lùi, rồi gửi lại ĐÚNG
 //         thân đó tới expires_at; 4xx khác thì thôi.
@@ -16,8 +17,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -29,8 +32,8 @@ import (
 const (
 	webhookPath = "/v1/hooks/chat-question"
 	// maxBody: trần thân webhook. Ca xấu nhất hợp lệ: câu hỏi maxQuestionBytes toàn ký tự điều khiển (JSON thoát \uXXXX, 6 byte mỗi byte)
-	// cộng request_id, callback_url cũng thoát 6× ⇒ ~120 KiB.
-	maxBody          = 128 << 10
+	// cộng request_id, callback_url cũng thoát 6× ⇒ ~120 KiB; cộng maxAttachments tệp với url, caption, file_name, mime_type đúng trần, thoát 6× ⇒ ~223 KiB.
+	maxBody          = 256 << 10
 	maxQuestionBytes = maxAnswerBytes // câu hỏi là một tin chat: không dài hơn trần tin của bên chat (byte UTF-8)
 	maxRequestID     = 2048
 	maxCallbackURL   = 2048
@@ -44,6 +47,14 @@ const (
 	maxCallbackBody = 60 << 10
 	// maxHorizon: expires_at xa hơn bị từ chối. Giữ bộ nhớ chống trùng có hạn (mỗi request_id sống tới expires_at của nó).
 	maxHorizon = 24 * time.Hour
+	// Trần của attachments: số phần tử, url (https), caption (chú thích của ứng dụng chat), file_name, mime_type — byte.
+	maxAttachments   = 4
+	maxAttachmentURL = 2048
+	maxCaptionBytes  = 1024
+	maxFileNameBytes = 1024
+	maxMimeTypeBytes = 255
+	// maxKeyInError: khoá lạ do bên gửi đặt (dài tới trần thân) chỉ vào lời lỗi / log sau khi cắt còn chừng này byte.
+	maxKeyInError = 64
 )
 
 // inbound là thân webhook (ứng dụng chat → cầu).
@@ -56,6 +67,34 @@ type inbound struct {
 	SenderContactID string
 	SentAt          time.Time // có thể vắng (zero)
 	ExpiresAt       time.Time
+	Attachments     []attachment // có thể vắng (nil); chỉ phần tử hợp lệ
+	Dropped         []string     // lý do các phần tử attachments bị bỏ (parseAttachments) — cầu log, không 400
+}
+
+// attachment là một phần tử của attachments: tệp (ảnh / tệp) đi kèm câu hỏi. Bắt buộc: message_id (chữ số — tin chứa tệp), kind ("image" | "file"),
+// relation ("self" | "quoted" | "recent": vì sao tệp đi kèm), url (https, ≤ maxAttachmentURL byte; URL gốc của ứng dụng chat), sent_at (RFC3339).
+// Tuỳ chọn: mime_type, size_bytes / width / height (số nguyên ≥ 0), file_name (chỉ với kind file), caption. Cầu KHÔNG kiểm host ở đây: danh sách host
+// được tải là cấu hình an ninh của cầu (IMAGE_HOSTS, imageFetcher) — host ngoài danh sách thì cầu không tải, không 400 (400 làm mất cả câu hỏi).
+type attachment struct {
+	MessageID, Kind, Relation, URL, MimeType, FileName, Caption, SentAt string
+}
+
+// attachmentFields: khoá của một phần tử attachments — true = số nguyên ≥ 0, false = chuỗi. Khoá khác ⇒ 400.
+var attachmentFields = map[string]bool{"message_id": false, "kind": false, "relation": false, "url": false, "mime_type": false,
+	"size_bytes": true, "width": true, "height": true, "file_name": false, "caption": false, "sent_at": false}
+
+// imageURLs: url của các tệp kind = "image", đúng thứ tự. relation "recent" (ảnh gửi gần trước câu hỏi, chưa chắc là của câu hỏi) chỉ tính khi câu hỏi
+// (đã bỏ dấu gọi) trỏ tới ảnh (refersToImage) hoặc chỉ là lời gọi (callOnly); không thì câu tra kho thuần sẽ bị đường ảnh giành mất. "self" / "quoted"
+// luôn tính.
+func (in inbound) imageURLs() []string {
+	recentOK := refersToImage(in.Question) || callOnly(in.Question)
+	var out []string
+	for _, a := range in.Attachments {
+		if a.Kind == "image" && (a.Relation != "recent" || recentOK) {
+			out = append(out, a.URL)
+		}
+	}
+	return out
 }
 
 // callbackBody là thân POST callback_url (cầu → ứng dụng chat).
@@ -75,6 +114,7 @@ func decodeInbound(b []byte) (inbound, error) {
 		"sent_at": &sentAt, "expires_at": &expiresAt,
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber() // số giữ nguyên chữ (size_bytes…): float64 làm tròn, nhận cả 1.5
 	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
 		return in, errors.New("thân phải là một đối tượng JSON")
 	}
@@ -86,13 +126,21 @@ func decodeInbound(b []byte) (inbound, error) {
 		}
 		k, _ := t.(string)
 		dst, ok := fields[k]
-		if !ok {
-			return in, fmt.Errorf("trường lạ %q", k)
+		if !ok && k != "attachments" {
+			return in, fmt.Errorf("trường lạ %q", truncate(k, maxKeyInError))
 		}
 		if seen[k] {
 			return in, fmt.Errorf("khoá trùng %q", k)
 		}
 		seen[k] = true
+		if !ok { // attachments: lấy nguyên giá trị (JSON hỏng vẫn 400); sai khuôn thì bỏ phần tử, không 400 (parseAttachments)
+			var raw json.RawMessage
+			if err := dec.Decode(&raw); err != nil {
+				return in, fmt.Errorf("JSON hỏng: %v", err)
+			}
+			in.Attachments, in.Dropped = parseAttachments(raw)
+			continue
+		}
 		v, err := dec.Token()
 		if err != nil {
 			return in, fmt.Errorf("JSON hỏng: %v", err)
@@ -125,6 +173,82 @@ func decodeInbound(b []byte) (inbound, error) {
 	return in, nil
 }
 
+// parseAttachments đọc giá trị (đã tách nguyên khối) của khoá attachments. Sai khuôn KHÔNG làm hỏng câu hỏi: 400 thì bên chat bỏ CẢ câu hỏi ở mọi phòng,
+// kể cả khi đường ảnh tắt. Vì vậy: null = vắng; không phải mảng ⇒ bỏ cả attachments; phần tử thứ maxAttachments+1 trở đi bị bỏ; phần tử sai (không phải
+// đối tượng, khoá lạ / trùng, sai kiểu, thiếu khoá bắt buộc, vượt trần — attachment.validate) bị bỏ riêng. Phần tử bị bỏ không bao giờ được tải. dropped:
+// lý do ngắn (≤ maxAttachments+1 mục, không URL) để cầu log.
+func parseAttachments(raw json.RawMessage) (kept []attachment, dropped []string) {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return nil, nil
+	}
+	var elems []json.RawMessage
+	if err := json.Unmarshal(raw, &elems); err != nil {
+		return nil, []string{"attachments không phải mảng: bỏ cả"}
+	}
+	for i, e := range elems {
+		if i == maxAttachments {
+			return kept, append(dropped, fmt.Sprintf("quá %d phần tử: bỏ %d phần tử cuối", maxAttachments, len(elems)-maxAttachments))
+		}
+		a, err := decodeAttachment(e)
+		if err == nil {
+			err = a.validate()
+		}
+		if err != nil {
+			dropped = append(dropped, fmt.Sprintf("[%d] %v", i, err))
+			continue
+		}
+		kept = append(kept, a)
+	}
+	return kept, dropped
+}
+
+// decodeAttachment giải mã CHẶT một phần tử: đối tượng phẳng, chỉ khoá của attachmentFields, không khoá trùng, đúng kiểu (null = vắng). Lời lỗi in khoá lạ
+// đã cắt (maxKeyInError): khoá do bên gửi đặt, dài tuỳ ý.
+func decodeAttachment(raw json.RawMessage) (attachment, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
+		return attachment{}, errors.New("phần tử không phải đối tượng JSON")
+	}
+	m := map[string]string{}
+	for dec.More() {
+		t, err := dec.Token()
+		if err != nil {
+			return attachment{}, fmt.Errorf("JSON hỏng: %v", err)
+		}
+		k, _ := t.(string)
+		num, known := attachmentFields[k]
+		if !known {
+			return attachment{}, fmt.Errorf("trường lạ %q", truncate(k, maxKeyInError))
+		}
+		if _, dup := m[k]; dup {
+			return attachment{}, fmt.Errorf("khoá trùng %q", k)
+		}
+		v, err := dec.Token()
+		if err != nil {
+			return attachment{}, fmt.Errorf("JSON hỏng: %v", err)
+		}
+		switch v := v.(type) {
+		case string:
+			if num {
+				return attachment{}, fmt.Errorf("%q phải là số nguyên ≥ 0", k)
+			}
+			m[k] = v
+		case json.Number:
+			if n, err := strconv.ParseInt(v.String(), 10, 64); !num || err != nil || n < 0 {
+				return attachment{}, fmt.Errorf("%q sai kiểu (chuỗi, hoặc số nguyên ≥ 0 với size_bytes / width / height)", k)
+			}
+			m[k] = v.String()
+		case nil: // null = vắng
+			m[k] = ""
+		default:
+			return attachment{}, fmt.Errorf("%q không được là đối tượng / mảng", k)
+		}
+	}
+	return attachment{MessageID: m["message_id"], Kind: m["kind"], Relation: m["relation"], URL: m["url"], MimeType: m["mime_type"],
+		FileName: m["file_name"], Caption: m["caption"], SentAt: m["sent_at"]}, nil
+}
+
 // validate kiểm luật của hợp đồng (trừ danh sách host callback — đó là cấu hình an ninh của cầu, xem bridge.callbackAllowed).
 func (in inbound) validate(now time.Time) error {
 	switch {
@@ -146,6 +270,44 @@ func (in inbound) validate(now time.Time) error {
 		return fmt.Errorf("expires_at xa quá %s", maxHorizon)
 	}
 	return nil
+}
+
+// validate kiểm một phần tử attachments. Lời lỗi không nhắc lại URL.
+func (a attachment) validate() error {
+	switch {
+	case !digits(a.MessageID):
+		return fmt.Errorf("message_id phải là chuỗi 1–%d chữ số", maxIDDigits)
+	case a.Kind != "image" && a.Kind != "file":
+		return errors.New(`kind phải là "image" hoặc "file"`)
+	case a.Relation != "self" && a.Relation != "quoted" && a.Relation != "recent":
+		return errors.New(`relation phải là "self", "quoted" hoặc "recent"`)
+	case len(a.URL) > maxAttachmentURL || !asciiOnly(a.URL) || !httpsURL(a.URL):
+		return fmt.Errorf("url phải là URL https tuyệt đối, chỉ ký tự ASCII, có host, không userinfo, ≤ %d byte", maxAttachmentURL)
+	case a.FileName != "" && a.Kind != "file":
+		return errors.New("file_name chỉ đi với kind file")
+	case len(a.Caption) > maxCaptionBytes || len(a.FileName) > maxFileNameBytes || len(a.MimeType) > maxMimeTypeBytes:
+		return fmt.Errorf("caption / file_name dài quá %d byte, hoặc mime_type quá %d byte", maxCaptionBytes, maxMimeTypeBytes)
+	}
+	if _, err := time.Parse(time.RFC3339, a.SentAt); err != nil {
+		return errors.New("sent_at thiếu hoặc không phải RFC3339")
+	}
+	return nil
+}
+
+// asciiOnly: URL tệp của bên chat là ASCII. Host không-ASCII được so (sau ToLower: "İ" thành "i") khác với tên Transport thật sự quay số (punycode
+// "xn--…") ⇒ vượt danh sách host; nên chặn ở cả hợp đồng lẫn bộ tải (imageFetcher.hostOK).
+func asciiOnly(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
+}
+
+func httpsURL(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && u.Scheme == "https" && u.Opaque == "" && u.User == nil && u.Hostname() != ""
 }
 
 // digits: 1..maxIDDigits chữ số ASCII. Chặn "/" hay ".." lọt vào khoá hội thoại.

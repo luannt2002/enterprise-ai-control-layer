@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -24,6 +25,9 @@ import (
 // đã tag bot và đang chờ; im lặng không phân biệt được với tin bị mất, còn câu này chỉ nói đúng sự thật là hệ chưa trả lời được — không có
 // nội dung nào do cầu bịa ra. Câu trả lời RỖNG thì ngược lại: không gửi gì (không có gì để giao).
 const busyAnswer = "Hệ thống AI đang bận, vui lòng thử lại sau."
+
+// imageSecretAnswer: lượt có ảnh mà câu hỏi mang chuỗi giống bí mật (looksSecret) — cầu không tải ảnh, không gửi model. Không bảo "gửi lại ảnh": lỗi ở chữ.
+const imageSecretAnswer = "Câu hỏi có chuỗi giống mật khẩu hoặc khoá truy cập nên em không gửi đi phân tích. Anh/chị bỏ phần đó rồi hỏi lại giúp em nhé."
 
 const (
 	callbackTimeout = 10 * time.Second // mỗi lần POST callback
@@ -68,6 +72,8 @@ type bridge struct {
 	retryAfterMax time.Duration // maxCallbackRetryAfter (test đặt nhỏ)
 	lastTry       time.Duration // lastTryMargin (test đặt nhỏ)
 	seenMax       int           // trần bộ nhớ chống trùng (maxSeen; test đặt nhỏ)
+	img           *imageFetcher // tải ảnh của lượt có ảnh (IMAGE_ROOMS)
+	imageSlots    chan struct{} // trần lượt có ảnh chạy cùng lúc (IMAGE_MAX_INFLIGHT): mỗi lượt giữ ảnh + base64 trong RAM tới khi model trả lời
 	// base: mọi việc chạy dưới nó; stop huỷ nó lúc tắt (worker, lời gọi model / EAIS, vòng gửi lại callback). dropped đếm việc bị bỏ vì tắt.
 	base    context.Context
 	stop    context.CancelFunc
@@ -83,7 +89,8 @@ type bridge struct {
 func newBridge(cfg config, log *slog.Logger) *bridge {
 	b := &bridge{cfg: cfg, log: log, keyHash: sha256.Sum256([]byte(cfg.Key)), queue: make(chan inbound, cfg.QueueSize),
 		sending: make(chan struct{}, maxSending), reserve: 5 * time.Second, retryBase: time.Second, retryMax: time.Minute,
-		retryAfterMax: maxCallbackRetryAfter, lastTry: lastTryMargin, seenMax: maxSeen, seen: map[string]time.Time{}}
+		retryAfterMax: maxCallbackRetryAfter, lastTry: lastTryMargin, seenMax: maxSeen, seen: map[string]time.Time{},
+		img: newImageFetcher(cfg.ImageHosts, int64(cfg.ImageMaxBytes)), imageSlots: make(chan struct{}, cfg.ImageMaxInflight)}
 	b.base, b.stop = context.WithCancel(context.Background())
 	// SSRF: KHÔNG theo chuyển hướng — 3xx từ host được phép có thể trỏ ra host ngoài danh sách. 3xx được coi là lỗi không thử lại.
 	b.client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -99,11 +106,16 @@ func newBridge(cfg config, log *slog.Logger) *bridge {
 	return b
 }
 
-// answererFor chọn bộ trả lời theo phòng: phòng trong EAIS_ROOMS luôn hỏi EAIS trước — EAIS lỗi thì process gửi câu bận, KHÔNG BAO GIỜ rơi về
-// model. Chỉ khi EAIS_FALLBACK_LLM=1 và EAIS trả lời "không có tài liệu / ngoài phạm vi" thì phòng đó hỏi tiếp model (eaisAnswerer.fallback);
+// answererFor chọn bộ trả lời theo phòng. Lượt có ảnh (attachments kind=image) ở phòng trong IMAGE_ROOMS — kể cả phòng EAIS (D-KO-ANH) — đi bộ trả lời ảnh,
+// trước mọi luật dưới: câu cố định "chỉ lời gọi" / "trỏ ảnh" nói "chưa xem được ảnh", sai khi đã có ảnh. Phòng trong EAIS_ROOMS luôn hỏi EAIS trước —
+// EAIS lỗi thì process gửi câu bận, KHÔNG BAO GIỜ rơi về model. Chỉ khi EAIS_FALLBACK_LLM=1 và EAIS trả lời "không có tài liệu / ngoài phạm vi" thì phòng đó hỏi tiếp model (eaisAnswerer.fallback);
 // lịch sử llm vì vậy có lượt của phòng EAIS (lượt đã giao, xem eaisAnswerer.delivered). Phòng khác dùng bộ của MODE. Mỗi việc một eaisAnswerer (giữ trạng thái
 // dự phòng của việc đó). Tra theo id đã bỏ số 0 đứng đầu: bên chat dùng id số (int64), "02" là phòng 2 — tra nguyên văn thì câu đó đi model.
 func (b *bridge) answererFor(in inbound) answerer {
+	if urls := in.imageURLs(); len(urls) > 0 && b.cfg.ImageRooms[strings.TrimLeft(in.ConversationID, "0")] {
+		llm, _ := b.ans.(*llmAnswerer) // loadConfig: IMAGE_ROOMS cần MODE=llm
+		return &imageAnswerer{b: b, llm: llm, urls: urls}
+	}
 	if callOnly(in.Question) { // chỉ là lời gọi bot (mọi phòng, mọi chế độ): không hỏi EAIS hay model
 		return fixedAnswer{b.cfg.CallOnlyReply, "call_only"}
 	}
@@ -118,6 +130,82 @@ func (b *bridge) answererFor(in inbound) answerer {
 		return e
 	}
 	return b.ans
+}
+
+// imageAnswerer (KO-17) trả lời lượt có ảnh: tải ảnh (imageFetcher, trong trần IMAGE_MAX_INFLIGHT), hỏi model MỘT lượt với lời dặn vai + IMAGE_SYSTEM_PROMPT,
+// lịch sử phòng, câu hỏi (đã bỏ @bot, gắn nhãn người nói) và ảnh base64; gắn IMAGE_LABEL ở dòng đầu tin đầu. KHÔNG BAO GIỜ trả lời như thể không có ảnh, không
+// rơi về EAIS: tải lỗi, model lỗi hay rỗng ⇒ IMAGE_FAIL_REPLY. Câu hỏi có chuỗi giống bí mật ⇒ imageSecretAnswer, 0 lần tải, 0 lời gọi model. Mỗi việc một
+// bộ (answererFor); hết chỗ IMAGE_MAX_INFLIGHT ⇒ lỗi ngay (process gửi câu bận), không chờ; ok = lượt có câu model (delivered chỉ ghi lịch sử khi đó). Một dòng log "ảnh" mỗi lượt: số ảnh, host, tổng byte, ms tải, kết quả,
+// lỗi — không URL đầy đủ, không nội dung.
+type imageAnswerer struct {
+	b    *bridge
+	llm  *llmAnswerer
+	urls []string
+	ok   bool
+}
+
+func (a *imageAnswerer) ask(ctx context.Context, in inbound) (string, string, error) {
+	cfg := a.b.cfg
+	result, cause := "dùng model", ""
+	var total, fetchMS int64
+	defer func() {
+		var hosts []string
+		for _, raw := range a.urls {
+			if u, err := url.Parse(raw); err == nil && !slices.Contains(hosts, u.Hostname()) {
+				hosts = append(hosts, u.Hostname())
+			}
+		}
+		a.b.log.Info("ảnh", "message_id", in.MessageID, "số ảnh", len(a.urls), "host", strings.Join(hosts, ","), "tổng byte", total, "ms tải", fetchMS,
+			"kết quả", result, "lỗi", cause)
+	}()
+	if looksSecret(in.Question) || looksSecret(labeled(in)) {
+		result = "bỏ qua: câu có chuỗi giống bí mật"
+		return imageSecretAnswer, "", nil
+	}
+	select {
+	case a.b.imageSlots <- struct{}{}:
+		defer func() { <-a.b.imageSlots }()
+	default: // hết chỗ: báo bận NGAY — chờ chỗ là giữ worker, câu chữ của phòng khác kẹt sau lượt ảnh
+		result = "hết chỗ tải ảnh"
+		return "", "", errors.New("hết chỗ tải ảnh (IMAGE_MAX_INFLIGHT)")
+	}
+	start := time.Now()
+	uris, n, err := a.b.img.fetch(ctx, a.urls)
+	total, fetchMS = n, time.Since(start).Milliseconds()
+	if err != nil {
+		result, cause = "tải ảnh lỗi", err.Error()
+		return cfg.ImageFailReply, "", nil
+	}
+	parts := []contentPart{{Type: "text", Text: labeled(in)}}
+	for _, u := range uris {
+		parts = append(parts, contentPart{Type: "image_url", ImageURL: &imageURL{URL: u}})
+	}
+	ans, _, err := a.llm.askWith(ctx, in, cfg.SystemPrompt+" "+cfg.ImagePrompt, imageMessage{Role: "user", Content: parts})
+	switch ans = strings.TrimSpace(ans); {
+	case err != nil:
+		result, cause = "model lỗi", err.Error()
+		return cfg.ImageFailReply, "", nil
+	case len(splitParts(ans)) == 0: // rỗng, hoặc chỉ markdown: gửi đi chỉ còn cái nhãn
+		result = "model rỗng"
+		return cfg.ImageFailReply, "", nil
+	}
+	a.ok = true
+	return cfg.ImageLabel + "\n" + ans, "", nil
+}
+
+// delivered ghi lượt ảnh đã giao vào lịch sử llm của phòng: câu hỏi gắn nhãn + chữ đã giao bỏ IMAGE_LABEL — không ảnh, không base64, không URL. Như phòng
+// EAIS (KO-16): câu hỏi hay câu giao có chuỗi giống bí mật (model có thể đọc ra từ ảnh) thì không ghi.
+func (a *imageAnswerer) delivered(in inbound, answer string) {
+	if !a.ok {
+		return
+	}
+	answer = strings.TrimPrefix(answer, strings.Join(splitAnswer(a.b.cfg.ImageLabel), "\n\n")+"\n")
+	for _, s := range []string{in.Question, labeled(in), answer, defuse(answer)} {
+		if looksSecret(s) {
+			return
+		}
+	}
+	a.llm.delivered(in, answer)
 }
 
 func (b *bridge) handler() http.Handler {
@@ -176,6 +264,9 @@ func (b *bridge) accept(w http.ResponseWriter, r *http.Request) (status int, msg
 	case admitDuplicate: // bên chat gửi lại (vd. mất phản hồi 202): xác nhận đã nhận, KHÔNG xử lý lần hai
 		writeJSON(w, http.StatusAccepted, map[string]string{"status": "duplicate"})
 		return http.StatusAccepted, msgID, "request_id trùng, bỏ qua"
+	}
+	if len(in.Dropped) > 0 { // tệp sai khuôn bị bỏ, câu hỏi vẫn nhận (parseAttachments): đếm được bằng grep "tệp bị bỏ"
+		b.log.Warn("tệp bị bỏ", "message_id", msgID, "số tệp giữ", len(in.Attachments), "lý do", strings.Join(in.Dropped, "; "))
 	}
 	writeJSON(w, http.StatusAccepted, map[string]string{"status": "accepted"})
 	return http.StatusAccepted, msgID, ""

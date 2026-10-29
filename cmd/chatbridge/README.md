@@ -30,6 +30,29 @@ Có hai bộ trả lời, chọn bằng `EAIS_CHATBRIDGE_MODE`:
 - Giới hạn đã biết của lịch sử phòng EAIS: (1) lượt `CLARIFICATION` vào lịch sử, mà câu hỏi lại của một câu xác nhận số liệu có thể nhắc lại con số người hỏi đã gõ hoặc kể tên thực thể ứng viên — chấp nhận vì pack hiện không có khe số liệu; pack có khe số liệu thì xét lại `historyRoutes`. (2) Chữ trích từ tài liệu vào lịch sử ở vai `assistant`, không được bọc là dữ liệu không tin cậy như gói bằng chứng của S8: tài liệu có câu dạng lệnh thì model dự phòng có thể làm theo như lời chính nó đã nói.
 - Mỗi lần xét dự phòng (kết cục `OUT_OF_SCOPE` / `INSUFFICIENT_EVIDENCE`, cờ bật, câu EAIS không rỗng) có một dòng log `dự phòng` với `eais_outcome`, `route`, `"kết quả"` (`dùng model`, `model lỗi, giữ EAIS`, `model rỗng, giữ EAIS`, `dự phòng bỏ qua: câu có chuỗi giống bí mật`, `giữ EAIS: S9 không thông qua`, `giữ EAIS: route không được dự phòng`), `lỗi` và `trace_id`; không câu hỏi, không câu trả lời. Đếm: `grep -c 'msg="dự phòng"'`.
 
+**Đường ảnh (`IMAGE_ROOMS`, mặc định rỗng = tắt).** Câu hỏi có `attachments` loại `image` (mục Hợp đồng) ở phòng trong `IMAGE_ROOMS` thì cầu tự tải ảnh và hỏi model MỘT lượt với ảnh — áp cả phòng EAIS (quyết định D-KO-ANH: câu có ảnh ở phòng EAIS được ra model; EAIS không được hỏi). Model không tự tải URL, nên cầu tải rồi gửi ảnh dạng `data:<loại>;base64,…`. Cầu cần `MODE=llm` (dùng cùng `LLM_*`) và `IMAGE_HOSTS`; thiếu là lỗi khởi động. Dòng `đang nghe` in thêm danh sách phòng đọc ảnh.
+
+| lượt | cầu gửi |
+|---|---|
+| có ảnh, phòng KHÔNG trong `IMAGE_ROOMS` (hoặc `IMAGE_ROOMS` rỗng) | như không có `attachments`: mọi luật cũ giữ nguyên, 0 lần tải |
+| chỉ có tệp `kind` = `file` (chưa đọc tệp) | như không có `attachments` |
+| ảnh `relation` = `recent` mà câu hỏi (đã bỏ `@bot`) KHÔNG trỏ tới ảnh và không chỉ là lời gọi (vd. `@bot giá bao nhiêu`) | bỏ ảnh đó, đi đường thường (phòng EAIS hỏi EAIS): ảnh gửi gần trước chưa chắc là của câu hỏi, không để nó giành câu tra kho thuần |
+| có ảnh, đã đủ `IMAGE_MAX_INFLIGHT` lượt có ảnh đang chạy | câu bận NGAY, 0 lần tải — không chờ chỗ (chờ là giữ worker, câu chữ của phòng khác kẹt sau) |
+| có ảnh, câu hỏi mang chuỗi giống bí mật (`looksSecret`, cùng bộ nhận diện với cầu lai, ở câu nguyên văn hoặc câu đã gắn nhãn người nói) | câu cố định "câu hỏi có chuỗi giống mật khẩu hoặc khoá truy cập…"; 0 lần tải, model 0 lời gọi |
+| có ảnh, tải hỏng / sai loại / quá cỡ / host ngoài danh sách / IP bị chặn, hoặc model lỗi / rỗng | `IMAGE_FAIL_REPLY` (KHÔNG BAO GIỜ trả lời như thể không có ảnh, KHÔNG rơi về EAIS, không phải câu bận) |
+| có ảnh, tải được | `IMAGE_LABEL` + xuống dòng + câu model |
+
+- Ảnh tính cho câu hỏi: `relation` = `self` / `quoted` luôn; `recent` chỉ khi câu trỏ tới ảnh (luật "trỏ tới ảnh" ở mục Hợp đồng) hoặc chỉ là lời gọi. Giới hạn đã biết: câu hỏi về ảnh gửi ngay trước mà không có chữ "ảnh" / "hình" (vd. chỉ `nguyên nhân là gì`) thì ảnh `recent` bị bỏ và câu đi đường thường như trước KO-17.
+- Lượt có ảnh đứng TRƯỚC mọi luật khác của phòng đó, kể cả câu cố định "chỉ lời gọi" và "trỏ tới ảnh" (hai câu đó nói "chưa xem được ảnh", sai khi đã có ảnh): `@bot` kèm ảnh thì model mô tả ảnh rồi hỏi lại.
+- Lời gửi model: `LLM_SYSTEM_PROMPT` (giữ vai), rồi `IMAGE_SYSTEM_PROMPT` (mặc định viết chung: lượt này có ảnh, mô tả ngắn điều thấy trước, không chắc thì nói, ảnh không rõ thì nói và đề nghị chụp lại, không bịa số / mã / chữ không có trong ảnh), rồi câu giải thích nhãn người nói và định dạng như chế độ `llm`; lịch sử của phòng; rồi tin `user` nhiều phần: chữ câu hỏi (đã bỏ `@bot`, gắn nhãn người nói) và từng ảnh theo đúng thứ tự `attachments`. Chú thích (`caption`) chưa gửi model.
+- Nhãn ở dòng đầu của tin đầu, như nhãn cầu lai.
+- Tải ảnh (mục An ninh): tuần tự, trần byte và trần điểm ảnh tính chung cả lượt; một ảnh lỗi là cả lượt lỗi. Byte chỉ nằm trong bộ nhớ, không ghi đĩa.
+- `IMAGE_MAX_INFLIGHT` (mặc định 2) lượt có ảnh chạy cùng lúc: mỗi lượt giữ ảnh, bản base64 và thân gửi model trong RAM. Đo 29/10 (test nháp ngoài repo, 3 lần như nhau): một ảnh đúng trần mặc định 20 MiB, tải + dựng thân JSON (26,7 MiB) ⇒ đỉnh `HeapInuse` tăng 126 MiB (lấy mẫu mỗi 1 ms, GC mặc định — là cận dưới), tổng cấp phát 208 MiB (= đỉnh khi tắt GC — cận trên). Hai chỗ ⇒ ~250 MiB, tối đa ~420 MiB. Chưa tính bộ đệm gửi HTTP và phản hồi model. Đo lại: `runtime.ReadMemStats` (`HeapInuse`, `TotalAlloc`) quanh `imageFetcher.fetch` + `marshalJSON`, hoặc `pprof` heap. Hết chỗ thì lượt có ảnh nhận câu bận ngay (bảng trên).
+- Lịch sử: lượt ảnh đã giao vào lịch sử `llm` của phòng (kể cả phòng EAIS, dù `EAIS_FALLBACK_LLM` bật hay tắt): câu hỏi gắn nhãn + chữ đã giao bỏ nhãn đầu — KHÔNG ảnh, KHÔNG base64, KHÔNG URL. Lượt mà câu hỏi hoặc câu giao mang chuỗi giống bí mật (model có thể đọc ra từ ảnh) thì không vào. Câu cố định của đường ảnh không vào.
+- Mỗi lượt có ảnh ở phòng đọc ảnh một dòng log `ảnh`: `"số ảnh"`, `host` (các host, ngăn bằng dấu phẩy — không đường dẫn), `"tổng byte"`, `"ms tải"`, `"kết quả"` (`dùng model`, `tải ảnh lỗi`, `model lỗi`, `model rỗng`, `bỏ qua: câu có chuỗi giống bí mật`, `hết chỗ tải ảnh`) và `lỗi`; không câu hỏi, không câu trả lời. Đếm: `grep -c 'msg=ảnh '`.
+- Cố ý KHÔNG có cổng "cạnh ngắn ≥ 500 px" (đề xuất ở bản đo đường ảnh, suy ra từ MỘT ảnh): chặn ảnh nhỏ có thể chặn ảnh cắt cận hợp lệ; dựa vào lời dặn "ảnh không đủ rõ thì nói" của `IMAGE_SYSTEM_PROMPT`. Đã đo: ảnh nhỏ / nén nặng thì model có thể đọc sai mã mà không báo — nhãn "cần kiểm chứng" là chỗ chặn còn lại.
+- Tệp `kind` = `file` (PDF…) hiện bị BỎ QUA: câu đi đường thường, câu trả lời không nhắc rằng tệp chưa được đọc.
+
 **Mọi phòng EAIS dùng chung MỘT token, tức một principal của MỘT tenant EAIS**: các phòng trong danh sách cùng đọc kho của tenant đó. Vì vậy `EAIS_ROOMS` chỉ đi với `MODE=llm`; `MODE=eais` kèm `EAIS_ROOMS` là lỗi khởi động, vì mọi phòng ngoài danh sách cũng sẽ hỏi kho của tenant đó.
 
 ## Hợp đồng
@@ -41,15 +64,32 @@ Mọi tên trường và giới hạn nằm ở MỘT chỗ: `contract.go`. Hợ
 ```json
 {"request_id": "<token có chữ ký>", "callback_url": "<URL>", "question": "<chữ>",
  "conversation_id": "<chữ số>", "message_id": "<chữ số>", "sender_contact_id": "<chữ số>",
- "sent_at": "<RFC3339, có thể vắng>", "expires_at": "<RFC3339>"}
+ "sent_at": "<RFC3339, có thể vắng>", "expires_at": "<RFC3339>",
+ "attachments": [{"message_id": "<chữ số>", "kind": "image", "relation": "recent", "url": "https://…", "sent_at": "<RFC3339>"}]}
 ```
+
+**`attachments`** (tuỳ chọn; vắng, `null` hay `[]` là như không có): tệp đi kèm câu hỏi, CHỈ tham chiếu URL — không byte. Tối đa 4 phần tử, mỗi phần tử một đối tượng phẳng theo bảng dưới. Sai khuôn KHÔNG bao giờ là `400` (400 thì bên chat thử 3 lần rồi bỏ CẢ câu hỏi, ở mọi phòng, kể cả khi đường ảnh tắt): phần tử sai — không phải đối tượng, khoá lạ / trùng, sai kiểu, thiếu khoá bắt buộc, vượt trần, `kind` / `relation` lạ, `url` không hợp luật — bị bỏ riêng; phần tử thứ 5 trở đi bị bỏ (giữ 4 phần tử đầu, bên chat xếp mới nhất trước); `attachments` không phải mảng thì bỏ cả. Phần tử bị bỏ không bao giờ được tải; câu hỏi vẫn `202` và đi như không có phần tử đó; mỗi câu có phần tử bị bỏ một dòng log `tệp bị bỏ` (`"số tệp giữ"`, `"lý do"` ngắn: chỉ số phần tử và luật bị phạm, khoá lạ cắt còn 64 byte, không URL). Đếm: `grep -c 'msg="tệp bị bỏ"'`. JSON hỏng (cú pháp) vẫn `400` như mọi thân hỏng:
+
+| khoá | bắt buộc | luật |
+|---|---|---|
+| `message_id` | có | chuỗi 1–32 chữ số: tin chứa tệp |
+| `kind` | có | `image` hoặc `file` (cầu hiện chỉ đọc `image`) |
+| `relation` | có | `self` (chính tin hỏi), `quoted` (tin được trích) hoặc `recent` (tệp gửi ngay trước câu hỏi) |
+| `url` | có | URL `https` tuyệt đối có host, không userinfo, chỉ ký tự ASCII, ≤ 2048 byte |
+| `sent_at` | có | RFC3339 |
+| `mime_type` | | chuỗi ≤ 255 byte (cầu không tin nó: tự nhận loại từ byte đã tải) |
+| `size_bytes`, `width`, `height` | | số nguyên ≥ 0 |
+| `file_name` | | chuỗi ≤ 1024 byte, chỉ với `kind` = `file` |
+| `caption` | | chuỗi ≤ 1024 byte |
+
+Host của `url` KHÔNG được kiểm ở bước nhận: host ngoài `IMAGE_HOSTS` vẫn `202`, cầu chỉ không tải ảnh đó (phòng đọc ảnh nhận `IMAGE_FAIL_REPLY`). Trả `400` thì bên chat thử lại 3 lần rồi bỏ cả câu hỏi, không báo ai; và cầu tắt đường ảnh (`IMAGE_HOSTS` rỗng) sẽ chặn mọi câu có tệp. Thứ tự triển khai: cầu nhận `attachments` trước, bên chat gửi sau.
 
 | mã | khi nào |
 |---|---|
 | `202` | đã nhận (vào hàng đợi). Gửi lại cùng `request_id` cũng nhận `202`, nhưng việc chỉ chạy một lần. |
-| `400` | Một trong các lỗi sau: thân sai (trường lạ, khoá trùng, giá trị không phải chuỗi, thừa sau đối tượng); id không phải 1–32 chữ số; `question` rỗng hoặc dài quá 16 384 byte UTF-8 (trần một tin chat); `request_id` hoặc `callback_url` rỗng hoặc dài quá 2048 byte; `expires_at` thiếu, đã qua hoặc xa quá 24 giờ; `callback_url` không được phép. |
+| `400` | Một trong các lỗi sau: thân sai (trường lạ — khoá lạ in trong lời lỗi bị cắt còn 64 byte —, khoá trùng, giá trị không phải chuỗi — trừ `attachments`, thừa sau đối tượng); JSON hỏng (kể cả bên trong `attachments`; phần tử `attachments` sai khuôn thì KHÔNG 400, xem trên); id không phải 1–32 chữ số; `question` rỗng hoặc dài quá 16 384 byte UTF-8 (trần một tin chat); `request_id` hoặc `callback_url` rỗng hoặc dài quá 2048 byte; `expires_at` thiếu, đã qua hoặc xa quá 24 giờ; `callback_url` không được phép. |
 | `401` | thiếu khoá Bearer, hoặc khoá sai. |
-| `413` | thân quá 128 KiB (đủ cho ca xấu nhất hợp lệ: mọi trường đúng trần và JSON thoát mỗi byte thành 6). |
+| `413` | thân quá 256 KiB (đủ cho ca xấu nhất hợp lệ: mọi trường đúng trần — kể cả 4 tệp với `url`, `caption`, `file_name`, `mime_type` đúng trần — và JSON thoát mỗi byte thành 6). |
 | `415` | Content-Type không phải `application/json`. |
 | `503` | hàng đợi đầy (`QUEUE_SIZE`), bộ nhớ chống trùng đầy (10 000 `request_id` còn hạn), hoặc cầu đang tắt. `request_id` không bị ghi nhớ, nên gửi lại sau vẫn được xử lý. |
 
@@ -58,7 +98,7 @@ Mọi tên trường và giới hạn nằm ở MỘT chỗ: `contract.go`. Hợ
 - Chỉ bỏ `@bot` đứng thành token riêng (trước và sau không dính chữ, số hay `_`; `@bot@bot` bỏ cả hai): `@bota`, `@botanic`, `a@bot.vn` và tag người khác (`@An`) giữ nguyên. Bỏ kèm khoảng trắng ngay sau nó, gộp khoảng trắng thừa trong từng dòng, rồi cắt khoảng trắng, dấu ngắt câu và cặp ngoặc rỗng còn lại ở đầu câu (`@bot, cho hỏi…` thành `cho hỏi…`, `(@bot) hỏi` thành `hỏi`; không cắt `-` hay ngoặc có nội dung). Câu không có `@bot` giữ nguyên văn.
 - **Câu chỉ là lời gọi**: sau khi bỏ `@bot`, câu rỗng khi bỏ dấu câu / emoji, hoặc chỉ còn một thán từ gọi (`ơi`, `ơi ơi`, `alo` kể cả kéo dài `aloo`, `alooo`…, `a lô`, `ê`, `nè` — danh sách ngắn, cố ý). Cầu KHÔNG hỏi EAIS, KHÔNG hỏi model (kể cả khi cầu lai bật), trả câu `CALL_ONLY_REPLY` và không ghi lịch sử. Câu đó có thể đến từ một ảnh mà payload chưa mang ảnh, nên câu mặc định nói rõ là chưa xem được tệp kèm. Lời chào có nội dung (`@bot chào bạn`, `@bot hello`) vẫn là câu hỏi thường.
 - Áp cho mọi `question`, kể cả khi không có `@bot` (câu chỉ gồm dấu câu hay chỉ `ơi` cũng nhận câu hỏi lại).
-- **Câu trỏ tới ảnh kèm theo**: phần chữ (đã bỏ `@bot`; chữ thường, NFC) có "hình" / "ảnh" CÓ DẤU mà ĐỦ HAI phía: từ ngay trước thuộc {như, trong, xem, ở, theo, cái, tấm, bức} hoặc nó đứng đầu câu (sau dấu câu / xuống dòng cũng tính), VÀ từ ngay sau thuộc {trên, này, dưới, đó, kèm, bên, vừa, có, thì, em, anh, chị, mình, nha, nhé, ạ, gửi, giúp} hoặc hết câu / dấu câu. Tiếng Việt ghép theo âm tiết, nên quy tắc hai phía loại được từ ghép (`tình hình này`, `mô hình này`, `ảnh hưởng`, `trong hình thành`, `hình như` = có vẻ) mà không cần danh sách đen; từ sau là số (`trong ảnh 05` — tên tài liệu trong kho) cũng không tính; `anh` không dấu (đại từ) không bao giờ khớp. Payload chưa mang ảnh, nên hỏi kho hay model thì câu trả lời đoán nội dung ảnh. Cầu KHÔNG hỏi EAIS, KHÔNG hỏi model, trả câu `IMAGE_REF_REPLY` và không ghi lịch sử. Câu mặc định chỉ xin mô tả hiện tượng và lúc xuất hiện, không xin công thức / tỉ lệ / số liệu nội bộ. Giới hạn đã biết: nhận diện bằng tách từ và hai tập từ ngắn, nên lọt cách viết khác (`em gửi ảnh`). Nâng lên khi payload có `attachments[]`.
+- **Câu trỏ tới ảnh kèm theo**: phần chữ (đã bỏ `@bot`; chữ thường, NFC) có "hình" / "ảnh" CÓ DẤU mà ĐỦ HAI phía: từ ngay trước thuộc {như, trong, xem, ở, theo, cái, tấm, bức} hoặc nó đứng đầu câu (sau dấu câu / xuống dòng cũng tính), VÀ từ ngay sau thuộc {trên, này, dưới, đó, kèm, bên, vừa, có, thì, em, anh, chị, mình, nha, nhé, ạ, gửi, giúp} hoặc hết câu / dấu câu. Tiếng Việt ghép theo âm tiết, nên quy tắc hai phía loại được từ ghép (`tình hình này`, `mô hình này`, `ảnh hưởng`, `trong hình thành`, `hình như` = có vẻ) mà không cần danh sách đen; từ sau là số (`trong ảnh 05` — tên tài liệu trong kho) cũng không tính; `anh` không dấu (đại từ) không bao giờ khớp. Payload chưa mang ảnh, nên hỏi kho hay model thì câu trả lời đoán nội dung ảnh. Cầu KHÔNG hỏi EAIS, KHÔNG hỏi model, trả câu `IMAGE_REF_REPLY` và không ghi lịch sử. Câu mặc định chỉ xin mô tả hiện tượng và lúc xuất hiện, không xin công thức / tỉ lệ / số liệu nội bộ. Giới hạn đã biết: nhận diện bằng tách từ và hai tập từ ngắn, nên lọt cách viết khác (`em gửi ảnh`). Câu có ảnh (`attachments` loại `image`) ở phòng trong `IMAGE_ROOMS` không qua luật này (và luật "chỉ lời gọi") mà đi đường ảnh.
 
 Chế độ `eais`: EAIS nhận câu hỏi tối đa 2000 ký tự. Câu dài hơn vẫn được `202`, cầu không gọi EAIS mà gửi qua callback câu cố định báo câu hỏi dài quá — trả `400` thì người hỏi không biết gì.
 
@@ -90,14 +130,15 @@ Hết lượt thử mà vẫn lỗi, cầu gửi câu cố định `Hệ thống
 - Nó chỉ lưu lượt mà callback đã nhận `2xx`.
 - Trần là 1000 hội thoại, và 24 KiB nội dung mỗi hội thoại (vượt thì bỏ lượt cũ nhất). Một lượt (câu hỏi + câu trả lời) tự nó dài quá 24 KiB thì không vào lịch sử, lịch sử cũ giữ nguyên. Hội thoại im quá 24 giờ thì bị quên.
 - Lịch sử mất khi khởi động lại. Nó cũng không chia sẻ giữa nhiều bản cầu chạy song song.
-- Phòng EAIS: cờ cầu lai bật thì lịch sử có các lượt đã giao của phòng, trừ các lượt loại ở mục cầu lai (xem trên); cờ tắt thì không có lượt nào.
+- Phòng EAIS: cờ cầu lai bật thì lịch sử có các lượt đã giao của phòng, trừ các lượt loại ở mục cầu lai (xem trên); cờ tắt thì không có lượt nào — trừ lượt ảnh (mục Đường ảnh), vào lịch sử dù cờ bật hay tắt.
 
 ## An ninh
 
 - **Callback.** Chỉ `https`, hoặc `http` tới IP loopback viết bằng số (`127.0.0.0/8`, `::1`; tên `localhost` bị từ chối vì phải qua phân giải). `host:port` phải khớp đúng một mục của `CALLBACK_HOSTS`. URL có userinfo bị từ chối. Cầu không theo chuyển hướng.
+- **Tải ảnh** (đường ảnh). Cầu tải URL do bên chat gửi, nên chặn SSRF ở ba tầng: (1) URL phải là `https`, cổng 443, host CHỈ ký tự ASCII (host không-ASCII bị chặn: sau khi gấp chữ thường `İmg…` thành `img…` sẽ khớp danh sách, trong khi tên thật sự được quay số là punycode `xn--…` — một tên miền khác), bằng hoặc kết thúc bằng `.` + một mục của `IMAGE_HOSTS` (`evilcdn.example.com` không khớp `cdn.example.com`); (2) không theo chuyển hướng (`3xx` là lỗi); (3) IP được nối phải là IP công khai — chặn loopback, private, link-local (gồm `169.254.169.254`), multicast, không xác định, `0.0.0.0/8`, CGNAT `100.64.0.0/10`, `192.0.0.0/24`, `198.18.0.0/15`, `240.0.0.0/4`, và các dải IPv6 nhúng / dịch IPv4: NAT64, 6to4 `2002::/16`, Teredo `2001::/32`, IPv4-compatible `::/96`, SIIT `::ffff:0:0:0/96`, cộng site-local cũ `fec0::/10`, cả dạng IPv4-mapped `::ffff:a.b.c.d` — kiểm ở tầng dial, tức IP SAU phân giải, nên đổi DNS giữa lúc kiểm và lúc nối không lọt. Không dùng proxy HTTP của môi trường (qua proxy thì không thấy IP thật). Không giữ kết nối rảnh tới máy chủ ảnh (mỗi lượt ≤ 4 ảnh). Mỗi ảnh hạn 10 giây (nối + tải); việc hết hạn hay cầu tắt giữa chừng thì huỷ tải. Trần byte `IMAGE_MAX_BYTES` cho cả lượt (`Content-Length` khai quá thì thôi ngay; thân không khai thì đọc tối đa trần + 1 byte). Loại ảnh nhận từ byte đã tải (không tin `Content-Type` hay `mime_type`): chỉ JPEG, PNG, WebP, GIF. Cỡ ảnh đọc từ phần đầu tệp (không giải mã điểm ảnh); tổng điểm ảnh cả lượt ≤ 30 triệu (proxy model từ chối ảnh cần quá 30 000 patch), cỡ 0 hay đầu tệp hỏng là lỗi. WebP: stdlib không có bộ giải, cầu đọc cỡ từ 30 byte đầu (khối `VP8X` / `VP8L` / `VP8 `), không thêm phụ thuộc. Không log URL đầy đủ (chỉ host), không gửi URL cho model.
 - **Khoá vào.** So bằng hằng thời gian, trên băm sha256 của khoá.
 - **Chống trùng.** Theo `request_id`, lưu trong bộ nhớ tới `expires_at`, trần 10 000 mục (đầy thì dọn mục hết hạn trước, vẫn đầy thì `503`).
-- **Log.** Chỉ ghi mã trạng thái, thời gian, `message_id` đã kiểm, lý do từ chối và `trace_id` của EAIS. Không ghi câu hỏi, câu trả lời, `request_id`, `callback_url` hay token. Mỗi việc được nhận lần đầu (`202` với `"status":"accepted"`) có đúng một dòng `việc xong` cùng `kết cục`: `answered`, `busy`, `empty`, `expired`, hoặc `dropped_shutdown` (bị huỷ lúc tắt, dù còn trong hàng đợi, đang hỏi hay đang gửi callback). `request_id` trùng (`202` với `"status":"duplicate"`) chỉ có dòng `webhook`, không có dòng `việc xong`. Trường `tin_bị_cắt` đếm số tin bị trần byte cắt bớt hoặc bỏ (trần mỗi tin, trần cả thân). Cầu lai thêm dòng `dự phòng` (mục Cầu lai). Trường `câu_cố_định` của dòng `việc xong` là `call_only` / `image_ref` khi cầu tự trả câu cố định (kết cục vẫn `answered`), rỗng với câu trả lời thường.
+- **Log.** Chỉ ghi mã trạng thái, thời gian, `message_id` đã kiểm, lý do từ chối và `trace_id` của EAIS. Không ghi câu hỏi, câu trả lời, `request_id`, `callback_url` hay token. Mỗi việc được nhận lần đầu (`202` với `"status":"accepted"`) có đúng một dòng `việc xong` cùng `kết cục`: `answered`, `busy`, `empty`, `expired`, hoặc `dropped_shutdown` (bị huỷ lúc tắt, dù còn trong hàng đợi, đang hỏi hay đang gửi callback). `request_id` trùng (`202` với `"status":"duplicate"`) chỉ có dòng `webhook`, không có dòng `việc xong`. Trường `tin_bị_cắt` đếm số tin bị trần byte cắt bớt hoặc bỏ (trần mỗi tin, trần cả thân). Cầu lai thêm dòng `dự phòng` (mục Cầu lai), đường ảnh thêm dòng `ảnh` (mục Đường ảnh; câu cố định của đường ảnh đếm ở dòng đó, dòng `việc xong` để `câu_cố_định` rỗng) và dòng `tệp bị bỏ` (phần tử `attachments` sai khuôn, mục Hợp đồng). Trường `câu_cố_định` của dòng `việc xong` là `call_only` / `image_ref` khi cầu tự trả câu cố định (kết cục vẫn `answered`), rỗng với câu trả lời thường.
 - **Tắt cầu** (`SIGINT` / `SIGTERM`). Theo thứ tự: (1) ngừng nhận và chờ các yêu cầu HTTP đang xử lý xong, tối đa 10 giây; (2) đóng cửa nhận việc (`503`) rồi cho việc đã nhận chạy nốt, tối đa 10 giây; (3) hết hạn thì huỷ lời gọi model / EAIS, vòng gửi lại callback và việc còn trong hàng đợi (mỗi việc bị huỷ một dòng `dropped_shutdown`), rồi ghi `"câu trả lời bị bỏ lúc tắt"=<số>` vào log. Tổng thời gian dừng tối đa khoảng 20 giây. Chống trùng, hàng đợi và lịch sử nằm trong bộ nhớ, nên mất khi khởi động lại.
 - **Giới hạn đã biết: trần gửi của bên chat.** Bên chat kiểm trần gửi tin của tài khoản TRƯỚC khi nhận ra tin trùng, nên mỗi lần cầu gửi lại cả lô sau `429` vẫn tốn lượt cho các tin đã nhận; nhiều câu trả lời của cùng tài khoản cũng tranh nhau cùng xô lượt. Cầu chỉ giảm được bằng nhịp lùi; câu trả lời nhiều tin lúc tài khoản bận vẫn có thể tới muộn hoặc không tới trước `expires_at`. Sửa gốc nằm ở bên chat: kiểm trùng trước trần, hoặc chỉ tính lượt cho tin mới.
 - **Quyền.** Mọi thành viên chat dùng chung MỘT danh tính phía sau (token EAIS hoặc khoá model). Cầu không chuyển `sender_contact_id` thành quyền riêng.
@@ -126,6 +167,13 @@ Mọi biến có tiền tố `EAIS_CHATBRIDGE_`.
 | `FALLBACK_LABEL` | | `Kiến thức chung (không có trong tài liệu đã nạp) — cần kiểm chứng:` | nhãn đứng đầu câu dự phòng |
 | `CALL_ONLY_REPLY` | | câu hỏi lại ngắn, nói chưa xem được ảnh / tệp kèm | câu cầu tự trả khi `question` chỉ là lời gọi bot (không hỏi EAIS hay model) |
 | `IMAGE_REF_REPLY` | | câu hỏi lại ngắn, nói chưa xem được ảnh và nhờ mô tả hiện tượng nhìn thấy, lúc xuất hiện | câu cầu tự trả khi `question` trỏ tới ảnh kèm theo (không hỏi EAIS hay model) |
+| `IMAGE_ROOMS` | | (rỗng = tắt) | các `conversation_id` đọc ảnh kèm theo (đường ảnh), kể cả phòng EAIS; ngăn bằng dấu phẩy; cần `IMAGE_HOSTS` và `MODE=llm` |
+| `IMAGE_HOSTS` | khi có `IMAGE_ROOMS` | (không có mặc định trong mã) | hậu tố host được tải ảnh, ngăn bằng dấu phẩy (vd. `cdn.example.com`: nhận `cdn.example.com` và `*.cdn.example.com`); mỗi mục phải có ít nhất một dấu chấm |
+| `IMAGE_MAX_BYTES` | | `20971520` (20 MiB) | trần byte ảnh của MỘT lượt (mọi ảnh cộng lại) |
+| `IMAGE_MAX_INFLIGHT` | | `2` | số lượt có ảnh chạy cùng lúc (giữ RAM) |
+| `IMAGE_SYSTEM_PROMPT` | | câu viết chung | lời dặn nối sau `LLM_SYSTEM_PROMPT` ở lượt có ảnh |
+| `IMAGE_LABEL` | | `Theo ảnh (không từ tài liệu đã nạp) — cần kiểm chứng:` | nhãn đứng đầu câu trả lời của lượt có ảnh |
+| `IMAGE_FAIL_REPLY` | | `Em chưa đọc được ảnh, anh/chị gửi lại ảnh gốc hoặc mô tả giúp em nhé.` | câu cầu tự trả khi không đọc được ảnh hoặc model lỗi / rỗng |
 | `EAIS_URL` | khi `eais` hoặc có `EAIS_ROOMS` | | URL gốc của EAIS; cầu tự nối `/v1/ask` |
 | `EAIS_TOKEN` | khi `eais` hoặc có `EAIS_ROOMS` | | token Bearer gọi EAIS |
 | `CONVERSATION_PREFIX` | | `chat` | tiền tố của `conversation_id` khi gửi sang EAIS |
@@ -161,4 +209,4 @@ curl -sS -X POST http://127.0.0.1:18190/v1/hooks/chat-question -H 'Authorization
 
 Chế độ `eais` cần thêm `EAIS_CHATBRIDGE_MODE=eais`, `EAIS_CHATBRIDGE_EAIS_URL` (ví dụ server của `eais serve -dev`, xem `scripts/chay-thu.sh`) và `EAIS_CHATBRIDGE_EAIS_TOKEN`.
 
-Test: `go test ./cmd/chatbridge`. Test dùng model, EAIS và ứng dụng chat giả bằng `httptest`.
+Test: `go test ./cmd/chatbridge`. Test dùng model, EAIS, ứng dụng chat và máy chủ ảnh (HTTPS) giả bằng `httptest`; bộ tải ảnh của test chỉ đổi đích quay số và cho phép IP loopback trong test — cấu hình chạy thật không có cờ nào mở loopback.

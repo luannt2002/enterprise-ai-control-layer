@@ -1,7 +1,8 @@
 // chatbridge là cầu webhook: ứng dụng chat gửi câu hỏi (thành viên tag bot), cầu trả 202 ngay, hỏi một bộ trả lời ở nền rồi POST câu trả
 // lời về callback_url. Hai bộ trả lời, chọn bằng EAIS_CHATBRIDGE_MODE: "llm" (mặc định — model qua giao thức chat completions, có lịch sử
 // hội thoại trong bộ nhớ) và "eais" (POST /v1/ask của EAIS). Phòng trong EAIS_CHATBRIDGE_EAIS_ROOMS luôn đi "eais" trước (chỉ với MODE=llm);
-// EAIS_CHATBRIDGE_EAIS_FALLBACK_LLM=1 thì phòng đó hỏi tiếp model khi EAIS trả lời "không có tài liệu / ngoài phạm vi" (cầu lai). Cấu hình
+// EAIS_CHATBRIDGE_EAIS_FALLBACK_LLM=1 thì phòng đó hỏi tiếp model khi EAIS trả lời "không có tài liệu / ngoài phạm vi" (cầu lai). Câu kèm ảnh ở phòng
+// trong EAIS_CHATBRIDGE_IMAGE_ROOMS (mặc định rỗng = tắt) thì cầu tự tải ảnh và hỏi model với ảnh, kể cả phòng EAIS (đường ảnh). Cấu hình
 // hoàn toàn từ biến môi trường (README.md cùng thư mục).
 package main
 
@@ -16,6 +17,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -52,6 +54,21 @@ const defaultCallOnlyReply = "Em đây ạ. Em chưa xem được ảnh hay tệ
 const defaultImageRefReply = "Em chưa xem được ảnh trong tin nhắn nên chưa phân tích được. Anh/chị mô tả giúp em hiện tượng nhìn thấy trên mẫu " +
 	"(ví dụ nhăn, rỗ, hố, chảy, nứt…) và xuất hiện lúc nào nhé."
 
+// defaultImagePrompt nối SAU lời dặn hệ thống (LLM_SYSTEM_PROMPT) ở lượt có ảnh. Viết chung: không tên khách, không ngành.
+const defaultImagePrompt = "Lượt này có kèm ảnh. Trước hết mô tả ngắn điều thật sự nhìn thấy trong ảnh, rồi mới trả lời câu hỏi. " +
+	"Chỉ nói điều thấy được; không chắc vật gì thì nói là không chắc. Ảnh không đủ rõ để trả lời thì nói ảnh chưa đủ rõ và đề nghị chụp lại. " +
+	"Không bịa số, mã hay chữ không có trong ảnh; chỗ không đọc rõ thì ghi [không rõ]. Không có câu hỏi thì mô tả ảnh rồi hỏi lại cần giúp gì."
+
+// defaultImageLabel đứng đầu câu trả lời của lượt có ảnh (dòng đầu của tin đầu).
+const defaultImageLabel = "Theo ảnh (không từ tài liệu đã nạp) — cần kiểm chứng:"
+
+// defaultImageFailReply: câu cầu tự trả khi lượt có ảnh không đọc được ảnh (tải lỗi, sai loại, quá cỡ) hoặc model lỗi / rỗng — không bao giờ trả lời như thể
+// không có ảnh.
+const defaultImageFailReply = "Em chưa đọc được ảnh, anh/chị gửi lại ảnh gốc hoặc mô tả giúp em nhé."
+
+// hostSuffix: một mục IMAGE_HOSTS — tên miền có ít nhất một dấu chấm (cấm hậu tố trần như "vn"), nhãn chữ / số / "-" không ở hai đầu.
+var hostSuffix = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
+
 type config struct {
 	Addr          string
 	Key           string          // khoá Bearer bên chat phải gửi
@@ -66,6 +83,14 @@ type config struct {
 	FallbackLabel   string // nhãn đầu câu dự phòng
 	CallOnlyReply   string // câu trả khi câu hỏi chỉ là lời gọi bot (không hỏi EAIS / model)
 	ImageRefReply   string // câu trả khi câu hỏi trỏ tới ảnh kèm theo (không hỏi EAIS / model)
+	// Đường ảnh (KO-17): lượt có attachments kind=image ở phòng trong ImageRooms (kể cả phòng EAIS) — cầu tải ảnh, hỏi model với ảnh. Rỗng = tắt.
+	ImageRooms       map[string]bool
+	ImageHosts       []string // hậu tố host được tải ảnh (chữ thường); không có mặc định trong mã
+	ImageMaxBytes    int      // trần byte ảnh của MỘT lượt (mọi ảnh cộng lại)
+	ImageMaxInflight int      // số lượt có ảnh chạy cùng lúc (RAM)
+	ImagePrompt      string   // nối sau SystemPrompt ở lượt có ảnh
+	ImageLabel       string   // nhãn đầu câu trả lời của lượt có ảnh
+	ImageFailReply   string   // câu trả khi không đọc được ảnh hoặc model lỗi / rỗng
 
 	LLMURL       string // <BASE_URL>/chat/completions
 	LLMModel     string
@@ -91,9 +116,11 @@ func loadConfig(getenv func(string) string) (config, error) {
 		Addr: get("ADDR", "127.0.0.1:18190"), Key: get("KEY", ""), Mode: get("MODE", "llm"),
 		LLMModel: get("LLM_MODEL", ""), LLMKey: get("LLM_API_KEY", ""), SystemPrompt: get("LLM_SYSTEM_PROMPT", defaultSystemPrompt),
 		EAISToken: get("EAIS_TOKEN", ""), ConvPrefix: get("CONVERSATION_PREFIX", "chat"),
-		CallbackHosts: map[string]bool{}, EAISRooms: map[string]bool{},
+		CallbackHosts:  map[string]bool{},
 		FallbackPrompt: get("FALLBACK_SYSTEM_PROMPT", defaultFallbackPrompt), FallbackLabel: get("FALLBACK_LABEL", defaultFallbackLabel),
 		CallOnlyReply: get("CALL_ONLY_REPLY", defaultCallOnlyReply), ImageRefReply: get("IMAGE_REF_REPLY", defaultImageRefReply),
+		ImagePrompt: get("IMAGE_SYSTEM_PROMPT", defaultImagePrompt), ImageLabel: get("IMAGE_LABEL", defaultImageLabel),
+		ImageFailReply: get("IMAGE_FAIL_REPLY", defaultImageFailReply),
 	}
 	var errs []error
 	need := func(k, v string) {
@@ -125,16 +152,39 @@ func loadConfig(getenv func(string) string) (config, error) {
 	if len(c.CallbackHosts) == 0 {
 		errs = append(errs, fmt.Errorf("thiếu %sCALLBACK_HOSTS (danh sách host:port, ngăn bằng dấu phẩy)", envPrefix))
 	}
-	// Mục sai là lỗi khởi động, không bỏ qua: bỏ qua thì phòng đó lặng lẽ đi model.
-	for _, r := range strings.Split(get("EAIS_ROOMS", ""), ",") {
-		if r = strings.TrimSpace(r); r == "" {
+	// Mục sai là lỗi khởi động, không bỏ qua: bỏ qua thì phòng đó lặng lẽ đi model (EAIS_ROOMS) / lặng lẽ không đọc ảnh (IMAGE_ROOMS).
+	rooms := func(k string) map[string]bool {
+		m := map[string]bool{}
+		for _, r := range strings.Split(get(k, ""), ",") {
+			if r = strings.TrimSpace(r); r == "" {
+				continue
+			}
+			if !digits(r) || r[0] == '0' { // khoá phải ở dạng chuẩn: answererFor bỏ số 0 đầu của id đến rồi mới tra, khoá "02" không bao giờ khớp
+				errs = append(errs, fmt.Errorf("%s%s: %q không phải conversation_id (1–%d chữ số, không bắt đầu bằng 0)", envPrefix, k, r, maxIDDigits))
+				continue
+			}
+			m[r] = true
+		}
+		return m
+	}
+	c.EAISRooms, c.ImageRooms = rooms("EAIS_ROOMS"), rooms("IMAGE_ROOMS")
+	for _, h := range strings.Split(get("IMAGE_HOSTS", ""), ",") {
+		if h = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(h)), "."); h == "" {
 			continue
 		}
-		if !digits(r) || r[0] == '0' { // khoá phải ở dạng chuẩn: answererFor bỏ số 0 đầu của id đến rồi mới tra, khoá "02" không bao giờ khớp
-			errs = append(errs, fmt.Errorf("%sEAIS_ROOMS: %q không phải conversation_id (1–%d chữ số, không bắt đầu bằng 0)", envPrefix, r, maxIDDigits))
+		if !hostSuffix.MatchString(h) {
+			errs = append(errs, fmt.Errorf("%sIMAGE_HOSTS: %q không phải hậu tố tên miền (vd. cdn.example.com, có ít nhất một dấu chấm)", envPrefix, h))
 			continue
 		}
-		c.EAISRooms[r] = true
+		c.ImageHosts = append(c.ImageHosts, h)
+	}
+	c.ImageMaxBytes = num("IMAGE_MAX_BYTES", strconv.Itoa(20<<20), 1)
+	c.ImageMaxInflight = num("IMAGE_MAX_INFLIGHT", "2", 1)
+	if len(c.ImageRooms) > 0 && len(c.ImageHosts) == 0 {
+		errs = append(errs, fmt.Errorf("%sIMAGE_ROOMS cần %sIMAGE_HOSTS (hậu tố host được tải ảnh)", envPrefix, envPrefix))
+	}
+	if len(c.ImageRooms) > 0 && c.Mode != "llm" { // đường ảnh hỏi model bằng LLM_* — chỉ MODE=llm có
+		errs = append(errs, fmt.Errorf("%sIMAGE_ROOMS chỉ dùng với MODE=llm", envPrefix))
 	}
 	switch c.Mode {
 	case "llm":
@@ -190,7 +240,8 @@ func main() {
 		fmt.Fprintln(os.Stderr, "chatbridge:", err)
 		os.Exit(1)
 	}
-	fmt.Printf("đang nghe %s (chế độ %s, phòng đi EAIS: %v, dự phòng model: %v)\n", ln.Addr(), cfg.Mode, slices.Sorted(maps.Keys(cfg.EAISRooms)), cfg.EAISFallbackLLM)
+	fmt.Printf("đang nghe %s (chế độ %s, phòng đi EAIS: %v, dự phòng model: %v, phòng đọc ảnh: %v)\n", ln.Addr(), cfg.Mode,
+		slices.Sorted(maps.Keys(cfg.EAISRooms)), cfg.EAISFallbackLLM, slices.Sorted(maps.Keys(cfg.ImageRooms)))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	dropped := serve(ctx, b, ln, log)

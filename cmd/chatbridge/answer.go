@@ -43,9 +43,25 @@ type chatMessage struct {
 
 // chatRequest CHỈ gồm model, messages (và max_tokens khi cấu hình): không thêm trường chọn nhà cung cấp / tài khoản — proxy phía sau tự chọn.
 type chatRequest struct {
-	Model     string        `json:"model"`
-	Messages  []chatMessage `json:"messages"`
-	MaxTokens int           `json:"max_tokens,omitempty"`
+	Model     string `json:"model"`
+	Messages  []any  `json:"messages"` // chatMessage; tin cuối của lượt có ảnh là imageMessage
+	MaxTokens int    `json:"max_tokens,omitempty"`
+}
+
+// imageMessage: tin user nhiều phần của lượt có ảnh — chữ rồi từng ảnh dạng data URI base64 (model không tự tải URL).
+type imageMessage struct {
+	Role    string        `json:"role"`
+	Content []contentPart `json:"content"`
+}
+
+type contentPart struct {
+	Type     string    `json:"type"` // "text" | "image_url"
+	Text     string    `json:"text,omitempty"`
+	ImageURL *imageURL `json:"image_url,omitempty"`
+}
+
+type imageURL struct {
+	URL string `json:"url"`
 }
 
 // speakerNote luôn được nối vào lời hệ thống (kể cả LLM_SYSTEM_PROMPT tự đặt): nhãn người nói là quy ước của cầu, model phải biết cách đọc.
@@ -90,9 +106,17 @@ func (l *llmAnswerer) ask(ctx context.Context, in inbound) (string, string, erro
 // LLM_SYSTEM_PROMPT; dự phòng của phòng EAIS: thêm FALLBACK_SYSTEM_PROMPT). Thử lại 429 / 5xx / lỗi mạng / hết giờ, tối đa maxModelAttempts lần và chỉ khi lần
 // nghỉ kế tiếp còn trước hạn của ctx; nghỉ theo Retry-After nếu có. Lỗi trả về không mang nội dung (chỉ mã, lớp lỗi) vì nó đi vào log.
 func (l *llmAnswerer) askAs(ctx context.Context, in inbound, system string) (string, string, error) {
+	return l.askWith(ctx, in, system, chatMessage{Role: "user", Content: labeled(in)})
+}
+
+// askWith như askAs, với tin cuối user cho sẵn (lượt có ảnh: imageMessage).
+func (l *llmAnswerer) askWith(ctx context.Context, in inbound, system string, user any) (string, string, error) {
 	cfg := l.b.cfg
-	msgs := append([]chatMessage{{Role: "system", Content: system + " " + speakerNote + " " + formatNote}}, l.hist.get(in.ConversationID, time.Now())...)
-	body, err := marshalJSON(chatRequest{Model: cfg.LLMModel, Messages: append(msgs, chatMessage{Role: "user", Content: labeled(in)}), MaxTokens: cfg.MaxTokens})
+	msgs := []any{chatMessage{Role: "system", Content: system + " " + speakerNote + " " + formatNote}}
+	for _, m := range l.hist.get(in.ConversationID, time.Now()) {
+		msgs = append(msgs, m)
+	}
+	body, err := marshalJSON(chatRequest{Model: cfg.LLMModel, Messages: append(msgs, user), MaxTokens: cfg.MaxTokens})
 	if err != nil {
 		return "", "", err
 	}

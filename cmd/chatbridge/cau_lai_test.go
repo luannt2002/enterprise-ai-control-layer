@@ -165,7 +165,7 @@ func TestCauLaiEAISLoiKhongGoiModel(t *testing.T) {
 }
 
 // Dự phòng mà model lỗi (5xx hết lượt thử, 4xx, không phải JSON) hoặc rỗng (chuỗi rỗng, chỉ khoảng trắng, chỉ ký tự markdown, không có lựa chọn nào): gửi ĐÚNG câu
-// "không có" của EAIS — không câu bận, không nhãn; lịch sử llm không ghi gì; dòng log nói model lỗi / rỗng.
+// "không có" của EAIS — không câu bận, không nhãn; lịch sử llm ghi lượt đó với đúng câu EAIS đã giao (KO-16), không có câu model; dòng log nói model lỗi / rỗng.
 func TestCauLaiModelLoiGuiCauEAIS(t *testing.T) {
 	for name, tc := range map[string]struct {
 		model func(int, http.ResponseWriter, *http.Request)
@@ -185,8 +185,8 @@ func TestCauLaiModelLoiGuiCauEAIS(t *testing.T) {
 		if e.up.hits() == 0 || len(cbs) != 1 || !slices.Equal(cbs[0].Answers, []string{khongCo}) {
 			t.Errorf("%s: model %d lần, callback %+v; muốn câu EAIS nguyên văn", name, e.up.hits(), cbs)
 		}
-		if h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now()); len(h) != 0 {
-			t.Errorf("%s: model không trả lời mà lịch sử có %+v", name, h)
+		if h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now()); len(h) != 2 || h[1].Content != khongCo {
+			t.Errorf("%s: model không trả lời; lịch sử %+v, muốn đúng lượt câu EAIS đã giao", name, h)
 		}
 		if !strings.Contains(e.logs.String(), tc.log) || !strings.Contains(e.logs.String(), `"kết cục"=answered`) {
 			t.Errorf("%s: log thiếu %q hoặc kết cục answered:\n%s", name, tc.log, e.logs)
@@ -228,8 +228,8 @@ func TestCauLaiNhanOTinDau(t *testing.T) {
 	}
 }
 
-// Lịch sử: nhánh dự phòng dùng lịch sử llm của chính phòng đó, CHỈ có lượt dự phòng (lượt EAIS trả lời có căn cứ không vào), câu model lưu không
-// nhãn; lời dặn hệ thống = LLM_SYSTEM_PROMPT + FALLBACK_SYSTEM_PROMPT (mặc định) + ghi chú nhãn người nói / định dạng.
+// Lịch sử: nhánh dự phòng dùng lịch sử llm của chính phòng đó, có lượt dự phòng VÀ lượt EAIS đã giao (KO-16: trước đây lượt RESOLVED không vào —
+// tên test giữ cho so_ten), câu model lưu không nhãn; lời dặn hệ thống = LLM_SYSTEM_PROMPT + FALLBACK_SYSTEM_PROMPT (mặc định) + ghi chú nhãn người nói / định dạng.
 func TestCauLaiLichSuChiLuotDuPhong(t *testing.T) {
 	ea := func(n int, w http.ResponseWriter, r *http.Request) {
 		switch n {
@@ -257,12 +257,13 @@ func TestCauLaiLichSuChiLuotDuPhong(t *testing.T) {
 		t.Errorf("lời gửi model lượt 1: %+v", first)
 	}
 	_, third := chatReq(t, e.up.bodyN(t, 1))
-	want := []chatMessage{{"system", wantSys}, {"user", "[người 300] hỏi một"}, {"assistant", "đáp chung 1"}, {"user", "[người 300] hỏi ba"}}
+	want := []chatMessage{{"system", wantSys}, {"user", "[người 300] hỏi một"}, {"assistant", "đáp chung 1"},
+		{"user", "[người 300] hỏi hai"}, {"assistant", "đáp kho có căn cứ"}, {"user", "[người 300] hỏi ba"}}
 	if !slices.Equal(third, want) {
-		t.Errorf("lời gửi model lượt 3 = %+v\nmuốn %+v (không có lượt RESOLVED, câu model không nhãn)", third, want)
+		t.Errorf("lời gửi model lượt 3 = %+v\nmuốn %+v (có lượt RESOLVED, câu model không nhãn)", third, want)
 	}
-	if h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now()); len(h) != 4 || h[3].Content != "đáp chung 2" {
-		t.Errorf("lịch sử phòng 2 = %+v, muốn 2 lượt dự phòng", h)
+	if h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now()); len(h) != 6 || h[5].Content != "đáp chung 2" {
+		t.Errorf("lịch sử phòng 2 = %+v, muốn 2 lượt dự phòng và lượt RESOLVED giữa", h)
 	}
 }
 
@@ -366,6 +367,9 @@ func TestCauLaiCauCoBiMatKhongRaModel(t *testing.T) {
 		}
 		if e.up.hits() != 0 || len(cbs) != 1 || !slices.Equal(cbs[0].Answers, []string{khongCo}) {
 			t.Errorf("%s: model %d lần, callback %+v; muốn 0 và đúng câu EAIS", name, e.up.hits(), cbs)
+		}
+		if h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now()); len(h) != 0 { // KO-16: lượt EAIS đã giao vào lịch sử, trừ lượt có bí mật
+			t.Errorf("%s: câu có bí mật mà lịch sử có %d tin", name, len(h))
 		}
 		if !strings.Contains(logs, `"kết quả"="dự phòng bỏ qua: câu có chuỗi giống bí mật"`) || strings.Contains(logs, "abcdefghij") || strings.Contains(logs, "Abcd1234") {
 			t.Errorf("%s: log thiếu lý do hoặc lộ khoá:\n%s", name, logs)

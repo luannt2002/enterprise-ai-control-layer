@@ -173,7 +173,7 @@ func (l *llmAnswerer) delivered(in inbound, answer string) {
 }
 
 // history giữ N lượt hỏi–đáp gần nhất theo conversation_id, trong bộ nhớ: trần số hội thoại (đầy thì bỏ hội thoại lâu nhất không dùng), trần
-// tổng byte mỗi hội thoại (maxHistoryBytes, bỏ lượt cũ nhất) và TTL.
+// tổng byte mỗi hội thoại (maxHistoryBytes, bỏ lượt cũ nhất; một lượt tự nó vượt trần thì không lưu) và TTL.
 // shortcut: mất khi khởi động lại và không chia sẻ giữa nhiều bản cầu chạy song song — chuyển sang kho bền khi cần nhiều bản hoặc giữ qua khởi động lại.
 type history struct {
 	mu    sync.Mutex
@@ -207,7 +207,9 @@ func (h *history) get(id string, now time.Time) []chatMessage {
 }
 
 func (h *history) add(id, question, answer string, now time.Time) {
-	if h.turns == 0 {
+	// Lượt tự nó vượt trần byte thì bỏ riêng lượt đó: thêm vào rồi cắt từ đầu (vòng dưới) sẽ xoá sạch lịch sử cũ lẫn chính nó. Không lưu bản cắt
+	// ngắn: muốn giữ lịch sử cũ thì cần thêm một trần riêng cho mỗi lượt, và đoạn tài liệu cắt dở mời model "viết tiếp" bằng chữ bịa.
+	if h.turns == 0 || len(question)+len(answer) > maxHistoryBytes {
 		return
 	}
 	h.mu.Lock()
@@ -257,11 +259,13 @@ func (h *history) evict(now time.Time) {
 // ---------------------------------------------------------------------------
 
 // eaisAnswerer hỏi EAIS. llm khác nil = cầu lai (EAIS_FALLBACK_LLM=1, chỉ phòng trong EAIS_ROOMS; xem fallback). fellBack = câu model của lượt
-// dự phòng (khác rỗng = lượt này đã dự phòng; lịch sử lưu chữ đã giao, không phải câu thô này); answererFor dựng một eaisAnswerer cho MỖI việc nên hai việc không dùng chung trường này.
+// dự phòng (khác rỗng = lượt này đã dự phòng; lịch sử lưu chữ đã giao, không phải câu thô này); route = route trong phản hồi EAIS (rỗng = EAIS không
+// trả lời được, hoặc không được hỏi: câu "quá dài"); answererFor dựng một eaisAnswerer cho MỖI việc nên hai việc không dùng chung các trường này.
 type eaisAnswerer struct {
 	b        *bridge
 	llm      *llmAnswerer
 	fellBack string
+	route    string
 }
 
 // fallbackOutcomes: kết cục EAIS mà cầu lai hỏi tiếp model — EAIS chạy xong và nói "không có tài liệu" / "ngoài phạm vi". Mọi kết cục khác giữ
@@ -273,6 +277,11 @@ var fallbackOutcomes = map[string]bool{"OUT_OF_SCOPE": true, "INSUFFICIENT_EVIDE
 // fallbackRoutes: chỉ route tri thức (RAG) và ngoài phạm vi (REJECT) được dự phòng. Route số liệu (SQL_QUERY, CALCULATION, HYBRID_RETRIEVAL) thì
 // không bao giờ (D-RAG-08: câu hỏi số liệu nghiệp vụ giữ nguyên, 0 lời gọi model); route lạ hay vắng cũng không.
 var fallbackRoutes = map[string]bool{"RAG": true, "REJECT": true}
+
+// historyRoutes: route của lượt EAIS được vào lịch sử llm — tức được gửi model ở các lượt dự phòng sau. Chỉ chữ mà D-RAG-08 đã cho ra model: RAG (đoạn
+// người hỏi được xem), REJECT và CLARIFICATION (câu mẫu của pack, câu hỏi lại). Route số liệu (SQL_QUERY, CALCULATION, HYBRID_RETRIEVAL) và
+// HUMAN_ESCALATION thì không bao giờ (số liệu nghiệp vụ 0 lời gọi model); route lạ hay vắng cũng không.
+var historyRoutes = map[string]bool{"RAG": true, "REJECT": true, "CLARIFICATION": true}
 
 // ask gọi EAIS một lần, KHÔNG thử lại: /v1/ask ghi vết và lịch sử hội thoại mỗi lượt, gọi lại sau một lần hết giờ có thể thành hai lượt.
 // Thân đúng ba trường của askRequest (cmd/eais/server.go; EAIS từ chối trường lạ). Lỗi → bridge gửi busyAnswer, KHÔNG bao giờ hỏi model. Câu hỏi dài quá trần của
@@ -310,6 +319,9 @@ func (e *eaisAnswerer) ask(ctx context.Context, in inbound) (string, string, err
 	var out eaisReply
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponse)).Decode(&out); err != nil {
 		return "", traceID, errors.New("phản hồi của EAIS không phải JSON")
+	}
+	if e.llm != nil { // chỉ bộ của cầu lai (mỗi việc một bộ, answererFor); bộ của MODE=eais dùng chung giữa các worker: ghi trường là đua dữ liệu
+		e.route = out.Route
 	}
 	if e.llm != nil && fallbackOutcomes[out.Outcome] && strings.TrimSpace(out.Answer) != "" { // câu rỗng là EAIS hỏng, không phải "không có"
 		return e.fallback(ctx, in, out), out.TraceID, nil
@@ -371,12 +383,23 @@ func looksSecret(s string) bool {
 	return false
 }
 
-// delivered: lượt dự phòng vào lịch sử llm của phòng — đúng chữ ĐÃ GIAO (sau chia / cắt tin, như chế độ llm), bỏ nhãn đầu tin; lượt EAIS giữ nguyên
-// thì không. Nhãn đã qua cùng bước chia tin (splitAnswer) nên so được với dòng đầu của chữ đã giao.
+// delivered (cầu lai bật): lượt đã giao vào lịch sử llm của phòng — lượt EAIS lẫn lượt dự phòng —, đúng chữ ĐÃ GIAO (sau chia / cắt tin, như chế độ
+// llm); lượt dự phòng bỏ nhãn đầu tin (nhãn đã qua cùng bước chia tin splitAnswer nên so được với dòng đầu của chữ đã giao). Không vào: route ngoài
+// historyRoutes (gồm câu "quá dài": EAIS không được hỏi, route rỗng), và lượt mà câu hỏi hay câu giao có chuỗi giống bí mật (looksSecret; xét cả dạng
+// nguyên văn lẫn dạng lưu — labeled / defuse — như fallback). Câu bận và câu cố định của cầu không tới đây (bridge.deliver, fixedAnswer).
 func (e *eaisAnswerer) delivered(in inbound, answer string) {
-	if e.fellBack != "" {
-		e.llm.delivered(in, strings.TrimPrefix(answer, strings.Join(splitAnswer(e.b.cfg.FallbackLabel), "\n\n")+"\n"))
+	if e.llm == nil || !historyRoutes[e.route] {
+		return
 	}
+	if e.fellBack != "" {
+		answer = strings.TrimPrefix(answer, strings.Join(splitAnswer(e.b.cfg.FallbackLabel), "\n\n")+"\n")
+	}
+	for _, s := range []string{in.Question, labeled(in), answer, defuse(answer)} {
+		if looksSecret(s) {
+			return
+		}
+	}
+	e.llm.delivered(in, answer)
 }
 
 var tooLongAnswer = fmt.Sprintf("Câu hỏi dài quá %d ký tự nên hệ thống chưa xử lý được, vui lòng hỏi ngắn hơn.", eaisMaxQuestion)

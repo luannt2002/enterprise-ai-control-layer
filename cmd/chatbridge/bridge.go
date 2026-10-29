@@ -101,7 +101,7 @@ func newBridge(cfg config, log *slog.Logger) *bridge {
 
 // answererFor chọn bộ trả lời theo phòng: phòng trong EAIS_ROOMS luôn hỏi EAIS trước — EAIS lỗi thì process gửi câu bận, KHÔNG BAO GIỜ rơi về
 // model. Chỉ khi EAIS_FALLBACK_LLM=1 và EAIS trả lời "không có tài liệu / ngoài phạm vi" thì phòng đó hỏi tiếp model (eaisAnswerer.fallback);
-// lịch sử llm vì vậy có lượt của phòng EAIS, nhưng CHỈ lượt dự phòng. Phòng khác dùng bộ của MODE. Mỗi việc một eaisAnswerer (giữ trạng thái
+// lịch sử llm vì vậy có lượt của phòng EAIS (lượt đã giao, xem eaisAnswerer.delivered). Phòng khác dùng bộ của MODE. Mỗi việc một eaisAnswerer (giữ trạng thái
 // dự phòng của việc đó). Tra theo id đã bỏ số 0 đứng đầu: bên chat dùng id số (int64), "02" là phòng 2 — tra nguyên văn thì câu đó đi model.
 func (b *bridge) answererFor(in inbound) answerer {
 	if callOnly(in.Question) { // chỉ là lời gọi bot (mọi phòng, mọi chế độ): không hỏi EAIS hay model

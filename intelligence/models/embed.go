@@ -68,8 +68,9 @@ func (c ServiceConfig) check(role, protocol string) (string, error) {
 	return strings.TrimRight(c.BaseURL, "/"), nil
 }
 
-// NewEmbedder dựng embedder theo cấu hình. Provider trống là lỗi: gọi hàm này nghĩa là đã chọn bật embedding.
-func NewEmbedder(c ServiceConfig) (*Embeddings, error) {
+// NewEmbedder dựng embedder theo cấu hình. Provider trống là lỗi: gọi hàm này nghĩa là đã chọn bật embedding. Trả kiểu hẹp như Answerer:
+// điểm cuối / khoá / model không gán lại được sau khi dựng (cổng TestKhongCoDuongGoiModelThat của cmd/eais dựa vào điều đó, D-RAG-09).
+func NewEmbedder(c ServiceConfig) (*Embedder, error) {
 	base, err := c.check("EMBED", ProtocolEmbeddings)
 	if err != nil {
 		return nil, err
@@ -80,17 +81,39 @@ func NewEmbedder(c ServiceConfig) (*Embeddings, error) {
 	if c.Batch < 0 {
 		return nil, contracts.Errorf(contracts.FaultCode, "EAIS_EMBED_BATCH phải là số nguyên dương")
 	}
-	return &Embeddings{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries}, BaseURL: base, APIKey: c.APIKey, Model: c.Model, Dim: c.Dim, Batch: c.Batch,
-		QueryTask: c.QueryTask, PassageTask: c.PassageTask}, nil
+	return &Embedder{&Embeddings{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries}, BaseURL: base, APIKey: c.APIKey, Model: c.Model, Dim: c.Dim,
+		Batch: c.Batch, QueryTask: c.QueryTask, PassageTask: c.PassageTask}}, nil
 }
 
-// NewReranker dựng reranker theo cấu hình.
-func NewReranker(c ServiceConfig) (*Rerank, error) {
+// Embedder là Embeddings dựng từ cấu hình của một vai (NewEmbedder), chỉ lộ Name / Embed.
+type Embedder struct{ e *Embeddings }
+
+// Name: như Embeddings.Name.
+func (w *Embedder) Name() string { return w.e.Name() }
+
+// Embed: như Embeddings.Embed.
+func (w *Embedder) Embed(ctx context.Context, texts []string, query bool) ([][]float32, error) {
+	return w.e.Embed(ctx, texts, query)
+}
+
+// NewReranker dựng reranker theo cấu hình; kiểu hẹp như NewEmbedder.
+func NewReranker(c ServiceConfig) (*Reranker, error) {
 	base, err := c.check("RERANK", ProtocolRerank)
 	if err != nil {
 		return nil, err
 	}
-	return &Rerank{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries}, BaseURL: base, APIKey: c.APIKey, Model: c.Model}, nil
+	return &Reranker{&Rerank{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries}, BaseURL: base, APIKey: c.APIKey, Model: c.Model}}, nil
+}
+
+// Reranker là Rerank dựng từ cấu hình của một vai (NewReranker), chỉ lộ Name / Rerank.
+type Reranker struct{ r *Rerank }
+
+// Name: như Rerank.Name.
+func (w *Reranker) Name() string { return w.r.Name() }
+
+// Rerank: như Rerank.Rerank.
+func (w *Reranker) Rerank(ctx context.Context, query string, docs []string) ([]float64, error) {
+	return w.r.Rerank(ctx, query, docs)
 }
 
 // Embeddings nhúng chữ qua giao thức /embeddings. Dữ liệu ra ngoài: mọi chữ được nhúng.

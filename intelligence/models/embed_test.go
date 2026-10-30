@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -77,7 +78,7 @@ func TestEmbeddings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.Batch, e.sleep = 2, func(_ context.Context, d time.Duration) error { waits = append(waits, d); return nil }
+	e.e.Batch, e.e.sleep = 2, func(_ context.Context, d time.Duration) error { waits = append(waits, d); return nil }
 	v, err := e.Embed(context.Background(), []string{"t1", "t2", "t3", "t4", "t5"}, false)
 	if err != nil {
 		t.Fatal(err)
@@ -92,13 +93,13 @@ func TestEmbeddings(t *testing.T) {
 		t.Errorf("Name = %q", e.Name())
 	}
 	// Có cấu hình kiểu nhiệm vụ: câu hỏi và đoạn gửi đúng giá trị của mình; kiểu của đoạn nằm trong Name (đổi nó là đổi vector đã lưu).
-	e.QueryTask, e.PassageTask, tasks = "kieu-hoi", "kieu-doan", nil
+	e.e.QueryTask, e.e.PassageTask, tasks = "kieu-hoi", "kieu-doan", nil
 	_, err1 := e.Embed(context.Background(), []string{"t1"}, true)
 	_, err2 := e.Embed(context.Background(), []string{"t1"}, false)
 	if err1 != nil || err2 != nil || fmt.Sprint(tasks) != "[kieu-hoi kieu-doan]" || e.Name() != "m-embed/3/kieu-doan" {
 		t.Errorf("kiểu nhiệm vụ: gửi %v, Name %q, %v %v", tasks, e.Name(), err1, err2)
 	}
-	e.QueryTask, e.PassageTask = "", ""
+	e.e.QueryTask, e.e.PassageTask = "", ""
 	reversed = true // trả ngược thứ tự nhưng có index: vẫn đúng chỗ
 	if v, err := e.Embed(context.Background(), []string{"t1", "t2"}, false); err != nil || v[0][0] != 1 || v[1][0] != 2 {
 		t.Errorf("trả ngược có index: %v %v", v, err)
@@ -176,5 +177,14 @@ func TestServiceConfig(t *testing.T) {
 	}
 	if _, err := NewReranker(ServiceConfig{Provider: ProtocolRerank, Model: "m", BaseURL: "https://rr.example/v1"}); contracts.FaultOf(err) != contracts.FaultCode {
 		t.Errorf("reranker thiếu khoá: %v", err)
+	}
+}
+
+// Kiểu hẹp (D-RAG-09, như Answerer — soát KO-5S P1-1): điểm cuối / khoá / model của vai không gán lại được sau khi dựng.
+func TestEmbedderRerankerKieuHep(t *testing.T) {
+	for _, ty := range []reflect.Type{reflect.TypeOf(Embedder{}), reflect.TypeOf(Reranker{})} {
+		if ty.NumField() != 1 || ty.Field(0).IsExported() {
+			t.Errorf("%s phải chỉ có một trường không xuất, được %d trường", ty.Name(), ty.NumField())
+		}
 	}
 }

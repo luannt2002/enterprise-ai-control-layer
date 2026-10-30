@@ -46,15 +46,28 @@ func (s *Store) EmbedKnowledge(ctx context.Context, tenant contracts.TenantID) (
 			todo = append(todo, t)
 		}
 	}
-	var vecs [][]float32
-	if len(todo) > 0 {
-		// Nhúng NGOÀI giao dịch: lời gọi mạng có thể chờ hạn mức hàng phút, không giữ kết nối PG trong lúc đó.
-		if vecs, err = s.Semantic.Embedder.Embed(ctx, todo, false); err != nil {
-			return 0, 0, err
+	// Nhúng NGOÀI giao dịch (lời gọi mạng có thể chờ hạn mức hàng phút, không giữ kết nối PG trong lúc đó) và GHI từng phần ngay: kho lớn
+	// với hạn mức theo phút đứt giữa chừng (hết giờ, 429 quá số lần thử) không mất phần đã nhúng — chạy lại chỉ nhúng phần còn thiếu (D-RAG-09).
+	for i := 0; i < len(todo); i += embedPart {
+		part := todo[i:min(i+embedPart, len(todo))]
+		vecs, err := s.Semantic.Embedder.Embed(ctx, part, false)
+		if err != nil {
+			return added, 0, err
 		}
-		if len(vecs) != len(todo) {
-			return 0, 0, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("embedder trả %d vector cho %d chữ", len(vecs), len(todo)))
+		if len(vecs) != len(part) {
+			return added, 0, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("embedder trả %d vector cho %d chữ", len(vecs), len(part)))
 		}
+		if err := s.inTenant(ctx, tenant, func(tx pgx.Tx) error {
+			b := &pgx.Batch{}
+			for j, t := range part {
+				b.Queue(`INSERT INTO document_vectors (tenant_id, space, text_hash, vec) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
+					string(tenant), space, rag.EmbedKey(t), vecs[j])
+			}
+			return tx.SendBatch(ctx, b).Close()
+		}); err != nil {
+			return added, 0, err
+		}
+		added += len(part)
 	}
 	err = s.inTenant(ctx, tenant, func(tx pgx.Tx) error {
 		// Cùng khoá với Load, và tập vector cần GIỮ tính lại từ kho HIỆN TẠI đọc dưới khoá: lần nhúng chạy trên kho cũ (Load mới xen
@@ -70,24 +83,19 @@ func (s *Store) EmbedKnowledge(ctx context.Context, tenant contracts.TenantID) (
 		for _, t := range rag.NewMemoryIndex(string(tenant), docs).EmbedTexts() {
 			keep = append(keep, rag.EmbedKey(t))
 		}
-		b := &pgx.Batch{}
-		for i, t := range todo {
-			b.Queue(`INSERT INTO document_vectors (tenant_id, space, text_hash, vec) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
-				string(tenant), space, rag.EmbedKey(t), vecs[i])
-		}
-		if err := tx.SendBatch(ctx, b).Close(); err != nil {
-			return err
-		}
 		// tenant_id: như lệnh xoá của Load — không chỉ dựa vào RLS (F-037; soát độc lập cuối, S4).
 		tag, err := tx.Exec(ctx, "DELETE FROM document_vectors WHERE space = $1 AND NOT (text_hash = ANY($2)) AND tenant_id = $3", space, keep, string(tenant))
 		removed = int(tag.RowsAffected())
 		return err
 	})
 	if err != nil {
-		return 0, 0, err
+		return added, 0, err
 	}
-	return len(todo), removed, nil
+	return added, removed, nil
 }
+
+// embedPart: số chữ nhúng rồi ghi mỗi phần (biến để test đặt nhỏ).
+var embedPart = 200
 
 // PruneVectorSpaces xoá vector của tenant ở MỌI không gian khác keep (F-022): EmbedKnowledge chỉ dọn trong không gian hiện tại, nên sau
 // khi đổi model nhúng, vector của model cũ — kể cả của tài liệu đã xoá — nằm lại mãi. keep rỗng là lỗi đầu vào: quên nêu không gian

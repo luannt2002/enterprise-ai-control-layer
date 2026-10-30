@@ -159,6 +159,9 @@ func cmdIngest(ctx context.Context, args []string, stdout, stderr io.Writer) int
 		a.tenantID(), rep.Observations, rep.Quarantined, rep.NewQuarantine, rep.Quarantined-rep.NewQuarantine, rep.Held, len(rep.KeptPublished))
 	fmt.Fprintf(stdout, "tài liệu đã nạp: %d bản\nmã lần nạp: %s\nphiên bản dữ liệu: %s\nphiên bản pack: %s\nthời gian: %d ms\nxem cách ly: eais quarantine -tenant %s %s\n",
 		rep.Documents, rep.LoadID, rep.DataVersion, rep.PackVersion, rep.ElapsedMs, a.tenantID(), rep.LoadID)
+	if rep.Vectors != "" {
+		fmt.Fprintln(stdout, "vector:", rep.Vectors)
+	}
 	return 0
 }
 
@@ -220,6 +223,16 @@ func serveDev(ctx context.Context, cfg config, addr string, principals map[strin
 	if err != nil {
 		fmt.Fprintln(stderr, "serve:", err)
 		return 2
+	}
+	// Truy hồi lai bật (D-RAG-09): nhúng phần còn thiếu SAU khi cấu hình và cổng nghe đã qua kiểm, TRƯỚC khi báo địa chỉ — thiếu vector thì
+	// lượt hỏi tri thức lỗi. Ngữ cảnh của serve: Ctrl-C / tín hiệu dừng cắt được lần nhúng dài; phần đã nhúng vẫn được giữ (EmbedKnowledge).
+	ectx, ecancel := context.WithTimeout(ctx, ingestTimeout)
+	_, err = a.embed(ectx)
+	ecancel()
+	if err != nil {
+		ln.Close()
+		fmt.Fprintln(stderr, "serve:", traces.Sanitize(err.Error()))
+		return 1
 	}
 	// code_version cũng là GIAO DIỆN với scripts/chay-thu.sh: script đối chiếu nó với phiên bản đã nhúng bằng -ldflags (TestServeDevChayThat canh).
 	log.Warn("CHẾ ĐỘ DEV — CHỈ DEV: token dev là thông tin công khai (dev-<tenant>-<principal>), chỉ nghe loopback, không dùng ngoài máy dev",

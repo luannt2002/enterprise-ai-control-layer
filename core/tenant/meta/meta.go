@@ -18,7 +18,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Meta là pack.yaml: phần định danh của pack, cộng cờ bật theo pack của ứng dụng (AnswerModel).
+// Meta là pack.yaml: phần định danh của pack, cộng cờ bật theo pack của ứng dụng (AnswerModel, HybridRetrieval).
 type Meta struct {
 	ID       string `yaml:"id"`       // mã pack, ví dụ "construction"
 	Tenant   string `yaml:"tenant"`   // slug tenant, ví dụ "abc-infra"
@@ -28,6 +28,9 @@ type Meta struct {
 	// AnswerModel: S8 sinh câu bằng model (vai ANSWER, D-RAG-08) thay cho trích nguyên văn — chỉ khi ứng dụng cũng đặt EAIS_ANSWER_*. Mặc định tắt.
 	// Bật thì mẫu câu của mọi ý định tri thức phải có bản <mẫu>_model (kiểm ở package tenant).
 	AnswerModel bool `yaml:"answer_model"`
+	// HybridRetrieval: truy hồi lai — từ khoá + vector, xếp lại khi có vai RERANK (D-RAG-09) — thay cho chỉ từ khoá; chỉ khi ứng dụng cũng đặt
+	// EAIS_EMBED_*. Mặc định tắt: bật là chữ tài liệu của tenant được gửi ra dịch vụ nhúng.
+	HybridRetrieval bool `yaml:"hybrid_retrieval"`
 }
 
 // Read đọc pack.yaml của thư mục dir. Lỗi đọc trả err; nội dung sai (thiếu trường, múi giờ hỏng) trả trong problems để người gọi gom

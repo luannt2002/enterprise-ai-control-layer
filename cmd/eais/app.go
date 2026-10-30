@@ -9,10 +9,12 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -156,6 +158,17 @@ func newApp(cfg config, st store, log *slog.Logger) (*app, error) {
 		a.model = &meteredModel{inner: answerFallback{model: g, budget: answerBudget, log: log}, name: g.Name()}
 		log.Warn("BẬT model sinh câu S8: câu hỏi + các đoạn bằng chứng người hỏi được đọc gửi ra dịch vụ ngoài")
 	}
+	// D-RAG-09: truy hồi lai CHỈ khi pack bật hybrid_retrieval VÀ EAIS_EMBED_PROVIDER đặt — như answer_model: .env có khoá không tự gửi tài liệu
+	// của pack chưa bật ra ngoài. serveDev nhúng phần còn thiếu trước khi nghe; ingest nhúng sau khi nạp (thiếu vector thì lượt hỏi lỗi).
+	switch embed := os.Getenv("EAIS_EMBED_PROVIDER") != ""; {
+	case embed != rt.Meta.HybridRetrieval:
+		log.Warn("truy hồi lai TẮT: cần cả pack bật hybrid_retrieval lẫn EAIS_EMBED_PROVIDER", "pack", cfg.Pack, "hybrid_retrieval", rt.Meta.HybridRetrieval,
+			"EAIS_EMBED_PROVIDER", embed)
+	case embed:
+		if err := a.enableHybrid(); err != nil {
+			return nil, fmt.Errorf("cấu hình truy hồi lai (EAIS_EMBED_* / EAIS_RERANK_* / EAIS_RAG_*): %w", err)
+		}
+	}
 	if a.clock, err = parseClock(cfg, rt); err != nil {
 		return nil, err
 	}
@@ -175,6 +188,56 @@ func newApp(cfg config, st store, log *slog.Logger) (*app, error) {
 	}
 	a.setAsk(dv)
 	return a, nil
+}
+
+// enableHybrid dựng truy hồi lai từ biến môi trường: embedder bắt buộc; reranker khi EAIS_RERANK_PROVIDER đặt; ngưỡng / số đoạn xếp lại như bộ đo
+// (EAIS_RAG_MIN_SCORE, EAIS_RAG_POOL). Chỉ dựng, không gửi gì ra ngoài: nhúng ở embed (serveDev, ingest).
+func (a *app) enableHybrid() error {
+	ps, ok := a.st.(*pgstore.Store)
+	if !ok {
+		return errors.New("truy hồi lai cần kho PG (vector lưu ở bảng document_vectors)")
+	}
+	e, err := models.NewEmbedder(models.ServiceFromEnv("EMBED"))
+	if err != nil {
+		return err
+	}
+	sem := &rag.Semantic{Embedder: e}
+	if os.Getenv("EAIS_RERANK_PROVIDER") != "" {
+		r, err := models.NewReranker(models.ServiceFromEnv("RERANK"))
+		if err != nil {
+			return err
+		}
+		sem.Reranker = r
+	}
+	if v := os.Getenv("EAIS_RAG_MIN_SCORE"); v != "" {
+		if sem.MinScore, err = strconv.ParseFloat(v, 64); err != nil || !(sem.MinScore >= 0) || math.IsInf(sem.MinScore, 0) { // !(≥ 0): NaN
+			return fmt.Errorf("EAIS_RAG_MIN_SCORE %q phải là số ≥ 0", v)
+		}
+	}
+	if v := os.Getenv("EAIS_RAG_POOL"); v != "" {
+		if sem.Pool, err = strconv.Atoi(v); err != nil || sem.Pool <= 0 {
+			return fmt.Errorf("EAIS_RAG_POOL %q phải là số nguyên dương", v)
+		}
+	}
+	ps.Semantic = sem
+	a.log.Warn("BẬT truy hồi lai: chữ đoạn tài liệu của tenant + câu hỏi gửi ra dịch vụ nhúng; câu hỏi + đoạn ứng viên gửi ra dịch vụ xếp lại (nếu bật)",
+		"không_gian", e.Name(), "xếp_lại", sem.Reranker != nil, "min_score", sem.MinScore)
+	return nil
+}
+
+// embed nhúng chữ còn thiếu của kho tri thức tenant và xoá vector thừa (pgstore EmbedKnowledge); không làm gì khi truy hồi lai tắt.
+func (a *app) embed(ctx context.Context) (string, error) {
+	ps, ok := a.st.(*pgstore.Store)
+	if !ok || ps.Semantic == nil {
+		return "", nil
+	}
+	added, removed, err := ps.EmbedKnowledge(ctx, contracts.TenantID(a.tenantID()))
+	if err != nil {
+		return "", fmt.Errorf("nhúng kho tri thức: %w", err)
+	}
+	sum := fmt.Sprintf("%s: %d vector mới, %d xoá", ps.Semantic.Embedder.Name(), added, removed)
+	a.log.Info("đã đồng bộ vector kho tri thức", "tenant", a.tenantID(), "vector", sum)
+	return sum, nil
 }
 
 // loadCommands nạp tools.yaml của pack ngay sau tenant.Load (core/tenant không biết tệp này: luồng hỏi và công cụ đo giữ nguyên hành vi nạp) và
@@ -378,6 +441,7 @@ type ingestReport struct {
 	// KeptPublished: "mã@vN: lý do của cổng" — bản cổng muốn giữ lại nhưng kho ĐANG công bố đúng nội dung đó, nên giữ nguyên công bố
 	// (pgstore Load, rag.KeepPublished): cảnh báo cho người nạp, không phải lỗi.
 	KeptPublished []string `json:"kept_published,omitempty"`
+	Vectors       string   `json:"vectors,omitempty"` // truy hồi lai bật: không gian vector + số vector mới / xoá của lần nạp
 	ElapsedMs     int64    `json:"elapsed_ms"`
 }
 
@@ -453,6 +517,9 @@ func (a *app) ingest(ctx context.Context) (ingestReport, error) {
 	if len(rep.KeptPublished) > 0 {
 		a.log.Warn("cổng chất lượng không đạt nhưng kho đang công bố đúng nội dung này: giữ nguyên công bố", "tenant", tenantID,
 			"load_id", rep.LoadID, "kept_published", strings.Join(rep.KeptPublished, " | "))
+	}
+	if rep.Vectors, err = a.embed(ctx); err != nil { // dữ liệu đã thay: nạp lại cùng mã là an toàn và chỉ nhúng phần còn thiếu
+		return rep, err
 	}
 	a.setAsk(before)
 	rep.ElapsedMs = time.Since(t0).Milliseconds()

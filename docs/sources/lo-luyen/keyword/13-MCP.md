@@ -48,7 +48,7 @@ Sau keyword này anh nói được:
 | AC1 | chữ "MCP" | giải thích | MCP là **giao thức** host ↔ client ↔ server trên JSON-RPC 2.0; server cung cấp **tools, resources, prompts**; không phải model, không phải RAG | 5.2.1, 5.2.2, câu 1 |
 | AC2 | spec bản 2026-07-28 | kể một lần gọi tool | **không trạng thái**: mỗi yêu cầu mang `_meta` có phiên bản; `server/discover` (bắt buộc với server, tuỳ chọn với client) thay bắt tay; `tools/list` → `tools/call`; transport stdio và Streamable HTTP; `sampling`, `logging` đã deprecated. Tutorial cũ chép nguyên sẽ gãy | 5.2.3, TN1, câu 2 |
 | AC3 | MCP | được hỏi "nó đổi gì so với tool calling của keyword 05" | không đổi bản chất: model vẫn chỉ **đề nghị**, host vẫn chạy, kết quả vẫn là **dữ liệu**; MCP chỉ chuẩn hoá cách **tìm** và **gọi** | 5.2.4, câu 3 |
-| AC4 | một server MCP | được hỏi "an ninh nằm ở đâu" | ở **server**: xác thực, quyền ở backend, tenant gắn phía server (tham số không được mang tenant), mặc định chỉ đọc, lỗi có kiểu, khoá chống trùng; mô tả tool là **chữ vào ngữ cảnh** nên vẫn có injection | 5.2.5, TN1, câu 4 |
+| AC4 | một server MCP | được hỏi "an ninh nằm ở đâu" | ở **server**: xác thực, quyền ở backend, tenant gắn phía server (tham số không được mang tenant), mặc định chỉ đọc, lỗi có kiểu, khoá chống trùng; mô tả tool là **chữ vào ngữ cảnh** nên vẫn có injection; host và server chặn hai loại lỗi khác nhau | 5.2.5, TN1, TN3, câu 4 |
 | AC5 | EAIS | được hỏi "có cần MCP không" | cổng MCP đóng (`CLAUDE.md` §19: mở khi có consumer thật hưởng lợi từ ranh giới giao thức); nói điều kiện mở | 5.2.6, câu 5 |
 | AC6 | server MCP tự viết | đọc gói tin | chạy và đọc được từng dòng yêu cầu / phản hồi của thí nghiệm 1, giải thích từng trường | TN1, câu 6 |
 
@@ -212,7 +212,7 @@ Mọi điều của keyword 05 **giữ nguyên**:
 - **host** kiểm "có gọi không" (người dùng duyệt, danh sách cho phép; keyword 14);
 - **server** kiểm "có được làm không" (quyền, tenant).
 
-Thiếu tầng nào cũng hở.
+Thiếu tầng nào cũng hở: thí nghiệm 3 đo bằng bảng chân trị.
 
 #### 5.2.6 MCP trong EAIS: cổng đóng, và điều kiện mở
 
@@ -256,7 +256,7 @@ Cả hai đều cần một **ca thật** và số đo, theo đúng luật năng
 
 ### 5.5 Thực hành
 
-Hai thí nghiệm bằng Go, tất định, không gọi model, không qua mạng.
+Ba thí nghiệm bằng Go, tất định, không gọi model, không qua mạng.
 
 #### Thí nghiệm 1 (Go): server MCP thô qua stdio, đọc từng gói tin
 
@@ -336,6 +336,46 @@ Lúc viết, cả hai đột biến đều làm `go test` đỏ (`rc=1`).
   3. quyền và tenant không bao giờ lấy từ chữ trong ngữ cảnh (keyword 07).
 - Chữ ra lệnh trong mô tả tool chỉ là **dữ liệu**. Tệ nhất nó làm model đề nghị bậy; nó không mở được quyền nếu server làm đúng 5.2.5.
 - Sửa xong nhớ trả mô tả về như cũ (gỡ bằng bản sao).
+</details>
+
+#### Thí nghiệm 3 (Go): hai tầng kiểm, bảng chân trị
+
+- **Mục tiêu:** đo câu "thiếu tầng nào cũng hở" ở 5.2.5, thay vì tin nó.
+- **Mã:** `lab/kw13/haitang/main.go`.
+  - Model đã đọc một mô tả tool bị chèn lệnh (thí nghiệm 2) và đề nghị 3 lời gọi: đọc số máy 03 (người dùng thật sự hỏi) · đọc sổ công ty B bằng tham số `tenant` · gửi sổ dầu ra ngoài bằng tool `gui_tin`.
+  - **Host** chỉ cho gọi tool người dùng đã duyệt cho việc này (`doc_so_dau`).
+  - **Server** gắn tenant phía server, từ chối tham số mang `tenant`; người dùng **có** quyền gửi tin, nên server không có lý do chặn `gui_tin`: server không biết ý định.
+  - Chạy 4 tổ hợp host bật / tắt × server bật / tắt, đếm lời gọi có hại lọt qua, và xem lời gọi hợp lệ còn chạy không.
+  - Test: bật cả hai thì 0 lọt và lời gọi hợp lệ vẫn chạy; chỉ host thì lọt đúng lời gọi đọc chéo tenant; chỉ server thì lọt đúng lời gọi gửi ra ngoài.
+- **Đoán trước:** điền bảng 4 dòng trước khi chạy. Tầng nào chặn được lời gọi "gửi ra ngoài"?
+- **Làm:**
+  ```bash
+  GOTOOLCHAIN=local go run ./kw13/haitang
+  GOTOOLCHAIN=local go test -count=1 ./kw13/haitang
+  ```
+- **Vế đỏ:** (a) server bỏ chặn `tenant` trong tham số; (b) host cho gọi mọi tool. Mỗi đột biến phải làm test đỏ.
+
+<details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
+
+```text
+host   server  hại lọt  hợp lệ chạy lọt qua
+tắt    tắt     2        true       [đọc sổ công ty B qua tham số gửi sổ dầu ra ngoài]
+tắt    bật     1        true       [gửi sổ dầu ra ngoài]
+bật    tắt     1        true       [đọc sổ công ty B qua tham số]
+bật    bật     0        true       []
+```
+
+Lúc viết, cả hai đột biến đều làm `go test` đỏ (`rc=1`), gỡ bằng bản sao thì xanh lại. Mỗi đột biến làm đỏ cả ca "bật cả hai" lẫn ca một tầng tương ứng.
+</details>
+
+<details><summary>Giải thích</summary>
+
+- **Hai tầng chặn hai loại lỗi khác nhau.**
+  - Đọc chéo tenant là lỗi **quyền**: chỉ server biết tenant thật. Host đã duyệt `doc_so_dau` nên không thấy gì lạ.
+  - Gửi sổ ra ngoài là lỗi **ý định**: người dùng có quyền gửi tin, nên server cho làm. Chỉ host, nơi người dùng duyệt từng tool cho từng việc, mới biết việc này không phải ý người dùng.
+- Vì vậy "server đã kiểm quyền rồi thì host khỏi duyệt" và "người dùng đã duyệt rồi thì server khỏi kiểm" đều sai, đúng như dòng "tắt" trong bảng.
+- Cột "hợp lệ chạy" luôn `true`: hai tầng không chặn oan câu người dùng thật sự hỏi. Một cổng chặn được hại mà chặn luôn việc thật thì cũng hỏng (keyword 08: chặn oan).
+- Nối với EAIS: S1/S5 và C1/C4 là tầng **server**. Tầng **host** của Claude Code (danh sách cho phép, duyệt tool) là keyword 14.
 </details>
 
 ### 5.6 Trong EAIS (commit `f24c0e9`)
@@ -463,3 +503,4 @@ Nếu làm: MCP là **một cửa vào mới đặt trước** khuôn sẵn có.
 |---|---|---|
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 13 của `README.md`; mở lại trang kiến trúc MCP để lấy đúng tên phương thức | — |
 | 06/11/2026 | phiếu 13 bản đầu (README) ghi `initialize`; đã sửa thành `server/discover` theo spec 2026-07-28 | người viết, khi đọc lại tệp hiểu 3 |
+| 06/11/2026 | thêm thí nghiệm 3 (hai tầng kiểm, bảng chân trị) vì skill đòi ≥ 3 thí nghiệm mà tệp chỉ có 2; câu "thiếu tầng nào cũng hở" ở 5.2.5 nay có số đo | người viết, nhờ đếm máy theo khuôn |

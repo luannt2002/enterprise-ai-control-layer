@@ -722,14 +722,14 @@ Dữ liệu huấn luyện đúng **không** đảm bảo câu sinh ra đúng. M
 - Trong lò:
   - `nguon/00-DANH-MUC-HIEU-TU-GOC.md` mục 0.1–0.6;
   - `nguon/03-BAN-CHAT-TU-LOI-RA-NGOAI.md`;
-  - `subllm/docs/tich-hop-ung-dung.md` §0–§9: tham số nào subllm nhận, tham số nào bỏ.
+  - `subllm/README.md` @`3e467b4` §Dùng API, §Giới hạn (`:150-210`, `:359-375`): tham số nào subllm nhận, tham số nào bỏ (`docs/tich-hop-ung-dung.md` cũ đã bị xoá).
 
 ### 5.10 Chưa chứng minh
 
 | Điều | Mức hiện tại | Cách nâng mức |
 |---|---|---|
 | hỏi 10 lần ra mấy đáp án trên model anh dùng | `UNKNOWN` (thí nghiệm 5 là SMOKE, chưa chạy) | chạy thí nghiệm 5; muốn nói tỉ lệ thì ≥ 20 lần |
-| subllm bỏ qua `temperature` | `DOC_CLAIM` (`subllm/docs/tich-hop-ung-dung.md`) | thí nghiệm 5 phần `temperature: 0` và bài L0.1 phá 3 |
+| subllm bỏ qua `temperature` | `DOC_CLAIM` (README subllm @`3e467b4` `:361-363`, đo trên kiểu `codex`) | thí nghiệm 5 phần `temperature: 0` và bài L0.1 phá 3 |
 | số token tiếng Việt / tiếng Anh trên model thật | `UNKNOWN` (thí nghiệm 2 chưa chạy) | chạy thí nghiệm 2, đọc `usage.prompt_tokens` |
 | 1.000 lần ở temperature 0 ra 80 bản | `THEORY`: bài Thinking Machines 10/09/2025, trang gốc đã mở 05/11/2026 | — |
 | tokenizer, softmax, bigram, cộng số thực (thí nghiệm 1, 3, 4, 6) | đã chạy bằng `go run`, đầu ra in trong bài | — |
@@ -740,3 +740,4 @@ Dữ liệu huấn luyện đúng **không** đảm bảo câu sinh ra đúng. M
 |---|---|---|
 | 06/11/2026 | đổi số tham chiếu theo thứ tự đập EAIS (Embedding là 09) | theo `README.md` mới |
 | 06/11/2026 | thêm dòng soát độc lập, mức bằng chứng cho 5.6, nhãn SMOKE, mục 5.10 và 5.11 | theo skill `hoc-sau-keyword` sau lượt soát ngoài của tệp 02, 03 |
+| 06/11/2026 | soát độc lập vòng 1: sự thật về subllm đã cũ sau commit subllm `3e467b4` (bỏ kiểu `claude`, `gemini` → `openai_compat`, thêm `claude_cli`, xoá `docs/tich-hop-ung-dung.md`) → sửa theo README subllm @`3e467b4`, ghi commit kèm mỗi sự thật | người soát độc lập |

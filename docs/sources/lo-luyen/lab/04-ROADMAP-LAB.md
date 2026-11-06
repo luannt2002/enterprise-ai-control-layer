@@ -57,10 +57,10 @@ Lý do sắp xếp như vậy:
   - `provider` và `model` lấy từ `.env` của lò, **không ghi cứng trong mã**.
   - Nếu subllm có đặt khoá thì thêm `Authorization: Bearer <LO_SUBLLM_KEY>` (khoá tuỳ chọn trong `.env`).
 - **Vai tin nhắn:** chỉ dùng `system`, `user`, `assistant`. **Kết quả tool phải gửi lại bằng vai `user`.**
-- **Kiểu provider:** §9 của `subllm/docs/tich-hop-ung-dung.md` và README §Giới hạn của subllm nói luôn kết quả L0.1 phá 3: nói trước kết quả của anh rồi hãy đọc. Bảng tên kiểu ở `subllm/README.md` dòng 18-24. Chỉ đọc §9 của `subllm/docs/tich-hop-ung-dung.md` và README §Giới hạn **sau khi** xong L0.1 phá 3 (hai chỗ đó nói luôn kết quả).
-  - **Kiểu A:** kiểu mà `tich-hop-ung-dung.md` dòng 9 ghi là đã đo thật.
-  - **Kiểu C:** kiểu ở §10 của tài liệu đó, đang 429, không dùng.
-  - **Kiểu B:** kiểu còn lại; dùng cho phép phá `max_tokens`.
+- **Kiểu provider** (subllm @`3e467b4`; `docs/tich-hop-ung-dung.md` đã bị xoá, mọi thứ nằm ở README): README §Giới hạn (`:359-375`) và §Kiểu claude_cli (`:308`) nói luôn kết quả L0.1 phá 3: nói trước kết quả của anh rồi hãy đọc. Provider đang bật trên máy: `curl -s http://127.0.0.1:18080/v1/providers` (bản đang chạy có thể cũ hơn repo).
+  - **Kiểu A:** kiểu mà README §Giới hạn ghi là đã đo trên nó.
+  - **Kiểu B:** kiểu chuyển nguyên request lên upstream; dùng cho phép phá `max_tokens`.
+  - **Kiểu C:** kiểu thử nghiệm; không dùng cho lò.
 - **Model giả:** mọi phép phá ở tầng host chạy bằng **model giả** (bước 2 của L0.1). Model thật chỉ dùng để đo và đoán. Như vậy phép phá không phụ thuộc chuyện model có "chịu sai" hay không, và không đốt hạn mức.
 
 ---

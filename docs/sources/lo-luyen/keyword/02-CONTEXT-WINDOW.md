@@ -114,7 +114,7 @@ token vào + token ra  ≤  cửa sổ
 
 Công thức trên là **mô hình ngân sách để suy nghĩ**, không phải luật của mọi API (`THEORY`). API thật có thể đặt **trần riêng** cho token vào và token ra. Model có bước "nghĩ" (reasoning) thì token nghĩ cũng tính vào phần ra, dù anh không đọc thấy chúng. Mỗi model phải đọc giới hạn trong tài liệu của chính nó (chưa mở khi viết).
 
-`max_tokens` trong lời gọi API là **trần token ra** cho lượt đó, không phải cửa sổ. Lưu ý: subllm **bỏ qua** `max_tokens` với kiểu `codex`; kiểu `claude` và `gemini` thì có chuyển đi (theo tài liệu tích hợp của subllm).
+`max_tokens` trong lời gọi API là **trần token ra** cho lượt đó, không phải cửa sổ. Lưu ý (README subllm @`3e467b4` `:363-364`): subllm **bỏ qua** `max_tokens` với kiểu `codex`; kiểu `openai_compat` chuyển đi; kiểu `claude_cli` trả 400.
 
 #### 5.2.3 Hội thoại dài: tiền tăng theo bình phương
 
@@ -553,4 +553,4 @@ Có thể làm theo. Với model, dữ liệu và lệnh đều chỉ là token 
 | 06/11/2026 | 5.2.6: thêm điều kiện cache (độ dài tối thiểu, hạn sống, giá ghi / đọc), phải đo trong `usage` | agent ngoài nêu; số lấy từ tài liệu đã mở ở tệp hiểu 3 |
 | 06/11/2026 | thí nghiệm 3 gắn nhãn SMOKE; 5.2.5 thêm luật che dữ liệu khi in ngữ cảnh; 5.2.8 ước thô không làm cổng an toàn; Liu: TACL 2024 | agent ngoài |
 | 06/11/2026 | thêm mức bằng chứng cho 5.6, mục 5.10, 5.11 | theo skill `hoc-sau-keyword` |
-
+| 06/11/2026 | soát độc lập vòng 1: sự thật về subllm đã cũ sau commit subllm `3e467b4` (bỏ kiểu `claude`, `gemini` → `openai_compat`, thêm `claude_cli`, xoá `docs/tich-hop-ung-dung.md`) → sửa theo README subllm @`3e467b4`, ghi commit kèm mỗi sự thật | người soát độc lập |

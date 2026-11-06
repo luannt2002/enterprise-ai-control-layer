@@ -49,7 +49,7 @@ Tệp này chỉ giữ những gì **riêng của lò**.
 - Chạy bằng `GOTOOLCHAIN=local go run ./kwNN/<ten>`. **Không** đặt `GOFLAGS=-mod=mod`.
 - Ngẫu nhiên thì dùng seed cố định (`rand.NewPCG`). Không lặp map để in.
 - Gỡ đột biến bằng bản sao, không dùng `git checkout`.
-- Không ghi tên hãng, model, endpoint trong mã lab, kể cả comment. CI **không** bắt giúp: cổng tên hãng (`ten_hang_test.go:107`) bỏ qua `docs/`. Trước khi commit, quét các tệp mã của lò bằng chính danh sách băm `tenHangSHA256` trong cổng đó (đã trả giá 06/11: lọt một tên hãng trong comment `lab/kw11/cache`).
+- Không ghi tên hãng, model, endpoint trong mã lab, kể cả comment. CI **không** bắt giúp: cổng tên hãng (`ten_hang_test.go:105`) bỏ qua `docs/`. Trước khi commit, quét các tệp mã của lò bằng chính danh sách băm `tenHangSHA256` trong cổng đó (đã trả giá 06/11: lọt một tên hãng trong comment `lab/kw11/cache`).
 
 ## 5. Gọi subllm
 
@@ -63,21 +63,16 @@ Tệp này chỉ giữ những gì **riêng của lò**.
   - mã HTTP lấy bằng `-o tệp -w '%{http_code}'`, không `cut` chung với thân.
 - Đầu ra lưu ở `lab/runs/kwNN-*.txt`.
 
-**Sự thật về subllm** (theo `subllm/docs/tich-hop-ung-dung.md`):
-- **Chỉ đọc:** `provider`, `model`, `messages`, `stream`, `reasoning_effort`, `max_tokens`.
-- **Bỏ qua** (vẫn trả 200): `temperature`, `top_p`, `tools`; riêng kiểu `codex` bỏ qua cả `max_tokens`.
+**Sự thật về subllm** (theo `subllm/README.md` @`3e467b4`, 06/11/2026; `docs/tich-hop-ung-dung.md` đã bị xoá ở commit này). **Mỗi sự thật subllm trong tệp keyword ghi kèm commit subllm** (`@3e467b4`), vì subllm đổi nhanh hơn EAIS:
+- **Kiểu backend:** `codex`, `openai_compat` (hãng nào do `BASE_URL` trong `.env`), `claude_cli` (thử nghiệm, README `:308`). Kiểu `claude`, `gemini` **không còn**.
+- **Đọc:** `provider` (bắt buộc; thiếu → 400, tên lạ → 404), `model`, `messages`, `stream`, `reasoning_effort` (README `:133`).
+- **Bỏ qua, vẫn 200** (đo trên `codex`, README `:361-366`): `temperature`, `top_p`, `tools` (không bao giờ có `tool_calls`). `max_tokens`: `codex` bỏ qua, `openai_compat` chuyển lên, `claude_cli` trả 400.
 - **Không có:** embedding, rerank, `n > 1`, `logprobs`, `response_format`.
-- **Vai `tool`:** trả 400 với kiểu `codex` và `claude`; kiểu `gemini` chuyển lên upstream.
-- Không lưu hội thoại. Stream không có `usage`.
-- **Lỗi:**
-  - 400: yêu cầu sai;
-  - 401: sai khoá;
-  - 403: gọi từ trình duyệt;
-  - 404: `provider` không có;
-  - 413: thân > 64 MiB;
-  - 429: kèm `Retry-After`;
-  - 502: upstream lỗi.
-- `GET /healthz` trả `ok`.
+- **Vai** (README `:184-186`): `codex` nhận `system`, `developer`, `user`, `assistant`; vai khác (`tool`…) → 400. `openai_compat` chuyển nguyên `messages` lên upstream.
+- Không lưu hội thoại (`:172`). Stream không có `usage` (`:210`).
+- **Lỗi** (bảng README `:263-278`): 400 yêu cầu sai · 401 sai khoá · 403 gọi từ trình duyệt (hoặc Host lạ khi chưa đặt khoá) · 404 `provider` không có · 405 sai phương thức · 413 thân > 64 MiB · 429 hạn mức (`Retry-After` nếu upstream gửi) · 501 `/v1/models` với kiểu không liệt kê được · 502 upstream lỗi.
+- `GET /healthz` trả `ok`; `GET /v1/providers` liệt kê provider đang bật.
+- **Bản đang chạy có thể cũ hơn repo.** Lúc 06/11 17:00, cổng 18080 còn chạy bản dựng 02/11 (kiểu `gemini`, `claude`) cho tới khi phiên subllm chuyển. Trước khi viết hay dạy một sự thật subllm, kiểm trên bản đang chạy: `curl -s http://127.0.0.1:18080/v1/providers`.
 
 ## 6. Số đã kiểm, dùng lại được
 

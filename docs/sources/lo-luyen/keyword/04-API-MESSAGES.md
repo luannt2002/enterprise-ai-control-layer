@@ -128,7 +128,7 @@ Còn lại (trần thời gian, thử lại, khoá, log) là kỷ luật gọi b
 | `system` | ứng dụng | chỉ dẫn chung: vai trò, ràng buộc, khuôn đầu ra |
 | `user` | người dùng (qua ứng dụng) | câu hỏi |
 | `assistant` | model (ứng dụng lưu lại và gửi lại) | các câu trả lời cũ |
-| `tool` | ứng dụng | kết quả chạy tool (keyword 5). subllm: vai `tool` trả 400 với kiểu `codex` và `claude` |
+| `tool` | ứng dụng | kết quả chạy tool (keyword 5). subllm @`3e467b4`: vai `tool` trả 400 với kiểu `codex`; kiểu `openai_compat` chuyển nguyên lên upstream (README `:184-186`) |
 
 **Điều quan trọng nhất:**
 - Cổng ghép **toàn bộ** `messages` thành **một dãy token**, với các token đặc biệt đánh dấu vai (gọi là "khuôn chat", chat template). Model chỉ thấy một dãy (02).
@@ -252,7 +252,7 @@ Model đúng với xác suất p **mỗi lần**. Đòi đúng **cả k lần** 
 
 subllm là một **cổng** (gateway): nhận một giao thức chung, chuyển sang nhiều kiểu upstream. Cổng nào cũng có thể:
 - **bỏ tham số mà vẫn trả 200:** subllm bỏ `temperature`, `top_p`, `tools`; bỏ `max_tokens` với kiểu `codex`;
-- **đổi hành vi theo kiểu upstream:** vai `tool` qua được với `gemini`, bị 400 với `codex` và `claude`.
+- **đổi hành vi theo kiểu upstream:** vai `tool` được chuyển nguyên lên upstream với `openai_compat` (upstream quyết), bị 400 với `codex` (subllm @`3e467b4`).
 
 Vì vậy tham số trong mã **không phải** cấu hình thật đang chạy. EAIS cấm gắn cứng tên hãng, model, điểm cuối trong mã: mọi thứ đi qua cấu hình (`CLAUDE.md` §30; luật "không hard-code nhà cung cấp" của anh).
 
@@ -350,7 +350,7 @@ Chuẩn bị như `01-LLM.md` mục 5.5. Đứng ở `docs/sources/lo-luyen/lab`
 
 - (b):
   - nếu `LO_PROVIDER` là kiểu `codex`, `max_tokens` bị **bỏ qua** (tài liệu subllm), nên `finish_reason` vẫn là `stop` và câu dài đủ 5 việc;
-  - kiểu `claude` và `gemini` thì chuyển đi, và anh sẽ thấy `length`, tức câu bị cắt.
+  - kiểu `openai_compat` thì chuyển đi, và anh sẽ thấy `length`, tức câu bị cắt; kiểu `claude_cli` trả 400 (subllm @`3e467b4`).
 
   Cùng một trường, hai hành vi: lý do phải **đo** (5.2.11).
 - (a) không stream: byte đầu tới gần như cùng lúc với tổng, vì server gửi khi câu xong.
@@ -360,7 +360,7 @@ Chuẩn bị như `01-LLM.md` mục 5.5. Đứng ở `docs/sources/lo-luyen/lab`
 
 #### Thí nghiệm 3 (subllm): các mã lỗi
 
-- **Mục tiêu:** thấy tận mắt mỗi loại lỗi trông thế nào, để viết đúng nhánh thử lại. Các lời gọi này bị từ chối **trước** khi tới model, nên không tốn token (trừ ca vai `tool` với kiểu `gemini`).
+- **Mục tiêu:** thấy tận mắt mỗi loại lỗi trông thế nào, để viết đúng nhánh thử lại. Các lời gọi này bị từ chối **trước** khi tới model, nên không tốn token (trừ ca vai `tool` với kiểu `openai_compat`, vì subllm chuyển nguyên lên upstream).
 - **Đoán trước:** mỗi dòng ra mã nào? Dòng nào nên thử lại?
 - **Làm:**
   ```bash
@@ -381,7 +381,7 @@ Chuẩn bị như `01-LLM.md` mục 5.5. Đứng ở `docs/sources/lo-luyen/lab`
 - Theo tài liệu subllm:
   - `provider` không có → 404;
   - thiếu `messages` hoặc vai lạ → 400;
-  - vai `tool` → 400 với kiểu `codex` và `claude`, chuyển nguyên lên upstream với kiểu `gemini`;
+  - vai `tool` → 400 với kiểu `codex`, chuyển nguyên lên upstream với kiểu `openai_compat` (subllm @`3e467b4`);
   - JSON hỏng → 400.
 
   Nếu đầu ra của anh **khác** tài liệu, ghi lại: đó là phát hiện, và tài liệu cần sửa.
@@ -602,7 +602,7 @@ Tổng thời gian không đổi vì vòng sinh vẫn là từng token (5.2.5).
 
 ### 5.9 Đọc thêm
 
-- `subllm/docs/tich-hop-ung-dung.md` §0–§9: tham số nào được đọc, mã lỗi, stream không có `usage` (nguồn của các sự thật về subllm trong tệp này).
+- `subllm/README.md` @`3e467b4` (`:133`, `:184-186`, `:210`, `:263-278`, `:359-375`): tham số nào được đọc, vai, mã lỗi, stream không có `usage` (nguồn của các sự thật về subllm trong tệp này).
 - Tài liệu API "chat completions" và "structured outputs" của các nhà cung cấp (chưa mở khi viết).
 - "Exponential backoff and jitter", bài kỹ thuật kinh điển về thử lại có ngẫu nhiên (chưa mở khi viết).
 - Trong lò:
@@ -613,7 +613,7 @@ Tổng thời gian không đổi vì vòng sinh vẫn là từng token (5.2.5).
 
 | Điều | Mức hiện tại | Cách nâng mức |
 |---|---|---|
-| sự thật về subllm: trường nhận, trường bỏ, mã lỗi, stream không có `usage` | `DOC_CLAIM` (`subllm/docs/tich-hop-ung-dung.md`) | chạy thí nghiệm 1–3 trên subllm thật, lưu đầu ra |
+| sự thật về subllm: trường nhận, trường bỏ, mã lỗi, stream không có `usage` | `DOC_CLAIM` (README subllm @`3e467b4`) | chạy thí nghiệm 1–3 trên subllm thật, lưu đầu ra |
 | lớp gọi model ở thí nghiệm 4 thử lại đúng, có trần giờ | đã chạy bằng `go run` trên **máy chủ giả**; chưa có test tự động, chưa chạy với nhà cung cấp thật | bài L0.1: viết test cho `core/llm`, phá 4 |
 | tỉ lệ model trả sai khuôn | `UNKNOWN` (thí nghiệm 5 là SMOKE) | ≥ 20 lần, nhiều khuôn |
 
@@ -623,3 +623,4 @@ Tổng thời gian không đổi vì vòng sinh vẫn là từng token (5.2.5).
 |---|---|---|
 | 06/11/2026 | đổi số tham chiếu theo thứ tự đập EAIS (12 Agent, 13 MCP, 08 Eval) | theo `README.md` mới |
 | 06/11/2026 | thêm dòng soát độc lập, mức bằng chứng cho 5.6, nhãn SMOKE, mục 5.10 và 5.11 | theo skill `hoc-sau-keyword` sau lượt soát ngoài của tệp 02, 03 |
+| 06/11/2026 | soát độc lập vòng 1: sự thật về subllm đã cũ sau commit subllm `3e467b4` (bỏ kiểu `claude`, `gemini` → `openai_compat`, thêm `claude_cli`, xoá `docs/tich-hop-ung-dung.md`) → sửa theo README subllm @`3e467b4`, ghi commit kèm mỗi sự thật | người soát độc lập |

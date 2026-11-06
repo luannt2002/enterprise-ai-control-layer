@@ -29,14 +29,14 @@
 
 ## 2. subllm: số đo đã biết
 
-Nguồn: `subllm/README.md` §Giới hạn và §Endpoint; `subllm/docs/tich-hop-ung-dung.md` §2 và §9 `[ĐỌC]`.
+Nguồn: `subllm/README.md` @`3e467b4` §Endpoint, §Dùng API, §Giới hạn (`:128-210`, `:359-375`) `[ĐỌC]`. (`docs/tich-hop-ung-dung.md` cũ đã bị xoá ở commit đó; kiểu `claude`, `gemini` không còn.)
 
 - **Chỉ đọc 6 field:** `provider`, `model`, `messages`, `stream`, `reasoning_effort`, `max_tokens`. Mọi field khác bị **bỏ qua, không báo lỗi**:
   - `temperature`, `top_p`: trả HTTP 200 nhưng không có tác dụng. Vì vậy phần Đoán (d) của L0.1 **không thử được** qua subllm. Đây là bài học "hỏng âm thầm".
-  - `max_tokens`: kiểu A bỏ qua, kiểu B có chuyển đi.
+  - `max_tokens`: kiểu A (`codex`) bỏ qua, kiểu B (`openai_compat`) có chuyển đi, kiểu C (`claude_cli`, thử nghiệm) trả 400.
   - `tools`: bị bỏ qua.
 - **Không có:** embedding, rerank, `n > 1`, `logprobs`, `response_format`.
-- **Vai `tool`:** kiểu A (codex) và kiểu C (claude) trả 400 ngay ở subllm; kiểu B (gemini) chuyển nguyên `messages` lên upstream, kết quả tuỳ upstream (CHƯA ĐO) (`subllm/docs/tich-hop-ung-dung.md:57-60`).
+- **Vai `tool`:** kiểu A (`codex`) trả 400 ngay ở subllm; kiểu B (`openai_compat`) chuyển nguyên `messages` lên upstream, kết quả tuỳ upstream (CHƯA ĐO) (README subllm @`3e467b4` `:184-186`).
 - **Usage:** có ở chế độ non-stream (AU2 đọc mã).
 - **Ngoài subllm:** nguồn ngoài (R1 #1.5; bài Thinking Machines 10/09/2025): khi phục vụ model thật, temperature 0 vẫn không tất định, 80 bản khác nhau trong 1.000 lần, do kernel đổi theo cỡ batch `[số của nguồn ngoài, chưa chạy lại]`.
 

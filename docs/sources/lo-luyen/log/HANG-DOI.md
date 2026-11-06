@@ -59,3 +59,4 @@ Tạm hoãn: đợt 2b (ragbot, hindsight, rea, pitboard, sigforge).
 | AU4 | lab và phép phá từ các repo đã đọc | sonnet | XONG (KHONG-DAT) |
 | GOP7 | gộp 4 bản audit → sửa 04 + mục §8 "Audit 06/11" | điều phối | XONG — tách 04 thành phiếu + 04-DAP-AN-LAB; CHƯA soát lại |
 | CONG-TEN-HANG | ĐỀ XUẤT: cổng `TestKhongTenHangTrongMa` bỏ qua `docs/`, nên mã `docs/sources/lo-luyen/lab` không được quét. Cho cổng quét thêm `docs/sources/lo-luyen/lab/` (sửa `ten_hang_test.go`, ngoài lò) | chủ dự án | CHỜ |
+| SUBLLM-DOCS | subllm `3e467b4` xoá `docs/tich-hop-ung-dung.md` (gộp vào README). Lò còn dẫn tài liệu cũ ở 6 chỗ: `lab/04-ROADMAP-LAB.md:60-61`, `keyword/01-LLM.md:725,732`, `keyword/04-API-MESSAGES.md:605,616`, `.claude/skills/viet-keyword/SKILL.md:66`. Sửa sang README subllm, gộp cùng lượt sửa theo kết quả soát độc lập | phiên lò | XONG 06/11 (sửa theo README subllm @`3e467b4`) |

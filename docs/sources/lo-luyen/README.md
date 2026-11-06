@@ -465,10 +465,11 @@ Tệp sâu: [`keyword/13-MCP.md`](keyword/13-MCP.md) · Thí nghiệm: `lab/kw13
 3. **Acceptance criteria.**
    - AC1: MCP là **giao thức** host ↔ client ↔ server (tools / resources / prompts), không phải model, không phải RAG.
    - AC2: bản spec mới (2026-07-28) **không trạng thái**: `server/discover` thay bước bắt tay; transport là stdio và Streamable HTTP. SDK Python v2 đổi cách import, nên tutorial cũ chép nguyên sẽ gãy (tệp 3 K6, K7; mở trang gốc 05/11). Đọc spec trước khi gõ.
-   - AC3: MCP không thêm an toàn. Ở biên tool phải có: quyền ở backend, `tenant_id` gắn phía server, mặc định chỉ đọc, lỗi có kiểu, khoá idempotency. Kết quả tool là dữ liệu, không phải lệnh.
-   - AC4: trong EAIS, cổng MCP đóng (`CLAUDE.md` §19); nói được điều kiện để mở.
-   - AC5: đọc được từng gói tin của một server MCP tự viết bằng Go.
-4. **DoD.** Đạt AC1–AC5 · L4.1 ĐẠT.
+   - AC3: MCP không đổi bản chất tool calling (keyword 05): model vẫn chỉ đề nghị, host vẫn chạy, kết quả vẫn là dữ liệu; MCP chỉ chuẩn hoá cách tìm và gọi.
+   - AC4: MCP không thêm an toàn. Ở biên tool phải có: quyền ở backend, `tenant_id` gắn phía server, mặc định chỉ đọc, lỗi có kiểu, khoá idempotency. Kết quả tool là dữ liệu, không phải lệnh.
+   - AC5: trong EAIS, cổng MCP đóng (`CLAUDE.md` §19); nói được điều kiện để mở.
+   - AC6: đọc được từng gói tin của một server MCP tự viết bằng Go.
+4. **DoD.** Đạt AC1–AC6 · L4.1 ĐẠT.
 5. **Description.**
    - **Request:** biết MCP là ống nối, không phải trí tuệ.
    - **Gồm:** mục 2.4 roadmap cũ, tệp 3 §5.5.
@@ -583,7 +584,12 @@ Tệp sâu: [`keyword/17-KINH-NGHIEM.md`](keyword/17-KINH-NGHIEM.md) · Thí ngh
    - **vòng tài liệu**: 14 vòng "AI viết → audit → AI viết", 0 tệp mã (tệp 3 §13.2, mục 11);
    - **10 lỗi của bot RAG cũ** (`nguon/00-DANH-MUC-HIEU-TU-GOC.md` §E);
    - **tối ưu nhầm tầng** (Postgres rảnh, nghẽn ở Go).
-4. **DoD.** Mỗi ca đủ 5 ý · không có tên khách thật.
+   - AC2: phân biệt tầng hỏng của **sản phẩm** (P10) với tầng hỏng của **quy trình** (làm qua loa, tự chấm bài, đi lạc việc, sai khuôn bài toán).
+   - AC3: mỗi ca nói lớp đang giữ (chữ / luật / skill) và lớp nên tới (lint / CI / hook / script): sửa ở tầng cao nhất.
+   - AC4: phá thử một cổng mình đang tin trước khi dựa vào nó.
+   - AC5: đo sản lượng bằng người hiểu, không bằng số dòng (dòng tài liệu so với dòng sổ học).
+
+4. **DoD.** Mỗi ca đủ 5 ý + nguồn · đạt AC2–AC5 · không có tên khách thật.
 5. **Description.**
    - **Request:** kinh nghiệm thành luật.
    - **Gồm:** mục 7.9 roadmap cũ.

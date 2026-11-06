@@ -1,0 +1,503 @@
+# 17. Kinh nghiệm: các ca hỏng thật
+
+> **Đọc trước:** 15 (cả hệ), 16 (khung nghĩ). Tệp này không có lý thuyết mới; nó là **sổ ca hỏng có tên**, mỗi ca thành một luật hay một cổng.
+> **Mục tương ứng trong roadmap:** 7.9 (`nguon/ROADMAP-HIEU-TU-GOC-DEN-NGON.md`); tệp hiểu 1 §5.3; tệp hiểu 3 §13.2, §14.5; `nguon/00-DANH-MUC-HIEU-TU-GOC.md` §E.
+> **Thời lượng:** CHƯA ĐO.
+> **Soát độc lập:** chưa. **Chỗ chưa chứng minh:** 5.10.
+> **Cách đọc:** phiếu (mục 1–4) → lý thuyết (5.1–5.4) → thực hành (5.5) → tự kiểm (5.8).
+> **Không có tên khách thật.** Tenant thật được gọi là "tenant thật đầu tiên".
+
+---
+
+## 1. User story
+
+> **Là** người đã trả giá bằng thời gian và tiền,
+> **tôi muốn** mỗi lần hỏng thành một **ca có tên**: chuyện gì, hỏng ở tầng nào, keyword nào, cổng nào lẽ ra phải chặn, bài học gì,
+> **để** lần sau chặn được bằng **cổng**, không phải bằng trí nhớ.
+
+**Kịch bản thật:** chính sổ ca ở tệp này. 12 ca thật, đếm bằng máy ở TN1:
+- **10 ca** hỏng ở **quy trình** (làm qua loa, tự chấm bài, đi lạc việc, sai khuôn bài toán);
+- **2 ca** hỏng ở tầng sản phẩm (VALIDATION, INFRASTRUCTURE);
+- **0 ca** hỏng ở tầng **MODEL**.
+
+Mọi lần hỏng đắt nhất đều không sửa được bằng "đổi model mạnh hơn". Đó là P10 của EAIS, đo trên chính lịch sử của mình.
+
+---
+
+## 2. Pre-condition
+
+| Điều kiện | Kiểm bằng |
+|---|---|
+| đã đạt 15, 16 | AC của hai tệp đó đã tích trong `lab/SO.md` |
+| đứng trong repo EAIS (TN2, TN3 cần `git`) | `git rev-parse --show-toplevel` ra thư mục EAIS |
+| lab build được | `cd lab && GOTOOLCHAIN=local go vet ./kw17/...` |
+
+---
+
+## 3. Acceptance criteria
+
+| # | Cho | Khi | Thì anh | Kiểm ở |
+|---|---|---|---|---|
+| AC1 | một ca hỏng thật | kể lại | nói đủ 5 ý: **chuyện gì xảy ra · tầng hỏng · keyword liên quan · cổng nào lẽ ra phải chặn · bài học**, kèm **nguồn** | 5.2.1, 5.2.3–5.2.6, TN1, câu 1 |
+| AC2 | tầng hỏng | phân loại | phân biệt tầng **sản phẩm** (P10 của EAIS) với tầng **quy trình** (ba kiểu hỏng + sai khuôn bài toán); nói vì sao không ép mọi ca vào P10 | 5.2.2, câu 2 |
+| AC3 | một ca | được hỏi "sửa ở đâu" | sửa ở **tầng cao nhất**: một lần thì nói lại; lặp thì luật / skill; cả lớp thì lint / CI / hook; nói ca đó đang ở lớp nào, nên tới lớp nào | 5.2.7, câu 3 |
+| AC4 | một cổng anh đang tin | trước khi dựa vào nó | **phá thử** một lần và ghi kết quả; cổng chưa chặn lần nào thì chưa phải cổng | TN3, câu 4 |
+| AC5 | việc viết và học | đo | đo sản lượng bằng **người hiểu**, không bằng số dòng; dùng lệnh ở TN2 trên chính lò | TN2, câu 5 |
+| AC6 | sổ ca | trước khi commit | không tên khách thật, không mã sản phẩm của khách | DoD, câu 6 |
+
+Phiếu 17 ở `README.md` ghi 5 ý cho mỗi ca và danh sách ca. AC2–AC5 thêm ở đây (AC6 là DoD của phiếu), vì các ca thật đòi: 10/12 ca không có tầng trong P10, và hai ca thật hôm nay (cổng tên hãng, lò viết nhanh hơn người đọc) chỉ lộ ra khi phá thử và đo.
+
+---
+
+## 4. Definition of Done
+
+- [ ] Đã chạy TN1, TN3 (`go test ./kw17/...` xanh; phá thử cổng tên hãng cục bộ thì đỏ; đột biến bộ lint thì đỏ).
+- [ ] Đã chạy TN2 trên lò, ghi số vào `SO.md` cùng ngày đo.
+- [ ] Thêm **một ca của chính anh** vào sổ ở TN1, đủ 5 ý + nguồn, qua lint.
+- [ ] Đã trả lời 6 câu ở 5.8 trước khi mở đáp án. Đạt AC1–AC6.
+- [ ] Không có tên khách thật trong mọi thứ anh viết.
+- [ ] Đã viết một "câu mang đi" vào `SO.md`.
+
+---
+
+## 5. Description (Request & Spec)
+
+**Request:** biến kinh nghiệm thành luật và cổng, có nguồn.
+
+**Spec:**
+- **Gồm:**
+  - khuôn một ca có tên; hai trục tầng hỏng;
+  - 12 ca thật, chia 4 nhóm;
+  - từ ca thành luật: sửa ở tầng cao nhất;
+  - ba mẫu lặp lại giữa các ca.
+- **Không gồm:**
+  - dữ liệu, câu hỏi, tên của khách;
+  - ca chưa có nguồn: không ghi.
+
+### 5.1 Diagram (workflow)
+
+**Một câu:** mỗi ca hỏng đi qua 5 ô; ô cuối không phải "bài học" bằng chữ mà là **một cổng** ở lớp cao nhất có thể; cổng mới phải được phá thử một lần.
+
+```text
+ CA HỎNG (có nguồn: tệp:dòng, sổ ghi, lệnh)
+    │
+    ▼
+ 1 chuyện gì xảy ra ── số đo, không tính từ
+    │
+    ▼
+ 2 tầng hỏng ──┬── SẢN PHẨM: P10 (DATA … ROUTER … MODEL … VALIDATION … INFRASTRUCTURE)
+               └── QUY TRÌNH: làm qua loa · tự chấm bài · đi lạc việc · sai khuôn bài toán
+    │
+    ▼
+ 3 keyword liên quan (01–17)
+    │
+    ▼
+ 4 cổng lẽ ra phải chặn ── đang ở lớp nào?  chữ / luật / skill  →  test / lint / CI / hook / script
+    │
+    ▼
+ 5 bài học ── một câu, không tên công nghệ ──► luật mới / test mới / skill mới ──► PHÁ THỬ một lần
+```
+
+### 5.2 Lý thuyết chi tiết
+
+#### 5.2.1 Một ca có tên: 5 ý và một nguồn
+
+**Vì sao phải có tên.** LT xây bộ skill của mình bằng cách nhìn từng kiểu hỏng:
+
+🎙 LT: *"I built pstack very incrementally — started with just really observing all the different failure modes that agents were having, and every time I saw that I just said: okay, I'm going to make that a skill."* (`lt/04:11`)
+
+- ca không tên thì không tra lại được, không đếm được, không biết nó lặp;
+- OmniHub ghi luật cho mục "Gotchas": chỉ ghi bẫy **gặp thật**, có lệnh và đầu ra; chỉ thêm, không sửa (tệp hiểu 3 §13.5).
+
+**Năm ý** (phiếu 17), cộng **nguồn**:
+
+| Ý | Viết thế nào | Viết sai |
+|---|---|---|
+| chuyện gì xảy ra | số đo và sự kiện: "14/76 lượt chấm có quyền ghi" | tính từ: "người chấm hơi lỏng" |
+| tầng hỏng | một tên trong hai trục (5.2.2) | "nhiều lý do" |
+| keyword | số keyword trong lò | — |
+| cổng lẽ ra phải chặn | cổng cụ thể và lớp của nó: "script A/B từ chối so khi khác câu" | "cẩn thận hơn" |
+| bài học | một câu, không tên công nghệ | đoạn văn |
+| **nguồn** | `tệp:dòng`, mục sổ, lệnh | "nhớ là vậy" |
+
+TN1 kiểm khuôn này bằng máy.
+
+#### 5.2.2 Hai trục tầng hỏng: sản phẩm và quy trình
+
+**Trục sản phẩm: P10 của EAIS** (`CLAUDE.md:544` @`f24c0e9`):
+
+DATA · PARSING · NORMALIZATION · ENTITY · SOURCE_AUTHORITY · ROUTER · RETRIEVAL · CONTEXT · MODEL · SKILL · TOOL · WORKFLOW · AUTH · TENANCY · VALIDATION · INFRASTRUCTURE.
+
+Đây là danh sách để gỡ một **câu trả lời sai** của hệ (keyword 15).
+
+**Trục quy trình** (`~/.claude/CLAUDE.md:9-14`, cộng câu 5 dòng 35):
+
+| Kiểu hỏng | Dấu hiệu |
+|---|---|
+| **làm qua loa** | bỏ bước khó, báo "xong hết" |
+| **tự chấm bài** | test đỏ thì sửa test cho xanh; thước đo không độc lập |
+| **đi lạc việc** | nhờ sửa 1 tệp mà đổi chục tệp; được hỏi một việc lại đi làm việc phụ |
+| **sai khuôn bài toán** | vá giỏi trong một khuôn sai; nhánh nền thắng, 2 bước không tăng mà vẫn vá |
+
+**Vì sao không ép mọi ca vào P10:**
+- P10 trả lời "**hệ** sai ở tầng nào";
+- nhiều ca đắt nhất là "**người build** sai ở bước nào" (keyword 16);
+- ép G3 "đo không cùng câu" vào VALIDATION là che mất: sản phẩm không sai, **phép đo** sai.
+
+**Đếm trên 12 ca** (TN1): quy trình 10 · VALIDATION 1 · INFRASTRUCTURE 1 · **MODEL 0**.
+
+#### 5.2.3 Nhóm 1: sai khuôn bài toán (G1–G4 của case thật)
+
+Nguồn: tệp hiểu 1 §5.3; `~/.claude/CLAUDE.md:38`.
+
+| Ca | Chuyện gì | Tầng | Keyword | Cổng lẽ ra phải chặn | Bài học |
+|---|---|---|---|---|---|
+| **G1** lời giải ngoài hệ | năng lực khách cần (model trả lời chung, có nhãn) làm ở **cầu chat**, ngoài S0–S10, không hạn ngày; cầu mọc thành "bộ não thứ hai" | sai khuôn bài toán | 15, 16 | lời giải tạm ngoài hệ phải có **hạn ngày** và **việc đưa về**; cổng cứng có thể là test "mọi lượt bot có vết S0–S10" | năng lực loại câu chủ đạo cần thì làm **trước**, **trong** hệ |
+| **G2** năng lực xếp sau tinh chỉnh | việc đưa năng lực đó vào EAIS xếp ở bước 10, sau các bước vá S2, S4, S6, S9 | sai khuôn bài toán | 16 | thứ tự bước do chủ dự án duyệt theo Q1, trước khi vá | tinh chỉnh khâu là việc **sau** năng lực còn thiếu |
+| **G3** đo không cùng câu | 03–05/11 so nhánh dự phòng với đường tài liệu trên hai bộ câu khác nhau, dù nhánh nền cùng câu đã có từ 28/10 | làm qua loa | 08, 16 | script A/B từ chối so khi khác câu (`lab/kw16/khuon`) | chỉ so trên cùng câu, luôn có nhánh nền |
+| **G4** luật 2 vòng không giữ được | luật "2 vòng soát cùng lớp ⇒ đổi thiết kế" áp 5 lần rồi bị vượt | sai khuôn bài toán | 14, 16 | luật dừng là chữ; cần máy kiểm trong script A/B | luật hay bị vượt thì đưa xuống **lớp cứng** |
+
+#### 5.2.4 Nhóm 2: đo và chấm không độc lập
+
+| Ca | Chuyện gì | Tầng | Keyword | Cổng lẽ ra phải chặn | Bài học | Nguồn |
+|---|---|---|---|---|---|---|
+| **"xong" ảo, gán nhầm bằng chứng** | ghi giờ tương lai vào sổ thay đổi (05/11); cùng họ lỗi H32 "log thành công giả" và H36 "model nói xong, backend chưa ghi" | VALIDATION | 05, 08 | chỉ báo xong khi **đọc lại** (C7 của EAIS); mọi "đã chạy" kèm ID; giờ lấy bằng `date` | xong là trạng thái đọc lại được, không phải câu nói | tệp hiểu 3, bảng 36 hỏng (H32, H36) và dòng 418 |
+| **người chấm có quyền ghi** | 14/76 lượt chấm có quyền ghi; 9/76 kèm lý lẽ người làm; 0/76 khác họ model. Đã kiểm: 14 lượt chỉ ghi vào tệp báo cáo của chính lượt đó | tự chấm bài | 08, 14 | chọn loại phiên **không có Edit** khi tạo; script kiểm `git diff` rỗng sau soát; prompt soát không kèm lý lẽ | người chấm phải bị kiểm, không chỉ được dặn | tệp hiểu 3 §14.5 |
+| **10 lỗi của bot RAG cũ** | đoạn giả điểm 1.0 (61 % lượt đi qua); lọc quyền không tác dụng; RAGAS chấm trên ngữ cảnh vàng; fail-open… Gốc chung: *"chưa từng có một con số đúng / sai tin được"* | tự chấm bài | 03, 08, 10 | thước đo đúng / sai độc lập với hệ: Recall@k trên tập có đáp án, kiểm số, ca âm | không có con số đúng / sai tin được thì không thấy hỏng | `nguon/00-DANH-MUC-HIEU-TU-GOC.md` §E |
+
+**Mười lỗi đó, từng lỗi một, theo P10** (💡 người viết gán tầng, từ bảng §E):
+
+| Lỗi | Tầng P10 |
+|---|---|
+| đoạn giả điểm 1.0; hai thang điểm chung một ngưỡng | RETRIEVAL |
+| dọn rác mất header bảng; đoạn bị nén mất đuôi | PARSING |
+| lọc quyền không tác dụng | AUTH |
+| RAGAS chấm trên ngữ cảnh vàng | (quy trình) tự chấm bài |
+| đổi chiều embedding thì vector thành NULL | DATA |
+| lời chào bị xếp chitchat nên mất tài liệu | ROUTER |
+| không nhận số kiểu Việt ("1tr499", "799k") | NORMALIZATION |
+| fail-open: guard lỗi thì trả rỗng, chữ tới người dùng trước guard | VALIDATION |
+
+Không lỗi nào ở tầng MODEL.
+
+#### 5.2.5 Nhóm 3: viết nhiều, đi lạc
+
+| Ca | Chuyện gì | Tầng | Keyword | Cổng lẽ ra phải chặn | Bài học | Nguồn |
+|---|---|---|---|---|---|---|
+| **vòng tài liệu** | 14 vòng "AI viết → audit → AI viết" trong 46 giờ: 12.093 dòng tài liệu, 0 tệp mã, 0 câu trả lời của chủ dự án; lời khuyên "dừng viết" đưa ≥ 6 lần không tác dụng | đi lạc việc | 14, 16 | cổng G1–G4 của OmniHub: đóng băng 7 ngày; chỉ audit khi sổ có thêm dòng ĐÃ CHẠY; chủ đề phân tích 2 lần chưa được trả lời thì không phân tích lần 3 | lời khuyên là rào mềm; 6 lần nhắc không bằng một cổng | tệp hiểu 3 §13.2 mục 11 |
+| **lò viết nhanh hơn người đọc** | ngày 06/11: +8.887 dòng tệp keyword đã commit; sổ học có 0 dòng Đoán, 0 dòng giờ được điền (TN2) | đi lạc việc | 16, 17 | đo dòng viết so với dòng sổ học trước khi viết tiếp | sản lượng đo bằng người hiểu, không bằng dòng | TN2 |
+| **lạc đề trong lò** | được hỏi "đã viết các tệp keyword chưa", lại đi soát tài liệu agent khác, chỉnh skill, sửa lại 01–05 | đi lạc việc | 14 | luật ở `lo-luyen/CLAUDE.md` (mềm); ĐỀ XUẤT hook `Stop` kiểm câu cuối có dòng trạng thái | dòng đầu trả lời đúng câu hỏi, rồi làm mục kế | `lo-luyen/CLAUDE.md:26` |
+
+**Tự soi ca thứ hai.** Người viết lò này mắc đúng lỗi của "vòng tài liệu", ở quy mô nhỏ hơn: viết 17 tệp trong một ngày khi người đọc chưa bắt đầu tệp 01. Ghi nó vào sổ là bước đầu. Bước tiếp theo **không** phải viết thêm, mà là để anh làm Buổi 0 và tệp 01, rồi đo lại TN2.
+
+#### 5.2.6 Nhóm 4: tin cổng chưa phá, tối ưu nhầm tầng
+
+| Ca | Chuyện gì | Tầng | Keyword | Cổng lẽ ra phải chặn | Bài học | Nguồn |
+|---|---|---|---|---|---|---|
+| **cổng tên hãng không quét lab** | 4 tài liệu của lò ghi "CI quét tên hãng trong mã lab". Phá thử 06/11: cổng của EAIS bỏ qua mọi tệp `docs/` (`ten_hang_test.go:107`); quét bằng danh sách băm của cổng thì 1 tên hãng đã lọt vào comment `lab/kw11/cache` | làm qua loa | 08, 14 | phá thử mọi cổng trước khi tin; cổng cục bộ cho lò (TN3); ĐỀ XUẤT cổng EAIS quét thêm lab | cổng chưa chặn lần nào thì chưa phải cổng | keyword 14 mục 5.11; `log/NHAT-KY.md` |
+| **tối ưu nhầm tầng** | suýt tối ưu Postgres trong khi Postgres **rảnh gấp 150 lần**, nghẽn ở Go; reaction không gom lô (1.000 tim = 1.000 lượt đi về); đĩa còn 15 % | INFRASTRUCTURE | 11, 15 | đo từng tầng trước khi tối ưu (CPU / IO của DB, profile ứng dụng, dung lượng đĩa) | sàn thường nằm chỗ không ai ngờ; đo để bác bỏ chính mình | `~/.claude/CLAUDE.md:37` |
+
+#### 5.2.7 Từ ca thành luật: sửa ở tầng cao nhất
+
+Luật 3 của anh (`~/.claude/CLAUDE.md`, "Sửa ở TẦNG CAO NHẤT"): một lần thì nói lại · lặp thì luật / skill · cả lớp thì lint / CI / hook · routine sai thì sửa routine. Áp vào 12 ca:
+
+| Ca | Đang ở lớp | Nên tới lớp | Trạng thái 06/11 |
+|---|---|---|---|
+| G1 lời giải ngoài hệ | luật chữ (`~/.claude/CLAUDE.md` câu 5) | test "mọi lượt có vết S0–S10" | ĐỀ XUẤT |
+| G3 đo không cùng câu | luật chữ | script A/B gọi `cungCau` | có hàm (`lab/kw16/khuon`), chưa có script |
+| G4 luật 2 vòng | luật chữ, bị vượt 5 lần | script A/B gọi `dungVa` | có hàm, chưa có script |
+| người chấm có quyền ghi | luật chữ | chọn loại phiên lúc tạo + kiểm `git diff` | ĐỀ XUẤT (tệp hiểu 3 §14.6) |
+| vòng tài liệu | lời khuyên | cổng G1–G4 có lệnh `find` / `grep` | đề xuất của OmniHub, chờ quyết |
+| lò viết nhanh hơn người đọc | chưa có | đo TN2 trước khi viết tiếp | có lệnh (TN2) |
+| lạc đề trong lò | luật trong `lo-luyen/CLAUDE.md` | hook `Stop` | ĐỀ XUẤT |
+| cổng tên hãng không quét lab | tin tài liệu | cổng cục bộ + cổng EAIS | cổng cục bộ **có** (TN3); cổng EAIS chờ quyết (`log/HANG-DOI.md`) |
+| "xong" ảo | đã có ở sản phẩm: C7 đọc lại | — | có trong EAIS (keyword 05) |
+
+**Đọc bảng:** phần lớn ca vẫn ở lớp **chữ**. Đó chính là ca G4 lặp lại ở cấp cả hệ thống: biết luật mà luật chưa được máy ép.
+
+#### 5.2.8 Ba mẫu lặp lại giữa các ca
+
+💡 người viết rút từ 12 ca; mỗi mẫu có ít nhất 3 ca làm chứng.
+
+| Mẫu | Ca làm chứng | Câu hỏi chặn nó (keyword 16) |
+|---|---|---|
+| **luật nằm ngoài chỗ máy ép** | G1, G4, lạc đề, cổng tên hãng, người chấm | Q4: chứng minh bằng chạy thật chưa? cổng đã phá thử chưa? |
+| **thước đo không độc lập với cái được đo** | G3, người chấm, 10 lỗi RAG cũ, "xong" ảo | Q5: người chấm và thước đo có độc lập không? |
+| **đo hoạt động thay vì đo kết quả** | vòng tài liệu, lò viết nhanh hơn người đọc, tối ưu nhầm tầng | Q1: "tốt" là gì, đo bằng gì? |
+
+Không mẫu nào là "model chưa đủ giỏi".
+
+### 5.3 Hiểu lầm hay gặp
+
+| # | Hiểu sai | Thật ra |
+|---|---|---|
+| 1 | "Bài học là ghi lại để nhớ." | Bài học chưa thành cổng thì sẽ lặp; G4 áp 5 lần rồi vượt (5.2.7). |
+| 2 | "Lỗi của AI là do model." | 12 ca thật, 0 ca ở tầng MODEL (TN1). |
+| 3 | "Mọi lỗi đều xếp được vào P10." | P10 là tầng của **sản phẩm**; phần lớn ca đắt là lỗi **quy trình** (5.2.2). |
+| 4 | "Cổng đã viết test là cổng chạy." | Cổng tên hãng có test xanh mà bỏ qua cả thư mục lab; chỉ phá thử mới thấy (TN3). |
+| 5 | "Viết nhiều tài liệu là làm được nhiều." | Sản lượng là người hiểu; 8.887 dòng trong một ngày, sổ học 0 dòng (TN2). |
+| 6 | "Sổ ca hỏng là để đổ lỗi." | Sổ ghi tầng và cổng, không ghi người; mục đích là cổng mới, không phải người có lỗi. |
+| 7 | "Ca của khách thì ghi đủ tên cho dễ tra." | Không tên khách thật, không mã sản phẩm của khách trong repo; dùng "tenant thật đầu tiên". |
+
+### 5.4 Nối với keyword trước và sau
+
+- **Trước:**
+  - **16:** Q1–Q5 và chuỗi 8 bước là chỗ đặt mỗi ca: ca bỏ qua câu nào, bước nào.
+  - **15:** P10, cổng năng lực đóng.
+  - **14:** lớp mềm và lớp cứng; sửa ở tầng cao nhất.
+  - **08:** người chấm ≠ người làm, so theo tên, đột biến.
+- **Sau:** không còn keyword. Bước sau là **bài cuối** (`lab/04-ROADMAP-LAB.md`), và mỗi ca anh gặp khi làm lab là một dòng mới trong sổ ở TN1.
+
+### 5.5 Thực hành
+
+Ba thí nghiệm:
+- TN1 kiểm sổ ca bằng máy;
+- TN2 đo chính lò;
+- TN3 dựng và phá thử một cổng còn thiếu.
+
+#### Thí nghiệm 1 (Go): sổ ca hỏng, lint 5 ý + nguồn
+
+- **Mục tiêu:** mỗi ca đủ 5 ý và nguồn; đếm ca theo tầng.
+- **Mã:** `lab/kw17/soca/main.go`.
+  - 12 ca của mục 5.2 dưới dạng dữ liệu.
+  - Luật: đủ chuyện, cổng thiếu, bài học, nguồn; tầng thuộc P10 hoặc trục quy trình; keyword trong 01–17.
+  - Test: 12 ca thật đều đạt, sổ có ≥ 10 ca (rỗng không phải xanh); ca thiếu nguồn và tầng lạ bị bắt.
+- **Đoán trước:** trong 12 ca, bao nhiêu ca ở tầng MODEL?
+- **Làm:**
+  ```bash
+  cd lab
+  GOTOOLCHAIN=local go run ./kw17/soca
+  GOTOOLCHAIN=local go test -count=1 ./kw17/soca
+  ```
+- **Vế đỏ:** bỏ dòng kiểm tầng. Test phải đỏ.
+- **Làm thêm:** thêm **một ca của chính anh** vào `soCa`, đủ 5 ý + nguồn, chạy lại test.
+
+<details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
+
+```text
+G1 lời giải ngoài hệ             sai khuôn bài toán   15,16     đủ 5 ý + nguồn
+G2 năng lực xếp sau tinh chỉnh   sai khuôn bài toán   16        đủ 5 ý + nguồn
+G3 đo không cùng câu             làm qua loa          08,16     đủ 5 ý + nguồn
+G4 luật 2 vòng không giữ được    sai khuôn bài toán   14,16     đủ 5 ý + nguồn
+xong ảo, gán nhầm bằng chứng     VALIDATION           05,08     đủ 5 ý + nguồn
+người chấm có quyền ghi          tự chấm bài          08,14     đủ 5 ý + nguồn
+vòng tài liệu                    đi lạc việc          14,16     đủ 5 ý + nguồn
+lò viết nhanh hơn người đọc      đi lạc việc          16,17     đủ 5 ý + nguồn
+10 lỗi của bot RAG cũ            tự chấm bài          03,08,10  đủ 5 ý + nguồn
+tối ưu nhầm tầng                 INFRASTRUCTURE       11,15     đủ 5 ý + nguồn
+lạc đề trong lò                  đi lạc việc          14        đủ 5 ý + nguồn
+cổng tên hãng không quét lab     làm qua loa          08,14     đủ 5 ý + nguồn
+
+đếm theo tầng:
+  P10 · INFRASTRUCTURE               1
+  P10 · VALIDATION                   1
+  quy trình · làm qua loa            2
+  quy trình · sai khuôn bài toán     3
+  quy trình · tự chấm bài            2
+  quy trình · đi lạc việc            3
+  P10 · MODEL                        0
+```
+
+Lúc viết, đột biến "bỏ kiểm tầng" làm `TestBatCaThieu` đỏ (`rc=1`); gỡ bằng bản sao thì xanh.
+</details>
+
+<details><summary>Giải thích</summary>
+
+- Lint không biết một ca có **đúng** không; nó chỉ chặn ca **thiếu**: thiếu nguồn là ca kể theo trí nhớ, mà trí nhớ chính là thứ đã sai ở bốn bản phân tích gốc đầu tiên của case thật (`~/.claude/CLAUDE.md:38`).
+- Việc gán tầng là **phán đoán** (💡). Hai người có thể gán G3 khác nhau. Điều không đổi: tầng MODEL đếm ra 0.
+- Ca anh thêm vào nên là ca **của anh**, có nguồn anh mở được. Không có ca nào thì ghi "chưa có": sổ rỗng không phải xanh, nhưng sổ bịa còn tệ hơn.
+</details>
+
+#### Thí nghiệm 2 (git): đo chính lò, viết so với đọc
+
+- **Mục tiêu:** đo sản lượng bằng người hiểu, trên dữ liệu thật của lò.
+- **Làm** (ở thư mục gốc repo EAIS):
+  ```bash
+  L=docs/sources/lo-luyen
+  echo "dòng tệp keyword: $(cat $L/keyword/[0-9]*.md | wc -l) trong $(ls $L/keyword/[0-9]*.md | wc -l) tệp"
+  git log --format='@%ad' --date=format:%d/%m --numstat -- $L/keyword \
+    | awk '/^@/{d=$1;next} NF==3{a[d]+=$1} END{for(k in a) print substr(k,2) ": +" a[k] " dòng"}'
+  echo "Đoán đã điền: $(grep -cE 'Đoán: [a-d]=[^` ]' $L/lab/SO.md) · giờ đã điền: $(grep -cE '^- giờ: *[0-9]' $L/lab/SO.md)"
+  ```
+- **Đoán trước:** tỉ lệ dòng viết trên dòng sổ học là bao nhiêu?
+- **Ghi:** số đo và ngày đo vào `SO.md`. Đo lại sau khi xong Buổi 0 và tệp 01.
+
+<details><summary>Đầu ra lúc viết (06/11/2026, mở sau khi tự chạy)</summary>
+
+```text
+dòng tệp keyword (cây làm việc): 9423 trong 16 tệp
+dòng keyword đã commit, thêm theo ngày:
+  06/11: +8887
+sổ học: dòng Đoán đã điền 0 · giờ đã điền 0 · khối bài đã mở 1
+```
+
+Lúc đo, tệp 17 chưa có, tệp 16 và phần thêm của tệp 13 chưa commit. Khối bài "đã mở" là khối Buổi 0 có sẵn trong khuôn sổ, chưa điền dòng nào.
+</details>
+
+<details><summary>Giải thích</summary>
+
+- 8.887 dòng trên 0 dòng sổ học: tỉ lệ **vô hạn**. Không cần thêm thống kê nào để biết lò đang viết nhanh hơn người đọc.
+- Đây không phải số để tự trách; đây là **thước** cho bước sau. Lần đo tới, số dòng tài liệu nên gần đứng yên, còn số dòng sổ học phải tăng. Ngược lại là vòng tài liệu (5.2.5).
+- Thước này thô: dòng sổ học chưa chắc là hiểu. Nhưng 0 dòng chắc chắn là chưa học.
+</details>
+
+#### Thí nghiệm 3 (Go): dựng một cổng còn thiếu, rồi phá thử nó
+
+- **Mục tiêu:** sửa ca "cổng tên hãng không quét lab" ở **lớp cao nhất mà lò được phép chạm**, và chứng minh cổng mới chặn được.
+- **Mã:** `lab/kw17/tenhang/main.go`.
+  - Đọc **chính danh sách băm** của cổng EAIS ở gốc repo (`ten_hang_test.go`), nên không chép tên hãng nào vào lò.
+  - Quét mọi tệp mã (`.go .sh .py .yaml .yml .json`) trong `docs/sources/lo-luyen`, kể cả tệp chưa track; tách từ như cổng EAIS (chữ thường, mảnh CamelCase, chữ ↔ số).
+  - Test: không tệp nào của lò có tên hãng; danh sách băm ≥ 10 và số tệp quét ≥ 50 (rỗng không phải xanh); tách từ bắt được một tên giả dính trong định danh.
+  - Giới hạn (ghi `shortcut` trong mã): cổng chỉ chạy khi có người chạy `go test` trong lab. CI của EAIS không chạy lab, nên cổng thật vẫn là ĐỀ XUẤT ở `log/HANG-DOI.md`.
+- **Đoán trước:** cổng của EAIS có chặn được một tên hãng trong mã lab không? Cổng này thì sao?
+- **Làm:**
+  ```bash
+  GOTOOLCHAIN=local go run ./kw17/tenhang
+  GOTOOLCHAIN=local go test -count=1 ./kw17/tenhang
+  ```
+- **Vế đỏ:** tạo `lab/kw17/tenhang/zz_thu.go` (gói `main`) có một comment chứa tên một hãng model bất kỳ anh biết, chạy test (phải đỏ), rồi **chuyển** tệp đó ra ngoài repo (không để lại).
+
+<details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
+
+```text
+băm cấm: 25 · tệp mã của lò đã quét: 68 · tệp có tên hãng: 0
+```
+
+Phá thử lúc viết: tệp tạm có một tên hãng trong comment →
+
+```text
+main_test.go:22: docs/sources/lo-luyen/lab/kw17/tenhang/zz_pha_cong.go: 1 từ trùng danh sách tên hãng — tên hãng, model, endpo…
+```
+
+`rc=1`; chuyển tệp tạm ra scratchpad thì `rc=0`. Cùng loại tệp tạm đó, đặt trong lab và stage vào git, cổng của EAIS vẫn `ok` (keyword 14, 5.11).
+</details>
+
+<details><summary>Giải thích</summary>
+
+- Cổng EAIS và cổng này dùng **cùng** danh sách băm. Khác nhau đúng một chỗ: **phạm vi quét**. Một dòng `strings.HasPrefix(rel, "docs/")` trong cổng EAIS là đủ để cả lab nằm ngoài tầm.
+- Đây là "sửa ở tầng cao nhất" **trong phạm vi được phép**: lò không được sửa mã EAIS, nên dựng cổng cục bộ và ghi ĐỀ XUẤT cho cổng thật. Không lặng lẽ sửa `ten_hang_test.go`.
+- Cổng mới phải tự chứng minh: phá thử một lần (đỏ đúng lý do), và kiểm "rỗng không phải xanh" (đọc được danh sách băm, quét đủ tệp).
+</details>
+
+### 5.6 Trong EAIS (commit `f24c0e9`) và trong luật của anh
+
+| Ý trong keyword này | Ở đâu | Vị trí | Mức |
+|---|---|---|---|
+| P10: gỡ theo tầng trước khi đổi model | `CLAUDE.md` EAIS §10 | `CLAUDE.md:544` | `SOURCE_VERIFIED` |
+| phát triển theo lỗi: ca → lỗi → tái hiện → gốc → năng lực nhỏ nhất → test → số đo → cổng | `CLAUDE.md` §24 | `CLAUDE.md:997` | `SOURCE_VERIFIED` |
+| ba kiểu hỏng của quy trình | luật của anh | `~/.claude/CLAUDE.md:9-14` | `SOURCE_VERIFIED` |
+| sai khuôn bài toán, luật dừng | luật của anh câu 5 | `~/.claude/CLAUDE.md:35`; ca trả giá `:37`, `:38` | `SOURCE_VERIFIED` (luật); nội dung ca là `DOC_CLAIM` |
+| cổng tên hãng bỏ qua `docs/` | cổng EAIS | `ten_hang_test.go:107` | `TEST_VERIFIED` (phá thử 06/11) |
+| cổng tên hãng cục bộ cho lò | lab | `lab/kw17/tenhang` | `TEST_VERIFIED` (TN3, cả vế đỏ) |
+| G1–G4 | tệp hiểu 1 | §5.3 | `DOC_CLAIM` |
+| 14/76, 9/76 | tệp hiểu 3 | §14.5 (đo bằng script trên transcript phiên) | `DOC_CLAIM` trong lò; đo ở phiên 05/11 |
+| lò viết nhanh hơn người đọc | git của EAIS | TN2 | `RUNTIME_VERIFIED` (lệnh chạy 06/11) |
+
+**Luồng EAIS liên quan:**
+
+| Luồng | Keyword này chạm ở đâu |
+|---|---|
+| **L8** chứng minh | cổng, phá thử, thước đo độc lập |
+| **L10** điều phối chủ dự án ↔ agent | 10/12 ca là lỗi quy trình build |
+
+### 5.7 Mindset
+
+- 🎙 LT: *"I built pstack very incrementally — started with just really observing all the different failure modes that agents were having, and every time I saw that I just said: okay, I'm going to make that a skill."* (`lt/04:11`)
+- 🎙 LT: *"Every time you have to do that, you should consider that as a code smell, an anti-pattern, …"* (`lt/03:96`, trích đầy đủ ở keyword 14). Nhắc lại trong review một lần nữa là một ca nữa chưa thành cổng.
+- 🎙 QIT: *"anh em phải thử"* (`qit/08:48`). Phá thử là thử cổng của chính mình.
+- **Luật của anh:** "Cổng: chưa CHẶN được lần nào = chưa phải cổng → cố tình phá thử ≥ 1 lần để chứng minh" (`~/.claude/CLAUDE.md`, đầu tệp).
+- 💡 Người viết: sổ ca hỏng có giá trị khi nó **làm đổi một cổng**, không phải khi nó dài.
+
+**Khung của anh, keyword này nằm ở đâu:**
+
+| Khung | Vị trí |
+|---|---|
+| Q1–Q5 | mỗi mẫu ở 5.2.8 ứng với Q1, Q4, Q5 |
+| chuỗi Goal-first | **Continuous Learning** (chính); ca nào cũng chỉ về một bước bị bỏ qua |
+| 5 năng lực | **Learning & Continuous Improvement** |
+| Known / Unknown | mỗi ca là một *unknown unknown* đã được biến thành *known*; TN3 là cách chủ động đi tìm nó |
+
+### 5.8 Tự kiểm
+
+**Câu 1.** Viết đủ 5 ý + nguồn cho ca "người chấm có quyền ghi", không nhìn bảng.
+
+<details><summary>Đáp án</summary>
+
+- **Chuyện:** 14/76 lượt chấm có quyền ghi; 9/76 kèm lý lẽ người làm; 0/76 khác họ model; đã kiểm thì 14 lượt chỉ ghi vào tệp báo cáo của chính lượt đó.
+- **Tầng:** quy trình, tự chấm bài.
+- **Keyword:** 08, 14.
+- **Cổng:** chọn loại phiên không có Edit khi tạo; script kiểm `git diff` rỗng sau soát; prompt soát không kèm lý lẽ.
+- **Bài học:** người chấm phải bị kiểm, không chỉ được dặn.
+- **Nguồn:** tệp hiểu 3 §14.5.
+</details>
+
+**Câu 2.** Vì sao G3 "đo không cùng câu" không nên xếp vào tầng VALIDATION của P10?
+
+<details><summary>Đáp án</summary>
+
+- VALIDATION là tầng **của hệ**: S9 kiểm câu trả lời trước khi giao.
+- G3 không phải hệ trả lời sai, mà **phép đo** của người build sai: so hai nhánh trên hai bộ câu khác nhau.
+- Xếp vào VALIDATION thì người sửa sẽ đi sửa S9, trong khi cái cần sửa là script A/B. Gán sai tầng là sửa sai chỗ.
+</details>
+
+**Câu 3.** Ca G4 "luật 2 vòng" đang ở lớp nào, nên tới lớp nào, và tới đó bằng cách nào?
+
+<details><summary>Đáp án</summary>
+
+- **Đang ở:** luật chữ trong `~/.claude/CLAUDE.md` câu 5; đã bị vượt 5 lần.
+- **Nên tới:** lớp cứng trong script A/B.
+- **Cách:** script gọi `dungVa` (`lab/kw16/khuon`) sau mỗi bước; trả `true` thì script **không** mở bước vá mới, ghi lý do vào sổ, chờ chủ dự án chọn khuôn. Phá thử: đưa chuỗi điểm 5 → 5 → 4, xem script có dừng không.
+</details>
+
+**Câu 4.** Kể một cổng anh đang tin trong công việc hằng ngày mà chưa từng phá thử. Phá thử nó thế nào?
+
+<details><summary>Đáp án</summary>
+
+Ví dụ:
+- **hook chặn commit khi lint đỏ:** cố ý làm lint đỏ rồi commit; hook phải chặn bằng `exit 2`, không phải `exit 1` (keyword 14);
+- **CI cấm SKIP:** thêm một test `t.Skip()` trên nhánh nháp; CI phải đỏ;
+- **luật deny `Edit(/core/**)`:** thử ghi `core/` bằng lệnh shell (Buổi 0 bước 3).
+
+Ghi kết quả, kể cả khi cổng chặn đúng: "đã phá thử ngày …, chặn" là bằng chứng.
+</details>
+
+**Câu 5.** Theo TN2, việc tiếp theo đúng của lò là gì: viết thêm, hay học?
+
+<details><summary>Đáp án</summary>
+
+- **Học.** Tài liệu đã đủ 17 tệp; sổ học 0 dòng.
+- Bước tiếp: Buổi 0 (bước 3 phá cổng, bước 5 viết mù), rồi tệp 01 và bài L0.1.
+- Đo lại TN2 sau đó: số dòng tài liệu gần như đứng yên, số dòng sổ học tăng. Đó là sản lượng đúng.
+</details>
+
+**Câu 6.** Một ca có câu hỏi thật của khách, tên sản phẩm của khách. Ghi vào sổ thế nào?
+
+<details><summary>Đáp án</summary>
+
+- Viết lại thành **hình dạng** của câu ("câu hỏi có số viết kiểu Việt, nhiều ý"), bỏ tên khách, bỏ mã sản phẩm; gọi "tenant thật đầu tiên".
+- Câu gốc nằm ở sổ ghi riêng của case, ngoài repo. Sổ ca trong repo chỉ cần đủ để **dựng lại cổng**, không cần dữ liệu khách.
+</details>
+
+### 5.9 Đọc thêm
+
+- **Đã mở khi viết:**
+  - tệp hiểu 1 §5.3; tệp hiểu 3 §13.2, §13.5, §14.5, bảng 36 hỏng và dòng 418; `nguon/00-DANH-MUC-HIEU-TU-GOC.md` §E;
+  - `~/.claude/CLAUDE.md` dòng 9–14, 35–38; `lo-luyen/CLAUDE.md:26`; `ten_hang_test.go` của EAIS;
+  - `learning-with` @`873e975`: `lt/03`, `lt/04`, `qit/08`.
+- **Chưa mở khi viết:** sổ ghi chi tiết của case thật (ngoài repo, có dữ liệu khách); báo cáo audit RAG cũ (A4 §3) ngoài phần §E đã dẫn.
+
+### 5.10 Chưa chứng minh
+
+| Điều | Mức hiện tại | Cách nâng mức |
+|---|---|---|
+| gán tầng cho 12 ca | 💡 phán đoán của người viết | một người khác gán độc lập, so theo tên ca |
+| G1–G4, 14/76, 10 lỗi RAG cũ | `DOC_CLAIM` (tệp hiểu, báo cáo agent) | mở sổ ghi gốc / transcript và đếm lại |
+| ca "tối ưu nhầm tầng" | `DOC_CLAIM` (`~/.claude/CLAUDE.md:37`) | mở báo cáo đo của buổi đó |
+| hook `Stop` chống lạc đề, script A/B có `dungVa` | `UNKNOWN` (chưa dựng) | dựng, rồi phá thử một lần |
+| cổng tên hãng cục bộ chạy đều đặn | chỉ chạy khi có người chạy `go test` trong lab | đưa vào CI (ĐỀ XUẤT ở `log/HANG-DOI.md`) |
+
+### 5.11 Nhật ký sửa
+
+| Ngày | Sửa | Ai phát hiện |
+|---|---|---|
+| 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 17 của `README.md`; thêm AC2–AC5 vì 10/12 ca không có tầng trong P10, và hai ca thật hôm nay chỉ lộ ra khi phá thử và đo | — |

@@ -3,8 +3,8 @@
 > **Dành cho:** anh, đã quen backend Go và Postgres, tới giờ mới dùng AI qua prompt. Mục tiêu: hiểu **bản chất** trước, rồi mới ứng dụng (EAIS, Jev, agent, RAG…), để thoát lối nghĩ "code trước".
 >
 > **Một tệp này là đủ để đi:**
-> 1. **Bước 0**: đổi cách nghĩ.
-> 2. **Tầng 0 → Tầng 7**: hiểu, **không code**.
+> 1. **11 keyword** ở mục ngay dưới: thứ tự học.
+> 2. **Tầng 0 → Tầng 7**: hiểu, **không code** (Tầng 7 là mindset, kể cả la bàn 7.0).
 > 3. **Tầng 8**: những thứ để sau.
 > 4. **Thực hành**: chỉ khi đã hiểu.
 >
@@ -28,14 +28,35 @@
 
 ---
 
+## Bắt đầu ở đây: 11 keyword theo thứ tự học
+
+Học lần lượt từ 1 tới 11. Mỗi keyword trỏ tới mục giải thích trong tệp này.
+
+| # | Keyword | Hiểu được gì | Mục |
+|---|---|---|---|
+| 1 | **LLM**: token, đoán chữ tiếp theo | vì sao 1 câu hỏi 100 lần ra 100 kết quả | 0.1, 0.2 |
+| 2 | **Context window** | model chỉ "thấy" những gì mình nhét vào | 0.3 |
+| 3 | **Hallucination** (bịa) | vì sao model nói sai mà rất tự tin | 0.4 |
+| 4 | **API / messages** | model không nhớ gì; "nhớ" là do phần mềm gửi lại | 1.1–1.5 |
+| 5 | **Tool calling** | model chỉ đề nghị, code mới chạy | 2.1, 2.3, 2.6 |
+| 6 | **Agent** | tool calling chạy thành vòng lặp, ai dừng nó | 2.2, 2.7 |
+| 7 | **MCP** | ổ cắm chuẩn để nối tool; không thêm trí tuệ | 2.4, 2.5 |
+| 8 | **Embedding** | biến chữ thành vector để tìm theo nghĩa | 0.5, 0.6 |
+| 9 | **RAG** | tìm tài liệu rồi đưa vào ngữ cảnh | Tầng 3 |
+| 10 | **Router / Jev** | luật trước, model sau; vì sao Jev ra đời | Tầng 4 |
+| 11 | **Eval / Verification** | đo thế nào để tin được | Tầng 5 |
+
+Sau 11 keyword: **Tầng 6** (kiến trúc, chi phí, EAIS ghép tất cả lại) → **Tầng 7** (mindset: cách nghĩ khi làm) → **Tầng 8** (để sau) → **Thực hành**.
+
+---
+
 ## Bản đồ một trang
 
 ```text
-Bước 0  Đổi cách nghĩ: hỏi gì trước khi làm (la bàn, dùng suốt đường đi)
 GỐC                                                                              NGỌN
 T0 Model là gì ─► T1 Gọi model ─► T2 Model đề xuất, code chạy (tool · agent · MCP)
    ─► T3 Tri thức (RAG) ─► T4 Quyết định (routing · Jev) ─► T5 Kiểm chứng
-   ─► T6 Kiến trúc, chi phí, EAIS ghép lại ─► T7 Mindset đào sâu ─► T8 Để sau (cổng đóng)
+   ─► T6 Kiến trúc, chi phí, EAIS ghép lại ─► T7 Mindset (la bàn 7.0 + đào sâu) ─► T8 Để sau (cổng đóng)
    ─► Thực hành: tự tay làm lại để kiểm cái đã hiểu
 ```
 
@@ -57,38 +78,6 @@ T0 Model là gì ─► T1 Gọi model ─► T2 Model đề xuất, code chạy
 | ADR | bản ghi một quyết định kiến trúc, có lý do |
 | MVP | bản sản phẩm nhỏ nhất làm được việc; EAIS chia thành 5 khối |
 | fine-tune, LoRA | chỉnh trọng số của model bằng ví dụ; LoRA là cách chỉnh nhẹ, chỉ thêm một phần nhỏ |
-
----
-
-## Bước 0. Đổi cách nghĩ trước khi học
-
-Đây là **la bàn**, dùng ở mọi tầng. Tầng 7 đào sâu từng người.
-
-**0-A. Bốn câu hỏi khi gặp một việc mới** (💡 thứ tự do người ghi đặt, không phải của QIT, TD hay LT):
-1. **QIT:** đúng bài toán chưa? Có cần AI không? Thế nào là "tốt"?
-2. **TD:** đã kể đủ bối cảnh 1 → 2 → 3 (hiện trạng → thay đổi → đích) chưa?
-3. **LT:** làm sao **chứng minh** nó chạy đúng?
-4. **EAIS:** đặt vào kiến trúc nào, phần nào code làm, phần nào model làm?
-
-**0-B. Bốn mindset: từ coding-first sang** (khung **của anh**):
-
-| Mindset | Nghĩa là (💡 diễn giải) | Học ở |
-|---|---|---|
-| **Goal-first** | bắt đầu từ mục tiêu và chỗ dính tiền, không từ công nghệ | 6.6, 7.1 (QIT) |
-| **Problem-first** | hỏi bài toán thật, có cần AI không | 0-A câu 1, 3.0, 4.1, 4.5 |
-| **Evidence-driven** | "xong" là có bằng chứng chạy thật, không phải lời khai | Tầng 5, 7.6 luật 3 |
-| **AI-native** | biết giao việc cho AI như giao cho đồng nghiệp, và kiểm nó | 1.4, Tầng 2, 7.8 |
-
-**0-C. Bốn ô Known / Unknown** (khung **của anh**). Tự định vị trước khi đọc (💡):
-
-| Ô | Ví dụ với anh |
-|---|---|
-| Known knowns (biết là mình biết) | backend Go, Postgres, giao dịch, chống trùng: dùng thẳng cho 2.6, 6.4 |
-| Known unknowns (biết là mình chưa biết) | agent, MCP, Jev, RAG làm sao cho đúng: Tầng 2–4 |
-| Unknown knowns (đã biết mà chưa nhận ra) | "ghi đúng một lần", "đọc lại sau khi ghi" chính là deterministic tool execution (2.6) |
-| Unknown unknowns (chưa biết là mình chưa biết) | temperature 0 vẫn không tất định (0.2); chữ ở giữa ngữ cảnh có thể bị bỏ sót (0.3); chấm RAG trên "đoạn vàng" là chấm một hệ không tồn tại (3.8); hook lỗi thì lệnh vẫn chạy (2.5) |
-
-- **Tự hỏi:** việc gần nhất anh làm với AI, anh bắt đầu từ câu nào trong 0-A, hay bắt đầu từ code?
 
 ---
 
@@ -459,6 +448,35 @@ S0 nhận câu hỏi → S1 tenant / người hỏi (từ token đăng nhập)
 
 ## Tầng 7. Mindset đào sâu: cách họ nghĩ và cách họ build
 
+**7.0 La bàn: đổi cách nghĩ** (dùng cho mọi việc với AI)
+
+
+**7.0-A. Bốn câu hỏi khi gặp một việc mới** (💡 thứ tự do người ghi đặt, không phải của QIT, TD hay LT):
+1. **QIT:** đúng bài toán chưa? Có cần AI không? Thế nào là "tốt"?
+2. **TD:** đã kể đủ bối cảnh 1 → 2 → 3 (hiện trạng → thay đổi → đích) chưa?
+3. **LT:** làm sao **chứng minh** nó chạy đúng?
+4. **EAIS:** đặt vào kiến trúc nào, phần nào code làm, phần nào model làm?
+
+**7.0-B. Bốn mindset: từ coding-first sang** (khung **của anh**):
+
+| Mindset | Nghĩa là (💡 diễn giải) | Học ở |
+|---|---|---|
+| **Goal-first** | bắt đầu từ mục tiêu và chỗ dính tiền, không từ công nghệ | 6.6, 7.1 (QIT) |
+| **Problem-first** | hỏi bài toán thật, có cần AI không | 0-A câu 1, 3.0, 4.1, 4.5 |
+| **Evidence-driven** | "xong" là có bằng chứng chạy thật, không phải lời khai | Tầng 5, 7.6 luật 3 |
+| **AI-native** | biết giao việc cho AI như giao cho đồng nghiệp, và kiểm nó | 1.4, Tầng 2, 7.8 |
+
+**7.0-C. Bốn ô Known / Unknown** (khung **của anh**). Tự định vị trước khi đọc (💡):
+
+| Ô | Ví dụ với anh |
+|---|---|
+| Known knowns (biết là mình biết) | backend Go, Postgres, giao dịch, chống trùng: dùng thẳng cho 2.6, 6.4 |
+| Known unknowns (biết là mình chưa biết) | agent, MCP, Jev, RAG làm sao cho đúng: Tầng 2–4 |
+| Unknown knowns (đã biết mà chưa nhận ra) | "ghi đúng một lần", "đọc lại sau khi ghi" chính là deterministic tool execution (2.6) |
+| Unknown unknowns (chưa biết là mình chưa biết) | temperature 0 vẫn không tất định (0.2); chữ ở giữa ngữ cảnh có thể bị bỏ sót (0.3); chấm RAG trên "đoạn vàng" là chấm một hệ không tồn tại (3.8); hook lỗi thì lệnh vẫn chạy (2.5) |
+
+- **Tự hỏi:** việc gần nhất anh làm với AI, anh bắt đầu từ câu nào trong 0-A, hay bắt đầu từ code?
+
 **7.1 Quân IT: đúng bài toán, "tốt" là gì.**
 - AI chỉ là một công nghệ; model nằm ở giữa, phần lớn là phần mềm thường (🎙 `qit/01`, `qit/03:5`).
 - Bốn vấn đề lõi (`qit/02`): rác vào rác ra · không tất định · bịa · benchmark ≠ bài toán thật.
@@ -520,7 +538,7 @@ S0 nhận câu hỏi → S1 tenant / người hỏi (từ token đăng nhập)
 
   | 8 bước goal-first (khung của anh) | Học ở |
   |---|---|
-  | Goal-first, Problem-first | Bước 0, 6.6, 7.1 (cổng 9 câu) |
+  | Goal-first, Problem-first | 7.0, 6.6, 7.1 (cổng 9 câu) |
   | First Principles | Tầng 0–1 |
   | Solution & Trade-offs | 3.0, 4.1, 4.5, 6.2 |
   | Agent Task Design | 1.4, Tầng 2, 7.2, 7.3 (brief 5 yếu tố) |
@@ -534,7 +552,7 @@ S0 nhận câu hỏi → S1 tenant / người hỏi (từ token đăng nhập)
 
 | Năng lực | Học ở |
 |---|---|
-| Engineering Mindset | Bước 0, Tầng 6, 7.1, 7.4 |
+| Engineering Mindset | 7.0, Tầng 6, 7.1, 7.4 |
 | Specification & Context Engineering | 0.3, 1.4, 2.3, 7.3 (brief) |
 | Agentic Workflow & Harness | Tầng 2, 7.3 |
 | Verification-Driven Engineering | Tầng 5, 7.3 |
@@ -592,6 +610,6 @@ Chỉ mở khi đã đi hết các tầng trên, **và** có một ca trượt c
 | EAIS: các luồng, đang ở đâu | 6.5 (S0–S10, 11 luồng L0–L10, roadmap EAIS), `01-LUONG-ROADMAP-EAIS.md` |
 | Mindset QIT, Thiện Duy, Lauren Tan, cách họ build dự án | 7.1, 7.2, 7.3 |
 | Mindset dự án EAIS | 7.4 |
-| 4 mindset (coding-first → goal-first, problem-first, evidence-driven, AI-native) | Bước 0-B |
-| 8 bước goal-first, 5 năng lực, 4 ô Known/Unknown | 7.7, 7.8, Bước 0-C |
+| 4 mindset (coding-first → goal-first, problem-first, evidence-driven, AI-native) | 7.0-B |
+| 8 bước goal-first, 5 năng lực, 4 ô Known/Unknown | 7.7, 7.8, 7.0-C |
 | Vì sao trước đây làm RAG mà không hiểu vấn đề | 7.9, `00` §E |

@@ -1,28 +1,34 @@
 # 04 — ROADMAP LAB (PHIẾU), chốt 06/11/2026, bản sau audit AU1–AU4 và AU5A
 
 > **Dành cho:** chủ dự án. Đây là **phiếu để làm**: đề, đoán, tự gõ, phá, khi nào xong. **Không có kết luận.**
-> - Đây là **Tầng 9 (thực hành)** của `ROADMAP-HIEU-TU-GOC-DEN-NGON.md`. Đọc hiểu Tầng 0–8 trước, rồi mới làm phiếu này. Đáp án từng bài ở `04-DAP-AN-LAB.md`: làm xong bài nào mới mở mục bài đó.
-> - Thứ tự đọc: `README.md` §1.
-> - Bản này viết lại sau 4 bản audit độc lập (`bao-cao-agent/AU1..AU4`). Bản trước bị KHONG-DAT vì lộ đáp án và có 3 phép phá sai.
+> - Đây là phần **làm** của roadmap `../README.md`: mỗi bài thuộc một chặng (mục 1.5 của tệp đó). Hiểu xong các keyword của chặng rồi mới làm bài. Đáp án từng bài ở `04-DAP-AN-LAB.md`: làm xong bài nào mới mở mục bài đó.
+> - Thứ tự: theo 5 chặng ở `../README.md` mục 1.5.
+> - Bản này viết lại sau 4 bản audit độc lập (`../nguon/bao-cao-agent/AU1..AU4`). Bản trước bị KHONG-DAT vì lộ đáp án và có 3 phép phá sai.
 > - Mọi thời lượng là ước tính, **CHƯA ĐO**. Sau 3 bài, chỉnh theo giờ thật ghi trong sổ.
 
 ---
 
 ## 0. Bắt đầu từ đâu
 
-**Thứ tự: Buổi 0 → L0.1 → L0.2 → L1 → L2 → L3 → L4 → L5 → L6 → L7.**
+**Thứ tự (theo 5 chặng ở `../README.md` mục 1.5, chốt 06/11):**
+- Chặng 1: Buổi 0 → L0.1 → L0.2 → L1.1 → L1.2 → L1.3.
+- Chặng 2: L2.1 → L2.2 → L2.3 → L5.1 → L5.2 → L7.2.
+- Chặng 3: L6.1 → L6.2 → L5.3.
+- Chặng 4: L3.1 → L3.2 → L4.1 → L4.2 → L7.1 → L7.3.
 
 Lý do sắp xếp như vậy:
 - L0.1 là lời gọi model thô. Mọi thứ khác đều bọc quanh nó.
 - L0.2 là thước đo. Không có thước thì không chứng minh được gì.
+- Vỏ tất định (tool, router, quyền, chấm) đi trước RAG và agent, vì ba trong bốn luồng của EAIS không gọi model.
+- L5.2 (ngưỡng) đứng trước L6, vì "biết im" ở L6 dùng lại ngưỡng của L5.
 - L3 (agent) đứng trước L4 (MCP), vì MCP cần một vòng agent để cắm vào.
-- L5 (quyết định) đứng trước L6 (RAG), vì "biết im" ở L6 dùng lại ngưỡng của L5.
+- L7.1 cần cả L3 và L6; L7.3 cần L3.
 
-**Trước phiếu này:** đọc hiểu Tầng 0–8 ở `ROADMAP-HIEU-TU-GOC-DEN-NGON.md`. Vào phiếu thì bắt đầu ở Buổi 0 (§3): nói trước 4 con số của L0.1, commit, rồi đo để kiểm.
+**Trước phiếu này:** hiểu xong keyword 01–04 (chặng 1 của `../README.md`). Vào phiếu thì bắt đầu ở Buổi 0 (§3): nói trước 4 con số của L0.1, commit, rồi đo để kiểm.
 
 **Hai phán quyết, tách nhau:**
 - **Bài ĐẠT** khi `kiem` ký và các phép phá cho đúng mã thoát. Đây là con số tiến độ: **số bài ĐẠT / 20**.
-- **Đã hiểu** theo định nghĩa ở `02` §4.
+- **Đã hiểu** theo phiếu keyword tương ứng (mục 2 của `../README.md`): đạt mọi AC.
 - L0.1 xong trước khi có `kiem`, nên phải để `kiem` ký lại sau khi L0.2 xong.
 
 ---
@@ -61,13 +67,13 @@ Lý do sắp xếp như vậy:
 
 ## 3. Buổi 0: chuẩn bị (45 phút, CHƯA ĐO)
 
-1. **Tạo lò.** Đã chốt 06/11: `lab/` ngay trong thư mục này, khung đã dựng sẵn (xem `README.md` §4). Việc còn lại của Buổi 0 là bước 3 (tự phá cổng) và bước 5 (viết mù).
+1. **Tạo lò.** Đã chốt 06/11: `lab/` ngay trong thư mục này, khung đã dựng sẵn (Go module `lo`, commit vào repo EAIS; CI kiểm gofmt, còn cổng tên nhà cung cấp bỏ qua `docs/` nên **không** quét lab; cổng kiến trúc bỏ qua `docs/sources` từ commit `d0d9554`, bảng chân trị ở `../log/cong-kien-truc-sau-sua-0611.txt`). Việc còn lại của Buổi 0 là bước 3 (tự phá cổng) và bước 5 (viết mù).
    ```
    GOTOOLCHAIN=local go mod init lo     # đã chạy 06/11 trong lab/; không chạy lại
    ```
    - **KHÔNG** chạy `go env -w GOTOOLCHAIN=local`: lệnh đó đặt cho cả máy, trong khi EAIS đòi Go 1.26 và cần `auto` để tự đổi toolchain. Đặt toàn máy thì EAIS không build được.
    - Thay vào đó: dòng `go` trong `go.mod` của lò là `1.22.2`; ghim phiên bản thư viện (ví dụ `lib/pq@v1.10.9`). Khi `go get` thì chạy `GOTOOLCHAIN=local go get …` để lệnh báo lỗi thay vì âm thầm nâng Go.
-   - `lab/` commit thẳng vào repo EAIS. Commit lab nên tách riêng (`lab: …`). CI của EAIS kiểm gofmt và tên nhà cung cấp trong mã lab.
+   - `lab/` commit thẳng vào repo EAIS. Commit lab nên tách riêng (`lab: …`). CI của EAIS chỉ kiểm gofmt trong mã lab; tên nhà cung cấp phải tự quét trước khi commit (skill `viet-keyword`).
 2. **Khung thư mục:**
    - `SO.md`: sổ học (khuôn ở bước 4).
    - `.env`: gồm `LO_SUBLLM_URL`, `LO_PROVIDER`, `LO_MODEL`, `LO_MODEL_2`, `LO_PRICE_IN`, `LO_PRICE_OUT` (đơn giá **giả định**), `LO_BUDGET`, `LO_TIMEOUT_TOTAL_S` (trần thời gian **tổng** của một lần `Call`, tính cả thử lại; dùng ở L0.1 phép phá 4), `LO_SUBLLM_KEY` (tuỳ chọn), `LO_ROLE_<VAI>=on` (bật vai model ở L5.3). Thêm `.env` vào `.gitignore`.

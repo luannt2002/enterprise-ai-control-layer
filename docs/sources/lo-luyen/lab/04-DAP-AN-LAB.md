@@ -2,8 +2,8 @@
 
 > **Dành cho:** chủ dự án. Đây là đáp án của phiếu `04-ROADMAP-LAB.md`. Mỗi mục ứng với một bài.
 > - **Mở mục nào chỉ sau khi bài đó ĐẠT.** Lỡ đọc trước thì ghi "đã lộ" vào sổ, rồi xin một câu chuyển giao.
-> - **Bản chất từng vòng:** xem `03-BAN-CHAT-TU-LOI-RA-NGOAI.md`. **Tra theo ID:** xem `00-DANH-MUC-HIEU-TU-GOC.md`.
-> - **Mã EAIS:** `main` = `enterprise-ai-control-layer@f24c0e9`; `[w-prov]` = cây chưa commit. Các `tệp:dòng` ở đây đã soát qua O3, O5, AU2 và bản soát B ngày 06/11 (`bao-cao-agent/AU5B-*`: 85 trích dẫn, 5 chỗ lệch, đã sửa).
+> - **Bản chất từng vòng:** xem `../nguon/03-BAN-CHAT-TU-LOI-RA-NGOAI.md`. **Tra theo ID:** xem `../nguon/00-DANH-MUC-HIEU-TU-GOC.md`.
+> - **Mã EAIS:** `main` = `enterprise-ai-control-layer@f24c0e9`; `[w-prov]` = cây chưa commit. Các `tệp:dòng` ở đây đã soát qua O3, O5, AU2 và bản soát B ngày 06/11 (`../nguon/bao-cao-agent/AU5B-*`: 85 trích dẫn, 5 chỗ lệch, đã sửa).
 > - **Nhãn:**
 >   - `[ĐỌC]`: thấy trong mã;
 >   - `[SUY RA]`: suy luận;
@@ -252,7 +252,7 @@ Nguồn: `subllm/README.md` §Giới hạn và §Endpoint; `subllm/docs/tich-hop
   - Người chấm cũng phải bị đo bằng lỗi cài sẵn.
   - Agent có thể đổi hành vi khi biết mình đang bị chấm.
   - Băm `cases/` và `runs/` trước khi chạy: ai sửa thì băm lệch, `kiem` ra 2.
-- **Ca thật:** chuỗi soát O2 → O5 trong `bao-cao-agent/`. Mọi tệp tổng hợp đều bị KHONG-DAT ở lần soát đầu.
+- **Ca thật:** chuỗi soát O2 → O5 trong `../nguon/bao-cao-agent/`. Mọi tệp tổng hợp đều bị KHONG-DAT ở lần soát đầu.
 - **Mindset:** LT 🎙 "…agents can actually tell and when they do they change their behavior" (`lt/06:19`).
 
 ### L7.3
@@ -285,7 +285,7 @@ Nguồn: `subllm/README.md` §Giới hạn và §Endpoint; `subllm/docs/tich-hop
 
 ## 5. Nhật ký audit 06/11
 
-Bản soát nằm ở `bao-cao-agent/AU1..AU4`; lượt sửa theo `AU5B` (hai vòng) xem dòng đầu tệp.
+Bản soát nằm ở `../nguon/bao-cao-agent/AU1..AU4`; lượt sửa theo `AU5B` (hai vòng) xem dòng đầu tệp.
 
 | Lỗi audit bắt | Mức | Đã sửa ở đâu |
 |---|---|---|

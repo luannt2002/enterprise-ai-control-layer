@@ -1,7 +1,7 @@
 # Sổ học lò luyện
 
 > Mỗi bài một khối, mới nhất ở CUỐI. Dòng **Đoán** và **cổng quyết định** phải được commit TRƯỚC khi chạy (`git log` là bằng chứng).
-> Phiếu bài: `../04-ROADMAP-LAB.md`. Bài nào ĐẠT mới mở đáp án ở `../04-DAP-AN-LAB.md`.
+> Phiếu bài: `04-ROADMAP-LAB.md`. Bài nào ĐẠT mới mở đáp án ở `04-DAP-AN-LAB.md`.
 
 ## Khuôn một khối (chép xuống cuối tệp cho mỗi bài)
 

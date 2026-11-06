@@ -236,3 +236,10 @@ Sau đó gộp:
 - Bằng chứng: tệp tạm `lab/kw15/ghep/zz_pha_cong.go` chứa 3 tên hãng, đã stage → cổng vẫn `ok`. Cùng 3 từ đó có trong danh sách băm của cổng (3/3). Tệp tạm đã gỡ khỏi stage và chuyển ra scratchpad.
 - Quét 58 tệp mã của lò bằng danh sách băm của cổng: 1 tệp có tên hãng (comment dòng 1 `lab/kw11/cache/main.go`) → đã đổi thành "nhà cung cấp model". Quét lại: 0.
 - Sửa câu sai ở keyword 14 (3 chỗ), `lab/04-ROADMAP-LAB.md` (2 chỗ), skill `viet-keyword`. Đề xuất cho cổng ghi ở `HANG-DOI.md` (sửa ngoài lò, chờ chủ dự án).
+
+## 06/11 đêm — viết xong 16, 17; tệp 13 đủ 3 thí nghiệm
+
+- Đếm máy theo khuôn `hoc-sau-keyword` trên 01–15: 15/15 đủ 16 mục; tệp 13 chỉ có 2 thí nghiệm → thêm TN3 `lab/kw13/haitang` (hai tầng kiểm host / server, bảng chân trị; 2 đột biến đỏ).
+- 16 Mindset build: `lab/kw16/phieu` (lint phiếu không tên công nghệ), `lab/kw16/khuon` (so cùng câu + luật dừng vá); 3 đột biến đỏ.
+- 17 Kinh nghiệm: sổ 12 ca thật (`lab/kw17/soca`): quy trình 10, VALIDATION 1, INFRASTRUCTURE 1, MODEL 0. TN2 đo lò: +8.887 dòng keyword commit 06/11, sổ học 0 dòng Đoán. TN3 `lab/kw17/tenhang`: cổng tên hãng cục bộ dùng danh sách băm của cổng EAIS, quét 68 tệp mã của lò; phá thử bằng tệp tạm → đỏ, gỡ → xanh.
+- Chưa soát độc lập tệp nào. Việc kế tiếp đúng (TN2 tệp 17): chủ dự án làm Buổi 0 và tệp 01, không viết thêm.

@@ -21,7 +21,7 @@
 | Mỗi keyword trông thế nào? | **Một phiếu** ở mục 2, theo khuôn: 1 User story · 2 Pre-condition · 3 Acceptance criteria · 4 Definition of Done · 5 Description (Request & Spec) · 5.1 Diagram.<br>Thêm **một tệp sâu** `keyword/NN-*.md` cùng khuôn: lý thuyết tới cơ chế, thí nghiệm chạy thật, chỗ trong mã EAIS, mindset, câu tự kiểm. |
 | Học và làm thế nào? | Mỗi chặng: **hiểu** các keyword → **làm** bài ghép vào `lab/core/` (anh tự gõ) → có thêm **một mảnh** của luồng EAIS. Nhịp học một keyword: mục 1.6. |
 | Những gì anh đã đưa nằm ở đâu? | 3 tệp hiểu, mindset QIT / TD / LT, kiến thức, luồng EAIS, kinh nghiệm: mỗi thứ nằm ở **đúng một** keyword (mục 1.7 và mục 4). |
-| Đang ở đâu? | Tệp sâu 01–15 **ĐÃ VIẾT**.<br>Tệp sâu 16–17 **CHƯA VIẾT**; phiếu ở mục 2 là đặc tả để viết.<br>Bài lab: chưa làm bài nào. |
+| Đang ở đâu? | Tệp sâu 01–17 **ĐÃ VIẾT** (chưa soát độc lập).<br>Bài lab: chưa làm bài nào. |
 
 ---
 
@@ -526,7 +526,7 @@ Tệp sâu: [`keyword/15-EAIS-GHEP-LAI.md`](keyword/15-EAIS-GHEP-LAI.md) · Thí
    - **5.1 Diagram:** mục 1.2, 1.3, 1.4 của tệp này, vẽ lại bằng tay.
 
 #### 16 · Mindset build: nghĩ như QIT, TD, LT trước khi gõ
-Tệp sâu: `keyword/16-MINDSET-BUILD.md` · Bài ghép: bài cuối · **CHƯA VIẾT**
+Tệp sâu: [`keyword/16-MINDSET-BUILD.md`](keyword/16-MINDSET-BUILD.md) · Thí nghiệm: `lab/kw16` · Bài ghép: bài cuối · **ĐÃ VIẾT**
 
 1. **User story.** Là người từng build theo kiểu "code trước, hiểu sau", tôi muốn có cách nghĩ của người làm AI thực chiến, để chọn đúng bài toán trước khi chọn công nghệ.
 2. **Pre-condition.** Đạt 15.
@@ -561,7 +561,7 @@ Tệp sâu: `keyword/16-MINDSET-BUILD.md` · Bài ghép: bài cuối · **CHƯA 
      ```
 
 #### 17 · Kinh nghiệm: các ca hỏng thật
-Tệp sâu: `keyword/17-KINH-NGHIEM.md` · Bài ghép: bài cuối · **CHƯA VIẾT**
+Tệp sâu: [`keyword/17-KINH-NGHIEM.md`](keyword/17-KINH-NGHIEM.md) · Thí nghiệm: `lab/kw17` · Bài ghép: bài cuối · **ĐÃ VIẾT**
 
 1. **User story.** Là người đã trả giá bằng thời gian và tiền, tôi muốn mỗi lần hỏng thành một bài học có tên, để lần sau chặn được bằng cổng.
 2. **Pre-condition.** Đạt 15, 16.

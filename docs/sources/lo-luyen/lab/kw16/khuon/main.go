@@ -1,0 +1,75 @@
+// So nhánh mới với nhánh nền CHỈ trên cùng câu, và luật dừng vá (keyword 16; ~/.claude/CLAUDE.md câu 5):
+// nhánh nền thắng hoặc hoà · 2 bước liên tiếp không tăng ⇒ DỪNG vá, xét lại khuôn. Số liệu là minh hoạ, không phải số của case thật.
+package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+type soSanh struct {
+	chung          []string
+	nenDat, moiDat int
+	nhan           string // SMOKE khi < 20 câu chung (skill hoc-sau-keyword)
+}
+
+func cungCau(nen, moi map[string]bool) soSanh {
+	var r soSanh
+	for c := range nen {
+		if _, co := moi[c]; co {
+			r.chung = append(r.chung, c)
+		}
+	}
+	sort.Strings(r.chung)
+	for _, c := range r.chung {
+		if nen[c] {
+			r.nenDat++
+		}
+		if moi[c] {
+			r.moiDat++
+		}
+	}
+	r.nhan = "đủ cỡ"
+	if len(r.chung) < 20 {
+		r.nhan = "SMOKE"
+	}
+	return r
+}
+
+// dungVa: true khi nhánh mới không hơn nhánh nền, hoặc có 2 bước liên tiếp không tăng.
+func dungVa(s soSanh, diemTungBuoc []int) (bool, string) {
+	if s.moiDat <= s.nenDat {
+		return true, "nhánh nền thắng hoặc hoà trên cùng câu"
+	}
+	for i := 2; i < len(diemTungBuoc); i++ {
+		if diemTungBuoc[i] <= diemTungBuoc[i-1] && diemTungBuoc[i-1] <= diemTungBuoc[i-2] {
+			return true, fmt.Sprintf("bước %d và %d liên tiếp không tăng", i, i+1)
+		}
+	}
+	return false, ""
+}
+
+func ti(dat, tong int) string { return fmt.Sprintf("%d/%d", dat, tong) }
+
+func main() {
+	// Nhánh nền chạy 12 câu c01–c12. Nhánh mới chạy 10 câu: c07–c12 và 4 câu mới d01–d04 (dễ hơn).
+	nen := map[string]bool{}
+	for i, d := range []bool{true, false, false, true, false, false, true, true, false, true, true, false} {
+		nen[fmt.Sprintf("c%02d", i+1)] = d
+	}
+	moi := map[string]bool{"c07": true, "c08": false, "c09": false, "c10": true, "c11": true, "c12": false,
+		"d01": true, "d02": true, "d03": true, "d04": true}
+	demDat := func(m map[string]bool) (n int) {
+		for _, d := range m {
+			if d {
+				n++
+			}
+		}
+		return
+	}
+	fmt.Printf("so NGÂY THƠ (khác câu): nền %s · mới %s\n", ti(demDat(nen), len(nen)), ti(demDat(moi), len(moi)))
+	s := cungCau(nen, moi)
+	fmt.Printf("so CÙNG CÂU (%d câu %v, %s): nền %s · mới %s\n", len(s.chung), s.chung, s.nhan, ti(s.nenDat, len(s.chung)), ti(s.moiDat, len(s.chung)))
+	dung, lyDo := dungVa(s, []int{3, 5, 5, 4})
+	fmt.Printf("dừng vá: %v (%s)\n", dung, lyDo)
+}

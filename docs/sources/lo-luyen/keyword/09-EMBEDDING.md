@@ -237,6 +237,13 @@ Bốn câu phải trả lời trước khi bật: gửi gì · tới ai · họ 
 
 **Đo cache** bằng tỉ lệ **trúng nhầm** trên bộ **cặp âm khó**: hai câu chỉ khác phủ định, năm, đơn vị, tenant. Đo tỉ lệ trúng thôi là không đủ.
 
+
+**Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
+- 5.2.2: model nhúng chuẩn hoá vector về độ dài 1 thì Euclid và cosine cùng thứ hạng (`THEORY`, 5.10).
+- 5.2.3: model nhúng huấn luyện kỹ cho số hay phủ định có thể đỡ hơn; phải đo trên câu của miền, không giả định.
+- 5.2.5: đổi model mà không đổi tên không gian thì hệ có thể chạy im lặng sai; EAIS ràng vector theo tên không gian (`intelligence/rag/semantic.go:21-27`).
+- 5.2.7: cache ngữ nghĩa không dùng cho câu khác tenant, khác số, khác kỳ; câu chào, câu cố định thì an toàn hơn.
+
 ### 5.3 Hiểu lầm hay gặp
 
 | # | Hiểu sai | Thật ra |
@@ -273,6 +280,8 @@ Ba thí nghiệm, đều bằng Go, tất định, không gửi gì ra ngoài.
   - Thứ không có trong từ điển (số, "không", "năm") bị bỏ.
   - Test: `cosine` của cùng hướng = 1, vuông góc = 0, vector 0 = 0 (không `NaN`); "dầu" ~ "nhiên liệu" = 1.
 - **Đoán trước:** 5 cặp câu, cặp nào cosine = 1?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): cặp phủ định hay đổi số mà cosine = 1 ⇒ vector nén mất phủ định và số: không dùng một mình cho câu có số.
+- **Lưu:** đầu ra thô vào `lab/runs/kw09-tn1.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   cd lab
@@ -311,6 +320,8 @@ Lúc viết, đột biến "bỏ chặn vector 0" làm `go test` đỏ (`rc=1`).
   - `soSanh` chỉ so hai vector **cùng không gian** (tên model + số chiều); khác thì trả lỗi.
   - Test: khác không gian bị từ chối; cùng không gian so được; cùng model cùng câu thì cùng vector.
 - **Đoán trước:** cùng một đoạn nhúng bằng hai model, so thẳng mảng số ra khoảng bao nhiêu?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): so thẳng hai không gian ra một số "trông hợp lý" mà không lỗi nào báo ⇒ hỏng âm thầm: phải ghi tên không gian và nhúng lại khi đổi model.
+- **Lưu:** đầu ra thô vào `lab/runs/kw09-tn2.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw09/doimodel
@@ -347,6 +358,8 @@ Lúc viết, đột biến "bỏ kiểm không gian" làm `go test` đỏ (`rc=1
   - Hai cách tra: chỉ so độ giống; có khoá (cùng tenant, cùng tập con số).
   - Test: có khoá thì không trúng khi khác năm hay khác tenant, nhưng vẫn trúng câu chỉ thêm "ạ".
 - **Đoán trước:** mỗi câu, hai cách tra cho trúng hay không?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): cache trúng câu khác tenant hay khác số ⇒ khoá cache phải chứa phần cần khớp tuyệt đối.
+- **Lưu:** đầu ra thô vào `lab/runs/kw09-tn3.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw09/cache
@@ -516,3 +529,4 @@ Sửa ở tầng thấp nhất đang hỏng, đừng đổi model sinh câu (P10
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 09 của `README.md`; thêm AC6 (cache ngữ nghĩa) vào phiếu | — |
 | 06/11/2026 | thí nghiệm 3: ngưỡng 0,95 → 0,90, vì test "vẫn trúng câu giống" đỏ (cosine 0,949) | người viết, nhờ test |
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): lý do "cosine thay Euclid" lấy tính chất của embedding đồ chơi làm luật chung → tách rõ đồ chơi / model thật (`THEORY`); `semantic.go:40` (comment) → `:123-130` (mã báo lỗi); vector `−0,5` mơ hồ dấu phẩy → cú pháp Go | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm | người soát độc lập |

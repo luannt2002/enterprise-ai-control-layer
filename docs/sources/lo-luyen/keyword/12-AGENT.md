@@ -256,6 +256,13 @@ Luồng **L4 WORKFLOW** có 0 mã (tệp hiểu EAIS §6, `DOC_CLAIM`).
 - **vết** từng bước;
 - **đột biến bắt buộc đỏ**: bỏ trần bước, bỏ kiểm schema, để model điền tenant.
 
+
+**Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
+- 5.2.3: "các bước độc lập" là giả định; agent tự sửa lỗi có thể làm tỉ lệ đúng cả lượt cao hơn p^k. Phải đo.
+- 5.2.4: việc không biết trước số bước (điều tra, tìm kiếm mở) thì pipeline cố định có thể không làm được; agent đáng xét khi có ca thật và số đo.
+- 5.2.5: vết chỉ là bằng chứng khi do **code** ghi, không do model tự kể.
+- 5.2.8: EAIS đóng agent @`f24c0e9`; mở khi có ca thật qua cổng `CLAUDE.md` §19.
+
 ### 5.3 Hiểu lầm hay gặp
 
 | # | Hiểu sai | Thật ra |
@@ -295,6 +302,8 @@ Bốn thí nghiệm. 1–3 chạy bằng Go, tất định. Thí nghiệm 4 ch�
   - `-model=gia-ket`: model giả **kẹt**, gọi mãi tuần `tuan-nay` (không có trong sổ).
   - Test: model kẹt bị ngắt vì **lỗi lặp**; tool lạ bị từ chối.
 - **Đoán trước:** vòng dừng ở bước mấy, vì lý do gì?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): dừng ở bước 3 vì lỗi lặp ⇒ phanh chạy đúng; chạy tới hết bước ⇒ phanh lỗi lặp hỏng.
+- **Lưu:** đầu ra thô vào `lab/runs/kw12-tn1.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   cd lab
@@ -330,6 +339,8 @@ Lúc viết, đột biến "bỏ phanh lỗi lặp" làm `go test` đỏ (`rc=1`
   - Vòng gọi subllm đọc `finish_reason`: khác `stop` thì tính là lỗi, đếm vào phanh.
   - Test: số đều có trong vết thì qua; "140" (tự trừ) bị báo; "100" (chuỗi con của 1100) bị báo; "1.240" vào nhóm mơ hồ nguyên khối; máy chủ giả trả nội dung hợp lệ nhưng `finish_reason = content_filter` thì vòng dừng vì lỗi lặp.
 - **Đoán trước:** câu "tuần này 1240, tuần trước 1100, tăng 140" có được giao không?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): câu có "140" bị chặn ⇒ kiểm số theo vết chạy đúng; được giao ⇒ bước kiểm hỏng.
+- **Lưu:** đầu ra thô vào `lab/runs/kw12-tn2.txt` (đã che khoá và dữ liệu khách).
 - **Làm:** `GOTOOLCHAIN=local go run ./kw12/vong -model=gia-tot`
 - **Vế đỏ:** bỏ điều kiện trong `soNgoaiVet`. Test phải **đỏ**.
 - **Làm thêm:** thêm tool `tinh_hieu(a, b)` trả `a − b`, sửa kịch bản để model gọi nó trước khi `ket_thuc`. Câu trả lời giờ qua kiểm không?
@@ -361,6 +372,9 @@ Lúc viết, đột biến "bỏ kiểm số ngoài vết" làm `go test` đỏ 
   - Pipeline: 1 lời gọi, model chỉ viết câu, đúng 97 %.
   - Agent: mỗi bước một lời gọi, mỗi bước đúng 95 %, mỗi bước gửi lại lịch sử (+150 token).
 - **Đoán trước:** agent 6 bước tốn gấp mấy lần token vào so với pipeline? Đúng cả lượt bao nhiêu %?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): đây là phép tính trên giả định: agent 6 bước tốn ≥ 5 lần token ⇒ nhớ **hình dạng** "token tăng nhanh hơn số bước", không dùng làm số đo.
+- **Lưu:** đầu ra thô vào `lab/runs/kw12-tn3.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** đặt p mỗi bước của agent bằng của pipeline: "đúng cả lượt" phải gần nhau. Không ⇒ công thức nhân sai (vế đỏ chỉ kiểm phép tính, không kiểm thế giới).
 - **Làm:** `GOTOOLCHAIN=local go run ./kw12/sosanh`
 - **Làm thêm:** đổi `pBuocModel` thành 0,99. Agent 6 bước còn thua pipeline về độ đúng không? Về thời gian thì sao?
 
@@ -393,6 +407,9 @@ agent 6 bước              6     7050    360    10.4s        73.5%
   - model thật có trả **đúng một dòng JSON** mỗi lượt không, hay bọc thêm chữ (thành lỗi)?
   - nó có tự tính hiệu số không, và bước kiểm có chặn không?
   - nó dừng ở bước mấy?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ≥ 1 lần bọc chữ quanh JSON ⇒ phanh lỗi lặp và cổng JSON là bắt buộc; tự tính hiệu và bị chặn ⇒ bước kiểm làm việc; dừng ở trần ⇒ ghi lý do dừng.
+- **Lưu:** đầu ra thô vào `lab/runs/kw12-tn4.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** chạy cùng lệnh với `-model=gia-ket` trước: vòng phải dừng vì lỗi lặp. Không dừng ⇒ phanh hỏng, đừng chạy model thật.
 - **Làm:**
   ```bash
   cd lab
@@ -556,3 +573,4 @@ Không sửa vì:
 | 06/11/2026 | `soNgoaiVet` bản đầu so chuỗi con ("100" khớp "1100"); sửa sang so nguyên con số, thêm test | người viết, trước khi chạy test |
 | 06/11/2026 | không dẫn `ask.go:44` (bản tổng hợp C ghi là "trần bước chưa có") vì ở `f24c0e9` dòng đó là hằng `howLongTie` | người viết, khi kiểm dòng |
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): `soNgoaiVet` cắt "1.240" thành "1" và "240", không báo mơ hồ → đọc nguyên khối, trả nhóm mơ hồ; vòng subllm không đọc `finish_reason` dù sơ đồ ghi có → thêm, kèm test nội dung hợp lệ + `content_filter` (test bản đầu dùng JSON hỏng nên không phân biệt được, người viết sửa); ghi rõ lab mới có 2/5 phanh; kịch bản "tăng 140" là TN2; bảng TN3 là phép tính trên giả định | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm | người soát độc lập |

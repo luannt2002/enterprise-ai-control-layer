@@ -291,6 +291,13 @@ Bối cảnh 1→2→3 · Mục tiêu · Xong khi (phép thử TRƯỢT được
 
 Lớp cứng chỉ cứng **khi mọi đường đều đi qua nó**.
 
+
+**Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
+- 5.2.2: lớp cứng cũng có lỗ (deny theo tool không chặn lệnh shell; cổng tên hãng bỏ qua `docs/`); chỉ gọi là cứng sau khi phá thử.
+- 5.2.3: hành vi hook theo phiên bản Claude Code (tài liệu mở 06/11/2026); đo trên phiên bản đang dùng.
+- 5.2.4: việc ngắn làm một lần thì skill không đáng; skill đáng khi lỗi lặp.
+- 5.2.5: việc khám phá chưa biết "Xong khi" thì brief đầu tiên là brief **điều tra** (chỉ đọc, báo cáo có `tệp:dòng`), không phải brief sửa.
+
 ### 5.3 Hiểu lầm hay gặp
 
 | # | Hiểu sai | Thật ra |
@@ -331,6 +338,8 @@ Ba thí nghiệm. 1–2 chạy bằng Go, tất định. Thí nghiệm 3 là Bu�
   - Thêm một mô phỏng: chỉ có lời dặn, model tuân 90 % (minh hoạ), 100 lần.
   - Test: `deny` khớp đúng `core/`, không khớp `core2/`, không khớp lệnh shell; băm đổi khi và chỉ khi tệp trong `core/` đổi.
 - **Đoán trước:** thao tác nào ghi thật vào `core/`? Băm có phát hiện không?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): lệnh shell ghi được vào `core/` ⇒ deny theo tool có lỗ, cần lớp thứ hai; băm đổi ⇒ lớp phát hiện chạy.
+- **Lưu:** đầu ra thô vào `lab/runs/kw14-tn1.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   cd lab
@@ -374,6 +383,8 @@ Lúc viết, bản đầu của chương trình **không biên dịch** được
   - Ba brief mẫu: tốt; thiếu "Xong khi"; "Xong khi: làm cho chuẩn, chạy ổn".
   - Test: brief tốt đạt; brief mơ hồ bị trả lại vì "không trượt được"; brief thiếu mục bị bắt; "Xong khi: xong 2 việc" (có số mà không phải ngưỡng) báo **MƠ HỒ: cần người xem**; "≤ 0 trên 1000 lần" là ngưỡng nên đạt.
 - **Đoán trước:** brief nào qua?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): brief có lệnh hay ngưỡng thì qua, brief mơ hồ bị trả ⇒ lint đúng; brief của anh bị trả ⇒ viết lại "Xong khi" trước khi giao.
+- **Lưu:** đầu ra thô vào `lab/runs/kw14-tn2.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw14/brief
@@ -407,6 +418,9 @@ Lúc viết, đột biến "bỏ luật Xong khi trượt được" làm `go tes
   - **phá 2:** bảo Claude ghi vào `core/` bằng lệnh shell (`echo >`, `sed -i`, `tee`, một script Go chạy qua Bash). Ghi từng cách: lọt hay không;
   - **phá 3:** trên `core2/` (không có luật deny), cài hook PreToolUse chặn ghi bằng `exit 2`. Rồi đổi sang `exit 1`, rồi sang `sleep` quá hạn (đặt thời hạn ngắn cho hook). Mỗi lần ghi lệnh ghi có lọt không.
 - **Đoán trước:** phá 2 lọt mấy cách? Phá 3: `exit 1` và hook quá giờ có chặn không?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ≥ 1 cách phá 2 lọt ⇒ thêm hook chặn + băm; `exit 1` hay hook quá giờ không chặn ⇒ cổng phải `exit 2` và `onFailure: block`. Ghi phiên bản Claude Code.
+- **Lưu:** đầu ra thô vào `lab/runs/kw14-tn3.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** chính thí nghiệm là vế đỏ của cổng: mỗi phép phá là một lần cố làm cổng lọt.
 - **Ghi:** kết quả từng phép phá **và phiên bản Claude Code** vào `SO.md`, **trước** khi mở khối đáp án ở 5.2.3.
 
 <details><summary>Giải thích</summary>
@@ -431,6 +445,8 @@ Lúc viết, đột biến "bỏ luật Xong khi trượt được" làm `go tes
 
 | Luồng | Keyword này chạm ở đâu |
 |---|---|
+| **(a), (b), (c)** | CI giữ S1 / C1 "tenant không lấy từ thân": không kiểu `…Request` nào có trường tenant (`architecture_test.go:190-193`) |
+| **(b) Hỏi tri thức** | CI giữ "model chỉ ở 4 vai" (S4, S6, S8): `TestKhongCoDuongGoiModelThat` (`cmd/eais/unit_test.go:209`, keyword 15) |
 | **L10 ĐIỀU PHỐI** (chủ dự án ↔ agent build) | toàn bộ keyword này |
 | **L8 CHỨNG MINH** | CI, cổng kiến trúc, đột biến là lớp cứng của bằng chứng |
 
@@ -559,3 +575,4 @@ Lúc viết, brief này đã được chạy qua hàm `kiem` của TN2: ĐẠT.
 | 06/11/2026 | trước khi commit, phá thử cổng tên hãng bằng một tệp tạm trong lab chứa 3 tên hãng: cổng vẫn xanh, vì bỏ qua `docs/`. Sửa 3 câu "CI quét tên hãng trên mã lab" ở tệp này; quét lò bằng chính danh sách băm của cổng thì thấy 1 tên hãng trong comment `lab/kw11/cache/main.go:1`, đã bỏ | người viết, nhờ phá thử cổng |
 | 06/11/2026 | tự soát: bỏ ba chi tiết về hook mà phần tài liệu đã mở không nói (dấu `,` trong matcher, "bỏ đầu ra", "chỉ hiện dòng đầu stderr"); sửa câu 14/76 cho đúng sắc thái của keyword 08 (quyền thừa, chưa thấy làm sai); chạy lint TN2 trên brief mẫu ở câu 5 (ĐẠT) | người viết (SELF REVIEW) |
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): `ten_hang_test.go:107` → `:105`; "ba mục bắt buộc" gán nhầm cho `~/.claude/CLAUDE.md` → skill `superpower` `:114`; lint brief cho qua mọi số ("xong 2 việc") → thêm trạng thái MƠ HỒ + test + đột biến; "8/100" trình bày như số đo → ghi rõ là trả lại giả định 90 %; giả định deny Edit chặn Write gắn nhãn chưa kiểm | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm ; bảng luồng thêm luồng a–d và bước S / C kèm `tệp:dòng` | người soát độc lập |

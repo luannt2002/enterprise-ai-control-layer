@@ -45,7 +45,7 @@ Trong 12 ca này, không lần hỏng nào sửa được bằng "đổi model m
 | AC5 | việc viết và học | đo | đo sản lượng bằng **người hiểu**, không bằng số dòng; dùng lệnh ở TN2 trên chính lò | TN2, câu 5 |
 | AC6 | sổ ca | trước khi commit | không tên khách thật, không mã sản phẩm của khách | DoD, câu 6 |
 
-Phiếu 17 ở `README.md` ghi 5 ý cho mỗi ca và danh sách ca. AC2–AC5 thêm ở đây (AC6 là DoD của phiếu), vì các ca thật đòi: 10/12 ca không có tầng trong P10, và hai ca thật hôm nay (cổng tên hãng, lò viết nhanh hơn người đọc) chỉ lộ ra khi phá thử và đo.
+Phiếu 17 ở `README.md` ghi 5 ý cho mỗi ca, danh sách ca, và nay cả AC2–AC5. Chúng thêm ở đây trước (AC6 là DoD của phiếu), vì các ca thật đòi: 10/12 ca không có tầng trong P10, và hai ca thật hôm nay (cổng tên hãng, lò viết nhanh hơn người đọc) chỉ lộ ra khi phá thử và đo.
 
 ---
 
@@ -229,6 +229,13 @@ Luật 3 của anh (`~/.claude/CLAUDE.md`, "Sửa ở TẦNG CAO NHẤT"): một
 
 Không mẫu nào là "model chưa đủ giỏi".
 
+
+**Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
+- 5.2.2: 12 ca là SMOKE do người viết chọn; không suy ra tỉ lệ chung cho mọi dự án.
+- 5.2.2: tầng do người viết gán; người khác có thể gán khác (5.10).
+- 5.2.7: "sửa ở tầng cao nhất" có giá: cổng cứng chặn oan cũng tốn. Cổng mới phải đo cả tỉ lệ chặn oan.
+- 5.2.7: ca đã có cổng ở sản phẩm (C7 đọc lại) thì không cần dựng thêm.
+
 ### 5.3 Hiểu lầm hay gặp
 
 | # | Hiểu sai | Thật ra |
@@ -265,6 +272,8 @@ Ba thí nghiệm:
   - Luật: đủ chuyện, cổng thiếu, bài học, nguồn; tầng thuộc P10 hoặc trục quy trình; keyword trong 01–17.
   - Test: 12 ca thật đều đạt, sổ có ≥ 10 ca (rỗng không phải xanh); ca thiếu nguồn và tầng lạ bị bắt.
 - **Đoán trước:** trong 12 ca, bao nhiêu ca ở tầng MODEL?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ca của anh qua lint ⇒ thêm vào sổ; anh gán tầng MODEL ⇒ hỏi lại: đã thử sửa ở tầng khác chưa (P10).
+- **Lưu:** đầu ra thô vào `lab/runs/kw17-tn1.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   cd lab
@@ -322,6 +331,9 @@ Lúc viết, đột biến "bỏ kiểm tầng" làm `TestBatCaThieu` đỏ (`rc
   echo "Đoán đã điền: $(grep -cE 'Đoán: [a-d]=[^` ]' $L/lab/SO.md) · giờ đã điền: $(grep -cE '^- giờ: *[0-9]' $L/lab/SO.md)"
   ```
 - **Đoán trước:** tỉ lệ dòng viết trên dòng sổ học là bao nhiêu?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): lần đo tới dòng sổ học vẫn 0 ⇒ dừng viết tài liệu mới; dòng sổ học tăng ⇒ đúng nhịp.
+- **Lưu:** đầu ra thô vào `lab/runs/kw17-tn2.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** chép `SO.md` ra thư mục nháp, thêm một dòng `Đoán: a=1`, chạy lại lệnh trên bản chép: phải đếm ra 1. Ra 0 ⇒ mẫu `grep` sai.
 - **Ghi:** số đo và ngày đo vào `SO.md`. Đo lại sau khi xong Buổi 0 và tệp 01.
 
 <details><summary>Đầu ra lúc viết (06/11/2026 17:20, chạy đúng lệnh ở trên; mở sau khi tự chạy)</summary>
@@ -351,6 +363,8 @@ Lúc đo, đã có đủ 17 tệp; các sửa sau soát độc lập vòng 1 ch�
   - Test: không tệp nào của lò có tên hãng; danh sách băm ≥ 10 và số tệp quét ≥ 50 (rỗng không phải xanh); tách từ bắt được một tên giả dính trong định danh.
   - Giới hạn (ghi `shortcut` trong mã): cổng chỉ chạy khi có người chạy `go test` trong lab. CI của EAIS không chạy lab, nên cổng thật vẫn là ĐỀ XUẤT ở `log/HANG-DOI.md`.
 - **Đoán trước:** cổng của EAIS có chặn được một tên hãng trong mã lab không? Cổng này thì sao?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): cổng cục bộ đỏ với tệp tạm ⇒ cổng thật; xanh ⇒ cổng hỏng, sửa trước khi tin.
+- **Lưu:** đầu ra thô vào `lab/runs/kw17-tn3.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw17/tenhang
@@ -398,6 +412,8 @@ main_test.go:22: docs/sources/lo-luyen/lab/kw17/tenhang/zz_pha_cong.go: 1 từ t
 
 | Luồng | Keyword này chạm ở đâu |
 |---|---|
+| **(a), (b) Hỏi** | ca "lời giải ngoài hệ": phần lớn lượt bot đi vòng S4–S9, không có vết S10 (`core/pipeline/ask.go:359`; `nguon/01-LUONG-ROADMAP-EAIS.md` §4, `DOC_CLAIM`) |
+| **(c) Lệnh ghi** | ca "xong ảo": C7 đọc lại mới báo DONE (`execution/commands/pipeline.go:56-59`, keyword 05) |
 | **L8** chứng minh | cổng, phá thử, thước đo độc lập |
 | **L10** điều phối chủ dự án ↔ agent | phần lớn ca là lỗi quy trình build (10/12 khi gộp ca RAG; SMOKE) |
 
@@ -503,3 +519,4 @@ Ghi kết quả, kể cả khi cổng chặn đúng: "đã phá thử ngày …,
 |---|---|---|
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 17 của `README.md`; thêm AC2–AC5 vì 10/12 ca không có tầng trong P10, và hai ca thật hôm nay chỉ lộ ra khi phá thử và đo | — |
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): `ten_hang_test.go:107` → `:105`; 12 ca không gắn SMOKE mà trình bày như phép đo → gắn SMOKE, nói thiên lệch chọn mẫu, đếm theo hai cách (gộp / tách ca RAG); khối đầu ra TN2 không sinh từ đúng lệnh → chạy lại đúng lệnh, dán đầu ra thật | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm ; bảng luồng thêm luồng a–d và bước S / C kèm `tệp:dòng` | người soát độc lập |

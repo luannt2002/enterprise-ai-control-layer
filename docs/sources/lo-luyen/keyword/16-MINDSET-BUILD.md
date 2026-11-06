@@ -259,6 +259,13 @@ Ví dụ ngay trong lò hôm nay: cổng tên hãng "chắc chắn quét lab" đ
 
 Không phải mâu thuẫn nào cũng cần gộp. Ghi lại là **căng**, và cách đo để quyết, tốt hơn ép một bên thắng bằng lời.
 
+
+**Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
+- 5.2.4: việc vặt (đổi chữ, sửa lỗi chính tả) không cần đi hết chuỗi 8 bước: luật của anh nói việc vặt đừng biến thành nghi lễ.
+- 5.2.3: Q5 (người chấm độc lập) chỉ cần khi có bước chấm; việc chưa có tiêu chí chấm thì Q4 trước.
+- 5.2.7: ô *unknown unknowns* không bao giờ điền đủ; chỉ thu nhỏ được bằng phá thử.
+- 5.2.9: chỗ các mindset còn căng thì để căng, quyết bằng số đo, không ép gộp bằng lời.
+
 ### 5.3 Hiểu lầm hay gặp
 
 | # | Hiểu sai | Thật ra |
@@ -294,6 +301,8 @@ Ba thí nghiệm. TN1 và TN2 biến hai cổng của khung thành máy kiểm. 
   - Ba phiếu mẫu: phiếu bài dầu viết bằng lời khách; phiếu "dựng RAG và agent cho kho tài liệu"; phiếu thiếu "Phần không cần AI".
   - Test: phiếu tốt đạt; phiếu có RAG, agent bị trả lại; phiếu thiếu mục bị bắt.
 - **Đoán trước:** phiếu nào qua?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): phiếu của anh bị trả ⇒ viết lại bằng lời khách trước khi sang bước sau; qua ⇒ sang Q1–Q5.
+- **Lưu:** đầu ra thô vào `lab/runs/kw16-tn1.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   cd lab
@@ -330,6 +339,8 @@ Lúc viết, đột biến "bỏ bắt tên công nghệ" làm `TestBatTenCongNg
   - `dungVa` trả một trong ba: **CẦN NGƯỜI XEM** khi mẫu chung < 20 câu (SMOKE, không tự kết luận); **DỪNG** khi nhánh nền thắng hoặc hoà, hoặc 2 bước liên tiếp không tăng; còn lại **VÁ TIẾP**.
   - Test: chỉ đếm câu chung; nền thắng thì dừng; 5 → 5 → 4 thì dừng, 4 → 4 → 6 thì chưa.
 - **Đoán trước:** so ngây thơ, nhánh nào thắng? So cùng câu thì sao?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): so cùng câu đảo kết luận so với so ngây thơ ⇒ mọi A/B sau này chỉ so trên cùng câu; ra CẦN NGƯỜI XEM ⇒ cần ≥ 20 câu chung.
+- **Lưu:** đầu ra thô vào `lab/runs/kw16-tn2.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw16/khuon
@@ -368,6 +379,9 @@ Lúc viết, cả hai đột biến đều làm test đỏ (`rc=1`), gỡ bằng
   6. Trước bước Implementation: ghi **ca** (≥ 1 ca dương, ≥ 1 ca âm) và **thước đo** (số nào, ngưỡng nào, ai ký).
 - **Gợi ý việc:** dự án RAG cũ của anh (roadmap cũ 7.9), hoặc bài báo dầu qua chat.
 - **Đoán trước:** anh sẽ kẹt ở câu nào?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): cổng QIT câu 8 ghi "chưa có" ⇒ chưa đặt ngưỡng ĐẠT cho việc này; chưa có ca âm ⇒ chưa mở Implementation.
+- **Lưu:** đầu ra thô vào `lab/runs/kw16-tn3.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** không áp dụng (giấy bút). Đối chiếu thay thế: chạy lint TN1 trên phiếu của chính việc này; phiếu bị trả là vế đỏ.
 
 <details><summary>Giải thích (mở sau khi làm)</summary>
 
@@ -393,6 +407,8 @@ Lúc viết, cả hai đột biến đều làm test đỏ (`rc=1`), gỡ bằng
 
 | Luồng | Keyword này chạm ở đâu |
 |---|---|
+| **(a) Hỏi số liệu** | Problem-first ra "phần không cần AI": cả luồng (a) 0 lời gọi model, S8 dựng bằng mẫu (`core/pipeline/ask.go:646`) |
+| **(b) Hỏi tri thức** | Solution & Trade-offs: S4 luật trước (`intelligence/intent/intent.go:410`), model chỉ khi bật; Experiment & Verification: S9 kiểm đề xuất của model (`ask.go:832-850`) |
 | **L0** đưa AI vào một việc (cổng 9 câu) | Q1, cổng 9 câu, TN1, TN3 |
 | **L10** điều phối chủ dự án ↔ agent | Q3, brief, luật dừng, chế độ Học / Thực thi |
 
@@ -497,3 +513,4 @@ Ví dụ:
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 16 của `README.md` | — |
 | 06/11/2026 | tự soát: cổng 9 câu ở `qit/08:9-17` (câu 9 không có lời gốc); ý 3 của TD ở `lt/07:34-35`; bảng WHAT/WHO/HOW ở `lt/07:39-49` | người viết (SELF REVIEW) |
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): câu "mô hình tối giản" gán nhầm cho TD → tách 📝 người ghi; 🎙 sai nhãn ở "Constraints" (chữ slide); "TN2 biến luật thành máy kiểm" → 2/3 vế; `dungVa` kết luận trên mẫu SMOKE → thêm CẦN NGƯỜI XEM; lint phiếu thêm MƠ HỒ cho mục "chưa rõ"/"không có"; 3 đột biến đỏ | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm ; bảng luồng thêm luồng a–d và bước S / C kèm `tệp:dòng` | người soát độc lập |

@@ -263,6 +263,13 @@ Nguồn bảng: `nguon/ROADMAP-HIEU-TU-GOC-DEN-NGON.md` 6.5 và `nguon/01-LUONG-
 - Ở EAIS: chưa có người nghiệp vụ (D-RM-03). `docs/STATUS.md:39` ghi "Trên dữ liệu giả lập, chưa có người nghiệp vụ duyệt".
 - Hệ quả: mọi con số ĐẠT trong repo chỉ đúng trên **dữ liệu giả lập**. Đó là lý do câu 8 của cổng chưa qua, và là chỗ trống lớn nhất của L0.
 
+
+**Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
+- 5.2.2: 4 vai là của `cmd/eais` @`f24c0e9`; cầu chat `cmd/chatbridge` có đường gọi model riêng, ngoài cổng `TestKhongCoDuongGoiModelThat`.
+- 5.2.5: "thu lại là đúng" dựa trên số của báo cáo audit đo ở `3f1bf7e`, chưa đo lại.
+- 5.2.6: trạng thái L0–L10 là ảnh chụp 05–06/11/2026; đổi theo commit.
+- 5.2.7: ca thật là ví dụ minh hoạ nguyên lý, không phải đo tần suất vi phạm.
+
 ### 5.3 Hiểu lầm hay gặp
 
 | # | Hiểu sai | Thật ra |
@@ -300,6 +307,8 @@ Ba thí nghiệm:
   - Model là hàm giả: "tốt" chép ý từ đoạn, "bịa" thêm một con số.
   - 8 câu mẫu; test: số liệu không gọi model (model giả gọi là `t.Fatal`), tenant từ token không từ thân, quyền kiểm ngoài model, S9 chặn số bịa, biết im không gọi model.
 - **Đoán trước:** 8 câu, bao nhiêu lời gọi model? Câu nào bị chặn, ở bước nào?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): đúng 2 / 8 lời gọi model và câu bịa bị S9 chặn ⇒ hiểu hình dạng hệ; số lời gọi khác ⇒ đọc lại 5.2.2.
+- **Lưu:** đầu ra thô vào `lab/runs/kw15-tn1.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   cd lab
@@ -361,6 +370,8 @@ Ba đột biến lúc viết, mỗi cái `rc=1`, gỡ xong `rc=0`:
   go test -count=1 -run 'TestKhongCoDuongGoiModelThat$' ./cmd/eais/
   ```
 - **Đoán trước:** cổng đỏ vì lý do gì?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): cổng đỏ vì dựng model sai vai ⇒ cổng thật; đỏ vì `build failed` ⇒ đột biến hỏng, sửa cho biên dịch được rồi chạy lại.
+- **Lưu:** đầu ra thô vào `lab/runs/kw15-tn2.txt` (đã che khoá và dữ liệu khách).
 
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
 
@@ -410,6 +421,9 @@ Lần phá đầu lúc viết dùng `var _ = …` (một giá trị) nên **khô
      git grep -n 'NewEmbedder\|NewReranker\|NewRewriter\|NewAnswerer' f24c0e9 -- cmd/eais/app.go   # mấy vai model?
      ```
 - **Đoán trước:** anh sẽ quên S6 nhánh tri thức có model không? Quên C4b không?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): quên S6 nhánh tri thức hay C4b ⇒ đọc lại keyword 09–10 hay 05 trước khi sang 16.
+- **Lưu:** đầu ra thô vào `lab/runs/kw15-tn3.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** không áp dụng (giấy bút). Đối chiếu thay thế là ba lệnh `git` ở bước 5: kết quả lệnh khác bản vẽ thì bản vẽ sai.
 
 <details><summary>Đầu ra lệnh lúc viết</summary>
 
@@ -566,3 +580,4 @@ Ví dụ (5.2.7):
 | 06/11/2026 | tự soát: câu 8 cổng QuânIT ở `:108` (không phải `:107`); lời "Cổng KHÔNG soát" ở `unit_test.go:207-208`; bỏ câu "nới đúng một vai" (một commit mở cả nhúng lẫn xếp lại) | người viết (SELF REVIEW) |
 | 06/11/2026 | lần phá cổng đầu ở TN2 không biên dịch (`var _ =` với hàm hai giá trị); bỏ lượt, sửa, `go vet` qua rồi chạy lại | người viết, nhờ dòng `build failed` |
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): hàng "5 năng lực" dùng nhầm 4 trong 7 chủ đề → đúng 5 năng lực của khung; câu "mô hình tối giản" gán nhầm cho TD → tách 💬 TD (`lt/07:34`) với 📝 người ghi (`:35`); 117/117 trích nhầm ADR → `README.md:26`; lệnh nâng mức ADR `:24-28` → `:19`; lệnh vế đỏ TN2 thiếu dòng comment nên ra `:670` chứ không `:671` → in đúng lệnh đã chạy; P1 "2 ca đỏ" → 153/157 (4 ca, 2 tiêu chí); grep `Decide(` → `NewDecider` | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm | người soát độc lập |

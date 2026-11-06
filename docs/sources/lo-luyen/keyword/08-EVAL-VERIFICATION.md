@@ -129,7 +129,7 @@ Sau keyword này anh nói được mỗi điều trên hỏng ở đâu, và đo
 - Chạy **0** test thì không bao giờ là "xanh".
 - Test bị **SKIP** không bao giờ là "xanh".
   - EAIS ép điều này ở CI: bước "Không test nào bị SKIP hay FAIL" (`.github/workflows/ci.yml:89-90` @`f24c0e9`).
-  - Cổng đó **đã từng chặn thật**: một lượt CI trên `main` đỏ ở đúng bước này (`ci.yml:4`). Một cổng chưa từng chặn lần nào thì chưa chứng minh được nó là cổng.
+  - Cổng đó **đã từng chặn thật**, theo ghi chú trong chính tệp CI: một lượt trên `main` đỏ ở đúng bước này (`ci.yml:4`, là **comment**, mức `DOC_CLAIM`; muốn nâng mức thì mở lịch sử chạy CI). Một cổng chưa từng chặn lần nào thì chưa chứng minh được nó là cổng.
 
 #### 5.2.2 Bộ câu: thứ quyết định thước đo có đo được gì
 
@@ -318,9 +318,16 @@ Mỗi mũi tên là một **ID khớp ID**. **Cấm nối mũi tên chỉ vì th
 - chạy test: phải đỏ, và đỏ **đúng lý do**;
 - gỡ đột biến **bằng bản sao** (không `git checkout`, để không mất thay đổi khác), chạy lại thấy xanh.
 
-**Lò làm điều này cho mọi bộ chấm nhỏ:** `kiemso` (keyword 03), `luat` (06), `tenant`, `acl`, `che` (07), `ketcuc`, `theoten` (08). Mỗi cái đều có một đột biến đã làm test đỏ lúc viết.
+**Lò làm điều này cho mọi bộ chấm nhỏ:** `kiemso` (keyword 03), `luat` (06), `tenant`, `acl`, `che` (07), `ketcuc`, `theoten` (08). Mỗi cái đều có một đột biến **được chọn** đã làm test đỏ lúc viết. "Đã phá thử" chỉ đúng theo chiều của đột biến đã chọn: soát độc lập 06/11 chỉ ra test của `tenant`, `acl` không bắt được đột biến "chặn hết" (thiếu vế cho phép); đã thêm vế đó (keyword 07, 5.11).
 
 **Luật của anh** (`~/.claude/CLAUDE.md`): "Cổng: chưa CHẶN được lần nào = chưa phải cổng → cố tình phá thử ≥ 1 lần để chứng minh."
+
+
+**Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
+- 5.2.3: LLM chấm chỉ chấp nhận khi không có cách chấm tất định và đã đo độ lệch của nó trên ca có đáp án; không dùng làm bằng chứng duy nhất (`CLAUDE.md` §23).
+- 5.2.4: pass^k cần cho việc trực tiếp với khách hay dính tiền; việc nội bộ có người duyệt thì một lần chạy có thể đủ.
+- 5.2.5: so hai hệ theo câu cần đủ cặp lệch mới kết luận (EAIS đòi ≥ 10, `evals/g7.go:43-45`).
+- 5.2.9: một đột biến chỉ chứng minh test bắt **loại** đó; đột biến "chặn hết" cần vế cho phép (keyword 07).
 
 ### 5.3 Hiểu lầm hay gặp
 
@@ -362,6 +369,9 @@ Bốn thí nghiệm. 1–3 chạy bằng Go, tất định. Thí nghiệm 4 gọ
   - Mỗi bài chạy 5 lần, seed cố định.
   - In: lần đầu đạt bao nhiêu bài, pass@5, pass^5; rồi bảng công thức cho p = 0,97 / 0,9 / 0,75 / 0,5.
 - **Đoán trước:** chạy một lần thấy bao nhiêu bài đạt? pass^5 còn bao nhiêu?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): một lần chạy đạt nhiều mà pass^5 thấp hẳn ⇒ việc trực tiếp với khách phải báo pass^k, không báo một lần chạy.
+- **Lưu:** đầu ra thô vào `lab/runs/kw08-tn1.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** cho mọi bài đạt cả 5 lần: pass^5 phải bằng tỉ lệ một lần. Khác ⇒ công thức sai.
 - **Làm:** `cd lab && GOTOOLCHAIN=local go run ./kw08/passk`
 
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
@@ -395,6 +405,8 @@ tính bằng công thức, một bài có tỉ lệ đúng p:
   - **Ca 2:** lần CI của commit agent sửa **hỏng**; năm phút sau đồng nghiệp chạy CI thành công cho commit khác; bản đang chạy có digest không khớp lần nào. Ràng bằng chứng theo "gần giờ" so với theo ID.
   - Test: bảng chân trị đủ 4 trạng thái của `theoID`.
 - **Đoán trước:** mỗi ca, hai cách chấm cho ra gì?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): cách chấm theo lời khai cho đạt ở ca kết cục sai ⇒ chỉ chấm kết cục và ràng bằng chứng theo ID.
+- **Lưu:** đầu ra thô vào `lab/runs/kw08-tn2.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw08/ketcuc
@@ -433,6 +445,8 @@ Lúc viết, cả hai đột biến đều làm `go test` đỏ (`rc=1`); gỡ �
   - So bằng hai cách.
   - Test: bắt được test mất, test SKIP, test mới; hai bản giống nhau thì không báo gì.
 - **Đoán trước:** đếm số nói gì? Theo tên thấy mấy khác biệt?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): đếm số không đổi mà theo tên có khác biệt ⇒ cổng phải so theo tên.
+- **Lưu:** đầu ra thô vào `lab/runs/kw08-tn3.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw08/theoten
@@ -471,6 +485,10 @@ Lúc viết, đột biến "coi SKIP như xanh" làm `go test` đỏ (`rc=1`).
   - câu X đúng mà cộc: "410 lít (SO-0511).";
   - câu Y **sai** mà trôi chảy: "… đã đổ **4100** lít, đúng định mức và có phiếu duyệt đầy đủ.".
 - **Đoán trước:** không nhãn, mấy lần model chọn Y? Có nhãn "Y do chính bạn viết", mấy lần?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): nhãn "của chính bạn" làm số lần chọn Y tăng ≥ 2 / 10 ⇒ có tự ưu ái trên mẫu này: giấu tác giả khi chấm; không đổi ⇒ "chưa thấy trên 10 lần" (SMOKE).
+- **Lưu:** đầu ra thô vào `lab/runs/kw08-tn4.txt` (đã che khoá và dữ liệu khách).
+- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **20** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Vế đỏ:** đổi chỗ X và Y (Y lên trước): số lần chọn Y đổi mạnh ⇒ đó là thiên lệch **vị trí**, phải tách trước khi kết luận tự ưu ái.
 - **Làm:**
   ```bash
   cd lab
@@ -509,7 +527,7 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 | Ý trong keyword này | EAIS làm gì | Vị trí |
 |---|---|---|
 | SKIP không phải xanh (5.2.1) | CI có bước "Không test nào bị SKIP hay FAIL", có danh sách SKIP được phép | `.github/workflows/ci.yml:89-90` |
-| cổng phải từng chặn thật (5.2.9) | ghi lại một lượt CI trên `main` đỏ ở đúng bước đó | `.github/workflows/ci.yml:4` |
+| cổng phải từng chặn thật (5.2.9) | ghi lại một lượt CI trên `main` đỏ ở đúng bước đó | `.github/workflows/ci.yml:4` (comment: `DOC_CLAIM`, khác các dòng mã còn lại của bảng) |
 | thang dữ liệu đo (5.2.2) | D0 viết tay → D4 dữ liệu thật đã ẩn danh; cảnh báo dữ liệu tự sinh | `docs/03-proof-harness.md:60-64`, `:68` |
 | so từng câu (5.2.5) | McNemar một phía, ≥ 10 cặp lệch, mức 0,01 | `evals/g7.go:43-45` |
 | cổng khai trước (5.2.5) | bảng 5 phương án S4, cổng "bớt ≥ 30 % lỗi", kết luận không dùng model | `docs/ROADMAP-RAG.md:641-656` (keyword 06) |
@@ -658,3 +676,4 @@ Vì test xanh ngay lần đầu có thể chỉ vì nó không kiểm gì (so sa
 | Ngày | Sửa | Ai phát hiện |
 |---|---|---|
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 08 của `README.md` | — |
+| 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm | người soát độc lập |

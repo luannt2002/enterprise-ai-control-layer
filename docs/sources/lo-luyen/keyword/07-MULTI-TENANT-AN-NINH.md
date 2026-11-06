@@ -265,6 +265,13 @@ Thí nghiệm 4 cho anh tự thấy cả ba điều trên một Postgres dùng m
 
 **Đặt ở lớp cứng.** 🎙 LT: *"The first two actually make CI red, so there's a hard constraint where the agent can't just write crappy code."* (`lt/03:83`). Cổng `TestRequestTypesHaveNoTenantField` của EAIS là đúng loại đó: ranh giới tenant được **máy** giữ ở CI, không nhờ người soát nhớ.
 
+
+**Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
+- 5.2.1: kiểu cách ly "mỗi tenant một database" thì không cần RLS cho tách tenant, đổi lại chi phí vận hành tăng; bài này nói kiểu chung bảng.
+- 5.2.3: superuser, vai `BYPASSRLS`, và chủ bảng khi chưa `FORCE` đều vượt RLS; RLS không thay kiểm quyền ở ứng dụng.
+- 5.2.4: chỉ mục tách riêng theo tenant thì không còn rò thứ hạng **giữa** tenant, nhưng vẫn phải lọc vai **trong** tenant trước khi chấm.
+- 5.2.5: che khoá theo mẫu sẽ lọt khoá dạng lạ; che là lớp thứ hai, lớp thứ nhất là không đưa khoá vào chỗ đó.
+
 ### 5.3 Hiểu lầm hay gặp
 
 | # | Hiểu sai | Thật ra |
@@ -303,6 +310,8 @@ Bốn thí nghiệm. 1–3 chạy bằng Go, không cần mạng hay database. T
   - Hai cách xử lý: tin thân yêu cầu, và chỉ tin token.
   - Test: `main_test.go`. Dù thân ghi gì, token A chỉ thấy phiếu A; token lạ bị từ chối.
 - **Đoán trước:** cách "theo thân yêu cầu" trả mấy dòng, của công ty nào?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): cách theo thân trả dòng của công ty khác ⇒ tenant không bao giờ lấy từ thân yêu cầu (S1); cách theo token chỉ ra dòng của A ⇒ đúng.
+- **Lưu:** đầu ra thô vào `lab/runs/kw07-tn1.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   cd lab
@@ -344,6 +353,8 @@ Lúc viết, đột biến "lấy tenant từ thân yêu cầu" làm `go test` �
     - đoạn mật hơn QT-01 **thật** (không phải hoà rồi xếp theo tên);
     - điểm QT-01 (khác 0) **không đổi** khi kho có thêm một đoạn mật.
 - **Đoán trước:** "lọc sau top-2" trả mấy đoạn? Điểm của QT-01 có đổi khi IDF đếm cả đoạn mật không?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): lọc sau top-2 ra rỗng ⇒ im sai; điểm QT-01 đổi khi IDF đếm cả đoạn mật ⇒ rò qua thứ hạng; cả hai ⇒ lọc trước khi chấm, thống kê chỉ trên đoạn được thấy.
+- **Lưu:** đầu ra thô vào `lab/runs/kw07-tn2.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw07/acl
@@ -387,6 +398,8 @@ Lúc viết, đột biến "IDF đếm cả kho" làm `go test` đỏ (`rc=1`); 
 
   Mọi khoá trong mẫu là chuỗi **giả**.
 - **Đoán trước:** câu nghiệp vụ "máy 03 đổ 380 lít, phiếu PD-22" có bị che không? Mã lô dài thì sao?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): câu nghiệp vụ bị che ⇒ bộ che quá tay, mất nghĩa; mã lô dài bị che nhầm ⇒ luật che phải theo dạng khoá thật, không theo độ dài.
+- **Lưu:** đầu ra thô vào `lab/runs/kw07-tn3.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw07/che
@@ -430,6 +443,9 @@ Lúc viết, đột biến "không che chuỗi dài" làm `go test` đỏ (`rc=1
   - (2) đặt tenant A thì ra mấy dòng;
   - (3) chủ bảng, khi chưa có `FORCE`, ra mấy dòng; (3') sau `FORCE` thì sao;
   - (4) superuser, sau `FORCE`, ra mấy dòng.
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): (1) 0 · (2) 1 · (3) 2 · (3') 0 · (4) 2 ⇒ hiểu đúng RLS, `FORCE`, superuser; lệch ở bước nào ⇒ ghi phiên bản Postgres và vai đang dùng, đọc lại 5.2.3.
+- **Lưu:** đầu ra thô vào `lab/runs/kw07-tn4.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** chạy (3') với chủ bảng là superuser: phải ra 2 dòng dù đã `FORCE`. Ra 0 ⇒ vai đang dùng không phải superuser, ghi lại vai.
 - **Làm** (chạy bằng `psql` với một vai quản trị trên database dùng một lần). **Chủ bảng phải là một vai thường**: vai quản trị thường là superuser, mà superuser luôn vượt RLS kể cả khi đã `FORCE`, nên dùng nó làm chủ bảng thì bước (3') không cho thấy gì.
   ```sql
   CREATE ROLE lo_owner NOLOGIN NOSUPERUSER NOBYPASSRLS;
@@ -628,3 +644,4 @@ Mỗi chỗ cần một **test từ chối đã thấy đỏ**, vì không có l
 |---|---|---|
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 07 của `README.md` | — |
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): (1) TN2 dựng ca lộ / im sai nhờ cách xếp hoà điểm (4 đoạn cùng 1,992, "MAT" < "QT") → đổi câu hỏi thành "định mức dầu máy đào mới", đoạn mật hơn thật (4,595 > 3,614), thêm test không-hoà và vế cho phép; (2) TN4 dựng bảng bằng superuser nên `FORCE` không có tác dụng thấy được → chủ bảng là vai thường `lo_owner`, thêm bước (4) superuser; (3) test chỉ có vế từ chối → thêm vế cho phép, chặn so `0 == 0` | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm | người soát độc lập |

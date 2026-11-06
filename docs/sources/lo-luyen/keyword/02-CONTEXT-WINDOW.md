@@ -132,7 +132,7 @@ Ví dụ (minh hoạ), m = 260 token mỗi lượt:
 
 Thí nghiệm 1 tính đủ ba cách.
 
-**Ba cách giữ hội thoại, mỗi cách mất một thứ:**
+**Bốn cách giữ hội thoại, mỗi cách mất một thứ:**
 
 | Cách | Làm gì | Được | Mất |
 |---|---|---|---|
@@ -229,6 +229,13 @@ Muốn đóng gói theo ngân sách thì phải **ước** số token trước k
 
 ---
 
+
+**Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
+- 5.2.3: "tiền tăng theo bình phương" chỉ khi mỗi lượt gửi lại toàn bộ lịch sử; cửa sổ trượt hay tóm tắt thì tăng gần tuyến tính.
+- 5.2.5: "bỏ sót ở giữa" đo trên các model 2023–2024; model mới có thể yếu hơn hay không còn hiện tượng. TN3 là để đo trên model của anh.
+- 5.2.6: cache chỉ rẻ khi đủ độ dài tối thiểu, cùng tiền tố từng byte, còn hạn sống; hệ số đọc khác theo model (keyword 11).
+- 5.2.8: ước lượng theo số byte chỉ để ước; không dùng làm cổng an toàn, tokenizer thật mới đúng.
+
 ### 5.3 Hiểu lầm hay gặp
 
 | # | Hiểu sai | Thật ra |
@@ -271,6 +278,9 @@ Chuẩn bị như `01-LLM.md` mục 5.5: đứng ở `docs/sources/lo-luyen/lab`
 - **Đoán trước:**
   - Ở lượt 40, cách "toàn bộ" gửi bao nhiêu token **một lượt**? Cộng dồn 40 lượt gấp mấy lần cách "trượt"?
   - Cách nào tràn cửa sổ, từ lượt nào?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): cách "toàn bộ" tràn cửa sổ trước lượt 40 ⇒ phải có chiến lược cắt hay tóm; cộng dồn gấp ≥ 3 lần cách trượt ⇒ hội thoại dài là vấn đề **tiền**, không chỉ chỗ chứa.
+- **Lưu:** đầu ra thô vào `lab/runs/kw02-tn1.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** cho cửa sổ rất lớn: cách "toàn bộ" không được tràn. Vẫn tràn ⇒ phép đếm token sai.
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw02/hoithoai
@@ -314,6 +324,10 @@ Giữ được gì sau 40 lượt:
 
 - **Mục tiêu:** thấy trên model thật rằng `prompt_tokens` tăng dần, vì phần mềm (ở đây là kịch bản của anh) gửi lại lịch sử.
 - **Đoán trước:** `prompt_tokens` ở lượt 5 gấp bao nhiêu lần lượt 1? Lượt 5 hỏi "Tôi tên gì, và máy nào đổ 410 lít?" thì model trả lời đúng không?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): `prompt_tokens` tăng gần đều theo lượt ⇒ mỗi lượt gửi lại toàn bộ lịch sử; trả lời sai tên hay máy ⇒ kiểm lịch sử gửi lên có đủ không, trước khi đổ cho model.
+- **Lưu:** đầu ra thô vào `lab/runs/kw02-tn2.txt` (đã che khoá và dữ liệu khách).
+- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **5** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Vế đỏ:** gửi lượt 5 **không kèm lịch sử**: model không được biết tên. Vẫn biết ⇒ lịch sử đang được gửi ở chỗ khác, kiểm thân yêu cầu.
 - **Làm:**
   ```bash
   msgs='[]'
@@ -350,6 +364,9 @@ Giữ được gì sau 40 lượt:
 - **Chi phí:** tệp 150 dòng khoảng 15 KB. Chạy **một** lời gọi trước, xem `prompt_tokens`, rồi mới chạy đủ 9 lần (3 vị trí × 3 lần).
 - **Nhãn:** **SMOKE**. 3 lần mỗi vị trí chỉ cho thấy hiện tượng **có thể** xảy ra trên model này, không đủ để nói tỉ lệ. Muốn nói tỉ lệ thì cần ≥ 20 mẫu mỗi vị trí, nhiều độ dài, nhiều kiểu cỏ, và có ngân sách được duyệt.
 - **Đoán trước:** mỗi vị trí đúng mấy trên 3? Vị trí nào kém nhất?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): vị trí giữa kém đầu / cuối ≥ 1 / 3 ⇒ khớp hiện tượng "bỏ sót ở giữa", đặt sự thật quan trọng ở đầu hay cuối; bằng nhau ⇒ "model này chưa thấy hiện tượng ở độ dài này" (SMOKE, 3 lần mỗi vị trí).
+- **Lưu:** đầu ra thô vào `lab/runs/kw02-tn3.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** đặt sự thật ở **cả** đầu và giữa: số lần đúng phải ≥ khi chỉ ở giữa. Thấp hơn ⇒ câu hỏi hay cách chấm có vấn đề.
 - **Làm:**
   ```bash
   for vt in dau giua cuoi; do
@@ -387,6 +404,9 @@ Giữ được gì sau 40 lượt:
   - Ngân sách cho tài liệu còn bao nhiêu token?
   - Đoạn "Phụ lục bảng định mức" (điểm 0,58, dài) có vào không?
   - Đoạn nhà ăn (0,31) có vào không, nếu còn chỗ?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): đoạn phụ lục dài vào mà đoạn ngắn liên quan bị loại ⇒ đóng gói đang chọn theo điểm, chưa theo điểm trên token: sửa thuật toán; đúng như đoán ⇒ ngân sách chạy đúng thiết kế.
+- **Lưu:** đầu ra thô vào `lab/runs/kw02-tn4.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** cho ngân sách tài liệu 0 token: không đoạn nào được vào. Có đoạn vào ⇒ đóng gói không tôn trọng ngân sách.
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw02/donggoi
@@ -444,6 +464,7 @@ Mọi `tệp:dòng` trong bảng dưới ở mức **`SOURCE_VERIFIED`** @`f24c0
 
 | Luồng | Keyword này chạm ở đâu |
 |---|---|
+| **(b) Hỏi tri thức** | S7 chỉ giữ tối đa `knowledgeK = 3` đoạn đủ ý (`ask.go:40-41`, `:754`) rồi mới tới S8 model (`ask.go:786`): cửa sổ là thứ code chọn |
 | **L2 HỎI** | **S7** gói ngữ cảnh chính là "chọn đưa gì vào cửa sổ"; S4 (viết lại câu hỏi) dùng cửa sổ trượt 3 lượt |
 | **L6 TRI THỨC** (RAG) | toàn bộ L6 tồn tại để chọn 3 đoạn đúng cho S7 |
 | **L7 KIỂM SOÁT** | lọc quyền **trước** khi đoạn vào ngữ cảnh. Đoạn đã vào cửa sổ là model đã "thấy", không rút lại được |
@@ -465,6 +486,7 @@ Mọi `tệp:dòng` trong bảng dưới ở mức **`SOURCE_VERIFIED`** @`f24c0
 
 | Khung | Vị trí |
 |---|---|
+| Q1–Q5 (`README.md` mục 1.7) | **Q2**: chọn đưa gì vào cửa sổ là việc của code (S7), không phải của model |
 | 4 mindset | **AI-native**: giao việc cho model như giao cho đồng nghiệp mới, mà buổi bàn giao chính là ngữ cảnh |
 | 8 bước goal-first | **Agent Task Design**: brief = chọn đưa gì vào cửa sổ |
 | 5 năng lực | **Specification & Context Engineering** |
@@ -554,3 +576,4 @@ Có thể làm theo. Với model, dữ liệu và lệnh đều chỉ là token 
 | 06/11/2026 | thí nghiệm 3 gắn nhãn SMOKE; 5.2.5 thêm luật che dữ liệu khi in ngữ cảnh; 5.2.8 ước thô không làm cổng an toàn; Liu: TACL 2024 | agent ngoài |
 | 06/11/2026 | thêm mức bằng chứng cho 5.6, mục 5.10, 5.11 | theo skill `hoc-sau-keyword` |
 | 06/11/2026 | soát độc lập vòng 1: sự thật về subllm đã cũ sau commit subllm `3e467b4` (bỏ kiểu `claude`, `gemini` → `openai_compat`, thêm `claude_cli`, xoá `docs/tich-hop-ung-dung.md`) → sửa theo README subllm @`3e467b4`, ghi commit kèm mỗi sự thật | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra, bước chi phí cho từng thí nghiệm; thêm luồng a–d kèm `tệp:dòng` và dòng Q1–Q5 | người soát độc lập |

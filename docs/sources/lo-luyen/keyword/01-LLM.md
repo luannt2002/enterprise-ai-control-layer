@@ -56,6 +56,7 @@ Mỗi tiêu chí kiểm được bằng một câu tự kiểm hoặc một thí
 - [ ] Đã trả lời 7 câu ở 5.8 bằng lời mình **trước** khi mở đáp án, và ghi vào `SO.md` số câu tự chấm đúng.
 - [ ] Đạt cả AC1–AC7. Trượt AC nào thì đọc lại mục mà cột "Kiểm ở" trỏ tới, rồi làm lại đúng câu đó.
 - [ ] Không còn câu nào trong 5.3 (hiểu lầm) mà anh vẫn tin.
+- [ ] Đã ghi **giờ đọc thật** của tệp này vào `lab/SO.md` (phiếu 01 đòi).
 - [ ] Đã viết một "câu mang đi" vào `SO.md`.
 
 ---
@@ -327,6 +328,14 @@ Suy thẳng từ cơ chế ở trên:
 
 ---
 
+
+**Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
+- 5.2.2: số token mỗi câu tuỳ tokenizer **của từng model**; tỉ lệ Việt / Anh đo trên model này không chuyển sang model khác.
+- 5.2.6: dịch vụ có thể bỏ qua núm lấy mẫu (subllm bỏ qua `temperature`, `top_p` với kiểu `codex`, README @`3e467b4` `:361-363`): trả 200 mà không có tác dụng.
+- 5.2.8: "đóng băng" đúng khi đang dùng; nhà cung cấp vẫn có thể thay model sau cùng một tên, nên khi đo phải ghi mã model và ngày.
+- 5.2.9: phía phục vụ làm được batch-invariant thì temperature 0 lặp lại được; đó là thuộc tính của dịch vụ, phải đo, không giả định.
+- 5.2.10: model có tool tính toán thì con số đến từ tool; kết luận "con số phải do code sinh" vẫn đứng.
+
 ### 5.3 Hiểu lầm hay gặp
 
 | # | Hiểu sai | Thật ra |
@@ -349,7 +358,7 @@ Suy thẳng từ cơ chế ở trên:
   - **02 Context window:** model chỉ "thấy" dãy token đưa vào (5.2.2, 5.2.7). Dãy đó có trần, và attention so mọi cặp (5.2.4), nên dài thì đắt và chậm.
   - **03 Hallucination:** vòng lặp đoán token (5.2.7) cộng mục tiêu "được người chấm thích" (5.2.8) cộng không có bước kiểm sự thật, ra câu sai mà tự tin.
   - **04 API / messages:** gọi hàm `Next` này qua HTTP. Server không nhớ gì, vì trọng số đóng băng (5.2.8).
-  - **05–07 Tool, Agent, MCP:** model không làm được việc thật, không biết dữ liệu thật, nên phải mượn tay code.
+  - **05 Tool, 12 Agent, 13 MCP:** model không làm được việc thật, không biết dữ liệu thật, nên phải mượn tay code.
   - **09 Embedding:** cùng ý tưởng "chữ thành vector" (5.2.3), dùng để tìm kiếm.
 
 ---
@@ -376,6 +385,9 @@ curl -s "$LO_SUBLLM_URL/healthz"  # phải in: ok
   - Học 120 phép gộp trên hai kho: một kho 90 % tiếng Anh, một kho 90 % tiếng Việt, cùng nội dung về dầu và máy.
   - Rồi cắt hai câu cùng ý, một tiếng Anh, một tiếng Việt, bằng cả hai tokenizer.
 - **Đoán trước:** có 4 ô (2 câu × 2 tokenizer). Ô nào ít token nhất, ô nào nhiều nhất? Câu tiếng Việt qua tokenizer học tiếng Anh thì có mảnh nào nhỏ hơn một chữ cái không?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): câu tiếng Việt qua tokenizer học tiếng Anh nhiều token nhất ⇒ số token tuỳ **dữ liệu học** của tokenizer, không tuỳ số chữ; nếu không ⇒ kiểm lại kho học trước khi kết luận.
+- **Lưu:** đầu ra thô vào `lab/runs/kw01-tn1.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** đổi kho học sang toàn câu tiếng Việt rồi chạy lại: câu tiếng Việt phải **ít** mảnh đi. Không đổi ⇒ chương trình không học từ kho, kết quả trước vô nghĩa.
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw01/bpe
@@ -410,6 +422,10 @@ câu: "hôm qua máy 07 dùng bao nhiêu dầu?"  (34 ký tự, 40 byte UTF-8)
 
 - **Mục tiêu:** đo trên model thật thay vì tin con số trên mạng. Đây là câu (a) của Buổi 0 trong `SO.md`.
 - **Đoán trước** (`Đoán: a=` trong `SO.md`): câu tiếng Việt tốn gấp bao nhiêu lần câu tiếng Anh cùng ý?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): tỉ lệ token Việt / Anh ≥ 1,5 ⇒ tính ngân sách ngữ cảnh theo token thật, không theo số chữ (keyword 02); < 1,2 ⇒ tokenizer model này học nhiều tiếng Việt; ở giữa ⇒ ghi số, chưa kết luận (SMOKE: 1 cặp câu).
+- **Lưu:** đầu ra thô vào `lab/runs/kw01-tn2.txt` (đã che khoá và dữ liệu khách).
+- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **2** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Vế đỏ:** gửi cùng một câu hai lần: số token vào phải bằng nhau. Khác ⇒ đang đọc sai trường `usage`, đừng tin tỉ lệ.
 - **Làm:**
   ```bash
   for q in "x" \
@@ -442,6 +458,9 @@ câu: "hôm qua máy 07 dùng bao nhiêu dầu?"  (34 ký tự, 40 byte UTF-8)
   - Ở T = 1, trong 1.000 lần, "4.000" ra khoảng bao nhiêu lần? "không rõ" ra bao nhiêu lần?
   - Ở T = 0,1, có lần nào ra số khác "4.000" không?
   - top-p 0,9 bỏ token nào?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ở T = 0,1 vẫn có ≥ 1 lần ra khác "4.000" ⇒ nhiệt độ thấp không bảo đảm tất định; 0 / 1.000 lần ⇒ ghi "hiếm", không phải "không thể" (xác suất vẫn > 0 trong bảng).
+- **Lưu:** đầu ra thô vào `lab/runs/kw01-tn3.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** đặt T rất cao (ví dụ 5): phân bố phải gần đều. Vẫn dồn vào "4.000" ⇒ chưa áp temperature, đọc lại công thức.
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw01/laymau
@@ -487,6 +506,9 @@ T=1, top-p 0.9         571         214         115         100           0
 - **Đoán trước:**
   - Hai lần greedy có giống nhau không?
   - Lấy mẫu có sinh ra câu nói **sai số lít** của một máy không, dù kho chỉ toàn câu đúng?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): có ≥ 1 câu sai số lít mà trôi chảy ⇒ trôi chảy ≠ đúng, model chỉ học phân phối chữ; 0 câu sai ⇒ tăng số lần lấy mẫu, chưa kết luận.
+- **Lưu:** đầu ra thô vào `lab/runs/kw01-tn4.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** lấy mẫu greedy: không được sinh câu ngoài kho. Vẫn sinh câu sai ⇒ lỗi ở bước đếm, không phải ở lấy mẫu.
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw01/bigram
@@ -528,6 +550,10 @@ T=1 seed 4    máy 05 báo đổ 410 lít dầu cho máy 03 nghỉ . hôm qua đ
 - **Đoán trước** (`Đoán: b=`, `Đoán: d=`):
   - 10 lần hỏi cùng câu thì ra mấy câu trả lời khác nhau?
   - Thêm `"temperature": 0` thì còn mấy?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): không đặt temperature mà > 1 câu khác nhau ⇒ không tất định; với temperature 0 vẫn > 1 ⇒ chưa tách được "subllm bỏ qua temperature" (README @`3e467b4` `:361-363`) với "phía phục vụ không tất định", ghi cả hai; = 1 ⇒ "lần này giống", không suy ra tất định (SMOKE, n = 10).
+- **Lưu:** đầu ra thô vào `lab/runs/kw01-tn5.txt` (đã che khoá và dữ liệu khách).
+- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **20** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Vế đỏ:** chạy 10 lần trên **model giả** trả cùng một câu: phép đếm phải ra 1 câu khác nhau. Ra > 1 ⇒ cách so "câu khác nhau" sai.
 - **Làm, bước 1 (không có temperature):**
   ```bash
   for i in $(seq 1 10); do
@@ -557,6 +583,9 @@ T=1 seed 4    máy 05 báo đổ 410 lít dầu cho máy 03 nghỉ . hôm qua đ
   - Cộng 10.000 số thực 32-bit theo 5 cách chia nhóm, mô phỏng 5 kích thước lô.
   - Rồi đặt một token B có logit sát nút với token A (minh hoạ), xem greedy chọn gì ở từng cách chia.
 - **Đoán trước:** 5 tổng có giống nhau tới chữ số cuối không? Greedy có đổi lựa chọn giữa các cách chia không?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): 5 tổng lệch nhau ở chữ số cuối ⇒ cộng số thực không kết hợp, đủ giải thích temperature 0 vẫn lệch; giống hệt ⇒ thêm số rất lớn và rất nhỏ rồi chạy lại.
+- **Lưu:** đầu ra thô vào `lab/runs/kw01-tn6.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** cộng cùng một thứ tự 5 lần: 5 tổng phải giống hệt. Khác ⇒ có nguồn ngẫu nhiên khác, đọc lại mã.
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw01/congso
@@ -612,6 +641,8 @@ EAIS được thiết kế quanh đúng những điểm yếu ở trên.
 
 | Luồng | Keyword này chạm ở đâu |
 |---|---|
+| **(a) Hỏi số liệu** | S8 dựng câu bằng **mẫu**, không gọi model (`core/pipeline/ask.go:646`): model chỉ đoán chữ kế tiếp nên không được nói số |
+| **(b) Hỏi tri thức** | S8 model viết câu = **đề xuất** (`ask.go:786`), rồi S9 kiểm trước khi giao (`ask.go:832-850`) |
 | **L2 HỎI** (S0–S10) | LLM chỉ có thể xuất hiện ở S4 (viết lại câu hỏi), S6 (nhúng, xếp lại), S8 (viết câu), và **chỉ khi** cấu hình tenant cùng biến môi trường bật. Mặc định 0 lời gọi model. S6 lấy số bằng code, S9 kiểm số |
 | **L8 CHỨNG MINH** | vì không tất định (5.2.9), một lần chạy đúng không chứng minh gì; phải đo k lần trên bộ câu |
 | **L3 LÀM** (C0–C7) | không có LLM nào trong chuỗi lệnh ghi; con số và quyền là việc của code |
@@ -640,6 +671,7 @@ Một chi tiết đáng để ý: `chat.go:108` có trường `Temperature` vớ
 
 | Khung | Vị trí |
 |---|---|
+| Q1–Q5 (`README.md` mục 1.7) | **Q2**: hiểu lõi model chỉ đoán chữ thì mới biết phần nào phải tất định (số, quyền), phần nào để model ở rìa |
 | 4 mindset | **Problem-first**: biết LLM giỏi gì, kém gì (5.2.10) thì mới hỏi đúng "việc này có cần AI không" |
 | 8 bước goal-first | **First Principles**: đây là nguyên lý gốc mà mọi bước sau dựa vào |
 | 5 năng lực | **Engineering Mindset** |
@@ -741,3 +773,4 @@ Dữ liệu huấn luyện đúng **không** đảm bảo câu sinh ra đúng. M
 | 06/11/2026 | đổi số tham chiếu theo thứ tự đập EAIS (Embedding là 09) | theo `README.md` mới |
 | 06/11/2026 | thêm dòng soát độc lập, mức bằng chứng cho 5.6, nhãn SMOKE, mục 5.10 và 5.11 | theo skill `hoc-sau-keyword` sau lượt soát ngoài của tệp 02, 03 |
 | 06/11/2026 | soát độc lập vòng 1: sự thật về subllm đã cũ sau commit subllm `3e467b4` (bỏ kiểu `claude`, `gemini` → `openai_compat`, thêm `claude_cli`, xoá `docs/tich-hop-ung-dung.md`) → sửa theo README subllm @`3e467b4`, ghi commit kèm mỗi sự thật | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra, bước chi phí cho từng thí nghiệm; thêm luồng a–d kèm `tệp:dòng` và dòng Q1–Q5 | người soát độc lập |

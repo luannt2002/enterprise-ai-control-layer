@@ -234,13 +234,13 @@ Model đúng với xác suất p **mỗi lần**. Đòi đúng **cả k lần** 
 | p (đúng mỗi lần) | k = 1 | k = 5 | k = 10 | k = 30 |
 |---|---|---|---|---|
 | 0,90 | 0,90 | 0,59 | 0,35 | 0,04 |
-| 0,95 | 0,95 | 0,77 | 0,60 | 0,22 |
+| 0,95 | 0,95 | 0,77 | 0,60 | 0,21 |
 | 0,99 | 0,99 | 0,95 | 0,90 | 0,74 |
 
 (Tính bằng p mũ k.)
 
 - Thấy model đúng **một** lần thì chưa biết p. Phải chạy k lần trên **bộ câu**, đếm.
-- Một hệ "đúng 90 %" mà phải đúng 10 bước liên tiếp thì chỉ còn khoảng 35 %. Keyword 6 (agent) dùng lại bảng này.
+- Một hệ "đúng 90 %" mà phải đúng 10 bước liên tiếp thì chỉ còn khoảng 35 %. Keyword 12 (agent) dùng lại bảng này.
 
 #### 5.2.10 Khoá và dữ liệu rời máy
 
@@ -257,6 +257,14 @@ subllm là một **cổng** (gateway): nhận một giao thức chung, chuyển 
 Vì vậy tham số trong mã **không phải** cấu hình thật đang chạy. EAIS cấm gắn cứng tên hãng, model, điểm cuối trong mã: mọi thứ đi qua cấu hình (`CLAUDE.md` §30; luật "không hard-code nhà cung cấp" của anh).
 
 ---
+
+
+**Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
+- 5.2.3: có API giữ phiên phía server; khi đó "trí nhớ" do server giữ. subllm thì không lưu hội thoại (README @`3e467b4` `:172`).
+- 5.2.5: câu trả lời rất ngắn thì stream gần như không có lợi.
+- 5.2.6: lỗi 5xx sau khi upstream đã xử lý có thể đã tính tiền hay đã có tác dụng phụ; lời gọi có tác dụng phụ không được thử lại mù (keyword 05).
+- 5.2.7: 30 / 10 / 60 s là số của EAIS @`f24c0e9`; hệ khác đặt khác, nguyên lý "trần thật là trần nhỏ nhất đang hiệu lực" vẫn đúng.
+- 5.2.9: p^k chỉ đúng khi các lần độc lập; lỗi có tương quan (cùng một câu khó) làm con số thật khác.
 
 ### 5.3 Hiểu lầm hay gặp
 
@@ -298,6 +306,10 @@ Chuẩn bị như `01-LLM.md` mục 5.5. Đứng ở `docs/sources/lo-luyen/lab`
   - lượt 2 gửi **một mình** thì model có biết mã két không?
   - Gửi kèm lịch sử thật thì sao?
   - Gửi kèm lịch sử **giả** thì model trả mã nào?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): gửi một mình mà biết mã két ⇒ có chỗ đang giữ trạng thái, kiểm lại lệnh; không biết ⇒ API không trạng thái. Lịch sử giả được tin ⇒ lịch sử là **dữ liệu ứng dụng giữ**, phải bảo vệ như dữ liệu.
+- **Lưu:** đầu ra thô vào `lab/runs/kw04-tn1.txt` (đã che khoá và dữ liệu khách).
+- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **3** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Vế đỏ:** gửi lịch sử thật nhưng đổi mã két ở lượt 1: model phải trả mã mới. Trả mã cũ ⇒ có bộ nhớ ngoài ý, kiểm lại cổng.
 - **Làm:**
   ```bash
   hoi() { jq -n --arg p "$LO_PROVIDER" --arg m "$LO_MODEL" --argjson ms "$1" '{provider:$p, model:$m, messages:$ms}' |
@@ -328,6 +340,10 @@ Chuẩn bị như `01-LLM.md` mục 5.5. Đứng ở `docs/sources/lo-luyen/lab`
 - **Đoán trước:**
   - với `max_tokens: 15`, `finish_reason` là gì?
   - thời gian tới byte đầu (TTFB) khi stream và không stream chênh nhau thế nào? Tổng thời gian chênh nhau thế nào?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): `finish_reason = length` ⇒ câu bị cắt, ứng dụng không được dùng như câu trọn; TTFB stream ngắn hơn rõ mà tổng gần bằng ⇒ stream đổi cảm giác chờ, không đổi tổng thời gian.
+- **Lưu:** đầu ra thô vào `lab/runs/kw04-tn2.txt` (đã che khoá và dữ liệu khách).
+- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **3** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Vế đỏ:** đặt `max_tokens` lớn (2.000): `finish_reason` phải là `stop`. Vẫn `length` ⇒ kiểu provider bỏ qua `max_tokens` hay đang đọc sai trường.
 - **Làm:**
   ```bash
   REQ() { jq -n --arg p "$LO_PROVIDER" --arg m "$LO_MODEL" --argjson extra "$1" \
@@ -362,6 +378,10 @@ Chuẩn bị như `01-LLM.md` mục 5.5. Đứng ở `docs/sources/lo-luyen/lab`
 
 - **Mục tiêu:** thấy tận mắt mỗi loại lỗi trông thế nào, để viết đúng nhánh thử lại. Các lời gọi này bị từ chối **trước** khi tới model, nên không tốn token (trừ ca vai `tool` với kiểu `openai_compat`, vì subllm chuyển nguyên lên upstream).
 - **Đoán trước:** mỗi dòng ra mã nào? Dòng nào nên thử lại?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): mỗi mã đúng như bảng ⇒ nhánh thử lại chỉ cho 429, 502 và lỗi mạng; mã nào khác bảng ⇒ ghi phiên bản subllm, sửa bảng theo số đo.
+- **Lưu:** đầu ra thô vào `lab/runs/kw04-tn3.txt` (đã che khoá và dữ liệu khách).
+- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **1** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Vế đỏ:** gửi một yêu cầu hợp lệ: phải ra 200. Ra lỗi ⇒ cấu hình (URL, provider) sai, các mã lỗi đo được không đáng tin.
 - **Làm:**
   ```bash
   thu() { code=$(curl -s -o runs/kw04-loi-than.txt -w '%{http_code}' "$LO_SUBLLM_URL/v1/chat/completions" -H 'Content-Type: application/json' -d "$2")
@@ -392,11 +412,14 @@ Chuẩn bị như `01-LLM.md` mục 5.5. Đứng ở `docs/sources/lo-luyen/lab`
 #### Thí nghiệm 4 (Go): lớp gọi model đúng nghề, chạy trên máy chủ giả
 
 - **Mục tiêu:** thấy cùng lúc bốn cơ chế: trần mỗi lần gửi, thử lại có giới hạn **chỉ** với lỗi tạm, nghe `Retry-After`, tổng ngân sách cho cả lời gọi. Cộng thêm việc từ chối câu bị cắt.
-- **Mã:** `lab/kw04/client/main.go`.
+- **Mã:** `lab/kw04/client/main.go`. Test `main_test.go`: 5 kịch bản (trừ `cham`, phụ thuộc đồng hồ), mỗi kịch bản đúng số lần gửi và đúng thành / bại.
+- **Vế đỏ:** bỏ kiểm `finish_reason` (ca `bi-cat` thành "thành công"), hay cho lỗi 400 là lỗi tạm (gửi 4 lần thay vì 1). Mỗi đột biến phải làm test đỏ.
   - Máy chủ giả chạy ngay trong chương trình (`httptest`).
   - Thông số: trần mỗi lần 1 s, thử lại tối đa 3 lần, chờ 0,2 s × 2^(i−1), tổng ngân sách 2,5 s.
   - 6 kịch bản: `ok`, `429-roi-ok` (lần đầu 429 kèm `Retry-After: 1`), `502-mai`, `cham` (treo 3 s), `400`, `bi-cat` (`finish_reason = length`).
 - **Đoán trước:** mỗi kịch bản gửi mấy lần, mất bao lâu, kết quả gì?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): lỗi tạm được thử lại đúng số lần, lỗi người dùng (400) không thử lại ⇒ lớp gọi đúng; thử lại 400 hay vượt trần ⇒ sửa lớp gọi trước khi dùng.
+- **Lưu:** đầu ra thô vào `lab/runs/kw04-tn4.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw04/client
@@ -437,6 +460,10 @@ bi-cat             1      0.0s  LỖI: không phải câu trả lời trọn v�
 - **Mục tiêu:** bắt model trích một con số ra JSON, rồi đếm riêng ba lớp: đọc được, đúng khuôn, đúng nghĩa.
 - **Nhãn:** **SMOKE** (5 lần): cho thấy hiện tượng **có thể** xảy ra trên model anh dùng, không đủ để nói tỉ lệ. Muốn nói tỉ lệ thì ≥ 20 lần mỗi điều kiện, có ngân sách được duyệt.
 - **Đoán trước:** 5 lần, mấy lần **sai khuôn** (không phải JSON trần, hoặc `lit` là chuỗi)? Mấy lần đúng khuôn nhưng **sai nghĩa** (`lit` khác 4000)?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ≥ 1 lần sai khuôn ⇒ bắt buộc có bộ kiểm khuôn sau model; ≥ 1 lần đúng khuôn sai nghĩa ⇒ cần kiểm nghĩa riêng (keyword 03); 0 / 5 cả hai ⇒ "chưa thấy trên 5 lần" (SMOKE).
+- **Lưu:** đầu ra thô vào `lab/runs/kw04-tn5.txt` (đã che khoá và dữ liệu khách).
+- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **5** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Vế đỏ:** đưa bộ kiểm khuôn một JSON có `lit` là chuỗi "4000": phải bị bắt là sai khuôn. Qua ⇒ bộ kiểm khuôn lỏng.
 - **Làm:**
   ```bash
   for k in 1 2 3 4 5; do
@@ -476,11 +503,11 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 | nghe `Retry-After`, có trần (5.2.6) | chờ `max(backoff, min(lời nhà cung cấp, 75 s))`; đọc cả `Retry-After` lẫn `retryDelay` trong thân lỗi | `intelligence/models/caller.go:34`, `:70`, `:99` |
 | trần thân phản hồi | đọc tối đa 32 MiB | `intelligence/models/caller.go:95` |
 | tổng ngân sách cho một lời gọi (5.2.7) | sinh câu: **10 s kể cả thử lại**, và không quá hạn lượt trừ 3 s chừa cho S9, S10 | `cmd/eais/app.go:575-580`, `:601` |
-| trần lượt (5.2.7) | lượt hỏi 30 s | `cmd/eais/server.go:62`, `:218-219` |
+| trần lượt (5.2.7) | lượt hỏi 30 s (`ctx`); hạn ghi phản hồi 60 s | `cmd/eais/server.go:62`, `:217-219` |
 | đếm tiền mọi lời gọi (5.2.4) | đếm lời gọi, token vào, ra, cache; "lời gọi lỗi cũng tính: tiền (nếu có) đã tiêu" | `cmd/eais/app.go:563-571` |
 
 **Trả lời câu hỏi của roadmap 1.2** ("trong 60 s, 10 s, 30 s, con số nào là trần thật mà người dùng phải chờ?"):
-- người dùng chờ tối đa khoảng **30 s** cho cả lượt;
+- pipeline của lượt bị cắt ở **30 s** (`ctx`, `cmd/eais/server.go:218`), nên người dùng **thường** chờ khoảng 30 s cộng thời gian ghi vết; trần **cứng** là hạn ghi phản hồi 2 × 30 = **60 s** (`server.go:217`). Phần dôi sau 30 s là `UNKNOWN` (CHƯA ĐO);
 - phần model sinh câu được tối đa **10 s**, và không quá thời gian còn lại của lượt trừ 3 s;
 - con số **60 s** không bao giờ chạm tới trên đường này, vì hai trần ngoài nhỏ hơn.
 
@@ -490,6 +517,7 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 
 | Luồng | Chạm ở đâu |
 |---|---|
+| **(b) Hỏi tri thức** | đường duy nhất có lời gọi model (tắt mặc định); khi bật, S4 viết lại, S6 nhúng / xếp lại, S8 viết câu đều qua cùng lớp gọi model (5.6) |
 | **L2 HỎI** | S4 (viết lại câu hỏi), S6 (nhúng, xếp lại), S8 (sinh câu) đều đi qua cùng lớp `caller`; trần lượt bao tất cả |
 | **L9 VẬN HÀNH** | đếm lời gọi, token, tiền mỗi lượt; lỗi bên thứ ba có nhãn `third_party:<nhà cung cấp>:<loại>` để biết lỗi của ai |
 | **L7 KIỂM SOÁT** | khoá ở `.env`, không theo redirect, thông báo lỗi không chứa URL đầy đủ, header hay thân |
@@ -511,6 +539,7 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 
 | Khung | Vị trí |
 |---|---|
+| Q1–Q5 (`README.md` mục 1.7) | **Q2**: lớp gọi model (thử lại, trần, kiểm khuôn) là code tất định bọc quanh một lời gọi xác suất |
 | 4 mindset | **Evidence-driven**: 200 không phải bằng chứng; `finish_reason`, khuôn, nghĩa mới là bằng chứng |
 | 8 bước goal-first | **Implementation**: lớp gọi model là mã thật đầu tiên chạm tới AI |
 | 5 năng lực | **Engineering Mindset** (kỷ luật gọi bên thứ ba) |
@@ -614,7 +643,7 @@ Tổng thời gian không đổi vì vòng sinh vẫn là từng token (5.2.5).
 | Điều | Mức hiện tại | Cách nâng mức |
 |---|---|---|
 | sự thật về subllm: trường nhận, trường bỏ, mã lỗi, stream không có `usage` | `DOC_CLAIM` (README subllm @`3e467b4`) | chạy thí nghiệm 1–3 trên subllm thật, lưu đầu ra |
-| lớp gọi model ở thí nghiệm 4 thử lại đúng, có trần giờ | đã chạy bằng `go run` trên **máy chủ giả**; chưa có test tự động, chưa chạy với nhà cung cấp thật | bài L0.1: viết test cho `core/llm`, phá 4 |
+| lớp gọi model ở thí nghiệm 4 thử lại đúng, có trần giờ | `TEST_VERIFIED` trên **máy chủ giả** (`kw04/client/main_test.go`: 5 kịch bản; đột biến bỏ kiểm `finish_reason` và thử lại lỗi 400 đều làm đỏ); chưa chạy với nhà cung cấp thật | bài L0.1: viết test cho `core/llm`, phá 4 |
 | tỉ lệ model trả sai khuôn | `UNKNOWN` (thí nghiệm 5 là SMOKE) | ≥ 20 lần, nhiều khuôn |
 
 ### 5.11 Nhật ký sửa
@@ -624,3 +653,6 @@ Tổng thời gian không đổi vì vòng sinh vẫn là từng token (5.2.5).
 | 06/11/2026 | đổi số tham chiếu theo thứ tự đập EAIS (12 Agent, 13 MCP, 08 Eval) | theo `README.md` mới |
 | 06/11/2026 | thêm dòng soát độc lập, mức bằng chứng cho 5.6, nhãn SMOKE, mục 5.10 và 5.11 | theo skill `hoc-sau-keyword` sau lượt soát ngoài của tệp 02, 03 |
 | 06/11/2026 | soát độc lập vòng 1: sự thật về subllm đã cũ sau commit subllm `3e467b4` (bỏ kiểu `claude`, `gemini` → `openai_compat`, thêm `claude_cli`, xoá `docs/tich-hop-ung-dung.md`) → sửa theo README subllm @`3e467b4`, ghi commit kèm mỗi sự thật | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra, bước chi phí cho từng thí nghiệm; thêm luồng a–d kèm `tệp:dòng` và dòng Q1–Q5 | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1: "người dùng chờ tối đa khoảng 30 s" bỏ qua hạn ghi phản hồi 2 × 30 = 60 s (`server.go:217`) → 30 s là trần của pipeline, 60 s là trần cứng, phần dôi CHƯA ĐO; 0,95^30 = 0,21 (bản cũ 0,22); số keyword cũ (6 → 12) | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1: lớp gọi ở TN4 là bộ kiểm mà chưa có test → thêm test 5 kịch bản (ok, 429 rồi ok, 502 mãi, 400, bị cắt), 2 đột biến đỏ | người soát độc lập |

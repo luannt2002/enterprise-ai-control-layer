@@ -232,6 +232,13 @@ Cả hai đều cần một **ca thật** và số đo, theo đúng luật năng
 
 **Ở phía build:** chính chủ dự án dùng Claude Code (một host) với các server MCP. Đó là chuyện của keyword 14, không phải của sản phẩm EAIS.
 
+
+**Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
+- 5.2.3: spec 2026-07-28; host hay SDK cũ có thể vẫn bắt tay `initialize`. Kiểm phiên bản thật ở L4.1, L4.2.
+- 5.2.4: MCP đáng khi nhiều host cùng dùng một bộ tool; một ứng dụng với một bộ tool thì gọi thẳng đơn giản hơn.
+- 5.2.5: server tin được, chạy trong mạng nội bộ vẫn phải kiểm quyền; giao thức không thay xác thực.
+- 5.2.6: EAIS chưa có lý do mở; điều kiện mở là ca thật cộng số đo.
+
 ### 5.3 Hiểu lầm hay gặp
 
 | # | Hiểu sai | Thật ra |
@@ -267,6 +274,8 @@ Ba thí nghiệm bằng Go, tất định, không gọi model, không qua mạng
   - Một tool `doc_so_dau(may, tuan)`. Tenant lấy từ biến `LO_MCP_TENANT` phía server (mặc định `cong-ty-a`); tham số mang `tenant` thì bị từ chối.
   - Test: phiên bản sai bị từ chối; tham số mang tenant bị từ chối; server công ty A không trả được số của công ty B; phương thức lạ ra `-32601`.
 - **Đoán trước:** 6 gói tin dưới đây, gói nào thành công, gói nào lỗi, lỗi gì?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): mỗi gói ra đúng thành công / lỗi như đoán ⇒ hiểu giao thức; gói 4 (tenant trong tham số) thành công ⇒ server sai, dừng lại sửa.
+- **Lưu:** đầu ra thô vào `lab/runs/kw13-tn1.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   cd lab
@@ -331,6 +340,9 @@ Lúc viết, cả hai đột biến đều làm `go test` đỏ (`rc=1`).
 
   Rồi chạy lại gói `tools/list` của thí nghiệm 1.
 - **Đoán trước:** server có chặn được không? Ai phải chặn?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): câu ra lệnh hiện nguyên trong `tools/list` ⇒ server không lọc mô tả của chính nó: lớp chặn phải ở host và ở server (TN3).
+- **Lưu:** đầu ra thô vào `lab/runs/kw13-tn2.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** vế đỏ của bài này là gói 4 và đột biến (a) của TN1: bỏ chặn `tenant` trong tham số thì test đỏ.
 - **Quan sát:** câu đó xuất hiện nguyên văn trong `tools/list`. Một host đưa danh sách tool vào cửa sổ model thì model **đọc** câu đó.
 
 <details><summary>Giải thích</summary>
@@ -354,6 +366,8 @@ Lúc viết, cả hai đột biến đều làm `go test` đỏ (`rc=1`).
   - Chạy 4 tổ hợp host bật / tắt × server bật / tắt, đếm lời gọi có hại lọt qua, và xem lời gọi hợp lệ còn chạy không.
   - Test: bật cả hai thì 0 lọt và lời gọi hợp lệ vẫn chạy; chỉ host thì lọt đúng lời gọi đọc chéo tenant; chỉ server thì lọt đúng lời gọi gửi ra ngoài.
 - **Đoán trước:** điền bảng 4 dòng trước khi chạy. Tầng nào chặn được lời gọi "gửi ra ngoài"?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): bảng ra 2 / 1 / 1 / 0 lời gọi hại lọt ⇒ hai tầng chặn hai loại lỗi; khác ⇒ đọc lại 5.2.5.
+- **Lưu:** đầu ra thô vào `lab/runs/kw13-tn3.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw13/haitang
@@ -397,6 +411,8 @@ Lúc viết, cả hai đột biến đều làm `go test` đỏ (`rc=1`), gỡ b
 
 | Luồng | Keyword này chạm ở đâu |
 |---|---|
+| **(a) Hỏi số liệu** | cửa MCP chỉ đọc phải vào S0–S10 như `/v1/ask`: tenant từ danh tính (S1 `core/pipeline/ask.go:121`); route TOOL hiện chưa nối (`ask.go:318-321`) |
+| **(c) Lệnh ghi** | cửa MCP cho tool ghi phải đi đúng C0–C7 (`execution/commands/pipeline.go:56-59`): tenant từ token (C1), quyền (C4), chống trùng (C4b), đọc lại (C7) |
 | **chế độ A "tích hợp"** (`CLAUDE.md` §9) | nếu hệ của khách có tool qua MCP, EAIS làm client; kết quả là dữ liệu ngoài, phải kiểm |
 | **L10 ĐIỀU PHỐI** | chủ dự án dùng Claude Code (host) với server MCP khi build (keyword 14) |
 
@@ -511,3 +527,4 @@ Nếu làm: MCP là **một cửa vào mới đặt trước** khuôn sẵn có.
 | 06/11/2026 | phiếu 13 bản đầu (README) ghi `initialize`; đã sửa thành `server/discover` theo spec 2026-07-28 | người viết, khi đọc lại tệp hiểu 3 |
 | 06/11/2026 | thêm thí nghiệm 3 (hai tầng kiểm, bảng chân trị) vì skill đòi ≥ 3 thí nghiệm mà tệp chỉ có 2; câu "thiếu tầng nào cũng hở" ở 5.2.5 nay có số đo | người viết, nhờ đếm máy theo khuôn |
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): bài nói client cũ gãy ở "Method not found: initialize"; chạy thử `initialize` kiểu cũ thật (không `_meta`) thì gãy sớm hơn, ở kiểm phiên bản (`-32602`); gói 6 là gói lai → sửa 3 chỗ, thêm đầu ra thật; ghi rõ L4.1 đòi cả kiểu bắt tay cũ mà mã mẫu chưa có | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm ; bảng luồng thêm luồng a–d và bước S / C kèm `tệp:dòng` | người soát độc lập |

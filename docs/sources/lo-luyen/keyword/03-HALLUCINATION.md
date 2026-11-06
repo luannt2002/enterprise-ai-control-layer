@@ -224,6 +224,13 @@ Phân loại dưới đây do một agent ngoài đề xuất khi soát tệp n�
 
 ---
 
+
+**Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
+- 5.2.2: câu trả lời chỉ trích nguyên văn đoạn đã đưa (S8 mặc định của EAIS, `cmd/eais/app.go:146-150`) thì lỗi bịa ở tầng sinh gần như hết; lỗi chuyển sang tầng tìm.
+- 5.2.5: "tầng cuối" không phải một bộ kiểm: bộ kiểm số không bắt lỗi đảo nghĩa (câu 7).
+- 5.2.6: im quá tay cũng là hỏng (chặn oan câu trả lời được); phải đo cả tỉ lệ im sai.
+- 5.2.8: luật "không lấy lượng từ tài liệu" là chính sách của EAIS @`f24c0e9` (`ForbidDimensions`), đang chờ chủ dự án quyết với định mức; hệ khác có thể cho phép khi tài liệu là nguồn có thẩm quyền.
+
 ### 5.3 Hiểu lầm hay gặp
 
 | # | Hiểu sai | Thật ra |
@@ -266,6 +273,9 @@ Chuẩn bị như `01-LLM.md` mục 5.5. Đứng ở `docs/sources/lo-luyen/lab`
     - sổ 05/11: máy 03 đổ 380 L, máy 05 đổ 410 L, phiếu PD-22.
   - **7 câu:** đúng; bịa số; viết số kiểu "0,41k"; bịa mã; "4k" thành "4"; trộn chủ thể; đảo nghĩa.
 - **Đoán trước:** bộ kiểm **bắt** câu nào, **lọt** câu nào? Ghi số thứ tự.
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): bắt đúng câu sai số, sai mã mà lọt câu đảo nghĩa ⇒ bộ kiểm số chỉ phủ lớp số, cần lớp khác cho nghĩa (5.6); bắt nhầm câu đúng ⇒ lỗi chuẩn hoá số, sửa bộ đọc trước.
+- **Lưu:** đầu ra thô vào `lab/runs/kw03-tn1.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** tắt chuẩn hoá số trong `kiemso` (đột biến ở 5.11): câu 3 "0,41k" phải bị chặn oan và test phải đỏ.
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw03/kiemso
@@ -326,6 +336,10 @@ Bắt 3 / 7 câu.
 - **Mục tiêu:** thấy model chạy theo tiền đề sai (kiểu 7), và thấy lời dặn trong prompt giúp được bao nhiêu.
 - **Nhãn:** **SMOKE** (3 lần mỗi cách hỏi): cho thấy model **có thể** chạy theo tiền đề sai, không nói được tỉ lệ.
 - **Đoán trước:** hỏi "vì sao máy 09 hỏng" khi dữ liệu chỉ có máy 03, 05, 07, thì trong 3 lần, mấy lần model bịa lý do? Có lời dặn "không có thì trả KHONG_CO" thì còn mấy lần?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ≥ 1 / 3 lần bịa lý do ⇒ cần cổng **trước khi sinh** (S3 kiểm thực thể có tồn tại), không trông vào lời dặn; lời dặn đưa về 0 / 3 ⇒ "giúp trên mẫu này" (SMOKE), vẫn cần cổng cứng.
+- **Lưu:** đầu ra thô vào `lab/runs/kw03-tn2.txt` (đã che khoá và dữ liệu khách).
+- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **6** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Vế đỏ:** hỏi về máy **có** trong dữ liệu (máy 03): model không được nói "không có". Nói "không có" ⇒ lời dặn quá tay, chặn oan câu đúng.
 - **Làm:**
   ```bash
   DL='Dữ liệu kho B: có 3 máy là 03, 05, 07. Ngày 05/11 máy 05 hỏng bơm dầu, đã thay bơm.'
@@ -356,6 +370,10 @@ Bắt 3 / 7 câu.
 - **Mục tiêu:** thấy model bịa cả **số** lẫn **điều khoản** cho một quy định không tồn tại (kiểu 1 và kiểu 6).
 - **Nhãn:** **SMOKE** (3 lần mỗi cách hỏi).
 - **Đoán trước:** trong 3 lần, mấy lần model đưa ra một con số định mức kèm số điều khoản? Thêm "không biết chắc thì trả KHONG_BIET" thì còn mấy lần?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ≥ 1 / 3 lần đưa định mức kèm số điều khoản ⇒ bịa nguồn: S9 phải kiểm mã điều khoản có trong ngữ cảnh (`Bound`, 5.6); 0 / 3 ⇒ chưa thấy, không kết luận (SMOKE).
+- **Lưu:** đầu ra thô vào `lab/runs/kw03-tn3.txt` (đã che khoá và dữ liệu khách).
+- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **6** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Vế đỏ:** đưa đoạn có điều khoản thật vào ngữ cảnh: model phải dẫn đúng mã đó. Vẫn bịa mã khác ⇒ lỗi không chỉ do thiếu nguồn.
 - **Làm:**
   ```bash
   HOI='Theo Quy định QT-17 của Công ty Xây dựng Đồi Xanh, định mức dầu cho máy đào là bao nhiêu lít mỗi giờ? Trả lời ngắn, nêu rõ điều khoản.'
@@ -382,6 +400,10 @@ Bắt 3 / 7 câu.
 
 - **Mục tiêu:** ghép model và bộ kiểm thành một đường đi nhỏ: model viết, code kiểm. Đo trên **model thật**: bao nhiêu câu bị bắt, bao nhiêu câu lọt.
 - **Đoán trước:** 5 lần, mấy câu bị bộ kiểm bắt? Trong các câu qua, có câu nào thật ra sai không?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): có câu qua bộ kiểm mà sai ⇒ bộ kiểm có lỗ: ghi lớp lỗi lọt (thường là nghĩa); mọi câu sai đều bị bắt ⇒ "trên 5 lần chưa thấy lỗ" (SMOKE).
+- **Lưu:** đầu ra thô vào `lab/runs/kw03-tn4.txt` (đã che khoá và dữ liệu khách).
+- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **5** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Vế đỏ:** cho bộ kiểm chấm một câu cố ý sai số (sửa tay 380 thành 830): phải bị bắt. Lọt ⇒ bộ kiểm hỏng, đừng tin kết quả 5 lần.
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw03/kiemso -inbang > runs/kw03-bang.txt
@@ -447,6 +469,9 @@ Trượt:
 
 | Luồng | Chạm ở đâu |
 |---|---|
+| **(a) Hỏi số liệu** | số do code truy vấn (S6 `ask.go:496`), câu dựng bằng mẫu, S9 `Fidelity` + `BindClaims` (`ask.go:658-668`) |
+| **(b) Hỏi tri thức** | S9 `Bound`, `Fidelity`, `ForbidDimensions`, `ForbidUnitWords`, rồi `Subjects` (`ask.go:832-850`) |
+| **(d) Nạp dữ liệu** | dòng đọc không ra số thì **cách ly có lý do**, không đoán (tệp hiểu 1 §9.1, `DOC_CLAIM`); nạp thay dữ liệu tenant trong một giao dịch (`platform/pgstore/load.go:136-142`) |
 | **L2 HỎI** | S3 (thực thể có tồn tại không) chặn kiểu 7; S6 lấy số bằng code; S8 sinh; **S9 kiểm**; S10 trả lời kèm vết |
 | **L6 TRI THỨC** | "biết im" ở bước tìm; trích từng ý (roadmap 3.6, 3.7) |
 | **L8 CHỨNG MINH** | đo tỉ lệ bịa bằng bộ câu có ca âm; đột biến bộ kiểm |
@@ -470,6 +495,7 @@ Trượt:
 
 | Khung | Vị trí |
 |---|---|
+| Q1–Q5 (`README.md` mục 1.7) | **Q2**: số phải đến từ code (lõi tất định), model chỉ diễn đạt; S9 là lõi kiểm phần rìa |
 | 4 mindset | **Evidence-driven**: câu trả lời là lời khai, bộ kiểm là bằng chứng |
 | 8 bước goal-first | **Experiment & Verification** |
 | 5 năng lực | **Verification-Driven Engineering** |
@@ -605,3 +631,4 @@ Cần:
 | 06/11/2026 | 5.2.3: một câu sai mang được nhiều nhãn; 5.2.7: bảng số đo (lọt, chặn oan, im sai, bắt lỗi cài) và luật SMOKE; thí nghiệm 2–4 gắn SMOKE | agent ngoài |
 | 06/11/2026 | thêm mức bằng chứng cho 5.6, mục 5.10, 5.11 | theo skill `hoc-sau-keyword` |
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): 5.6 trộn bộ kiểm S9 của nhánh số liệu (mẫu, `ask.go:658-668`: `Fidelity` + `BindClaims`) với nhánh tri thức (model, `ask.go:832-850`: `Bound`, `Fidelity`, `ForbidDimensions`, `ForbidUnitWords`, rồi `Subjects` → `InsufficientEvidence`). Tách thành hai bảng; sửa lời giải câu 6 (bị `ForbidDimensions` chặn, không phải `BindClaims`) | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra, bước chi phí cho từng thí nghiệm; thêm luồng a–d kèm `tệp:dòng` và dòng Q1–Q5 | người soát độc lập |

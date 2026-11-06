@@ -116,7 +116,7 @@ Sau keyword này anh nói được:
 2. **đặt** chúng vào cửa sổ của model (keyword 02);
 3. bảo model trả lời **dựa trên đúng các đoạn đó**, rồi **kiểm** câu trả lời.
 
-**Phần lớn là phần mềm thường.** `docs/ROADMAP-RAG.md` §5 của EAIS kê các việc của RAG. Theo bản tóm tắt ở roadmap cũ (`DOC_CLAIM`), có 19 việc: 9 việc là phần mềm thường, 3 việc dùng model nhỏ, chỉ 1 việc **bắt buộc** dùng LLM, là viết câu trả lời.
+**Phần lớn là phần mềm thường.** `docs/ROADMAP-RAG.md` §5 của EAIS kê các việc của RAG. Bảng đếm ở `docs/ROADMAP-RAG.md:238-246` @`f24c0e9` (`SOURCE_VERIFIED`) có 19 việc: 9 việc là phần mềm thường, 3 việc dùng model nhỏ, chỉ 1 việc **bắt buộc** dùng LLM (viết câu trả lời), 5 việc dùng LLM **tuỳ chọn**, 1 việc là LLM chấm khi đo.
 
 **Hệ quả.** Bot RAG trả lời sai thì **thường** không phải lỗi của model viết câu. Thử nghĩ bot RAG cũ của anh: trích chữ PDF, cắt đoạn, tìm kiếm, lọc quyền, ngưỡng im, kiểm đầu ra. Đó là mười chỗ để hỏng **trước khi** tới model (`nguon/00-DANH-MUC-HIEU-TU-GOC.md` §E kể mười lỗi thật của một bot RAG cũ).
 
@@ -324,6 +324,14 @@ Chỉ đo đầu–cuối thì tưởng RAG hỏng. Chỉ đo truy hồi thì t�
 
 **QIT dùng chữ "agentic RAG" theo nghĩa hẹp hơn** (tệp hiểu 3 §2, 🎬): một **model nhỏ chạy tại máy** viết câu SQL, đưa con số cho model chính trả lời. Đó gần với "router + tool tất định" (keyword 06, 05) hơn là một vòng agent.
 
+
+**Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
+- 5.2.2: kho nhỏ, ổn định, ít người hỏi thì đưa thẳng vào ngữ cảnh rẻ và đúng hơn dựng bước tìm.
+- 5.2.4: tìm theo từ khoá yếu với đồng nghĩa, lỗi chính tả; mạnh với mã và số.
+- 5.2.5: k = 60 của RRF là quy ước; danh sách rất ngắn thì khác biệt hạng nhỏ.
+- 5.2.8: đo theo tầng cần tập có đáp án vàng; không có thì chỉ đo được ống dẫn, chưa đo được chất lượng.
+- 5.2.10: agentic RAG đáng xét khi câu nhiều bước; EAIS chưa đạt cổng RAG-8 (`docs/ROADMAP-RAG.md:534-540`).
+
 ### 5.3 Hiểu lầm hay gặp
 
 | # | Hiểu sai | Thật ra |
@@ -362,8 +370,10 @@ Bốn thí nghiệm. 1–3 chạy bằng Go, tất định. Thí nghiệm 4 gọ
 - **Mã:** `lab/kw10/rrf/main.go`.
   - Hai danh sách 4 đoạn: điểm tổng IDF (thang vài đơn vị) và cosine (0–1). Số minh hoạ.
   - Gộp bằng RRF (k = 60, hạng từ 1) và bằng cộng thô.
-  - Test: hạng 1 được đúng 1/61; QT-02 (có ở cả hai danh sách) phải đứng trên đoạn chỉ có ở một danh sách.
+  - Test: hạng 1 được đúng 1/61; QT-02 (có ở cả hai danh sách) phải đứng trên đoạn chỉ có ở một danh sách; và một ca **dựng riêng** để cộng thô thua: đoạn A có điểm từ khoá 9,0 nhưng chỉ ở một danh sách, cộng thô xếp A đầu, RRF xếp B (có ở cả hai) đầu. Ca thứ hai mới thật sự đo "không bị thang điểm lấn": với dữ liệu chính, cộng thô cũng xếp QT-02 trên SO-11.
 - **Đoán trước:** QT-02 đứng thứ mấy ở mỗi cách?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): QT-02 lên hạng khi gộp RRF so với từng danh sách ⇒ gộp theo hạng thắng gộp theo điểm thô ở đây.
+- **Lưu:** đầu ra thô vào `lab/runs/kw10-tn1.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   cd lab
@@ -403,6 +413,8 @@ Lúc viết, đột biến "cộng điểm thô" làm `go test` đỏ (`rc=1`).
   - Chấm đoạn bằng số từ của câu hỏi có trong đoạn; xem đoạn điểm cao nhất có đủ 4 thứ: "máy đào | 400", "lít tối đa mỗi lần", "2026", "qt-01".
   - Test: cắt theo mục giữ dòng bảng, tiêu đề cột và năm trong cùng đoạn.
 - **Đoán trước:** cắt cố định thì đoạn điểm cao nhất thiếu thứ gì?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): đoạn cắt cố định thiếu mã văn bản hay năm hiệu lực ⇒ cắt theo mục.
+- **Lưu:** đầu ra thô vào `lab/runs/kw10-tn2.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw10/catdoan
@@ -442,6 +454,8 @@ Lúc viết, đột biến "cắt mỗi dòng" làm `go test` đỏ (`rc=1`).
   - Hàm `phanLoai` đặt mỗi lượt vào một ô: ĐÚNG · tầng 1 · tầng 2 · tầng 3 · biết im · bịa · im sai.
   - Test: bảng chân trị, mỗi ô một ca.
 - **Đoán trước:** 8 lượt rơi vào những ô nào? Recall@5 và Recall@2 bao nhiêu?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): Recall@5 cao mà Recall@2 thấp ⇒ lỗi nằm ở xếp hạng / đưa vào ngữ cảnh, không ở bước tìm.
+- **Lưu:** đầu ra thô vào `lab/runs/kw10-tn3.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw10/tangloi
@@ -504,6 +518,10 @@ Lúc viết, đột biến "bỏ tầng 2" làm `go test` đỏ (`rc=1`).
   done < runs/kw10-traloi.txt
   ```
 - **Đoán trước:** model có dẫn đúng đoạn cho ý "410 lít" không? Có ý nào không dẫn, hay dẫn mã không có?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): có ý dẫn mã có thật mà số không ở đoạn đó ⇒ kiểm trích dẫn phải theo đúng đoạn được dẫn; mọi ý dẫn đúng ⇒ kết quả hợp lệ, bài học vẫn đứng (SMOKE).
+- **Lưu:** đầu ra thô vào `lab/runs/kw10-tn4.txt` (đã che khoá và dữ liệu khách).
+- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **1** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Vế đỏ:** sửa tay số trong một ý dẫn [QT-01#2] từ 400 thành 4000: vòng kiểm phải bắt. Lọt ⇒ vòng kiểm không so đúng đoạn được dẫn.
 
 <details><summary>Giải thích</summary>
 
@@ -660,7 +678,7 @@ Sửa tầng thấp nhất đang hỏng, đo lại trên cùng bộ câu.
 | bảng "7/92 tới S8", "83/92 truy hồi" | `DOC_CLAIM` (tài liệu EAIS ghi số đo 23–24/10), chưa chạy lại | chạy lại `evals/rag/dong_co_that_test.go` (cần động cơ thật, Postgres) |
 | luật chủ đề và `MinScore` của EAIS hoạt động như mô tả | `SOURCE_VERIFIED`, chưa chạy test | chạy test của `intelligence/rag` |
 | số của agentic RAG (2,7–3,9× token, thua ở miền rộng) | `DOC_CLAIM` (bản tổng hợp C, từ 59 nguồn agent ghi đã mở) | mở các bài gốc mà bản A dẫn |
-| 19 việc của RAG (9 phần mềm / 3 model nhỏ / 1 LLM) | `DOC_CLAIM` (tóm tắt ở roadmap cũ) | đọc `ROADMAP-RAG.md` §5 |
+| 19 việc của RAG (9 phần mềm / 3 model nhỏ / 1 LLM bắt buộc / 5 LLM tuỳ chọn / 1 LLM chấm) | `SOURCE_VERIFIED` (`ROADMAP-RAG.md:238-246`) | — |
 | model anh dùng dẫn sai đoạn | `UNKNOWN` (thí nghiệm 4 là SMOKE, mới chạy khô) | chạy thí nghiệm 4 nhiều câu, nhiều lần |
 | ba chương trình thí nghiệm 1–3 | `TEST_VERIFIED` (`go test`, đột biến đỏ) | — |
 
@@ -670,3 +688,5 @@ Sửa tầng thấp nhất đang hỏng, đo lại trên cùng bộ câu.
 |---|---|---|
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 10 của `README.md`; mở trang tóm tắt arXiv 2501.09136 anh gửi | — |
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): TN2, TN4 trình bày ý mang lượng lít lấy từ tài liệu như câu trả lời hợp lệ, trái `ForbidDimensions` của EAIS → ghi rõ thí nghiệm chỉ tách lớp kiểm trích dẫn, ý mang lít từ tài liệu bị chặn ở lớp trước | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1: test RRF "không bị thang điểm lấn" vẫn xanh khi đổi RRF thành cộng thô → thêm ca A/B/C mà cộng thô thua; đột biến "cộng thô" làm ca đó đỏ. Con số 19 việc nâng lên `SOURCE_VERIFIED` (`ROADMAP-RAG.md:238-246`) | người soát độc lập |

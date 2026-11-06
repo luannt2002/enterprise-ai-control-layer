@@ -275,6 +275,13 @@ EAIS làm đúng hàng thứ ba (`core/pipeline/ask.go:55-57` @`f24c0e9`):
 - việc đã có công cụ chuyên dụng: dùng công cụ đó;
 - **quyền, tenant, phiên bản, số liệu, giao dịch**: không bao giờ giao cho model (`qit/07:83`).
 
+
+**Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
+- 5.2.2: luật thắng khi tập câu hẹp và ổn định; câu tự do đa dạng thì luật vỡ dần, phải đo tỉ lệ "không nhận ra".
+- 5.2.4: Jev chỉ bảo đảm nhãn **hợp lệ** (cấp khuôn), không bảo đảm nhãn **đúng**; số ở EAIS đo trên 30 câu (SMOKE).
+- 5.2.5: ngưỡng chọn trên một bộ câu không chuyển nguyên sang bộ khác (TN3).
+- 5.2.8: luật đã đạt ngưỡng trên bộ giữ riêng thì thêm model không đáng; câu đa dạng ngoài luật nhiều thì model chọn đường có thể đáng, nhưng phải qua cổng `CLAUDE.md` §19.
+
 ### 5.3 Hiểu lầm hay gặp
 
 | # | Hiểu sai | Thật ra |
@@ -313,6 +320,8 @@ Bốn thí nghiệm. 1–3 chạy bằng Go, tất định, không tốn tiền.
   - Khớp đúng 1 ý định thì nhận; khớp 0 hoặc ≥ 2 thì `HOI_LAI`.
   - Test: `lab/kw06/luat/main_test.go`.
 - **Đoán trước:** trong 12 câu, mấy câu đúng, mấy câu **sai tự tin**, mấy câu hỏi lại? Câu nào sai tự tin?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ≥ 1 câu sai tự tin ⇒ ở câu đó luật phải hỏi lại thay vì đoán; 0 câu sai tự tin ⇒ bộ 12 câu quá dễ, tìm câu khó hơn trước khi tin.
+- **Lưu:** đầu ra thô vào `lab/runs/kw06-tn1.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   cd lab
@@ -364,6 +373,9 @@ Lúc viết, đột biến `>= 1` làm `go test` **đỏ**; gỡ đột biến t
   - Gọi 100 lần mỗi câu. Đếm theo một ngưỡng 0,5, rồi theo ba vùng 0,3 / 0,7.
   - Seed cố định, nên đầu ra tất định.
 - **Đoán trước:** câu sát ngưỡng, 100 lần, mấy lần "có"? Ba vùng thì mấy lần "hỏi lại"?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): câu sát ngưỡng lật cả hai phía trong 100 lần ⇒ một ngưỡng không đủ; vùng "hỏi lại" hút phần lớn lần lật ⇒ dùng ba vùng.
+- **Lưu:** đầu ra thô vào `lab/runs/kw06-tn2.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** đưa điểm câu ra xa ngưỡng (ví dụ 0,9): không được lật lần nào. Còn lật ⇒ mô phỏng nhiễu sai.
 - **Làm:** `GOTOOLCHAIN=local go run ./kw06/jevgia`
 - **Làm thêm:** tăng `nhieu` lên 0,5, hoặc đổi logit câu rõ thành −0,6. Câu rõ có còn ổn định không? Ba vùng còn giữ được không?
 
@@ -398,6 +410,9 @@ câu sát ngưỡng: "đổ đúng 400 lít có cần duyệt không?"
   - Chia đôi: 40 câu **phát triển**, 40 câu **giữ riêng**.
   - Yêu cầu: trong vùng "làm", ≥ 90 % đúng. Chọn ngưỡng **thấp nhất** đạt yêu cầu trên bộ phát triển (để phủ nhiều câu nhất).
 - **Đoán trước:** trên bộ giữ riêng, tỉ lệ đúng cao hơn, bằng, hay thấp hơn 90 %?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): bộ giữ riêng thấp hơn bộ chọn ngưỡng ≥ 5 điểm ⇒ ngưỡng quá khớp: chỉ báo số trên bộ giữ riêng.
+- **Lưu:** đầu ra thô vào `lab/runs/kw06-tn3.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** chọn ngưỡng trên **chính** bộ giữ riêng: số phải cao hơn số kiểm đúng cách. Không cao hơn ⇒ hai bộ quá giống nhau, phép kiểm không phân biệt được.
 - **Làm:** `GOTOOLCHAIN=local go run ./kw06/nguong`
 - **Làm thêm:** đổi seed (`rand.NewPCG(6, 7)`) vài lần; ghi tỉ lệ trên bộ giữ riêng. Bao nhiêu lần trượt 90 %?
 
@@ -425,6 +440,9 @@ bộ giữ riêng (chưa nhìn)        : phủ 26/40 câu, đúng 84.6 %
 - **Nhãn:** **SMOKE** (10 lần mỗi câu): cho thấy hiện tượng **có thể** xảy ra trên model anh dùng, không đủ để nói tỉ lệ. Muốn nói tỉ lệ thì ≥ 20 lần mỗi câu, có ngân sách được duyệt.
 - **Chi phí:** 4 câu × 10 lần = 40 lời gọi ngắn. Chạy **một** lời gọi trước, xem `usage`, rồi mới chạy đủ.
 - **Đoán trước:** trong 40 lần, mấy lần model trả nhãn **ngoài tập** (thêm chữ, sai tên)? Câu nào lật nhãn giữa các lần?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ≥ 1 nhãn ngoài tập trong 40 lần ⇒ bắt buộc kiểm nhãn trong tập đóng sau model; có câu lật nhãn ⇒ không quyết bằng một lần gọi, phải hỏi lại hay có luật.
+- **Lưu:** đầu ra thô vào `lab/runs/kw06-tn4.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** cho model giả trả đúng nhãn mọi lần: bộ đếm nhãn lạc phải ra 0. Ra > 0 ⇒ bộ đếm sai.
 - **Làm:**
   ```bash
   cd lab
@@ -593,3 +611,4 @@ Coi là **không chắc** (nhãn ngoài tập) → hỏi lại hoặc giữ kế
 |---|---|---|
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 06 của `README.md` | — |
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): AC1 và 4 chỗ khác nói "model chỉ chạy khi luật không nhận ra" — sai với luồng (b): lớp viết lại còn chạy khi luật đã nhận ra ý định tri thức mà hội thoại có lượt trước (`hoi_thoai.go:74-87`); dải ca hỏng `ROADMAP-RAG:641-656` → `:659-664`, nguyên nhân gốc là `:661` | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm | người soát độc lập |

@@ -171,7 +171,7 @@ T = hàng đợi + mạng + prefill(token vào) + decode(token ra) + kiểm + th
 **Đọc bảng:**
 - Nhét thêm tài liệu làm **token đầu** chậm hẳn (prefill). Đó là lý do "ít mà đúng" của keyword 02 còn là chuyện **độ trễ**.
 - Trả lời dài làm **tổng** chậm nhất, vì decode từng token. Bắt model trả lời gọn, hoặc dựng câu bằng **mẫu** (đường số liệu của EAIS), là đòn bẩy độ trễ lớn.
-- Một lần 429 cộng thêm cả thời gian chờ **lẫn** một lượt gọi nữa (keyword 04: thử lại phải có trần tổng).
+- Một lần 429 cộng thêm cả thời gian chờ **lẫn** một lượt gọi nữa (keyword 04: thử lại phải có trần tổng). Mô hình trong lab tính lần bị 429 bằng **trọn** một lượt gọi (cả prefill và decode); thực tế 429 thường bị trả **trước** khi model xử lý gì, nên 5,82 s là cận trên. Con số hợp lý hơn khoảng 3,7 s (`THEORY`, chưa đo).
 
 **Stream** (keyword 04, 5.2.5): người dùng thấy chữ đầu sớm, nhưng **tổng** không đổi. Và câu chưa kiểm thì không được stream thẳng cho khách.
 
@@ -256,7 +256,7 @@ Chưa đo những thứ đó thì chưa quyết.
 
 **EAIS đã đếm** (`cmd/eais/app.go:562-572` @`f24c0e9`):
 - mỗi lượt cộng **số lời gọi**, token vào, token ra, token **đọc** cache, token **ghi** cache;
-- và đếm **cả lời gọi lỗi**: "tiền (nếu có) đã tiêu" (`:566`). Một lời gọi bị 502 sau khi nhà cung cấp đã xử lý vẫn có thể bị tính tiền.
+- và đếm **cả lời gọi lỗi**: "tiền (nếu có) đã tiêu" (`:566`); hai nơi gọi đều đếm **trước** khi xét lỗi (`:555-557`, `:613-615`). Một lời gọi bị 502 sau khi nhà cung cấp đã xử lý vẫn có thể bị tính tiền.
 
 **EAIS chưa có** (tệp hiểu EAIS §6, `DOC_CLAIM`): **ngân sách hay hạn mức chi phí**.
 
@@ -272,6 +272,14 @@ Chưa đo những thứ đó thì chưa quyết.
 **Báo cáo A/B phải có cột tiền.** Đề xuất ở tệp hiểu 3 §12.7 (`ĐỀ XUẤT`): thêm token vào / ra, số lời gọi, tỉ lệ trúng cache, **tiền / câu ĐẠT**, tách theo đường × loại câu.
 
 **subllm ở lò:** stream **không** trả `usage` (`viet-keyword` mục 5). Đo tiền thì gọi không stream.
+
+
+**Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
+- 5.2.1: giá người xử lý (200 đồng / câu) là minh hoạ; việc mà một câu sai rất đắt thì đơn vị đo phải tính cả giá của câu sai.
+- 5.2.2: tỉ lệ thời gian prefill / decode khác theo phần cứng và nhà cung cấp; đo trên dịch vụ của mình.
+- 5.2.3: hệ số đọc cache và ngưỡng tối thiểu khác theo model, kể cả trong cùng một hãng.
+- 5.2.5: model nhỏ chỉ đáng khi đã đo đủ đúng trên đúng việc hẹp đó.
+- 5.2.6: phân tán, chạy tại máy chỉ khi nút thắt đã đo.
 
 ### 5.3 Hiểu lầm hay gặp
 
@@ -310,6 +318,8 @@ Bốn thí nghiệm. 1–3 chạy bằng Go, tất định, không tốn tiền.
   - Câu sai bị chặn thì người xử lý, 200 đồng/câu.
   - Test: một ca tính tay (phải ra 220); 0 câu đúng thì **không** ra con số.
 - **Đoán trước:** xếp A–D theo đồng / câu đúng.
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): xếp đúng C < D < B < A theo đồng / câu đúng ⇒ hiểu đơn vị đo; xếp theo giá mỗi lời gọi ⇒ đọc lại 5.2.1.
+- **Lưu:** đầu ra thô vào `lab/runs/kw11-tn1.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   cd lab
@@ -349,6 +359,9 @@ Lúc viết, đột biến "quên tiền người" làm `go test` đỏ (`rc=1`)
   - Tốc độ là **minh hoạ**: prefill 5.000 token/s, decode 50 token/s.
   - In thời gian tới **token đầu** và **tổng**.
 - **Đoán trước:** nhét thêm 20.000 token tài liệu, hay trả lời dài 800 token, cái nào làm tổng chậm hơn?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): trả lời dài làm tổng chậm hơn tài liệu dài ⇒ cắt độ dài trả lời trước khi cắt ngữ cảnh.
+- **Lưu:** đầu ra thô vào `lab/runs/kw11-tn2.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** đặt tốc độ decode bằng tốc độ prefill: kết luận "trả lời dài chậm hơn" phải đổi. Không đổi ⇒ mô hình độ trễ không dùng tham số đó.
 - **Làm:** `GOTOOLCHAIN=local go run ./kw11/tre`
 - **Làm thêm:** đổi `decode` thành 150 (một model nhỏ, nhanh hơn). Ca "trả lời dài" còn bao nhiêu giây?
 
@@ -379,6 +392,8 @@ câu ngắn, bị 429 một lần              500      100      3.82s      5.82
   - 5 ca: 1 lần, 2 lần, 10 lần, dưới ngưỡng, sửa phần đầu mỗi lượt.
   - Test: dưới ngưỡng thì **không** giảm; sửa phần đầu mỗi lượt thì **đắt hơn** không cache; hai lần cùng tiền tố thì rẻ hơn.
 - **Đoán trước:** ca nào "có cache" đắt hơn "không cache"?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ca "có cache" đắt hơn ⇒ đó là một bẫy (ghi mà không đọc lại, hay dưới ngưỡng tối thiểu): ghi tên bẫy.
+- **Lưu:** đầu ra thô vào `lab/runs/kw11-tn3.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
   GOTOOLCHAIN=local go run ./kw11/cache
@@ -414,6 +429,9 @@ Lúc viết, đột biến "bỏ ngưỡng" làm `go test` đỏ (`rc=1`).
 - **Nhãn:** **SMOKE** (một lần mỗi ca): một lần đo thời gian dao động theo tải máy chủ. Muốn nói P95 thì ≥ 20 lần mỗi ca.
 - **Chi phí:** ca dài khoảng 300 dòng (kiểu thí nghiệm 3 của keyword 02). Chạy ca ngắn trước, xem `usage`, rồi mới chạy ca dài.
 - **Đoán trước:** ca dài tốn gấp bao nhiêu lần token vào? Thời gian gấp bao nhiêu lần?
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ca dài tốn ≥ 5 lần token vào mà thời gian tăng ít hơn ⇒ tiền tăng nhanh hơn thời gian; số cụ thể là SMOKE.
+- **Lưu:** đầu ra thô vào `lab/runs/kw11-tn4.txt` (đã che khoá và dữ liệu khách).
+- **Vế đỏ:** gửi hai lần cùng prompt ngắn: token vào phải bằng nhau. Khác ⇒ đọc sai `usage`.
 - **Làm** (không stream, vì stream của subllm không có `usage`):
   ```bash
   cd lab
@@ -444,7 +462,7 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 
 | Ý trong keyword này | EAIS làm gì | Vị trí |
 |---|---|---|
-| đếm tiền mỗi lượt (5.2.7) | `countUsage`: số lời gọi, token vào / ra, token đọc / ghi cache; đếm cả lời gọi lỗi | `cmd/eais/app.go:562-572` (`:566`) |
+| đếm tiền mỗi lượt (5.2.7) | `countUsage`: số lời gọi, token vào / ra, token đọc / ghi cache; đếm cả lời gọi lỗi | `cmd/eais/app.go:562-572` (`:566`); nơi gọi `:555-557`, `:613-615` |
 | không gọi model (5.2.4) | S8 đường số liệu dựng câu bằng mẫu, không gọi model | `core/pipeline/ask.go:646` |
 | vai model mặc định tắt (5.2.4) | viết lại câu hỏi chỉ khi pack **và** biến môi trường cùng bật; có cảnh báo dữ liệu gửi ra dịch vụ ngoài | `app.go:136-145` (`:144`) |
 | sinh câu bằng model mặc định tắt (5.2.4) | S8 dùng model chỉ khi pack bật `answer_model` **và** biến môi trường đặt; thiếu thì trích nguyên văn, 0 lời gọi | `app.go:146-150` |
@@ -588,3 +606,5 @@ S8 gọi model chỉ khi pack bật `answer_model` **và** biến môi trường
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 11 của `README.md`; thêm AC6 (ngân sách, trần) vào phiếu | — |
 | 06/11/2026 | thí nghiệm 4: thêm `LC_NUMERIC=C` cho `awk`, vì chạy khô in "0,01" theo locale tiếng Việt | người viết, lúc chạy khô |
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): phương án C dùng tỉ lệ đúng 0,80 cho model nhỏ (B dùng 0,70 cho cùng model), không ghi ở đâu → C dùng 0,70; chạy lại: C 874 câu đúng, 31,1 đồng/câu đúng (bản cũ 914, 21,0); D/C ≈ 1,66 (bản cũ ghi 2,5); ghi đủ tham số để tính lại bằng tay | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1: ca 429 tính lần bị từ chối bằng trọn một lượt gọi → ghi rõ 5,82 s là cận trên, 429 thường trả trước khi model xử lý (`THEORY`) | người soát độc lập |

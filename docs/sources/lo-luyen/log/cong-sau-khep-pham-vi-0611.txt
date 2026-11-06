@@ -1,0 +1,10 @@
+# 7 cổng gốc sau khi chuyển sổ debug vào lò, 06/11/2026 11:36, HEAD b0f7190 + index
+# lệnh: go test -count=1 -v -run '<7 cổng>' . (GOPROXY=off GOTOOLCHAIN=go1.26.4)
+--- PASS: TestSharedCodeHasNoTenantLiterals (0.08s)
+--- PASS: TestSharedCodeHasNoDomainLiterals (0.10s)
+--- PASS: TestRequestTypesHaveNoTenantField (0.08s)
+--- PASS: TestDanhTinhChiConEAIS (0.98s)
+--- PASS: TestDanhTinhBatDuocTenCu (0.01s)
+--- PASS: TestKhongTenHangTrongMa (0.83s)
+--- PASS: TestTenHangCachTachTu (0.00s)
+ok  	github.com/luannt2002/enterprise-ai-control-layer	2.069s

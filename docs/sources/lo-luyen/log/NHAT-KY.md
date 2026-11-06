@@ -194,3 +194,8 @@ Sau đó gộp:
   - **Observed (ngoài phạm vi):** `go.mod` ở HEAD ghi hai thư viện mà mã import trực tiếp là `// indirect`.
   - **Impact:** không làm hỏng build, vì CI chạy `-mod` mặc định.
   - **Suggested follow-up:** chạy `go mod tidy` trong một commit riêng nếu chủ dự án muốn.
+- **Khép phạm vi roadmap (chủ dự án 06/11: commit + push trước khi làm lab):**
+  - `b0f7190`: audit 30/10 (`docs/audit/EAIS-AUDIT-2026-10-30.md`) và dòng D-MVP-01 (ĐỀ XUẤT) trong `CHO-QUYET-DINH.md`.
+  - Sổ tay debug riêng `docs/DEBUG-LO-TRINH.md` (21/10, lộ trình học V0–V9, còn chữ "EACL") chuyển nguyên văn sang `nguon/DEBUG-LO-TRINH-2110.md` theo lựa chọn của chủ dự án.
+    - Cổng danh tính bỏ qua `docs/sources`, nên CI xanh và đỏ nền trên máy cũng hết: [ĐO] 7/7 cổng PASS (`log/cong-sau-khep-pham-vi-0611.txt`).
+    - Ba tài liệu cũ (`docs/PROMPT-DOI-TEN-VA-LUONG-MOI.md`, `docs/bao-cao/2026-10-21-phan-hoi-doi-ten.md`, `docs/bao-cao/2026-10-24-vnext-audit/BAO-CAO.md`) còn nhắc đường dẫn cũ như một sự kiện lịch sử; không sửa.

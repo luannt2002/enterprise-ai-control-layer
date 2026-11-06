@@ -23,3 +23,16 @@ func TestRRFKhongBiThangDiemLan(t *testing.T) {
 		t.Errorf("QT-02 có mặt ở cả hai danh sách mà xếp sau đoạn chỉ có ở một danh sách: %v", x)
 	}
 }
+
+// Thang điểm lấn thật: một đoạn có điểm từ khoá rất cao nhưng chỉ ở MỘT danh sách. Cộng thô thì nó đứng đầu;
+// RRF chỉ nhìn hạng nên đoạn có mặt ở cả hai danh sách đứng đầu.
+func TestRRFKhongBiDiemLonLan(t *testing.T) {
+	a := []ketQua{{"A", 9.0}, {"B", 1.0}}
+	b := []ketQua{{"B", 0.9}, {"C", 0.85}}
+	if x := xep(congTho(a, b)); x[0] != "A" {
+		t.Fatalf("ca dựng sai: cộng thô phải cho A đứng đầu, ra %v", x)
+	}
+	if x := xep(rrf(a, b)); x[0] != "B" {
+		t.Errorf("RRF phải cho B (có ở cả hai danh sách) đứng đầu, ra %v", x)
+	}
+}

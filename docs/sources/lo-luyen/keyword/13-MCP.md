@@ -17,7 +17,7 @@
 **Kịch bản thật** (tệp hiểu 3 K6, K7; trang gốc mở lại ngày 06/11/2026):
 - spec MCP bản **2026-07-28** đã **không còn** bước bắt tay `initialize` như các tutorial cũ. Giao thức **không trạng thái**: **mỗi** yêu cầu tự mang phiên bản và khả năng của client;
 - phiếu 13 bản đầu của chính lò (viết theo trí nhớ) còn ghi `initialize`, và đã phải sửa;
-- ở thí nghiệm 1, server viết theo spec mới trả **"Method not found: initialize"** cho một client viết theo tutorial cũ.
+- ở thí nghiệm 1, một client viết theo tutorial cũ (gửi `initialize`, không có `_meta` phiên bản) bị server viết theo spec mới từ chối **ngay ở bước kiểm phiên bản**: `UnsupportedProtocolVersionError`, trước cả khi xét tên phương thức.
 
 Kiến thức về MCP **đổi nhanh**: đọc spec có ngày trước khi gõ.
 
@@ -166,7 +166,7 @@ Phiên bản không hỗ trợ thì server từ chối bằng **`UnsupportedProt
 **So với tutorial cũ:**
 - các bản trước dùng bước bắt tay `initialize` và giữ trạng thái theo kết nối;
 - SDK Python v2 còn đổi cách import (tệp hiểu 3 K6);
-- thí nghiệm 1: server viết theo bản mới trả **"Method not found: initialize"**.
+- thí nghiệm 1: client cũ (không `_meta`) bị trả **`UnsupportedProtocolVersionError`**; gói lai (tên `initialize` nhưng mang `_meta` mới) mới tới được bước tìm phương thức và nhận **"Method not found"**.
 
 **Luật:** đọc spec **có ngày**, ghi phiên bản vào mã và vào sổ.
 
@@ -308,7 +308,13 @@ Lúc viết, cả hai đột biến đều làm `go test` đỏ (`rc=1`).
 - **Gói 1–3** là một lời gọi tool đầy đủ: khám phá → liệt kê → gọi. Mỗi gói **tự mang** `_meta` có phiên bản: đó là "không trạng thái". Server không nhớ gì giữa các dòng.
 - **Gói 4:** model (hay một client xấu) đưa `tenant` vào tham số để đọc sổ công ty B. Server từ chối, vì tenant là của **server**. Không có dòng chặn này thì máy 11 của B có thể lộ, nếu server tin tham số.
 - **Gói 5:** phiên bản cũ bị từ chối kèm danh sách phiên bản server nhận; client đúng chuẩn sẽ thử lại.
-- **Gói 6:** `initialize` không có trong bản 2026-07-28. Client viết theo tutorial cũ sẽ gãy ở đây.
+- **Gói 6** là gói **lai**: tên phương thức cũ `initialize` nhưng mang `_meta` của spec mới, nên qua được bước kiểm phiên bản và gãy ở bước tìm phương thức (`-32601`). Một client theo tutorial cũ **thật** không gửi `_meta`, nên gãy **sớm hơn**, ở bước kiểm phiên bản. Lúc viết đã chạy thử đúng gói đó:
+  ```text
+  {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05",…}}
+  → {"error":{"code":-32602,"message":"UnsupportedProtocolVersionError: nhận \"\", hỗ trợ [\"2026-07-28\"]"},"id":1,"jsonrpc":"2.0"}
+  ```
+  Kết luận "tutorial cũ gãy" vẫn đúng; chỗ gãy là kiểm phiên bản.
+- **Đổi lấy gì:** server mẫu chỉ nói spec mới. Bài L4.1 (`lab/04-ROADMAP-LAB.md:323`) đòi server trả lời được **cả** kiểu bắt tay cũ lẫn kiểu mới; host thật ở L4.2 có thể vẫn bắt tay kiểu cũ. Phần đó anh tự thêm ở L4.1; nó **chưa** có trong mã mẫu (5.10).
 - **Hai chỗ lab tự chọn, chưa đối chiếu spec** (5.10):
   - mã lỗi của `UnsupportedProtocolVersionError` (lab dùng −32602);
   - cách tách thông điệp trên stdio (lab dùng mỗi dòng một thông điệp).
@@ -384,7 +390,7 @@ Lúc viết, cả hai đột biến đều làm `go test` đỏ (`rc=1`), gỡ b
 |---|---|---|---|
 | MCP là năng lực mặc định đóng (5.2.6) | chưa có server hay client MCP: `git grep -il mcp f24c0e9 -- '*.go'` ra 1 tệp, và đó là chữ `NumCPU`, không phải MCP | `CLAUDE.md` §19 | `SOURCE_VERIFIED` (lệnh chạy 06/11) |
 | tool, agent chưa nối (5.2.6) | route `TOOL`, `AGENT` báo lỗi "chưa có capability" | `core/pipeline/ask.go:318-321` | `SOURCE_VERIFIED` |
-| khuôn mà một cửa vào MCP phải đi qua (5.2.6) | C0–C7 cho lệnh ghi; S0–S10 cho câu hỏi | `execution/commands/pipeline.go:55-58`; `core/pipeline/ask.go` (keyword 05, 06) | `SOURCE_VERIFIED` |
+| khuôn mà một cửa vào MCP phải đi qua (5.2.6) | C0–C7 cho lệnh ghi; S0–S10 cho câu hỏi | `execution/commands/pipeline.go:56-59`; `core/pipeline/ask.go` (keyword 05, 06) | `SOURCE_VERIFIED` |
 | tenant phía server (5.2.5) | tenant từ principal; cấm trường tenant trong yêu cầu | `ask.go:121-127`; `architecture_test.go:190-193` (keyword 07) | `SOURCE_VERIFIED` |
 
 **Luồng EAIS liên quan:**
@@ -504,3 +510,4 @@ Nếu làm: MCP là **một cửa vào mới đặt trước** khuôn sẵn có.
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 13 của `README.md`; mở lại trang kiến trúc MCP để lấy đúng tên phương thức | — |
 | 06/11/2026 | phiếu 13 bản đầu (README) ghi `initialize`; đã sửa thành `server/discover` theo spec 2026-07-28 | người viết, khi đọc lại tệp hiểu 3 |
 | 06/11/2026 | thêm thí nghiệm 3 (hai tầng kiểm, bảng chân trị) vì skill đòi ≥ 3 thí nghiệm mà tệp chỉ có 2; câu "thiếu tầng nào cũng hở" ở 5.2.5 nay có số đo | người viết, nhờ đếm máy theo khuôn |
+| 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): bài nói client cũ gãy ở "Method not found: initialize"; chạy thử `initialize` kiểu cũ thật (không `_meta`) thì gãy sớm hơn, ở kiểm phiên bản (`-32602`); gói 6 là gói lai → sửa 3 chỗ, thêm đầu ra thật; ghi rõ L4.1 đòi cả kiểu bắt tay cũ mà mã mẫu chưa có | người soát độc lập |

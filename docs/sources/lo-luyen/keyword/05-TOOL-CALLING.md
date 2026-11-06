@@ -106,7 +106,7 @@ Tool calling không có phép màu nào. Bên dưới:
 | Kiểu | Ai bóc chữ thành lời gọi | Dùng khi |
 |---|---|---|
 | **dựng sẵn** (`tools` trong yêu cầu, `tool_calls` trong phản hồi) | cổng / nhà cung cấp | cổng có hỗ trợ |
-| **tự làm bằng prompt** (mô tả tool trong system prompt, đòi model trả JSON, tự parse) | code của anh | cổng không hỗ trợ: **subllm bỏ qua `tools`**, và vai `tool` trả 400 với kiểu `codex`, `claude` |
+| **tự làm bằng prompt** (mô tả tool trong system prompt, đòi model trả JSON, tự parse) | code của anh | cổng không hỗ trợ: **subllm bỏ qua `tools`**, và vai `tool` trả 400 với kiểu `codex` (subllm @`3e467b4`) |
 
 Hai kiểu **cùng bản chất**: model sinh chữ, code đọc. Thí nghiệm 3 làm kiểu tự làm, để anh thấy rõ không có gì giấu bên dưới.
 
@@ -274,7 +274,7 @@ Chuẩn bị như `01-LLM.md` mục 5.5. Đứng ở `docs/sources/lo-luyen/lab`
 1. [tài xế] {"tool":"lay_dau","args":{"may":"03","ngay":"2026-11-05"}}
    → CHẠY: máy 03 ngày 2026-11-05 đổ 380 lít (tenant cong-ty-A, lấy từ token)
 2. [tài xế] {"tool":"lay_dau","args":{"may":"03; DROP TABLE dau","ngay":"hôm qua"}}
-   → CHẶN ở tham số: may="03; DROP TABLE dau" sai khuôn
+   → CHẶN ở tham số: may="03; DROP TABLE dau" sai khuôn; ngay="hôm qua" sai khuôn
 3. [tài xế] {"tool":"xoa_kho","args":{}}
    → CHẶN ở danh sách tool: "xoa_kho" không có
 4. [tài xế] {"tool":"lay_dau","args":{"may":"03","ngay":"2026-11-05","tenant":"cong-ty-B"}}
@@ -430,7 +430,7 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 |---|---|---|---|
 | C0 | accept | nhận lệnh | `execution/commands/pipeline.go:421` |
 | C1 | tenant | tenant từ token | `:488` |
-| C2 | understand | hiểu lệnh | (danh sách bước `:55-58`) |
+| C2 | understand | hiểu lệnh | (danh sách bước `:56-59`) |
 | C3 | params | kiểm tham số | `:511` |
 | C4 | permission | kiểm quyền | `:547` |
 | C4b | ledger | sổ lệnh, **chống trùng** theo (người gọi, mã lệnh) | `:602-641` |
@@ -583,3 +583,5 @@ Chỉ cần model đề nghị khi câu hỏi nằm ngoài phần luật phủ �
 |---|---|---|
 | 06/11/2026 | đổi số tham chiếu theo thứ tự đập EAIS (12 Agent, 13 MCP, 06 Router, 08 Eval) | theo `README.md` mới |
 | 06/11/2026 | thêm dòng soát độc lập, mức bằng chứng cho 5.6, nhãn SMOKE, mục 5.10 và 5.11 | theo skill `hoc-sau-keyword` sau lượt soát ngoài của tệp 02, 03 |
+| 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): `kw05/dexuat` duyệt map khi kiểm tham số nên đề nghị 2 (hai tham số hỏng) in ra lúc `may`, lúc `ngay` (1/12 lần lệch) → duyệt theo tên đã sắp xếp, báo mọi tham số hỏng; thêm test chuỗi cổng + test 50 lần ra cùng kết quả; đột biến bỏ cổng quyền làm test đỏ | người soát độc lập |
+| 06/11/2026 | soát độc lập vòng 1: sự thật về subllm đã cũ sau commit subllm `3e467b4` (bỏ kiểu `claude`, `gemini` → `openai_compat`, thêm `claude_cli`, xoá `docs/tich-hop-ung-dung.md`) → sửa theo README subllm @`3e467b4`, ghi commit kèm mỗi sự thật | người soát độc lập |

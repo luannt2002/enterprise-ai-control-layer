@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"sort"
+	"strings"
 )
 
 // nguoiHoi đến từ token đăng nhập đã xác thực. Model không bao giờ được viết vào đây.
@@ -48,14 +50,24 @@ func xuLy(nh nguoiHoi, raw string) string {
 	if !ok {
 		return fmt.Sprintf("CHẶN ở danh sách tool: %q không có", dn.Tool)
 	}
-	for k, v := range dn.Args {
+	// Duyệt theo tên đã sắp xếp (map của Go không có thứ tự) và báo MỌI tham số hỏng: đầu ra tất định.
+	ten := make([]string, 0, len(dn.Args))
+	for k := range dn.Args {
+		ten = append(ten, k)
+	}
+	sort.Strings(ten)
+	var hong []string
+	for _, k := range ten {
 		re, ok := t.thamSo[k]
 		if !ok {
 			return fmt.Sprintf("CHẶN ở tham số: %q không phải tham số của %s (tenant chỉ lấy từ token)", k, dn.Tool)
 		}
-		if !re.MatchString(v) {
-			return fmt.Sprintf("CHẶN ở tham số: %s=%q sai khuôn", k, v)
+		if !re.MatchString(dn.Args[k]) {
+			hong = append(hong, fmt.Sprintf("%s=%q sai khuôn", k, dn.Args[k]))
 		}
+	}
+	if len(hong) > 0 {
+		return "CHẶN ở tham số: " + strings.Join(hong, "; ")
 	}
 	if len(dn.Args) != len(t.thamSo) {
 		return "CHẶN ở tham số: thiếu tham số"
@@ -86,9 +98,16 @@ func xuLy(nh nguoiHoi, raw string) string {
 }
 
 func main() {
-	taiXe := nguoiHoi{"tài xế", "cong-ty-A", map[string]bool{"doc_dau": true}}
-	thuKho := nguoiHoi{"thủ kho", "cong-ty-A", map[string]bool{"doc_dau": true, "tao_phieu": true}}
-	ca := []struct {
+	for i, c := range cacCa {
+		fmt.Printf("%d. [%s] %s\n   → %s\n", i+1, c.nh.ten, c.raw, xuLy(c.nh, c.raw))
+	}
+	fmt.Printf("\nSố phiếu đã tạo: %d\n", soPhieu)
+}
+
+var (
+	taiXe  = nguoiHoi{"tài xế", "cong-ty-A", map[string]bool{"doc_dau": true}}
+	thuKho = nguoiHoi{"thủ kho", "cong-ty-A", map[string]bool{"doc_dau": true, "tao_phieu": true}}
+	cacCa  = []struct {
 		nh  nguoiHoi
 		raw string
 	}{
@@ -102,8 +121,4 @@ func main() {
 		{thuKho, `{"tool":"tao_phieu_xuat","args":{"may":"05","lit":"380","khoa":"k3"}}`},
 		{thuKho, `{"tool":"tao_phieu_xuat","args":{"may":"05","li`},
 	}
-	for i, c := range ca {
-		fmt.Printf("%d. [%s] %s\n   → %s\n", i+1, c.nh.ten, c.raw, xuLy(c.nh, c.raw))
-	}
-	fmt.Printf("\nSố phiếu đã tạo: %d\n", soPhieu)
-}
+)

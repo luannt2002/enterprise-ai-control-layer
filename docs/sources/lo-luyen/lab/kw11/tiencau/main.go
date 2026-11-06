@@ -42,7 +42,7 @@ func tienMoiCauDung(k ketQua) (float64, error) {
 var cacPhuongAn = []phuongAn{
 	{"A model lớn cho mọi câu", 0, 0, 100, 0.90},
 	{"B model nhỏ cho mọi câu", 0, 0, 5, 0.70},
-	{"C luật trước, model nhỏ phần còn lại", 0.6, 0.99, 5, 0.80},
+	{"C luật trước, model nhỏ phần còn lại", 0.6, 0.99, 5, 0.70}, // cùng model nhỏ, cùng tỉ lệ đúng với B
 	{"D luật trước, model lớn phần còn lại", 0.6, 0.99, 100, 0.90},
 }
 

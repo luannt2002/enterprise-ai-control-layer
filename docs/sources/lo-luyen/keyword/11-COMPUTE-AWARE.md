@@ -126,19 +126,19 @@ Phiếu 11 ở `README.md` ghi AC1–AC5. AC6 (ngân sách, trần) thêm ở đ
                          số câu ĐÚNG đã qua kiểm
 ```
 
-**Thí nghiệm 1** (1.000 câu; giá và tỉ lệ đúng là **minh hoạ**; câu sai bị chặn thì người xử lý, 200 đồng/câu):
+**Thí nghiệm 1** (1.000 câu; giá và tỉ lệ đúng là **minh hoạ**; câu sai bị chặn thì người xử lý, 200 đồng/câu). Tham số đủ để tính lại bằng tay: model lớn đúng 90 %, 100 đồng/câu; model nhỏ đúng 70 %, 5 đồng/câu; đường luật nhận 60 % câu, đúng 99 %, 0 đồng (`lab/kw11/tiencau/main.go:42-47`):
 
 | Phương án | Tiền model | Tiền người | Câu đúng | Đồng / câu đúng |
 |---|---|---|---|---|
 | A: model lớn cho mọi câu | 100.000 | 20.000 | 900 | **133,3** |
 | B: model nhỏ cho mọi câu | 5.000 | 60.000 | 700 | **92,9** |
-| C: luật trước, model nhỏ phần còn lại | 2.000 | 17.200 | 914 | **21,0** |
+| C: luật trước, model nhỏ phần còn lại | 2.000 | 25.200 | 874 | **31,1** |
 | D: luật trước, model lớn phần còn lại | 40.000 | 9.200 | 954 | **51,6** |
 
 **Đọc bảng:**
 - B rẻ hơn A **20 lần mỗi lời gọi**, nhưng chỉ rẻ hơn khoảng **1,4 lần mỗi câu đúng**, vì câu sai chuyển sang người.
 - Đòn bẩy lớn nhất là **bỏ hẳn lời gọi model** cho phần câu luật làm được (C, D): 60 % câu đi đường luật, 0 đồng model, đúng 99 %.
-- D đúng nhiều nhất (954) nhưng đắt hơn C khoảng 2,5 lần mỗi câu đúng. Chọn C hay D là **quyết định kinh doanh**: một câu sai đắt cỡ nào?
+- D đúng nhiều nhất (954) nhưng đắt hơn C khoảng 1,66 lần mỗi câu đúng (51,6 / 31,1). Chọn C hay D là **quyết định kinh doanh**: một câu sai đắt cỡ nào?
 
 **Câu A / B của roadmap** (90 % với 100 đồng, 88 % với 5 đồng): đừng chọn bằng hai con số đó. Phải thêm:
 - **cái giá của một câu sai** (bot báo dầu sai một con số dính tiền thì đắt hơn nhiều so với 200 đồng);
@@ -327,7 +327,7 @@ Bốn thí nghiệm. 1–3 chạy bằng Go, tất định, không tốn tiền.
 phương án                              tiền model tiền người câu đúng  đồng/câu đúng
 A model lớn cho mọi câu                    100000      20000      900          133.3
 B model nhỏ cho mọi câu                      5000      60000      700           92.9
-C luật trước, model nhỏ phần còn lại         2000      17200      914           21.0
+C luật trước, model nhỏ phần còn lại         2000      25200      874           31.1
 D luật trước, model lớn phần còn lại        40000       9200      954           51.6
 ```
 
@@ -587,3 +587,4 @@ S8 gọi model chỉ khi pack bật `answer_model` **và** biến môi trường
 |---|---|---|
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 11 của `README.md`; thêm AC6 (ngân sách, trần) vào phiếu | — |
 | 06/11/2026 | thí nghiệm 4: thêm `LC_NUMERIC=C` cho `awk`, vì chạy khô in "0,01" theo locale tiếng Việt | người viết, lúc chạy khô |
+| 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): phương án C dùng tỉ lệ đúng 0,80 cho model nhỏ (B dùng 0,70 cho cùng model), không ghi ở đâu → C dùng 0,70; chạy lại: C 874 câu đúng, 31,1 đồng/câu đúng (bản cũ 914, 21,0); D/C ≈ 1,66 (bản cũ ghi 2,5); ghi đủ tham số để tính lại bằng tay | người soát độc lập |

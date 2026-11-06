@@ -152,7 +152,7 @@ Số cụ thể phụ thuộc giá và kho của anh: **chưa đo**.
 - **cắt cố định 80 ký tự:** đoạn trúng tìm kiếm có dòng "máy đào | 400" và tiêu đề cột "Lít tối đa mỗi lần đổ", nhưng **mất** "QT-01" và "hiệu lực 2026", vì hai thứ đó nằm ở đoạn trước;
 - **cắt theo mục:** đoạn có đủ cả bốn.
 
-Hậu quả của đoạn thiếu: model trả lời "400 lít" mà **không nói được** là theo văn bản nào, bản năm nào. S9 cũng không ràng được câu trả lời vào một phiên bản.
+Hậu quả của đoạn thiếu: model trả lời đúng ý mà **không nói được** là theo văn bản nào, bản năm nào. (Riêng ý mang **lượng lít** lấy từ tài liệu thì EAIS còn chặn hẳn ở S9, `ForbidDimensions`, `reliability/validation/knowledge.go:329-349`: keyword 03, 5.2.8. Bài cắt đoạn vẫn đúng cho mọi dữ kiện khác: ai duyệt, hiệu lực từ năm nào.) S9 cũng không ràng được câu trả lời vào một phiên bản.
 
 **Luật cắt (`THEORY`):**
 - cắt theo **cấu trúc** (mục, tiêu đề, bảng) trước, theo độ dài sau;
@@ -234,7 +234,7 @@ Ngưỡng ba vùng của keyword 06 áp nguyên ở đây. Ngưỡng **chọn tr
 2. **số trong ý nằm trong đúng đoạn được dẫn**, không chỉ "có ở đâu đó" (`BindClaims`, keyword 03);
 3. chủ thể, phủ định, lượng nghiệp vụ (keyword 03).
 
-**Có trích dẫn ≠ trích dẫn đỡ được câu.** Thí nghiệm 4 (chạy khô):
+**Có trích dẫn ≠ trích dẫn đỡ được câu.** Thí nghiệm 4 (chạy khô) tách **riêng lớp kiểm trích dẫn** để thấy nó bắt gì. Trong EAIS, ý nào mang lượng lít lấy từ tài liệu đã bị chặn **trước** lớp này (`ForbidDimensions`); thí nghiệm dùng số lít chỉ vì số dễ thấy:
 - ý "máy 05 đổ 410 lít, vượt định mức [QT-01#2]" dẫn một mã **có thật**, nhưng 410 **không** nằm trong QT-01#2, nên bị bắt;
 - ý dẫn [QT-09#1] là **mã bịa**, cũng bị bắt.
 
@@ -515,6 +515,7 @@ Lúc viết, đột biến "bỏ tầng 2" làm `go test` đỏ (`rc=1`).
   DẪN [QT-02#1] : Phó giám đốc duyệt trong 24 giờ [QT-02#1]  → số và mã khớp đoạn được dẫn
   MÃ BỊA [QT-09#1] : Định mức mới là 350 lít [QT-09#1]
   ```
+- **Đọc kết quả theo luật EAIS:** "khớp đoạn được dẫn" chỉ là kết luận của **lớp kiểm trích dẫn**. Dòng 2 (400 lít lấy từ QT-01) và dòng 5 (350 lít) mang lượng lít từ tài liệu: EAIS chặn cả hai ở `ForbidDimensions` trước khi tới lớp này. Dòng 1 (410 lít từ sổ SO-0511) cũng vậy nếu sổ đó được nạp như tài liệu; số liệu thật phải đi đường số liệu (luồng a), không đi RAG.
 - Dòng 3 là điểm chính: mã [QT-01#2] **có thật**, nhưng 410 không nằm trong đoạn đó. Kiểm "số có trong ngữ cảnh" thì **lọt** (410 có trong SO-0511). Kiểm "số có trong **đúng đoạn được dẫn**" thì **bắt**. Đây là khác biệt giữa `Fidelity` và `BindClaims` ở keyword 03.
 - Với đoạn ngắn, rõ như thế này, model đời mới **thường** dẫn đúng. Nếu anh không thấy ý nào bị bắt, đó là kết quả **hợp lệ**. Bài học vẫn đứng: kiểm từng ý là **code**, không phải lời dặn.
 - Câu hỏi có ý "có vượt định mức không": câu trả lời đúng cần **so** 410 với 400. Phép so là việc của code (keyword 05), không phải của câu chữ model viết.
@@ -668,3 +669,4 @@ Sửa tầng thấp nhất đang hỏng, đo lại trên cùng bộ câu.
 | Ngày | Sửa | Ai phát hiện |
 |---|---|---|
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 10 của `README.md`; mở trang tóm tắt arXiv 2501.09136 anh gửi | — |
+| 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): TN2, TN4 trình bày ý mang lượng lít lấy từ tài liệu như câu trả lời hợp lệ, trái `ForbidDimensions` của EAIS → ghi rõ thí nghiệm chỉ tách lớp kiểm trích dẫn, ý mang lít từ tài liệu bị chặn ở lớp trước | người soát độc lập |

@@ -23,8 +23,9 @@ import (
 // tự rơi vào cổng thay vì âm thầm ra khỏi nó (F-011: literal ở modules/x từng lọt).
 var tenantRoots = map[string]bool{"tenants": true, "examples": true, "case-studies": true}
 
-// sharedGoFiles trả mọi tệp .go không phải test của mã dùng chung: toàn repo trừ tenantRoots, mọi thư mục testdata/ và mọi thư
-// mục ẩn (.git, .claude, …). Không thấy tệp nào là cổng rỗng, không phải xanh.
+// sharedGoFiles trả mọi tệp .go không phải test của mã dùng chung: toàn repo trừ tenantRoots, mọi thư mục testdata/, mọi thư
+// mục ẩn (.git, .claude, …) và docs/sources (bị .gitignore, chứa lò học cục bộ; cổng danh tính cũng bỏ qua nó). Không thấy tệp
+// nào là cổng rỗng, không phải xanh.
 func sharedGoFiles(t *testing.T) []string {
 	t.Helper()
 	var files []string
@@ -33,7 +34,7 @@ func sharedGoFiles(t *testing.T) []string {
 			return err
 		}
 		if d.IsDir() {
-			if path != "." && (strings.HasPrefix(d.Name(), ".") || d.Name() == "testdata" || tenantRoots[path]) {
+			if path != "." && (strings.HasPrefix(d.Name(), ".") || d.Name() == "testdata" || tenantRoots[path] || path == "docs/sources") {
 				return filepath.SkipDir
 			}
 			return nil

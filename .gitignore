@@ -3,9 +3,8 @@
 # Nguồn học và bản ghi thô: transcript video, ghi chú cá nhân, brief thiết kế gốc.
 # Logic của chúng đã được chưng cất thành docs/requirements/ (có mã truy vết).
 docs/sources/*
-# lò học (06/11): chỉ mở thư mục này; lab/ có git riêng, *.files là danh sách đường dẫn máy
+# lò học (06/11): chỉ mở thư mục này; *.files là danh sách đường dẫn máy (có tên thư mục case khách)
 !docs/sources/lo-luyen/
-docs/sources/lo-luyen/lab/
 docs/sources/lo-luyen/log/phu/*.files
 
 # Dữ liệu THẬT của tenant (giá, link tài liệu nội bộ, thông tin khách hàng).

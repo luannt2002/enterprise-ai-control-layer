@@ -63,11 +63,11 @@ Lý do sắp xếp như vậy:
 
 1. **Tạo lò.** Đã chốt 06/11: `lab/` ngay trong thư mục này, khung đã dựng sẵn (xem `README.md` §4). Việc còn lại của Buổi 0 là bước 3 (tự phá cổng) và bước 5 (viết mù).
    ```
-   GOTOOLCHAIN=local go mod init lo     # đã chạy 06/11 trong lab/ (commit cc0c9aa); không chạy lại
+   GOTOOLCHAIN=local go mod init lo     # đã chạy 06/11 trong lab/; không chạy lại
    ```
    - **KHÔNG** chạy `go env -w GOTOOLCHAIN=local`: lệnh đó đặt cho cả máy, trong khi EAIS đòi Go 1.26 và cần `auto` để tự đổi toolchain. Đặt toàn máy thì EAIS không build được.
    - Thay vào đó: dòng `go` trong `go.mod` của lò là `1.22.2`; ghim phiên bản thư viện (ví dụ `lib/pq@v1.10.9`). Khi `go get` thì chạy `GOTOOLCHAIN=local go get …` để lệnh báo lỗi thay vì âm thầm nâng Go.
-   - `lab/` có git riêng (chỉ cục bộ), không lên git EAIS.
+   - `lab/` commit thẳng vào repo EAIS. Commit lab nên tách riêng (`lab: …`). CI của EAIS kiểm gofmt và tên nhà cung cấp trong mã lab.
 2. **Khung thư mục:**
    - `SO.md`: sổ học (khuôn ở bước 4).
    - `.env`: gồm `LO_SUBLLM_URL`, `LO_PROVIDER`, `LO_MODEL`, `LO_MODEL_2`, `LO_PRICE_IN`, `LO_PRICE_OUT` (đơn giá **giả định**), `LO_BUDGET`, `LO_TIMEOUT_TOTAL_S` (trần thời gian **tổng** của một lần `Call`, tính cả thử lại; dùng ở L0.1 phép phá 4), `LO_SUBLLM_KEY` (tuỳ chọn), `LO_ROLE_<VAI>=on` (bật vai model ở L5.3). Thêm `.env` vào `.gitignore`.

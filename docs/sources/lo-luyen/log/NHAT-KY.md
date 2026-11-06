@@ -212,3 +212,10 @@ Sau đó gộp:
   - Vòng 1: KHONG-DAT, 10 lỗi chặn. Gồm 4 chỗ dạy sai EAIS: trần thời gian, 4 vai model, "model chỉ ở S8", trích dẫn phép đo PG17. Còn lại: Jev thiếu ý, thiếu khung 4 mindset, mindset mỏng, thiếu luồng L0–L10, mindset đặt cuối, 00 còn thứ tự cũ.
   - Vòng 2: 1 lỗi chặn (L10 ghi sai tình trạng).
   - **Vòng 3: DAT.**
+
+## 06/11/2026 (tiếp): đưa lab/ vào repo EAIS
+
+- Chủ dự án chọn đưa `lab/` vào repo EAIS, thay cho git riêng.
+- Git riêng của lab (3 commit khung `cc0c9aa` → `1b5d803`) được cất vào scratchpad của phiên (`lab-git-backup-0611`), không mang lịch sử theo. Scratchpad có thể bị dọn khi phiên kết thúc.
+- `.gitignore` EAIS bỏ dòng loại `lab/`. `lab/.env` vẫn bị loại nhờ `lab/.gitignore`. `log/phu/*.files` vẫn bị loại.
+- Hệ quả: CI của EAIS kiểm cả `.go` của lab (gofmt, cổng tên nhà cung cấp). `go test ./...` của EAIS không chạy vào lab, vì lab có `go.mod` riêng.

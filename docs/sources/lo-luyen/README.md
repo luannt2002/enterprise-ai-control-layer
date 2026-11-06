@@ -1,7 +1,7 @@
 # Lò luyện EAIS: đọc tệp này trước (06/11/2026)
 
 > Thư mục này là **lò luyện** để chủ dự án tự hiểu và tự làm lại các luồng của EAIS, từ lõi model ra ngoài.
-> - Vị trí: `docs/sources/lo-luyen/` trong repo EAIS. `.gitignore` của EAIS chỉ mở riêng thư mục này (trừ `lab/` và `log/phu/*.files`), nên lò **được commit** vào repo EAIS. Cổng danh tính và cổng kiến trúc bỏ qua `docs/sources/`.
+> - Vị trí: `docs/sources/lo-luyen/` trong repo EAIS. `.gitignore` của EAIS chỉ mở riêng thư mục này (trừ `log/phu/*.files`), nên lò, kể cả code lab, **được commit** vào repo EAIS. Cổng danh tính và cổng kiến trúc bỏ qua `docs/sources/`.
 > - Thư mục cũ `~/application/notes/lo-luyen` giờ là **symlink** trỏ về đây. Đường dẫn cũ vẫn dùng được.
 
 ---
@@ -61,7 +61,10 @@ Bản tóm tắt nằm ở `01` §4 và `03` §1–§2.
 
 ## 4. Chỗ đặt code lab: ĐÃ CHỐT 06/11 → `lab/`
 
-- Code lab nằm ở `lab/` trong thư mục này: Go module `lo`, có **git riêng** (chỉ cục bộ, không có remote).
+- Code lab nằm ở `lab/` trong thư mục này: Go module `lo`, **commit thẳng vào repo EAIS** (chủ dự án chốt 06/11; git riêng cũ của lab đã gỡ, 3 commit khung không mang theo).
+  - Vì `lab/` có `go.mod` riêng, `go test ./...` của EAIS không chạy vào lab.
+  - Nhưng CI của EAIS **có** kiểm tệp `.go` của lab: gofmt, và cổng cấm tên nhà cung cấp trong mã. Nên chạy `gofmt -w` trước khi commit, và để tên provider / model trong `.env`.
+  - Commit lab tách riêng, ví dụ `lab: L0.1 …`, để không lẫn với commit EAIS.
 - Cổng kiến trúc của EAIS (`architecture_test.go`, hàm `sharedGoFiles`) đã thêm **một dòng** để bỏ qua `docs/sources`, giống cổng danh tính. Dòng này ở commit `d0d9554` của EAIS.
 - Bảng chân trị đã chạy (`go test -count=1 -run 'TestSharedCodeHasNoDomainLiterals$' .`, `GOPROXY=off GOTOOLCHAIN=go1.26.4`), dùng một tệp thử chứa "lít dầu"; cột "sau khi sửa" lưu ở `log/cong-kien-truc-sau-sua-0611.txt`:
 
@@ -70,11 +73,11 @@ Bản tóm tắt nằm ở `01` §4 và `03` §1–§2.
   | `docs/sources/lo-luyen/lab/` | ĐỎ | XANH |
   | `docs/zz_probe_gate/` | — | ĐỎ (cổng vẫn chặn ngoài `docs/sources`) |
 
-- Khung đã dựng (commit `cc0c9aa` trong `lab/`): `core/` (anh tự gõ, có luật deny `Edit(/core/**)`), `wire/`, `cases/`, `runs/`, `cmd/`, `SO.md`. Ngoài ra có `.env` (quyền 600, bị git bỏ qua; chỉ mới điền `LO_SUBLLM_URL`, còn lại anh tự điền).
+- Khung đã dựng: `core/` (anh tự gõ, có luật deny `Edit(/core/**)`), `wire/`, `cases/`, `runs/`, `cmd/`, `SO.md`. Ngoài ra có `.env` (quyền 600, bị git bỏ qua; chỉ mới điền `LO_SUBLLM_URL`, còn lại anh tự điền).
 
 ## 5. Luật đang áp
 
-- **Git:** lò được commit vào repo EAIS (theo lệnh chủ dự án 06/11), trừ `lab/` và `log/phu/*.files` (danh sách đường dẫn có tên thư mục case khách). `lab/` có git riêng và **phải** commit dòng Đoán.
+- **Git:** lò được commit vào repo EAIS (theo lệnh chủ dự án 06/11), kể cả `lab/`; chỉ trừ `log/phu/*.files` (danh sách đường dẫn có tên thư mục case khách) và `lab/.env`. Lab **phải** commit dòng Đoán.
 - **Repo EAIS đã private.** Đo 06/11 10:58 khi chưa đăng nhập (`curl` API GitHub): trả **404**, trong khi đối chứng dương `golang/go` trả 200 (`log/trang-thai-dich-vu-repo-0611.txt`, có ghi lệnh). Lần đo trước đó trong cùng ngày trả 200 (không lưu đầu ra).
 - **subllm** đang chạy ở `127.0.0.1:18080`: bật 06/11, môi trường sạch, `/healthz` trả 200. Tắt bằng `pkill -x subllm`.
 - Chỉ dùng dữ liệu giả. Không đưa dữ liệu hay tên khách vào lò. Không ghi cứng tên nhà cung cấp hay model trong mã: các giá trị đó để trong `.env` của lò.

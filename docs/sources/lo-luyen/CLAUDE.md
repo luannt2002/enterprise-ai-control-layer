@@ -12,6 +12,14 @@
    - mỗi `tệp:dòng` đều đã kiểm.
 3. Viết xong tệp nào thì tự soát tệp đó ngay (SELF REVIEW), cập nhật dòng trạng thái ở `README.md`, rồi sang tệp kế.
 
+## Phạm vi: việc của phiên lò, và việc KHÔNG phải của nó
+
+| | Việc của phiên lò | Không phải (giao phiên khác) |
+|---|---|---|
+| lò | tệp keyword, lab, README, skill, nhật ký trong thư mục này; soát và sửa chúng | — |
+| EAIS | đọc mã ở `f24c0e9` để trích `tệp:dòng`; chạy test có sẵn để làm bằng chứng | sửa mã hay tài liệu EAIS ngoài thư mục này; ghi ĐỀ XUẤT vào `log/HANG-DOI.md` |
+| subllm (dịch vụ lò **gọi** tới) | gọi `127.0.0.1:18080` từ lab; giữ chỗ lò nhắc tới subllm (cách gọi, đường dẫn tài liệu) **khớp bản subllm hiện tại** | sửa mã, `.env`, bin, khởi động lại subllm, cổng tạm `subllm-lan` → phiên subllm |
+
 ## Luật chống lạc đề
 
 - **Dòng đầu mỗi câu trả lời** trả lời đúng câu chủ dự án hỏi: đã xong gì, chưa gì, đang ở keyword nào.

@@ -291,7 +291,7 @@ Tệp sâu: [`keyword/06-ROUTER-JEV.md`](keyword/06-ROUTER-JEV.md) · Thí nghi�
 1. **User story.** Là người phải quyết mỗi câu hỏi đi đường nào, tôi muốn hiểu khi nào dùng luật, khi nào dùng model, và Jev ra đời để giải bài gì, để route tin được mà không đốt tiền.
 2. **Pre-condition.** Đạt 01, 04, 05.
 3. **Acceptance criteria.**
-   - AC1: S4 của EAIS là luật tất định; model chỉ chạy khi luật không nhận ra. Chỉ đúng chỗ trong `ask.go`.
+   - AC1: S4 của EAIS là luật tất định; model (lớp viết lại, nếu bật) chỉ chạy khi luật không nhận ra câu, hoặc khi câu tri thức có lượt trước (`hoi_thoai.go:74-87`). Chỉ đúng chỗ trong mã.
    - AC2: phân biệt **7 cấp tất định** (tệp 3 §5.2): khuôn · bộ giải mã · tính toán · ngữ nghĩa · bằng chứng · chính sách · vận hành. Structured output và Jev chỉ cho **cấp khuôn**.
    - AC3: Jev là model quyết định, chọn nhãn trong một danh sách đóng, nên luôn ra **nhãn hợp lệ**, nhưng **vẫn không tất định**: cùng một câu, điểm dao động 0,43–0,53, lật qua ngưỡng 0,5 (tệp 3 K1). Phần tất định thật nằm ở code bọc quanh.
    - AC4: EAIS đã đo ở S4 và **chưa dùng Jev** (NO_JEV_NOW: dò chỉ mục 23/30, Jev 24/30; tệp 3 K2, số của EAIS, chưa chạy lại). Nói được vì sao chưa thắng cổng.

@@ -14,10 +14,10 @@
 > **tôi muốn** hiểu khi nào luật đủ, khi nào cần model, Jev ra đời để giải bài gì, và ngưỡng phải do ai giữ,
 > **để** route tin được, rẻ, và không bao giờ để một câu số liệu rơi vào đường tài liệu chỉ vì model "hôm nay nghĩ khác".
 
-**Kịch bản hỏng thật** (EAIS, `docs/ROADMAP-RAG.md:641-656` @`f24c0e9`):
+**Kịch bản hỏng thật** (EAIS, `docs/ROADMAP-RAG.md:641-656` cho bảng số, `:659-664` cho ca hỏng, @`f24c0e9`):
 - Một phương án dò chỉ mục ở S4 cho kết quả 23/30, trông rất tốt.
 - Soát độc lập phát hiện nó **đẩy câu số liệu sang đường tài liệu**. Ví dụ "Hôm qua kho xuất mấy lít dầu?" được trả lời bằng một **đoạn quy trình** thay vì con số.
-- Nguyên nhân: câu không có chữ "bao nhiêu".
+- Nguyên nhân (`:661`): phương án đó dò cả câu "ý định số liệu thiếu khe" và câu "hỏi lại nghĩa số liệu". Câu không có chữ "bao nhiêu" chỉ là **dấu hiệu** làm lỗi lộ ra. Đã sửa: chỉ dò khi luật không nhận ra ý định (`:662`).
 
 Sau keyword này anh nói được:
 - vì sao chuyện đó xảy ra;
@@ -41,7 +41,7 @@ Sau keyword này anh nói được:
 
 | # | Cho | Khi | Thì anh | Kiểm ở |
 |---|---|---|---|---|
-| AC1 | luồng hỏi của EAIS | được hỏi "chỗ nào chọn đường, chỗ nào có model" | chỉ ra S4 là **luật** (`intent.go:410`), model chỉ chạy khi luật không nhận ra và tính năng được bật (`ask.go:147-170`), S5 là luật quyền và phạm vi (`router.go:139`) | 5.2.1, 5.6, câu 1 |
+| AC1 | luồng hỏi của EAIS | được hỏi "chỗ nào chọn đường, chỗ nào có model" | chỉ ra S4 là **luật** (`intent.go:410`), lớp viết lại câu hỏi (model, khi pack và biến môi trường cùng bật) chạy khi luật **không** nhận ra câu, **hoặc** khi luật đã nhận ra một ý định tri thức mà hội thoại có lượt trước (`hoi_thoai.go:74-87`); câu mở hội thoại mà luật không nhận ra thì dò chỉ mục trước (`ask.go:154-167`), S5 là luật quyền và phạm vi (`router.go:139`) | 5.2.1, 5.6, câu 1 |
 | AC2 | câu "dùng structured output / Jev là AI tất định rồi" | phản biện | phân biệt **7 cấp tất định**, nói structured output và Jev chỉ cho **cấp khuôn**, không cho cấp giải mã hay cấp ngữ nghĩa | 5.2.3, câu 2 |
 | AC3 | một model quyết định kiểu Jev | được hỏi "nó giải bài gì, không giải bài gì" | nhãn **luôn hợp lệ** (tập đóng, có xác suất), nhưng **vẫn lật** qua ngưỡng; phần tất định nằm ở code bọc quanh | 5.2.4, TN2, câu 3 |
 | AC4 | bảng đo Jev của EAIS | được hỏi "vì sao 24/30 mà không dùng" | nói cổng khai trước (bớt ≥ 30 % lỗi), số thật (bớt 1/7 lỗi, 14 %), và hai phát hiện đắt hơn (lỗi do cấu hình quyền và do tìm tài liệu) | 5.2.7, 5.6, câu 4 |
@@ -81,7 +81,7 @@ Sau keyword này anh nói được:
 
 ### 5.1 Diagram (workflow)
 
-**Một câu:** router nhận câu hỏi đã chuẩn hoá và người hỏi, rồi trả **một đường đi**. Luật chạy trước. Model, nếu có, chỉ được **đề nghị** khi luật không nhận ra. Code giữ ngưỡng, kiểm lại quyền, và hỏi lại khi không chắc.
+**Một câu:** router nhận câu hỏi đã chuẩn hoá và người hỏi, rồi trả **một đường đi**. Luật chạy trước. Model, nếu có, chỉ được **đề nghị**: khi luật không nhận ra câu, hoặc để viết lại câu tri thức có ngữ cảnh hội thoại. Code giữ ngưỡng, kiểm lại quyền, và hỏi lại khi không chắc.
 
 ```text
  câu đã chuẩn hoá (S2) + thực thể (S3) + người hỏi
@@ -457,7 +457,7 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 |---|---|---|
 | luật trước (5.2.2) | S4 gọi bộ phân loại theo luật trước mọi thứ khác | `core/pipeline/ask.go:144`, `:147`; `intelligence/intent/intent.go:410` |
 | luật không chắc thì hỏi lại (5.2.2) | S5: "nhiều ý định cùng khớp", "thiếu thuật ngữ bắt buộc", "hỏi lại nghĩa số liệu" đều ra `CLARIFICATION` | `intelligence/router/router.go:150`, `:156`, `:162` |
-| tất định trước, model sau (5.2.2, 5.2.8) | luật không nhận ra thì **dò chỉ mục** (tất định) trước; dò bắt được thì **không gọi model**; lớp viết lại câu hỏi (model) chỉ chạy nếu được bật | `ask.go:154-170` |
+| tất định trước, model sau (5.2.2, 5.2.8) | câu **mở** hội thoại mà luật không nhận ra thì **dò chỉ mục** (tất định) trước; dò bắt được thì **không gọi model**. Câu **nối tiếp** thì lớp viết lại (model, nếu bật) chạy trước, kể cả khi luật đã nhận ra ý định tri thức | `ask.go:154-170`; `hoi_thoai.go:74-87` |
 | model chỉ đề nghị, quyền vẫn ở S5 (5.2.6) | `IntentFallback` chỉ được đổi sang **đúng một** ý định tri thức; quyền, phạm vi, khe do router quyết; lỗi thì giữ kết quả của luật | `ask.go:55-57` |
 | quyền không giao cho model (5.2.8) | ngoài phạm vi dữ liệu thì `REJECT`, mẫu `forbidden`, kết cục `PERMISSION_DENIED` | `router.go:171-173` |
 | không lộ nhãn cho người không có quyền | hỏi lại về ý định chỉ kể ý định người hỏi **có quyền** | `ask.go:182-190` |
@@ -472,7 +472,7 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 | Luồng | Keyword này chạm ở đâu |
 |---|---|
 | **(a) Hỏi số liệu** | S4 luật nhận ý định số liệu, S5 kiểm `metrics.read` và phạm vi, thiếu khe thì hỏi lại. **0 lời gọi model** |
-| **(b) Hỏi tri thức** | S4 có thể dò chỉ mục / gọi model dự phòng khi luật không nhận ra; S5 kiểm `documents.read`, rồi mới tới RAG (keyword 10) |
+| **(b) Hỏi tri thức** | S4 có thể dò chỉ mục / gọi model khi luật không nhận ra, và gọi model viết lại câu tri thức có lượt trước (`hoi_thoai.go:74-87`); S5 kiểm `documents.read`, rồi mới tới RAG (keyword 10) |
 | **L2 HỎI** | S4, S5 là trái tim chọn đường |
 | **L8 CHỨNG MINH** | bảng đo S4 có cổng khai trước là mẫu cho mọi lần muốn thêm model (keyword 08) |
 
@@ -481,7 +481,7 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 - 🎙 QIT, khi nói về bộ định tuyến: "cái mức độ tin cậy của nó chỉ là có 90% nhưng mà cái thằng identic router này mức độ của nó là 100%" (`qit/07:33`).
 - 🎙 QIT về Jev: "một số thằng như thằng Jeff hay là những cái thằng gì đó nó đang giải quyết á nó đưa nó đưa về một cái hệ nhất định thôi", rồi 🎙 "anh em phải thử" (`qit/07:34`). Tệp `qit/07` (người ghi) kết luận: đúng nếu "hệ" là cả hệ thống, sai nếu là bản thân model (`qit/07:59`).
 - 🎙 QIT: "có khi một số cái chẳng cần ai" (`qit/07:92`). Ở router của EAIS điều này đo ra thật: luật 0 đồng chỉ kém model 1–2 câu trên 30.
-- 💡 Tệp hiểu 3 (M2): **lõi tất định, rìa xác suất**. Router là lõi: chọn đường, quyền, ngưỡng đều là code. Model chỉ ở rìa, đề nghị khi luật không nhận ra.
+- 💡 Tệp hiểu 3 (M2): **lõi tất định, rìa xác suất**. Router là lõi: chọn đường, quyền, ngưỡng đều là code. Model chỉ ở rìa: đề nghị khi luật không nhận ra, hoặc viết lại câu tri thức theo hội thoại; quyết định vẫn là code.
 - **EAIS** `CLAUDE.md` §19: "Model Intent Classifier → mở khi deterministic rules fail measurable cases." Bảng ở 5.2.7 là đúng phép thử đó, và kết quả là **chưa mở**.
 - 💡 Người viết: câu hỏi đầu tiên khi router sai không phải "model nào phân loại giỏi hơn" mà là "**lỗi có nằm ở router không**". Ở EAIS, câu trả lời là phần lớn không: lỗi nằm ở cấu hình quyền và tìm tài liệu.
 
@@ -592,3 +592,4 @@ Coi là **không chắc** (nhãn ngoài tập) → hỏi lại hoặc giữ kế
 | Ngày | Sửa | Ai phát hiện |
 |---|---|---|
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 06 của `README.md` | — |
+| 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): AC1 và 4 chỗ khác nói "model chỉ chạy khi luật không nhận ra" — sai với luồng (b): lớp viết lại còn chạy khi luật đã nhận ra ý định tri thức mà hội thoại có lượt trước (`hoi_thoai.go:74-87`); dải ca hỏng `ROADMAP-RAG:641-656` → `:659-664`, nguyên nhân gốc là `:661` | người soát độc lập |

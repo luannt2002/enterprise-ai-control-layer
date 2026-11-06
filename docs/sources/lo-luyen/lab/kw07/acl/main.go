@@ -18,8 +18,8 @@ var kho = []doan{
 	{"QT-01", "định mức dầu máy đào 400 lít mỗi lần đổ", "all"},
 	{"QT-02", "quy trình xin vượt định mức dầu phải có phó giám đốc duyệt", "all"},
 	{"QT-03", "an toàn khi đổ dầu tại công trường", "all"},
-	{"MAT-1", "định mức dầu mới dự kiến cắt còn 350 lít, chưa công bố", "ban-gd"},
-	{"MAT-2", "định mức dầu nhà thầu phụ được ưu đãi riêng", "ban-gd"},
+	{"MAT-1", "định mức dầu máy đào mới dự kiến cắt còn 350 lít, chưa công bố", "ban-gd"},
+	{"MAT-2", "định mức dầu mới cho máy đào của nhà thầu phụ, ưu đãi riêng", "ban-gd"},
 }
 
 func thay(d doan, vai string) bool { return d.vai == "all" || d.vai == vai }
@@ -91,7 +91,7 @@ func thayDuoc(vai string) []doan {
 }
 
 func main() {
-	hoi, vai, k := "định mức dầu", "doi-truong", 2
+	hoi, vai, k := "định mức dầu máy đào mới", "doi-truong", 2
 	fmt.Printf("câu hỏi %q · người hỏi vai %q · lấy k=%d đoạn\n\n", hoi, vai, k)
 	tatCa := top(cham(hoi, kho, kho), k)
 	fmt.Println("(a) QUÊN lọc quyền          :", tatCa, "← lộ đoạn mật")

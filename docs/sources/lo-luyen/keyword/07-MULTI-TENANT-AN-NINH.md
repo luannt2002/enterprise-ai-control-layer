@@ -183,7 +183,7 @@ Thí nghiệm 4 cho anh tự thấy cả ba điều trên một Postgres dùng m
 |---|---|---|
 | (a) **quên** lọc | trả `[MAT-1 MAT-2]` | **lộ** đoạn mật |
 | (b) lọc **sau** khi lấy top-k | trả `[]` | top-k toàn đoạn mật, lọc xong **rỗng**: hệ nói "không đủ bằng chứng" dù có đoạn được thấy (**im sai**) |
-| (c) lọc **trước**, nhưng IDF đếm cả đoạn mật | điểm QT-01 là 1,992 thay vì 1,946 | **rò qua thứ hạng**: thêm, bớt một tài liệu mật làm điểm và thứ tự đoạn được thấy đổi theo. Người hỏi dò được "có tài liệu mật về chủ đề này" |
+| (c) lọc **trước**, nhưng IDF đếm cả đoạn mật | điểm QT-01 là 3,614 thay vì 3,778 | **rò qua thứ hạng**: thêm, bớt một tài liệu mật làm điểm và thứ tự đoạn được thấy đổi theo. Người hỏi dò được "có tài liệu mật về chủ đề này" |
 | **đúng:** lọc trước, thống kê chỉ trên đoạn được thấy | trả `[QT-01 QT-02]` | — |
 
 **EAIS làm đúng cả ba lớp** (`intelligence/rag/rag.go` @`f24c0e9`, `SOURCE_VERIFIED`):
@@ -336,9 +336,13 @@ Lúc viết, đột biến "lấy tenant từ thân yêu cầu" làm `go test` �
 - **Mục tiêu:** dựng đủ ba cách sai ở 5.2.4 và một cách đúng.
 - **Mã:** `lab/kw07/acl/main.go`.
   - 5 đoạn: 3 đoạn ai cũng đọc được, 2 đoạn chỉ ban giám đốc.
-  - Người hỏi là đội trưởng, câu hỏi "định mức dầu", lấy k = 2.
+  - Người hỏi là đội trưởng, câu hỏi "định mức dầu máy đào mới", lấy k = 2. Hai đoạn mật chứa đủ 6 từ của câu hỏi, đoạn công khai tốt nhất (QT-01) thiếu chữ "mới": đoạn mật hơn **thật**, không phải hoà điểm.
   - Chấm điểm bằng tổng IDF (kiểu tìm theo từ khoá, keyword 10), cộng theo thứ tự cố định để điểm tất định.
-  - Test: lọc trước không bao giờ trả đoạn mật; điểm của đoạn được thấy **không đổi** khi kho có thêm một đoạn mật.
+  - Test, đủ hai vế:
+    - **từ chối:** lọc trước không bao giờ trả đoạn mật;
+    - **cho phép:** lọc trước vẫn trả đủ 2 đoạn, QT-01 đứng đầu (một bản vá "chặn hết" sẽ đỏ ở đây);
+    - đoạn mật hơn QT-01 **thật** (không phải hoà rồi xếp theo tên);
+    - điểm QT-01 (khác 0) **không đổi** khi kho có thêm một đoạn mật.
 - **Đoán trước:** "lọc sau top-2" trả mấy đoạn? Điểm của QT-01 có đổi khi IDF đếm cả đoạn mật không?
 - **Làm:**
   ```bash
@@ -350,24 +354,27 @@ Lúc viết, đột biến "lấy tenant từ thân yêu cầu" làm `go test` �
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
 
 ```text
-câu hỏi "định mức dầu" · người hỏi vai "doi-truong" · lấy k=2 đoạn
+câu hỏi "định mức dầu máy đào mới" · người hỏi vai "doi-truong" · lấy k=2 đoạn
 
 (a) QUÊN lọc quyền          : [MAT-1 MAT-2] ← lộ đoạn mật
 (b) lọc SAU khi lấy top-k   : [] ← còn ít hoặc rỗng: hệ nói "không đủ bằng chứng"
 (c) lọc TRƯỚC rồi mới chấm  : [QT-01 QT-02]
 
-điểm của QT-01 khi IDF đếm cả đoạn mật: 1.992 · chỉ đếm đoạn được thấy: 1.946
+điểm của QT-01 khi IDF đếm cả đoạn mật: 3.614 · chỉ đếm đoạn được thấy: 3.778
 ```
 
-Lúc viết, đột biến "IDF đếm cả kho" làm `go test` đỏ (`rc=1`).
+Điểm từng đoạn khi quên lọc (tính lại bằng Python theo cùng công thức): MAT-1 4,595 · MAT-2 4,595 · QT-01 3,614 · QT-02 1,992 · QT-03 0,606.
+
+Lúc viết, đột biến "IDF đếm cả kho" làm `go test` đỏ (`rc=1`); đột biến "ai cũng thấy mọi đoạn" (`thay` luôn đúng) làm đỏ cả vế cho phép lẫn phép so điểm (`rc=1`).
 </details>
 
 <details><summary>Giải thích</summary>
 
-- **(a)** Hai đoạn mật chứa đủ cả ba từ "định mức dầu" nên điểm cao nhất. Quên lọc là lộ ngay chính những đoạn nhạy cảm nhất, vì chúng thường **liên quan nhất**.
+- **(a)** Hai đoạn mật chứa đủ 6 từ của câu hỏi, QT-01 thiếu chữ "mới", nên đoạn mật hơn hẳn (4,595 so với 3,614). Đây là ca thường gặp: tài liệu mật hay là bản **mới nhất, cụ thể nhất** về chủ đề, nên liên quan nhất. Quên lọc là lộ ngay chính chúng.
+- Bản đầu của thí nghiệm này dùng câu "định mức dầu": bốn đoạn hoà điểm, đoạn mật lên đầu chỉ vì tên "MAT" xếp trước "QT". Ca lộ khi đó là ảo do cách xếp hoà (5.11).
 - **(b)** Top-2 toàn đoạn mật; lọc xong còn 0. Người hỏi nhận "không đủ bằng chứng", dù QT-01 trả lời được. Lỗi này **khó thấy**: không lộ gì, chỉ là bot "dốt" một cách khó hiểu.
 - **(c)** Đúng thứ tự: lọc rồi mới chấm.
-- **Dòng cuối:** cùng đoạn QT-01, điểm đổi từ 1,946 thành 1,992 chỉ vì kho có đoạn mật. Người hỏi không thấy đoạn mật, nhưng **thứ hạng và ngưỡng điểm** của họ phụ thuộc vào nó. Đủ khéo thì dò ra "có tài liệu mật về định mức". Đây chính là điều EAIS chặn ở `rag.go:787-788`.
+- **Dòng cuối:** cùng đoạn QT-01, điểm đổi từ 3,778 thành 3,614 chỉ vì kho có đoạn mật. Người hỏi không thấy đoạn mật, nhưng **thứ hạng và ngưỡng điểm** của họ phụ thuộc vào nó. Đủ khéo thì dò ra "có tài liệu mật về định mức". Đây chính là điều EAIS chặn ở `rag.go:787-788`.
 </details>
 
 #### Thí nghiệm 3 (Go): che khoá trước khi ghi log hay gửi cho model
@@ -421,10 +428,15 @@ Lúc viết, đột biến "không che chuỗi dài" làm `go test` đỏ (`rc=1
 - **Đoán trước:**
   - (1) chưa đặt tenant thì `SELECT` ra mấy dòng;
   - (2) đặt tenant A thì ra mấy dòng;
-  - (3) chủ bảng, khi chưa có `FORCE`, ra mấy dòng.
-- **Làm** (chạy bằng `psql` với một vai quản trị trên database dùng một lần):
+  - (3) chủ bảng, khi chưa có `FORCE`, ra mấy dòng; (3') sau `FORCE` thì sao;
+  - (4) superuser, sau `FORCE`, ra mấy dòng.
+- **Làm** (chạy bằng `psql` với một vai quản trị trên database dùng một lần). **Chủ bảng phải là một vai thường**: vai quản trị thường là superuser, mà superuser luôn vượt RLS kể cả khi đã `FORCE`, nên dùng nó làm chủ bảng thì bước (3') không cho thấy gì.
   ```sql
+  CREATE ROLE lo_owner NOLOGIN NOSUPERUSER NOBYPASSRLS;
   CREATE ROLE lo_app LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'chi-dung-mot-lan';
+  GRANT CREATE ON SCHEMA public TO lo_owner;   -- Postgres 15+ không cho tạo bảng ở public theo mặc định
+
+  SET ROLE lo_owner;                           -- từ đây lo_owner là chủ bảng
   CREATE TABLE phieu (tenant_id text NOT NULL, noi_dung text NOT NULL);
   INSERT INTO phieu VALUES ('cong-ty-a', 'A: máy 03 đổ 380 L'), ('cong-ty-b', 'B: máy 11 đổ 900 L');
   ALTER TABLE phieu ENABLE ROW LEVEL SECURITY;
@@ -432,9 +444,9 @@ Lúc viết, đột biến "không che chuỗi dài" làm `go test` đỏ (`rc=1
     USING (tenant_id = current_setting('lo.tenant_id', true))
     WITH CHECK (tenant_id = current_setting('lo.tenant_id', true));
   GRANT SELECT, INSERT ON phieu TO lo_app;
-
   -- (3) chủ bảng, chưa FORCE: policy không áp cho chủ bảng
   SELECT count(*) FROM phieu;
+  RESET ROLE;
 
   SET ROLE lo_app;
   -- (1) chưa đặt tenant
@@ -445,8 +457,13 @@ Lúc viết, đột biến "không che chuỗi dài" làm `go test` đỏ (`rc=1
   BEGIN; SELECT set_config('lo.tenant_id', 'cong-ty-a', true); INSERT INTO phieu VALUES ('cong-ty-b', 'ghi lén'); ROLLBACK;
   RESET ROLE;
 
+  SET ROLE lo_owner;
   ALTER TABLE phieu FORCE ROW LEVEL SECURITY;
-  -- (3') chủ bảng, sau FORCE: chạy lại và so với (3)
+  -- (3') chủ bảng, sau FORCE, chưa đặt tenant: so với (3)
+  SELECT count(*) FROM phieu;
+  RESET ROLE;
+
+  -- (4) vai quản trị (superuser): so với (3')
   SELECT count(*) FROM phieu;
   ```
 - **Quan sát:** ghi số dòng của từng bước vào sổ, và thông báo lỗi của lệnh `INSERT` ghi trái tenant.
@@ -457,7 +474,8 @@ Lúc viết, đột biến "không che chuỗi dài" làm `go test` đỏ (`rc=1
 - (1) GUC chưa đặt: `current_setting(…, true)` trả NULL. So `tenant_id = NULL` không bao giờ đúng, nên **0 dòng**: đóng mặc định.
 - (2) Đặt A trong giao dịch: chỉ dòng của A.
 - Ghi trái tenant: `WITH CHECK` từ chối dòng mới không khớp tenant đang đặt.
-- (3) Chủ bảng khi **chưa** `FORCE` thường thấy **cả hai** dòng: policy không áp cho chủ bảng. Sau `FORCE`, chủ bảng cũng bị áp. Đây là lý do mọi migration của EAIS đều có cả `ENABLE` lẫn `FORCE` (`0001_win.sql:69-70`).
+- (3) Chủ bảng (vai thường) khi **chưa** `FORCE` thấy **cả hai** dòng: policy không áp cho chủ bảng. (3') Sau `FORCE`, chủ bảng cũng bị áp: chưa đặt tenant thì 0 dòng.
+- (4) Superuser vẫn thấy cả hai dòng dù đã `FORCE`: superuser luôn vượt RLS. Bản đầu của thí nghiệm này dựng bảng bằng chính vai quản trị, nên (3') sẽ không đổi, trái với lời giải (5.11). Đây là lý do mọi migration của EAIS đều có cả `ENABLE` lẫn `FORCE` (`0001_win.sql:69-70`).
 - Vai superuser hay có `BYPASSRLS` thì vượt mọi policy. Vì vậy EAIS từ chối khởi động với vai đó (`pgstore.go:55-61`), thay vì tin rằng sẽ không ai cấu hình sai.
 - Muốn thử thêm: kết nối bằng một pool, đặt GUC với `false` (cả phiên) ở một yêu cầu, rồi xem yêu cầu sau dùng lại kết nối đó thấy gì.
 </details>
@@ -609,3 +627,4 @@ Mỗi chỗ cần một **test từ chối đã thấy đỏ**, vì không có l
 | Ngày | Sửa | Ai phát hiện |
 |---|---|---|
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 07 của `README.md` | — |
+| 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): (1) TN2 dựng ca lộ / im sai nhờ cách xếp hoà điểm (4 đoạn cùng 1,992, "MAT" < "QT") → đổi câu hỏi thành "định mức dầu máy đào mới", đoạn mật hơn thật (4,595 > 3,614), thêm test không-hoà và vế cho phép; (2) TN4 dựng bảng bằng superuser nên `FORCE` không có tác dụng thấy được → chủ bảng là vai thường `lo_owner`, thêm bước (4) superuser; (3) test chỉ có vế từ chối → thêm vế cho phép, chặn so `0 == 0` | người soát độc lập |

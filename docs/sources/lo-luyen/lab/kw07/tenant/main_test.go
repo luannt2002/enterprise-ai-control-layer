@@ -12,6 +12,9 @@ func TestTheoTokenKhongRoTenant(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if len(kq) == 0 { // vế cho phép: chặn hết cũng là hỏng
+			t.Errorf("thân ghi %q mà token A không thấy phiếu nào của chính A", than)
+		}
 		for _, p := range kq {
 			if !strings.HasPrefix(p, "A:") {
 				t.Errorf("thân ghi %q mà token A thấy phiếu %q của tenant khác", than, p)

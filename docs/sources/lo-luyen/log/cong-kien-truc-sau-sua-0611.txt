@@ -1,0 +1,22 @@
+# Phép thử cổng kiến trúc (sau khi sửa architecture_test.go), chạy lại 06/11/2026 10:58
+# HEAD f24c0e9; diff:  1 file changed, 4 insertions(+), 3 deletions(-)
+== probe trong lab/ (ky vong XANH):
+ok  	github.com/luannt2002/enterprise-ai-control-layer	0.105s
+== probe o docs/zz_probe_gate (ky vong DO):
+--- FAIL: TestSharedCodeHasNoDomainLiterals (0.12s)
+    architecture_test.go:120: mã dùng chung mang từ miền: docs/zz_probe_gate/p.go:3:9 "hôm nay đổ 400 lít dầu" — gỡ, hoặc ghi nợ vào testdata/tu-mien-cho-phep.tsv dòng:
+        docs/zz_probe_gate/p.go	"hôm nay đổ 400 lít dầu"	F-0xx	<lý do>
+== 7 cong goc:
+--- PASS: TestSharedCodeHasNoTenantLiterals (0.08s)
+--- PASS: TestSharedCodeHasNoDomainLiterals (0.10s)
+--- PASS: TestRequestTypesHaveNoTenantField (0.06s)
+    danh_tinh_test.go:210: docs/DEBUG-LO-TRINH.md: 8 lần, không có lý do được ghi
+--- FAIL: TestDanhTinhChiConEAIS (0.97s)
+--- PASS: TestDanhTinhBatDuocTenCu (0.00s)
+--- PASS: TestKhongTenHangTrongMa (0.64s)
+--- PASS: TestTenHangCachTachTu (0.00s)
+== git status:
+ M architecture_test.go
+ M docs/CHO-QUYET-DINH.md
+?? docs/DEBUG-LO-TRINH.md
+?? docs/audit/

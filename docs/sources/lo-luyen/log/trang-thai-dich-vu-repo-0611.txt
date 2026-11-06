@@ -1,0 +1,11 @@
+# Đo 06/11/2026 10:58
+subllm healthz: 200
+subllm listen: 1
+github API EAIS (khong token): 404
+github API learning-with (khong token): 404
+pid subllm:  811596 Fri Nov  6 09:36:37 2026
+
+# Đo lại 06/11/2026 11:14, có đối chứng dương. Lệnh: curl -s -o /dev/null -w '%{http_code}' <URL>
+https://api.github.com/repos/golang/go -> 200
+https://api.github.com/repos/luannt2002/enterprise-ai-control-layer -> 404
+https://api.github.com/repos/luannt2002/learning-with -> 404

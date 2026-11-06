@@ -1,0 +1,18 @@
+# Kiểm trước khi push main, 06/11/2026 11:08, HEAD f24c0e9, không có PG
+== go vet ./...
+vet rc=0
+== gofmt -l (tệp .go git theo dõi + architecture_test.go)
+== go test -count=1 -p 2 ./...
+--- FAIL: TestDanhTinhChiConEAIS (1.03s)
+    danh_tinh_test.go:210: docs/DEBUG-LO-TRINH.md: 8 lần, không có lý do được ghi
+FAIL
+FAIL	github.com/luannt2002/enterprise-ai-control-layer	1.988s
+?   	github.com/luannt2002/enterprise-ai-control-layer/core/policy	[no test files]
+?   	github.com/luannt2002/enterprise-ai-control-layer/db	[no test files]
+?   	github.com/luannt2002/enterprise-ai-control-layer/simulations/fixtures	[no test files]
+?   	github.com/luannt2002/enterprise-ai-control-layer/tenants/construction/win/d5probe	[no test files]
+?   	github.com/luannt2002/enterprise-ai-control-layer/tenants/construction/win/gen/cmd/gen	[no test files]
+?   	github.com/luannt2002/enterprise-ai-control-layer/tenants/construction/win/winreport	[no test files]
+FAIL
+test rc=1
+so goi ok: 34

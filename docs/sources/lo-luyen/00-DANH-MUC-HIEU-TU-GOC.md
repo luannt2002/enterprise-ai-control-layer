@@ -2,7 +2,7 @@
 
 > **Dành cho:** chủ dự án. Đã quen backend Go/Postgres, tới giờ chỉ dùng AI qua prompt, muốn hiểu lại từ tầng gốc rồi mới ứng dụng.
 > **Cách đọc:**
-> - ⚠️ **Tệp này là đáp án.** Đọc theo luật ở `README.md` §1.
+> - **Bản chi tiết** của từng mục trong `ROADMAP-HIEU-TU-GOC-DEN-NGON.md` (tệp chính, xem `README.md` §1): tra theo cùng số mục.
 > - Đi từ T0 lên T8. Mỗi mục có ID cố định (vd `2.4` = MCP).
 > - Mỗi mục trả lời 5 câu: **Hiểu gì · Tự kiểm · Bài · Đáp án EAIS · Mindset**.
 > - Nguồn gốc để đọc thêm (bài báo, spec, docs chính thức) nằm ở `bao-cao-agent/R1-nguon-goc-tung-nut.md`, tra theo **cùng ID**.
@@ -32,7 +32,7 @@
 - **Đã hiểu** (LEARNING_APPROVED): định nghĩa và **sáu nhịp học** chỉ có MỘT nguồn: `02-MUC-LUC-HOC-TU-GOC-THEO-MINDSET.md` §4 (theo `hoc-cung-toi:27-29` và `oh/12:292-293`). Bài ĐẠT không thay được "đã hiểu".
 
 **Luật đi tầng:**
-- Không lên tầng trên khi bài của tầng dưới chưa ĐẠT.
+- (Từ 06/11, chủ dự án chốt **hiểu trước, thực hành sau**: đọc theo `ROADMAP-HIEU-TU-GOC-DEN-NGON.md`; luật dưới đây chỉ áp cho phần thực hành.) Không lên bài thực hành tầng trên khi bài tầng dưới chưa ĐẠT.
 - Năng lực mới (agent, MCP, vector, rerank, nhiều agent) chỉ mở khi tầng dưới để lại một **ca trượt có tên** mà năng lực đó sửa được (O1 §0.1).
 - **Ngoại lệ có chủ đích:** thước đo `kiem` thuộc T5 nhưng làm **sớm**, ở bài thứ 2. Không có thước đo thì mọi tầng sau đều thành "cảm thấy hiểu".
 
@@ -712,13 +712,13 @@ T0  NỀN MODEL     token · dự đoán token kế tiếp · ngữ cảnh · hu
 | Evidence-based workflows | 5.5 + 3.7 | 5.1, 2.6 |
 | Compute-aware architecture | 6.2 | 1.2, 4.4 |
 | Mindset Quân IT / TD / Lauren Tan | T7 | không: đọc ngang, áp từ bài đầu |
-| EAIS | 6.5 | gần như mọi mục; mở **sau** khi bài tương ứng ĐẠT |
+| EAIS | 6.5 | gần như mọi mục; đọc ngay khi học hiểu (thứ tự mới 06/11), làm lại ở phần thực hành |
 
 ---
 
 ## E. Vì sao trước đây làm RAG mà không thấy vấn đề
 
-> ⚠️ §E gắn L6.1 / L6.2 (đọc theo luật đọc ở `README.md` §1).
+> §E là ví dụ "làm RAG sai ở đâu", đọc kèm Tầng 3 của roadmap.
 
 Đối chiếu với 10 lỗi của ragbot (A4 §3; mục 6, 8, 9 lấy từ audit, chưa mở dòng gốc):
 
@@ -750,7 +750,7 @@ T0  NỀN MODEL     token · dự đoán token kế tiếp · ngữ cảnh · hu
 
 1. **Buổi 0 → L0.1 → L0.2** theo 04 §3 và §5 (cộng ra 8,75 giờ, CHƯA ĐO). Gồm: gọi LLM thô bằng Go, rồi tự viết `kiem`.
 2. Sau đó L1 (đúng khuôn ≠ đúng nghĩa) → L2 (tool calling, thực thi tất định) → L3 (agent) → L4 (MCP) → L5 (Jev, routing) → L6 (RAG) → L7 (agentic, verification).
-3. Mỗi bài xong (ĐẠT) mới mở **mọi phần** của mục tương ứng ở §C (Hiểu gì, Bẫy, Đáp án EAIS), không chỉ dòng Đáp án EAIS.
+3. (Thứ tự cũ, đã thay từ 06/11 bằng "hiểu trước, thực hành sau" ở `ROADMAP-HIEU-TU-GOC-DEN-NGON.md`.) Phần "Tự kiểm" và "Bài" của mỗi mục là bài thực hành, làm sau khi hiểu.
 4. **Còn treo:** chạy song song với Pilot S1 OmniHub hay chỉ một chương trình (O1 khuyên chỉ một). Đã chốt: dựng lò (`lab/`), gọi LLM qua subllm.
 
 ## G. Còn chờ / chưa chắc

@@ -199,3 +199,16 @@ Sau đó gộp:
   - Sổ tay debug riêng `docs/DEBUG-LO-TRINH.md` (21/10, lộ trình học V0–V9, còn chữ "EACL") chuyển nguyên văn sang `nguon/DEBUG-LO-TRINH-2110.md` theo lựa chọn của chủ dự án.
     - Cổng danh tính bỏ qua `docs/sources`, nên CI xanh và đỏ nền trên máy cũng hết: [ĐO] 7/7 cổng PASS (`log/cong-sau-khep-pham-vi-0611.txt`).
     - Ba tài liệu cũ (`docs/PROMPT-DOI-TEN-VA-LUONG-MOI.md`, `docs/bao-cao/2026-10-21-phan-hoi-doi-ten.md`, `docs/bao-cao/2026-10-24-vnext-audit/BAO-CAO.md`) còn nhắc đường dẫn cũ như một sự kiện lịch sử; không sửa.
+
+## 06/11/2026 (tiếp): đổi hướng "hiểu trước, thực hành sau"
+
+- **Chủ dự án nhận xét:** roadmap lab "xàm", không đúng yêu cầu gốc. Lab bắt code ngay từ bài đầu, tức vẫn là coding-first, trong khi anh xin thoát coding-first và hiểu bản chất trước.
+- **Gốc của lệch** (💡): chương trình O1 lấy "số bài code ĐẠT" làm thước hiểu. Các vòng soát chỉ chấm "phiếu đúng và không lộ đáp án", chưa ai chấm "đúng yêu cầu của chủ dự án".
+- **Làm lại:**
+  - một tệp chính `ROADMAP-HIEU-TU-GOC-DEN-NGON.md`: Bước 0 mindset làm la bàn → Tầng 0–7 hiểu, không code → Tầng 8 cổng đóng → Thực hành;
+  - số mục khớp 00; có bảng tra đủ mọi thứ chủ dự án từng nêu;
+  - README §1 đổi cửa vào; 00, 02, 03, 04 trỏ về tệp chính; tệp nháp `HIEU-KHAI-NIEM-TU-GOC.md` đã gộp vào và xoá.
+- **Soát AU6** (`bao-cao-agent/AU6-*`), chấm hai trục: đúng yêu cầu gốc và đúng sự thật.
+  - Vòng 1: KHONG-DAT, 10 lỗi chặn. Gồm 4 chỗ dạy sai EAIS: trần thời gian, 4 vai model, "model chỉ ở S8", trích dẫn phép đo PG17. Còn lại: Jev thiếu ý, thiếu khung 4 mindset, mindset mỏng, thiếu luồng L0–L10, mindset đặt cuối, 00 còn thứ tự cũ.
+  - Vòng 2: 1 lỗi chặn (L10 ghi sai tình trạng).
+  - **Vòng 3: DAT.**

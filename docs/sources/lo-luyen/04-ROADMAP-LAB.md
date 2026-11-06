@@ -1,8 +1,8 @@
 # 04 — ROADMAP LAB (PHIẾU), chốt 06/11/2026, bản sau audit AU1–AU4 và AU5A
 
 > **Dành cho:** chủ dự án. Đây là **phiếu để làm**: đề, đoán, tự gõ, phá, khi nào xong. **Không có kết luận.**
-> - Kết luận, đáp án EAIS, mindset và bảng phủ nằm ở `04-DAP-AN-LAB.md` (đọc theo luật đọc ở dòng dưới).
-> - **Luật đọc:** luật duy nhất nằm ở `README.md` §1.
+> - Đây là **Tầng 9 (thực hành)** của `ROADMAP-HIEU-TU-GOC-DEN-NGON.md`. Đọc hiểu Tầng 0–8 trước, rồi mới làm phiếu này. Đáp án từng bài ở `04-DAP-AN-LAB.md`: làm xong bài nào mới mở mục bài đó.
+> - Thứ tự đọc: `README.md` §1.
 > - Bản này viết lại sau 4 bản audit độc lập (`bao-cao-agent/AU1..AU4`). Bản trước bị KHONG-DAT vì lộ đáp án và có 3 phép phá sai.
 > - Mọi thời lượng là ước tính, **CHƯA ĐO**. Sau 3 bài, chỉnh theo giờ thật ghi trong sổ.
 
@@ -18,7 +18,7 @@ Lý do sắp xếp như vậy:
 - L3 (agent) đứng trước L4 (MCP), vì MCP cần một vòng agent để cắm vào.
 - L5 (quyết định) đứng trước L6 (RAG), vì "biết im" ở L6 dùng lại ngưỡng của L5.
 
-**Trước khi đọc tiếp:** làm ngay **Buổi 0, bước 5** (§3). Viết mù 4 con số đoán của L0.1, rồi commit.
+**Trước phiếu này:** đọc hiểu Tầng 0–8 ở `ROADMAP-HIEU-TU-GOC-DEN-NGON.md`. Vào phiếu thì bắt đầu ở Buổi 0 (§3): nói trước 4 con số của L0.1, commit, rồi đo để kiểm.
 
 **Hai phán quyết, tách nhau:**
 - **Bài ĐẠT** khi `kiem` ký và các phép phá cho đúng mã thoát. Đây là con số tiến độ: **số bài ĐẠT / 20**.
@@ -51,7 +51,7 @@ Lý do sắp xếp như vậy:
   - `provider` và `model` lấy từ `.env` của lò, **không ghi cứng trong mã**.
   - Nếu subllm có đặt khoá thì thêm `Authorization: Bearer <LO_SUBLLM_KEY>` (khoá tuỳ chọn trong `.env`).
 - **Vai tin nhắn:** chỉ dùng `system`, `user`, `assistant`. **Kết quả tool phải gửi lại bằng vai `user`.**
-- **Kiểu provider:** tài liệu subllm đọc theo luật đọc ở `README.md` §1 (mục 2). Bảng tên kiểu ở `subllm/README.md` dòng 18-24. Chỉ đọc §9 của `subllm/docs/tich-hop-ung-dung.md` và README §Giới hạn **sau khi** xong L0.1 phá 3 (hai chỗ đó nói luôn kết quả).
+- **Kiểu provider:** §9 của `subllm/docs/tich-hop-ung-dung.md` và README §Giới hạn của subllm nói luôn kết quả L0.1 phá 3: nói trước kết quả của anh rồi hãy đọc. Bảng tên kiểu ở `subllm/README.md` dòng 18-24. Chỉ đọc §9 của `subllm/docs/tich-hop-ung-dung.md` và README §Giới hạn **sau khi** xong L0.1 phá 3 (hai chỗ đó nói luôn kết quả).
   - **Kiểu A:** kiểu mà `tich-hop-ung-dung.md` dòng 9 ghi là đã đo thật.
   - **Kiểu C:** kiểu ở §10 của tài liệu đó, đang 429, không dùng.
   - **Kiểu B:** kiểu còn lại; dùng cho phép phá `max_tokens`.

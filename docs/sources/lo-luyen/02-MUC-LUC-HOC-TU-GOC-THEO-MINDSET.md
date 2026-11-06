@@ -4,7 +4,7 @@
 >
 > **Đây là PHIẾU, không phải đáp án.**
 > - Phiếu chỉ có: câu hỏi, chỗ ghi đoán, thứ tự bài, thứ tự đọc nguồn.
-> - **Luật đọc:** đọc theo luật ở `README.md` §1.
+> - Đọc kèm tệp chính `ROADMAP-HIEU-TU-GOC-DEN-NGON.md` (xem `README.md` §1).
 > - Lỡ đọc đáp án trước thì ghi "đã lộ" vào sổ, rồi xin một câu chuyển giao: cùng khái niệm, khác hình dạng (OmniHub `bases/10-PILOT-S1-WORKSHEET.md:25`).
 > - Luồng roadmap EAIS: `01-LUONG-ROADMAP-EAIS.md`.
 >

@@ -6,26 +6,22 @@
 
 ---
 
-## 1. Dùng theo thứ tự này
+## 1. Dùng theo thứ tự này: hiểu trước, thực hành sau (chủ dự án chốt 06/11)
 
-> ⚠️ **Luật đọc: luật DUY NHẤT của lò** (mọi chỗ khác chỉ trỏ về đây). Luật này là **kỷ luật, không phải cổng máy**: không gì chặn được việc mở tệp. Cổng thật là **Đoán được commit trước khi chạy** (git log là bằng chứng) và ô **"đã lộ"** trong sổ.
-> 1. **Đọc tự do:** `README.md`, `04-ROADMAP-LAB.md`, toàn bộ `lab/` (code và sổ của chính anh), `02` (phiếu câu hỏi; định nghĩa "đã hiểu" ở §4), `learning-with/quan-it/docs/08-cong-9-cau-va-kinh-nghiem-nghe.md` dòng 7-17 (L1.1 bước 0), và tài liệu công cụ mà phiếu bắt đọc (Go, Postgres, Claude Code, spec MCP). Trước khi commit Đoán của Buổi 0 thì chỉ đọc README, phiếu tới hết §3 và `lab/SO.md`.
-> 2. **Tài liệu subllm:** đọc sau khi commit Đoán của Buổi 0, trừ §9 của `tich-hop-ung-dung.md` và README §Giới hạn (đọc sau L0.1 phá 3).
-> 3. **Mọi thứ còn lại là đáp án:** `00`, `01`, `03`, `04-DAP-AN-LAB.md`, `bao-cao-agent/`, `log/` (trừ các tệp bằng chứng `log/*.txt`), `nguon/`, mã EAIS (kể cả `CLAUDE.md`) và các repo vệ tinh mà đáp án dẫn tới. Phần gắn bài (dòng "Bài:" ở `00`, tiêu đề vòng ở `03`, mục §Lx ở đáp án) đọc sau khi **mọi** bài L0.1–L7.3 ghi ở đó ĐẠT (lab A4-#, A2-#, C3 không tính). Phần chung, hoặc tệp bàn nhiều bài, đọc sau L7.3.
-> 4. Tra sớm thì được, nhưng **ghi "đã lộ" vào sổ** cho bài liên quan.
-
-1. **`04-ROADMAP-LAB.md`: phiếu lab.** Bắt đầu ở Buổi 0 (§3). Gồm 20 bài mở (L0.1…L7.3, trừ L6.3), cùng hai cổng đóng: L6.3 và L8.
-2. Bài nào ĐẠT thì mới mở mục tương ứng của bài đó trong **`04-DAP-AN-LAB.md`** (đáp án).
-3. Tra cứu (theo luật đọc ở trên):
-   - **`00-DANH-MUC-HIEU-TU-GOC.md`**: tra theo ID, 46 mục từ 0.1 tới 6.6, cùng T7 và T8. Kèm mindset từng người (T7.1).
-   - **`03-BAN-CHAT-TU-LOI-RA-NGOAI.md`**: bản chất 5 vòng V0 → V4, và bảng 18 giới hạn.
-   - **`01-LUONG-ROADMAP-EAIS.md`**: luồng roadmap của EAIS. Đã đổi hướng mấy lần, đang ở đâu, quyết định nào đang treo.
-   - **`02-MUC-LUC-HOC-TU-GOC-THEO-MINDSET.md`**: phiếu câu hỏi "vì sao" theo từng tầng, và cách học.
+1. **Hiểu:** đọc **[`ROADMAP-HIEU-TU-GOC-DEN-NGON.md`](ROADMAP-HIEU-TU-GOC-DEN-NGON.md)**, đi từ Tầng 0 tới Tầng 8, không code. Đây là **tệp chính**: mọi chủ đề, mọi mindset và mọi thứ anh đã nêu đều có số mục trong đó.
+2. **Đọc sâu khi cần**, tra theo cùng số mục:
+   - **`00-DANH-MUC-HIEU-TU-GOC.md`**: bản chi tiết của từng mục 0.1–6.6, cùng T7 (mindset) và T8;
+   - **`03-BAN-CHAT-TU-LOI-RA-NGOAI.md`**: bản chất 5 vòng V0 → V4, 18 giới hạn;
+   - **`01-LUONG-ROADMAP-EAIS.md`**: roadmap của chính EAIS, đã đổi hướng ra sao, đang ở đâu;
+   - **`02-MUC-LUC-HOC-TU-GOC-THEO-MINDSET.md`**: câu hỏi "vì sao" theo từng tầng.
+3. **Thực hành** (Tầng 9, chỉ khi đã hiểu): **`04-ROADMAP-LAB.md`**, code ở `lab/`, sổ ở `lab/SO.md`. Đáp án lab **`04-DAP-AN-LAB.md`**: tự làm bài nào xong thì mới mở mục của bài đó. Phần "Đoán" ở mỗi bài nay là "nói trước kết quả, rồi đo để kiểm".
+4. **Nguồn gốc, chỉ tra khi cần kiểm:** `bao-cao-agent/` (báo cáo đọc mã và soát, là lời khai), `log/` (nhật ký, tệp bằng chứng).
 
 ## 2. Có gì trong thư mục
 
 | Tệp / thư mục | Là gì | Trạng thái soát độc lập |
 |---|---|---|
+| `ROADMAP-HIEU-TU-GOC-DEN-NGON.md` | **tệp chính**: roadmap hiểu từ gốc đến ngọn (Bước 0, Tầng 0–8, Thực hành) | AU6 vòng 3 **DAT** (06/11) |
 | `00-DANH-MUC…` | bản đồ tra cứu theo ID | O3, O5 phần B; AU5D vòng 5 **DAT** (06/11) |
 | `01-LUONG-ROADMAP-EAIS.md` | luồng roadmap EAIS | O4 DAT; AU5E vòng 2 **DAT** (06/11) |
 | `02-MUC-LUC…` | phiếu câu hỏi mindset | O3, O5 phần B; AU5E vòng 2 **DAT** (06/11) |
@@ -44,7 +40,7 @@
 - **B3**: lệnh C0–C7, Postgres, HTTP, các cổng;
 - **B4**: tenant mẫu, cầu chat.
 
-Bản tóm tắt nằm ở `01` §4 và `03` §1–§2 (đáp án, theo luật đọc §1).
+Bản tóm tắt nằm ở `01` §4 và `03` §1–§2.
 
 ## 3. Hệ ID: mọi thứ tra theo mã
 
@@ -82,4 +78,4 @@ Bản tóm tắt nằm ở `01` §4 và `03` §1–§2 (đáp án, theo luật �
 - **Repo EAIS đã private.** Đo 06/11 10:58 khi chưa đăng nhập (`curl` API GitHub): trả **404**, trong khi đối chứng dương `golang/go` trả 200 (`log/trang-thai-dich-vu-repo-0611.txt`, có ghi lệnh). Lần đo trước đó trong cùng ngày trả 200 (không lưu đầu ra).
 - **subllm** đang chạy ở `127.0.0.1:18080`: bật 06/11, môi trường sạch, `/healthz` trả 200. Tắt bằng `pkill -x subllm`.
 - Chỉ dùng dữ liệu giả. Không đưa dữ liệu hay tên khách vào lò. Không ghi cứng tên nhà cung cấp hay model trong mã: các giá trị đó để trong `.env` của lò.
-- Không mở vòng đọc hay audit mới trước khi có bài lab đầu tiên ĐẠT. Lý do: cả 4 tệp tổng hợp đều KHONG-DAT ở lượt soát đầu, cùng một lớp lỗi; xem `log/NHAT-KY.md` (đáp án, theo luật đọc §1).
+- Không viết thêm tài liệu mới ngoài tệp chính. Đọc chỗ nào chưa hiểu thì hỏi theo số mục (ví dụ "mục 2.4 chưa hiểu").

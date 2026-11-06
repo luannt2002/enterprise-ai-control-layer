@@ -1,6 +1,6 @@
 # 03 — Bản chất từ lõi ra ngoài: năm vòng quanh model, và vòng ngoài cùng quay lại ràng buộc lõi (05/11/2026)
 
-> **Dành cho:** chủ dự án (Go/Postgres, mới dùng AI qua prompt). **Đây là ĐÁP ÁN, phần bản chất** (đọc theo luật ở `README.md` §1) của phiếu `02-MUC-LUC-…`; phần tra cứu theo ID nằm ở `00-DANH-MUC`: mở SAU khi đã tự đoán ở phiếu. Lỡ đọc trước thì ghi "đã lộ" vào sổ.
+> **Dành cho:** chủ dự án (Go/Postgres, mới dùng AI qua prompt). **Đây là bản chi tiết phần bản chất** (tra từ tệp chính `ROADMAP-HIEU-TU-GOC-DEN-NGON.md`, xem `README.md` §1), đi cùng phiếu `02-MUC-LUC-…`; phần tra cứu theo ID nằm ở `00-DANH-MUC`: mở SAU khi đã tự đoán ở phiếu. Lỡ đọc trước thì ghi "đã lộ" vào sổ.
 > **Gộp từ:** `bao-cao-agent/D0, D1, D2a, D2b, D3, D4`. Trỏ về bằng `D#§n`; chi tiết không chép lại ở đây. ID mục theo `00-DANH-MUC`. Bài theo O1 (L0.1…L7.3); "cấp L#" theo `01` §7.
 > **Hai bản mã:** main = `enterprise-ai-control-layer@f24c0e9`. `[w-prov]` = cây `eais-wt/w-prov` **CHƯA commit** (HEAD cũng `f24c0e9`), là bản bot thật đang chạy theo ghi chú F14. Trần giờ khác hẳn: S8 / lượt là **10 s / 30 s ở main**, **600 s / 660 s ở w-prov**.
 > **Nhãn:** `[ĐỌC]` thấy trong mã · `[SUY RA]` suy luận · `[ĐO]` kết quả lệnh tôi vừa chạy (chỉ `git show / grep / ls-tree / status`) · `[số của repo, chưa chạy lại]` · `[CHƯA CHẠY]` phép phá đề xuất.

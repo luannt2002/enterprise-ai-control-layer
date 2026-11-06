@@ -59,7 +59,7 @@ Sau keyword này anh nói được:
 - [ ] Đã trả lời 7 câu ở 5.8 trước khi mở đáp án. Đạt AC1–AC6.
 - [ ] Đã viết một "câu mang đi" vào `SO.md`.
 
-Phiếu 09 ở `README.md` ghi AC1–AC5. AC6 (cache ngữ nghĩa) thêm ở đây vì thí nghiệm 3 dạy nó; phiếu đã được cập nhật cùng lúc.
+AC6 (cache ngữ nghĩa) thêm cùng lúc ở tệp này và ở phiếu 09 của `README.md`, vì thí nghiệm 3 dạy nó.
 
 ---
 
@@ -136,7 +136,7 @@ cos(a, b) = ─────────── = ──────────�
 - **0**: vuông góc (không liên quan);
 - **−1**: ngược hướng (hiếm gặp với model nhúng chữ).
 
-**Vì sao đo hướng.** Một đoạn dài có nhiều từ thì vector **dài** hơn (thí nghiệm 1: câu là tổng vector các từ). So bằng khoảng cách thường thì đoạn dài luôn "xa". Cosine chia cho độ dài, nên chỉ còn **hướng**, tức là chủ đề.
+**Vì sao đo hướng.** Ở embedding **đồ chơi** của thí nghiệm 1, câu là **tổng** vector các từ, nên đoạn dài có vector dài; so bằng khoảng cách Euclid thì đoạn dài luôn "xa", còn cosine chia cho độ dài nên chỉ còn **hướng**. Với model nhúng **thật**, điều này thường không còn đúng: nhiều model lấy trung bình rồi **chuẩn hoá** vector về độ dài 1, và khi mọi vector dài 1 thì xếp hạng theo Euclid trùng với xếp hạng theo cosine (`THEORY`, chưa mở tài liệu model cụ thể; 5.10). Lý do thực dụng để dùng cosine: nó **không phụ thuộc** việc model có chuẩn hoá hay không, nên đổi model không phải đổi phép đo.
 
 **Vector 0** (đoạn không có từ nào model nhận ra) thì mẫu số bằng 0. Phải trả 0, không được chia ra `NaN`. `NaN` lọt vào bước sắp xếp làm thứ tự **không xác định**. EAIS làm đúng (`semantic.go:85-96`), và thí nghiệm 1 có test cho ca này: bỏ dòng chặn là test đỏ.
 
@@ -198,7 +198,7 @@ Nguy hiểm ở chỗ phép so **không báo lỗi**: hai mảng cùng số chi�
 
 **EAIS chặn bằng hai luật** (`SOURCE_VERIFIED` @`f24c0e9`):
 1. **"Không gian" = model + số chiều**, và là một phần của **khoá** vector: `(tenant, space, text_hash)` (`db/migrations/0008_vector_tai_lieu.sql:1-5`). Đổi model là không gian khác, nên vector cũ **không bao giờ được lấy ra so**.
-2. **Thiếu vector thì lỗi**, không im lặng (`semantic.go:40`). Sau khi đổi model mà chưa nhúng lại, truy hồi lai **báo lỗi**, không lặng lẽ trả kết quả sai.
+2. **Thiếu vector thì lỗi**, không im lặng (`semantic.go:123-130`; dòng `:40` chỉ là comment của trường `Vectors`). Sau khi đổi model mà chưa nhúng lại, truy hồi lai **báo lỗi**, không lặng lẽ trả kết quả sai.
 
 **Nhúng lại tốn gì:**
 - gọi model nhúng cho **mọi đoạn** của kho (ca thật: khoảng 33.530 đoạn, tệp hiểu EAIS §9.2, `DOC_CLAIM`);
@@ -280,7 +280,7 @@ Ba thí nghiệm, đều bằng Go, tất định, không gửi gì ra ngoài.
   GOTOOLCHAIN=local go test -count=1 ./kw09/vecto
   ```
 - **Vế đỏ:** bỏ dòng `if na == 0 || nb == 0` trong `cosine`. Test phải **đỏ** (ra `NaN`).
-- **Làm thêm:** thêm chiều "phủ định" cho chữ "không" (ví dụ vector `{0,0,0,−0,5,0,0}` nếu thêm chiều thứ 7). Cặp 2 còn bằng 1 không? Vì sao model thật vẫn yếu ở chỗ này dù có "chiều" cho nó?
+- **Làm thêm:** thêm chiều "phủ định" cho chữ "không" (ví dụ thêm chiều thứ 7 cho "phủ định", vector của chữ "không" là `{0, 0, 0, 0, 0, 0, -0.5}` theo cú pháp Go). Cặp 2 còn bằng 1 không? Vì sao model thật vẫn yếu ở chỗ này dù có "chiều" cho nó?
 
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
 
@@ -387,7 +387,7 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 |---|---|---|
 | không gian vector, nhúng câu hỏi khác nhúng đoạn (5.2.1, 5.2.5) | `Embedder.Name()` định danh không gian (model + số chiều); `Embed(…, query bool)` | `intelligence/rag/semantic.go:21-27` |
 | vì sao cần embedding (5.2.4) | truy hồi lai: lọc tenant, vai, phạm vi, phiên bản **trước**, rồi RRF hạng từ khoá + hạng cosine, xếp lại, biết im theo ngưỡng; luật biết im theo từ "im nhầm khi người hỏi dùng chữ khác tài liệu" | `semantic.go:34-38` |
-| thiếu vector thì lỗi (5.2.5) | đoạn ứng viên thiếu vector làm `Retrieve` lỗi | `semantic.go:40` |
+| thiếu vector thì lỗi (5.2.5) | đoạn ứng viên thiếu vector làm `Retrieve` lỗi | `semantic.go:123-130` |
 | cosine chặn vector 0 (5.2.2) | `na == 0 || nb == 0` trả 0 | `semantic.go:85-96` |
 | khoá vector, không nhúng lại chữ không đổi (5.2.5) | khoá `(tenant, space, text_hash)`; đổi model là không gian khác; cosine tính trong ứng dụng chỉ trên đoạn được đọc | `db/migrations/0008_vector_tai_lieu.sql:1-5`, bảng `:7-13` |
 | vector cũng cách ly tenant (keyword 07) | `ENABLE` + `FORCE` RLS cho `document_vectors` | `0008_vector_tai_lieu.sql:15-20` |
@@ -436,7 +436,8 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 
 <details><summary>Đáp án</summary>
 
-- Đoạn dài cộng nhiều từ nên vector dài; Euclid sẽ xếp đoạn dài là "xa" chỉ vì dài. Cosine chia cho độ dài, chỉ giữ **hướng**, tức là chủ đề.
+- Ở embedding đồ chơi (tổng vector từ), đoạn dài có vector dài; Euclid xếp đoạn dài là "xa" chỉ vì dài, cosine chia cho độ dài nên chỉ giữ **hướng**.
+- Với model thật hay chuẩn hoá về độ dài 1, Euclid và cosine cho **cùng** thứ hạng; lý do dùng cosine là nó đúng **dù** model có chuẩn hoá hay không (`THEORY`).
 - Vector 0 làm mẫu số bằng 0. Phải trả 0, không để ra `NaN`, vì `NaN` làm thứ tự sắp xếp không xác định (`semantic.go:85-96`; TN1 test).
 </details>
 
@@ -457,7 +458,7 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 
 - Phải **nhúng lại toàn bộ kho** bằng model mới (cả chục nghìn đoạn: tiền, thời gian, trần tốc độ của bên đó), và **chọn lại ngưỡng** "biết im" (điểm của model mới khác: TN2 0,618 / 0,743).
 - Báo trước vì là bên thứ ba mới; hỏi khách đồng ý.
-- Quên nhúng lại thì ở EAIS: không gian mới không có vector nào, đoạn ứng viên thiếu vector làm `Retrieve` **lỗi** (`semantic.go:40`). Hệ báo lỗi chứ không lặng lẽ so nhầm, vì khoá vector có không gian (`0008:1-5`).
+- Quên nhúng lại thì ở EAIS: không gian mới không có vector nào, đoạn ứng viên thiếu vector làm `Retrieve` **lỗi** (`semantic.go:123-130`). Hệ báo lỗi chứ không lặng lẽ so nhầm, vì khoá vector có không gian (`0008:1-5`).
 </details>
 
 **Câu 5.** Bên nhúng hết số dư lúc 19:00. Bot nên làm gì? Thiết kế nào để chuyện đó không làm chết mọi câu hỏi?
@@ -502,6 +503,7 @@ Sửa ở tầng thấp nhất đang hỏng, đừng đổi model sinh câu (P10
 
 | Điều | Mức hiện tại | Cách nâng mức |
 |---|---|---|
+| Euclid và cosine cho cùng thứ hạng với model nhúng chuẩn hoá về độ dài 1 | `THEORY` | mở tài liệu model nhúng định dùng (có chuẩn hoá không); đo trên 20 cặp |
 | model nhúng thật yếu với con số, phủ định, năm | `THEORY` (tệp hiểu 3 §5.8) | nhúng các cặp ở TN1 bằng model thật, đo cosine (cần khoá bên thứ ba và đồng ý của chủ dự án) |
 | đường lai của EAIS chạy đúng như mô tả | `SOURCE_VERIFIED`; 0 pack trong repo bật, chưa có test hồi quy với model thật | một pack ví dụ trong repo bật lai với embedder giả tất định, có test |
 | số đoạn của kho tenant thật | `DOC_CLAIM` (tệp hiểu EAIS §9.2) | — |
@@ -513,3 +515,4 @@ Sửa ở tầng thấp nhất đang hỏng, đừng đổi model sinh câu (P10
 |---|---|---|
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 09 của `README.md`; thêm AC6 (cache ngữ nghĩa) vào phiếu | — |
 | 06/11/2026 | thí nghiệm 3: ngưỡng 0,95 → 0,90, vì test "vẫn trúng câu giống" đỏ (cosine 0,949) | người viết, nhờ test |
+| 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): lý do "cosine thay Euclid" lấy tính chất của embedding đồ chơi làm luật chung → tách rõ đồ chơi / model thật (`THEORY`); `semantic.go:40` (comment) → `:123-130` (mã báo lỗi); vector `−0,5` mơ hồ dấu phẩy → cú pháp Go | người soát độc lập |

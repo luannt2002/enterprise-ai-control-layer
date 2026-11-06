@@ -126,7 +126,7 @@ Tất cả gói trong một câu của `CLAUDE.md` EAIS: *P2 — Deterministic s
 
 | Vai | Bước | Dựng ở | Chạy ở | Bật khi |
 |---|---|---|---|---|
-| REWRITE: viết lại câu hỏi | S4 | `cmd/eais/app.go:139` | lớp viết lại trước luật ý định | pack bật `knowledge_fallback` + biến môi trường (`app.go:134-145`); khi bật, app **cảnh báo** dữ liệu ra ngoài (`:144`) |
+| REWRITE: viết lại câu hỏi | S4 | `cmd/eais/app.go:139` | trong S4, **sau** luật (`Classify`): khi luật không nhận ra câu, hoặc câu tri thức có lượt trước (`core/pipeline/hoi_thoai.go:74-87`) | pack bật `knowledge_fallback` + biến môi trường (`app.go:134-145`); khi bật, app **cảnh báo** dữ liệu ra ngoài (`:144`) |
 | EMBED: nhúng | S6 tri thức; lúc nạp | `app.go:200` | câu hỏi: `intelligence/rag/semantic.go:137`; đoạn tài liệu: `platform/pgstore/vector.go:53` | pack bật truy hồi lai + biến môi trường |
 | RERANK: xếp lại | S6 tri thức | `app.go:206` | `semantic.go:193` | như trên, thêm biến riêng của xếp lại |
 | ANSWER: viết câu trả lời | S8 tri thức | `app.go:154` | `core/pipeline/ask.go:786` | pack bật `answer_model` **và** biến môi trường; thiếu một trong hai thì trích nguyên văn, 0 lời gọi (`app.go:146-150`) |
@@ -243,7 +243,7 @@ Nguồn bảng: `nguon/ROADMAP-HIEU-TU-GOC-DEN-NGON.md` 6.5 và `nguon/01-LUONG-
 | **P6** chung nền ≠ chung dữ liệu (`:467`) | tenant từ token (S1); RLS; `DELETE … WHERE tenant_id = $1` dù RLS đã lọc (`load.go:139-140`) |
 | **P7** phức tạp phải có bằng chứng (`:495`) | ADR-0013 thu lại (5.2.5); agent, MCP vẫn đóng |
 | **P8** truy được mọi kết quả (`:510`) | vết S0–S10; ghi vết hỏng thì không giao câu. Vi phạm thật: bot chạy binary dựng từ cây chưa commit, không truy về commit (tệp hiểu 1 §0) |
-| **P9** benchmark ≠ chất lượng nghiệp vụ (`:529`) | bộ ca WIN 117 đạt hết mà Fuel vẫn 0/7 cổng trên bộ giữ lại độc lập (ADR-0013:19-21) |
+| **P9** benchmark ≠ chất lượng nghiệp vụ (`:529`) | bộ ca WIN đạt 117/117 (`README.md:26` @`f24c0e9`) mà Fuel vẫn 0/7 cổng trên bộ giữ lại độc lập (`ADR-0013:19-21`) |
 | **P10** gỡ theo tầng trước khi đổi model (`:544`) | ROADMAP-RAG: truy hồi đúng 83/92 mà chỉ 7/92 tới S8; tầng sai đầu tiên là ROUTER (`docs/ROADMAP-RAG.md:570-576`, keyword 06) |
 
 #### 5.2.8 Cổng năng lực đóng, và ai ký độ chính xác
@@ -269,7 +269,7 @@ Nguồn bảng: `nguon/ROADMAP-HIEU-TU-GOC-DEN-NGON.md` 6.5 và `nguon/01-LUONG-
 |---|---|---|
 | 1 | "EAIS là một hệ RAG." | RAG là **một** luồng (b) trong bốn; ba luồng kia 0 lời gọi model (`CLAUDE.md` §12: "RAG là capability, không phải EAIS"). |
 | 2 | "Model chỉ ở S8." | 4 vai ở S4, S6, S8 và lúc nạp; đều tắt mặc định (5.2.2). |
-| 3 | "Có mã là luồng xong." | L3 có mã mà bộ P1 còn 2 ca đỏ; MVP chưa ra. Có mã ≠ qua cổng ra (5.2.6). |
+| 3 | "Có mã là luồng xong." | L3 có mã mà bộ P1 mới đạt 153/157 (4 ca đỏ, hai tiêu chí X1, X5 trượt); MVP chưa ra. Có mã ≠ qua cổng ra (5.2.6). |
 | 4 | "Bot thật chạy EAIS." | Phần lớn lượt của bot đi qua cầu chat, vòng lõi (5.2.3). |
 | 5 | "Thu phạm vi là lùi bước." | Thu về phần đã chứng minh để mọi bước sau đứng trên bằng chứng (5.2.5, P7). |
 | 6 | "Cổng năng lực đóng là cấm dùng model." | Cổng mở được, nhưng mở **từng vai**, có quyết định tên và có test giữ vai (5.2.8). |
@@ -357,7 +357,7 @@ Ba đột biến lúc viết, mỗi cái `rc=1`, gỡ xong `rc=0`:
 - **Vế đỏ (cho cổng):** **không** sửa cây EAIS. Chép mã ra chỗ khác rồi cài một đường gọi model sai vai:
   ```bash
   D=<thư mục nháp mới>; mkdir "$D" && git archive f24c0e9 | tar -x -C "$D" && cd "$D"
-  printf '\nvar _, _ = models.NewAnswerer(models.ServiceFromEnv("REWRITE"))\n' >> cmd/eais/app.go
+  printf '\n// ĐỘT BIẾN: dựng model trả lời bằng cấu hình của vai khác\nvar _, _ = models.NewAnswerer(models.ServiceFromEnv("REWRITE"))\n' >> cmd/eais/app.go
   go test -count=1 -run 'TestKhongCoDuongGoiModelThat$' ./cmd/eais/
   ```
 - **Đoán trước:** cổng đỏ vì lý do gì?
@@ -458,7 +458,7 @@ cmd/eais/app.go:200  NewEmbedder   cmd/eais/app.go:206  NewReranker
 - 🎙 QIT: *"có khi một số cái chẳng cần ai"* (cổng QuânIT câu 5, `docs/ROADMAP-DAY-DU.md:105`). Ba trong bốn luồng của EAIS không cần AI.
 - 🎙 QIT: *"ai là người chịu trách nhiệm"* (`qit/04:22`).
 - 🎙 LT: *"The first two actually make CI red, so there's a hard constraint where the agent can't just write crappy code."* (`lt/03:83`). `TestKhongCoDuongGoiModelThat` là đúng loại đó.
-- 💬 TD (repo ghi "một anh đi trước", `lt/07:25-35`): câu đã trả lời thì khép lại; thống nhất trên **mô hình tối giản chạy được đầu–cuối** trước khi mở nhánh. Chặng 3 "thu lại" là làm đúng điều đó cho cả repo.
+- 💬 TD (repo ghi "một anh đi trước", `lt/07:34`): câu đã trả lời thì khép lại. 📝 Người ghi learning-with rút ra từ ý đó (`lt/07:35`, "Bài học tư duy"): thống nhất trên **mô hình tối giản chạy được đầu–cuối** trước khi mở nhánh. Chặng 3 "thu lại" là làm đúng điều đó cho cả repo.
 - 💡 Người viết: khi một mảnh mới chạy tốt **ngoài** vỏ (cầu chat), đó là tín hiệu đưa nó **vào** vỏ, có hạn ngày, không phải tín hiệu để vỏ khỏi cần.
 
 **Khung của anh, keyword này nằm ở đâu:**
@@ -467,7 +467,7 @@ cmd/eais/app.go:200  NewEmbedder   cmd/eais/app.go:206  NewReranker
 |---|---|
 | Q1–Q5 (`README.md` mục 1.7) | **Q1** (ba luồng không cần AI) · **Q2** (lõi tất định, model ở rìa: 5.2.2) |
 | chuỗi Goal-first | **First Principles** (P1–P10) → **Solution & Trade-offs** (mở vai theo pack) |
-| 5 năng lực | **deterministic tool execution** (C0–C7) · **specialized model routing** (4 vai) · **retrieval engineering** (luồng b) · **compute-aware architecture** (0 lời gọi mặc định) |
+| 5 năng lực | **Engineering Mindset** (chính: bức tranh cả hệ, P1–P10) · **Agentic Workflow & Harness** (cổng 4 vai model chạy trong CI) · **Verification-Driven Engineering** (TN2: test đầu–cuối và phá cổng). Bốn kỹ thuật deterministic tool execution, model routing, retrieval engineering, compute-aware nằm trong "7 chủ đề" của tệp hiểu 3, không phải 5 năng lực |
 | Known / Unknown | *known unknown*: ai ký độ chính xác (chưa có người) · *unknown known*: S6 có model mà bản đồ quên |
 
 ### 5.8 Tự kiểm
@@ -511,7 +511,7 @@ Trong khi lõi kiểm soát đã chín. Giữ phần có bằng chứng, cắt p
 
 <details><summary>Đáp án</summary>
 
-- **L3:** có mã C0–C7, nhưng **đúng một** lệnh (`open_discrepancy_ticket`); bộ P1 còn 2 ca đỏ, "M4 chưa ra" (`docs/STATUS.md`, `DOC_CLAIM`). Có mã ≠ qua cổng ra.
+- **L3:** có mã C0–C7, nhưng **đúng một** lệnh (`open_discrepancy_ticket`); bộ P1 đạt 153/157, 4 ca đỏ, hai tiêu chí X1, X5 trượt, "M4 chưa ra" (`docs/STATUS.md:58-61`, `DOC_CLAIM`). Có mã ≠ qua cổng ra.
 - **L4:** **0 mã**; route WORKFLOW trả `FaultCode` (`ask.go:318-321`). Workflow cần **trạng thái bền**, chuyển trạng thái hợp lệ, người duyệt trong vòng, phục hồi sau khởi động lại (`CLAUDE.md` §15). Đó là một luồng mới, không phải "vài bước".
 - Cổng gốc: pha trước (Phase 1) phải đạt mới mở Phase 2.
 </details>
@@ -551,9 +551,9 @@ Ví dụ (5.2.7):
 |---|---|---|
 | cầu chat có 6 đường, 4 đường đi vòng lõi | `DOC_CLAIM` | đọc `cmd/chatbridge/bridge.go:109-133` |
 | MVP 0/5, M1 đọc vết 78,9 %, P1 153/157 | `DOC_CLAIM` (`docs/STATUS.md`) | chạy lại bộ đo theo lệnh ở báo cáo ca |
-| `models.Decide` 0 nơi gọi | `DOC_CLAIM` | `git grep -n 'Decide(' f24c0e9` |
+| quyết định ý định bằng model: 0 nơi gọi | `SOURCE_VERIFIED` khi soát: `git grep -n 'NewDecider' f24c0e9 -- ':!*_test.go'` chỉ ra định nghĩa ở `intelligence/models/decide.go:38` (grep `Decide(` thì trúng cả phương thức `Decide` khác ở `execution/reports`) | — |
 | ba luồng (a), (c), (d) 0 lời gọi model trên **PG thật** | TN2 chỉ chạy luồng (a) trong bộ nhớ | chạy bộ test có PG (`ci.yml:82`); hỏi chủ dự án trước khi dựng PG |
-| số trong ADR-0013 (1 pack, 0/7, 4 lần đổi tên) | đo ở `3f1bf7e` bởi báo cáo audit, chưa đo lại | chạy các lệnh `git` ghi ngay trong ADR (`:24-28`) |
+| số trong ADR-0013 (1 pack, 0/7, 4 lần đổi tên) | đo ở `3f1bf7e` bởi báo cáo audit, chưa đo lại | 1 pack: chạy lệnh ghi trong ADR ở `:19` (`git ls-files \| grep 'pack.yaml$'`); 4 lần đổi tên: đối chiếu `docs/history/NAME-EVOLUTION.md` (`:24`); 0/7: chạy lại bộ giữ lại (cần quyết của chủ dự án) |
 | EAIS thu nhỏ ở TN1 phản ánh đúng hình dạng EAIS | mô phỏng; `TEST_VERIFIED` cho chính nó, không cho EAIS | đối chiếu từng bước TN1 với `ask.go` (TN3) |
 
 ### 5.11 Nhật ký sửa
@@ -565,3 +565,4 @@ Ví dụ (5.2.7):
 | 06/11/2026 | tệp hiểu 1 (05/11) ghi "24 commit chưa push"; đo 06/11: `origin/main` = `a16ff7d`, `origin/main..f24c0e9` = 0. Tệp này ghi số mới kèm ngày | người viết, khi đo lại số commit |
 | 06/11/2026 | tự soát: câu 8 cổng QuânIT ở `:108` (không phải `:107`); lời "Cổng KHÔNG soát" ở `unit_test.go:207-208`; bỏ câu "nới đúng một vai" (một commit mở cả nhúng lẫn xếp lại) | người viết (SELF REVIEW) |
 | 06/11/2026 | lần phá cổng đầu ở TN2 không biên dịch (`var _ =` với hàm hai giá trị); bỏ lượt, sửa, `go vet` qua rồi chạy lại | người viết, nhờ dòng `build failed` |
+| 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): hàng "5 năng lực" dùng nhầm 4 trong 7 chủ đề → đúng 5 năng lực của khung; câu "mô hình tối giản" gán nhầm cho TD → tách 💬 TD (`lt/07:34`) với 📝 người ghi (`:35`); 117/117 trích nhầm ADR → `README.md:26`; lệnh nâng mức ADR `:24-28` → `:19`; lệnh vế đỏ TN2 thiếu dòng comment nên ra `:670` chứ không `:671` → in đúng lệnh đã chạy; P1 "2 ca đỏ" → 153/157 (4 ca, 2 tiêu chí); grep `Decide(` → `NewDecider` | người soát độc lập |

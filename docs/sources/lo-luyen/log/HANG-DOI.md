@@ -58,3 +58,4 @@ Tạm hoãn: đợt 2b (ragbot, hindsight, rea, pitboard, sigforge).
 | AU3 | mindset QIT / LT / TD + M1–M10 có được thực hành | sonnet | XONG (KHONG-DAT) |
 | AU4 | lab và phép phá từ các repo đã đọc | sonnet | XONG (KHONG-DAT) |
 | GOP7 | gộp 4 bản audit → sửa 04 + mục §8 "Audit 06/11" | điều phối | XONG — tách 04 thành phiếu + 04-DAP-AN-LAB; CHƯA soát lại |
+| CONG-TEN-HANG | ĐỀ XUẤT: cổng `TestKhongTenHangTrongMa` bỏ qua `docs/`, nên mã `docs/sources/lo-luyen/lab` không được quét. Cho cổng quét thêm `docs/sources/lo-luyen/lab/` (sửa `ten_hang_test.go`, ngoài lò) | chủ dự án | CHỜ |

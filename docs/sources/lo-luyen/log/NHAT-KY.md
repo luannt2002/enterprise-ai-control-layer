@@ -219,3 +219,20 @@ Sau đó gộp:
 - Git riêng của lab (3 commit khung `cc0c9aa` → `1b5d803`) được cất vào scratchpad của phiên (`lab-git-backup-0611`), không mang lịch sử theo. Scratchpad có thể bị dọn khi phiên kết thúc.
 - `.gitignore` EAIS bỏ dòng loại `lab/`. `lab/.env` vẫn bị loại nhờ `lab/.gitignore`. `log/phu/*.files` vẫn bị loại.
 - Hệ quả: CI của EAIS kiểm cả `.go` của lab (gofmt, cổng tên nhà cung cấp). `go test ./...` của EAIS không chạy vào lab, vì lab có `go.mod` riêng.
+
+## 06/11 tối — soát lại 01–05 theo skill hoc-sau-keyword (sau lượt soát ngoài của tệp 02, 03)
+
+- Nguồn soát ngoài: `~/application/z-luannt-1222121212.md` dòng 724–1361 (agent khác, không có repo). Đã kiểm từng phát hiện trên tệp thật trước khi sửa.
+- Lỗi thật đã sửa: 02 "hơn 99 %" → 96,6 % (10.140 / 10.500, hằng số `lab/kw02/hoithoai/main.go`); 02 thiếu điều kiện cache; 03 ví dụ định mức trái luật EAIS.
+- Phát hiện mới khi đọc mã: EAIS @f24c0e9 chặn MỌI lượng thuộc chiều đo của chỉ số nghiệp vụ lấy từ tài liệu, kể cả định mức (`reliability/validation/knowledge.go:329-349`, gọi ở `core/pipeline/ask.go:835`, chiều lấy ở `:1105-1116`). Câu hỏi thiết kế chờ chủ dự án.
+- `lab/kw03/kiemso`: "4.000" / "4,000" báo mơ hồ. `go test` xanh; đột biến tắt phát hiện mơ hồ → 2 test đỏ, rc=1; gỡ đột biến → xanh. Đầu ra 7 câu mẫu không đổi (`diff` rỗng).
+- Skill: thêm `hoc-sau-keyword` (chuẩn chung); `viet-keyword` chỉ còn phần riêng của lò.
+- Chưa commit. Chưa soát độc lập.
+
+
+## 06/11 tối — chuẩn bị commit: đính chính cổng tên hãng
+
+- Đính chính mục trên ("CI của EAIS kiểm cả `.go` của lab (gofmt, cổng tên nhà cung cấp)"): **chỉ đúng với gofmt**. `TestKhongTenHangTrongMa` bỏ mọi tệp có tiền tố `docs/` (`ten_hang_test.go:107`).
+- Bằng chứng: tệp tạm `lab/kw15/ghep/zz_pha_cong.go` chứa 3 tên hãng, đã stage → cổng vẫn `ok`. Cùng 3 từ đó có trong danh sách băm của cổng (3/3). Tệp tạm đã gỡ khỏi stage và chuyển ra scratchpad.
+- Quét 58 tệp mã của lò bằng danh sách băm của cổng: 1 tệp có tên hãng (comment dòng 1 `lab/kw11/cache/main.go`) → đã đổi thành "nhà cung cấp model". Quét lại: 0.
+- Sửa câu sai ở keyword 14 (3 chỗ), `lab/04-ROADMAP-LAB.md` (2 chỗ), skill `viet-keyword`. Đề xuất cho cổng ghi ở `HANG-DOI.md` (sửa ngoài lò, chờ chủ dự án).

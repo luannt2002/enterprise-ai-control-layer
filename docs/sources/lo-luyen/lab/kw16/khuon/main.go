@@ -36,17 +36,22 @@ func cungCau(nen, moi map[string]bool) soSanh {
 	return r
 }
 
-// dungVa: true khi nhánh mới không hơn nhánh nền, hoặc có 2 bước liên tiếp không tăng.
-func dungVa(s soSanh, diemTungBuoc []int) (bool, string) {
+// dungVa: "DỪNG" khi nhánh mới không hơn nhánh nền, hoặc có 2 bước liên tiếp không tăng; "CẦN NGƯỜI XEM" khi mẫu
+// chung là SMOKE (< 20 câu): chưa đủ để kết luận, máy không tự quyết. Vế thứ ba của luật (2 vòng soát KHÔNG ĐẠT
+// cùng lớp lỗi) chưa có trong mã: nó cần sổ soát, không phải điểm số.
+func dungVa(s soSanh, diemTungBuoc []int) (string, string) {
+	if s.nhan == "SMOKE" {
+		return "CẦN NGƯỜI XEM", fmt.Sprintf("chỉ %d câu chung (SMOKE): chưa đủ để kết luận nhánh nào hơn", len(s.chung))
+	}
 	if s.moiDat <= s.nenDat {
-		return true, "nhánh nền thắng hoặc hoà trên cùng câu"
+		return "DỪNG", "nhánh nền thắng hoặc hoà trên cùng câu"
 	}
 	for i := 2; i < len(diemTungBuoc); i++ {
 		if diemTungBuoc[i] <= diemTungBuoc[i-1] && diemTungBuoc[i-1] <= diemTungBuoc[i-2] {
-			return true, fmt.Sprintf("bước %d và %d liên tiếp không tăng", i, i+1)
+			return "DỪNG", fmt.Sprintf("bước %d và %d liên tiếp không tăng", i, i+1)
 		}
 	}
-	return false, ""
+	return "VÁ TIẾP", ""
 }
 
 func ti(dat, tong int) string { return fmt.Sprintf("%d/%d", dat, tong) }
@@ -70,6 +75,6 @@ func main() {
 	fmt.Printf("so NGÂY THƠ (khác câu): nền %s · mới %s\n", ti(demDat(nen), len(nen)), ti(demDat(moi), len(moi)))
 	s := cungCau(nen, moi)
 	fmt.Printf("so CÙNG CÂU (%d câu %v, %s): nền %s · mới %s\n", len(s.chung), s.chung, s.nhan, ti(s.nenDat, len(s.chung)), ti(s.moiDat, len(s.chung)))
-	dung, lyDo := dungVa(s, []int{3, 5, 5, 4})
-	fmt.Printf("dừng vá: %v (%s)\n", dung, lyDo)
+	kq, lyDo := dungVa(s, []int{3, 5, 5, 4})
+	fmt.Printf("luật dừng vá: %s (%s)\n", kq, lyDo)
 }

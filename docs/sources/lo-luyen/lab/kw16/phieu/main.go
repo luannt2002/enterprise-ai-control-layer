@@ -1,4 +1,4 @@
-// Lint phiếu việc ở bước Ideas (keyword 16, Q1 "đúng bài toán chưa, có cần AI không"):
+// Lint phiếu việc ở bước Problem-first (bước Ideas của slide QIT; keyword 16, Q1 "đúng bài toán chưa, có cần AI không"):
 // ≤ 10 dòng; đủ 4 mục; KHÔNG tên công nghệ (chọn bài trước, chọn công nghệ sau — phiếu E02 của OmniHub, tệp hiểu 3 §13.2).
 package main
 
@@ -21,8 +21,14 @@ func kiem(phieu string) []string {
 		loi = append(loi, fmt.Sprintf("dài %d dòng (> 10)", len(dong)))
 	}
 	for _, m := range cacMuc {
-		if !strings.Contains(phieu, m+":") {
+		i := strings.Index(phieu, m+":")
+		if i < 0 {
 			loi = append(loi, "thiếu mục \""+m+"\"")
+			continue
+		}
+		v, _, _ := strings.Cut(phieu[i+len(m)+1:], "\n")
+		if v = strings.ToLower(strings.TrimSpace(v)); v == "" || v == "chưa rõ" || v == "không có" {
+			loi = append(loi, "MƠ HỒ: mục \""+m+"\" ghi \""+v+"\": cần người hỏi lại khách") // không tự điền, không bác thẳng
 		}
 	}
 	for _, w := range strings.FieldsFunc(strings.ToLower(phieu), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {

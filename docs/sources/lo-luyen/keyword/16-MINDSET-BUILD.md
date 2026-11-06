@@ -105,7 +105,7 @@ Không thiếu kỹ năng code. Thiếu **câu hỏi đúng, đúng lúc**: Q1 "
 
 #### 5.2.1 Vì sao coding-first hỏng thời AI
 
-**Cơ chế.** QIT dùng slide 8 bước làm sản phẩm. **Nút thắt** của cả quy trình là bước chậm nhất (🎙 "Constraints", `qit/14:94`):
+**Cơ chế.** QIT dùng slide 8 bước làm sản phẩm. **Nút thắt** của cả quy trình là bước chậm nhất ("Constraints", chữ trên slide, `qit/14:79`, `:94`):
 - trước đây nút thắt là **Coding**;
 - AI gỡ Coding, nên nút thắt **dời** sang Review rồi Test (`qit/14:1`);
 - người còn giữ thói quen "code trước" sẽ sinh ra nhiều code hơn mình kiểm được.
@@ -123,7 +123,7 @@ LT nói đúng hệ quả đó: 🎙 *"although when I use AI I save some time w
 | Người | Câu gốc | Cách nghĩ | Nguồn |
 |---|---|---|---|
 | **QIT** | đúng bài toán chưa? có cần AI không? "tốt" là gì? | AI chỉ là một công nghệ, model nằm ở giữa; bắt đầu từ việc của khách và chỗ dính tiền; dữ liệu chuẩn trước; con số từ truy vấn; hỏi ai chịu trách nhiệm; thử trước khi tin | `qit/03:8` 🎙 "có khi một số cái chẳng cần ai" · `qit/02:10` 🎙 "garbage in garbage out" · `qit/04:22` 🎙 "ai là người chịu trách nhiệm" · `qit/08:48` 🎙 "anh em phải thử" · `qit/14:26` "What is good?" = phù hợp nhất với ngữ cảnh và chi phí |
-| **TD** 💬 | hai bên đã thấy cùng một bức tranh chưa? | kể đủ 1 → 2 → 3 rồi mới hỏi chặng 2; diễn giải lại để xác nhận đã hiểu trước khi mở nhánh; câu đã trả lời thì khép lại, thống nhất mô hình tối giản chạy được đầu–cuối | `lt/07:25-35` (chỉ 3 ý này) |
+| **TD** 💬 | hai bên đã thấy cùng một bức tranh chưa? | kể đủ 1 → 2 → 3 rồi mới hỏi chặng 2; diễn giải lại để xác nhận đã hiểu trước khi mở nhánh; câu đã trả lời thì khép lại | `lt/07:25-34` (chỉ 3 ý này; câu "thống nhất mô hình tối giản chạy được đầu–cuối" ở `:35` là 📝 bài học do người ghi rút ra, không phải lời TD) |
 | **LT** | làm sao **chứng minh** nó chạy đúng? | không có kỹ năng kiểm thì mình là nút thắt; ràng buộc phải nhắc trong review thì đẩy xuống cổng máy; skill sinh từ kiểu hỏng đã thấy; brief 5 yếu tố | `lt/02:18` 🎙 "YOU are the verifier" · `lt/03:96` · `lt/04:11` · `lt/04:26-30` |
 
 **Hai câu nữa, không đến từ ba người trên** (bản gộp §2.1):
@@ -157,7 +157,7 @@ LT nói đúng hệ quả đó: 🎙 *"although when I use AI I save some time w
 | **Implementation** | gõ thế nào? | diff nhỏ nhất; người gõ phần lõi (khoá, chống trùng, quyền); test đỏ đúng lý do trước | 05, 07, 10 |
 | **Continuous Learning** | lỗi này dạy gì? | lỗi lặp → luật → cổng máy; một dòng "bài học đã trả giá" có lệnh | 17 |
 
-**Luật dừng** (`~/.claude/CLAUDE.md` câu 5, dòng 35) gắn vào bước Experiment: nhánh nền thắng · 2 bước liên tiếp không tăng · 2 vòng soát KHÔNG-ĐẠT cùng lớp lỗi ⇒ **dừng vá, xét lại khuôn**. TN2 biến luật này thành máy kiểm.
+**Luật dừng** (`~/.claude/CLAUDE.md` câu 5, dòng 35) gắn vào bước Experiment: nhánh nền thắng · 2 bước liên tiếp không tăng · 2 vòng soát KHÔNG-ĐẠT cùng lớp lỗi ⇒ **dừng vá, xét lại khuôn**. TN2 biến **2 trong 3** vế thành máy kiểm (nhánh nền, 2 bước không tăng); vế "2 vòng soát KHÔNG ĐẠT" cần sổ soát, chưa có trong mã.
 
 #### 5.2.5 Vòng 8 bước của QIT, và WHAT ≠ WHO ≠ HOW
 
@@ -307,7 +307,7 @@ Ba thí nghiệm. TN1 và TN2 biến hai cổng của khung thành máy kiểm. 
 
 ```text
 phiếu tốt                      → ĐẠT
-phiếu bắt đầu từ công nghệ     → TRẢ LẠI: có tên công nghệ "rag": chọn bài trước, chọn công nghệ sau; có tên công nghệ "agent": chọn bài trước, chọn công nghệ sau
+phiếu bắt đầu từ công nghệ     → TRẢ LẠI: MƠ HỒ: mục "Sai thì mất gì" ghi "chưa rõ": cần người hỏi lại khách; MƠ HỒ: mục "Phần không cần AI" ghi "không có": cần người hỏi lại khách; MƠ HỒ: mục "Không làm" ghi "không có": cần người hỏi lại khách; có tên công nghệ "rag": chọn bài trước, chọn công nghệ sau; có tên công nghệ "agent": chọn bài trước, chọn công nghệ sau
 phiếu thiếu phần không cần AI  → TRẢ LẠI: thiếu mục "Phần không cần AI"
 ```
 
@@ -327,7 +327,7 @@ Lúc viết, đột biến "bỏ bắt tên công nghệ" làm `TestBatTenCongNg
 - **Mã:** `lab/kw16/khuon/main.go`. Số liệu là **minh hoạ**, không phải số của case thật.
   - Nhánh nền chạy 12 câu c01–c12. Nhánh mới chạy 10 câu: c07–c12 và 4 câu mới dễ hơn.
   - `cungCau`: chỉ so trên câu cả hai cùng chạy; dưới 20 câu thì gắn nhãn SMOKE.
-  - `dungVa`: nhánh nền thắng hoặc hoà, hoặc 2 bước liên tiếp không tăng, thì báo **dừng vá**.
+  - `dungVa` trả một trong ba: **CẦN NGƯỜI XEM** khi mẫu chung < 20 câu (SMOKE, không tự kết luận); **DỪNG** khi nhánh nền thắng hoặc hoà, hoặc 2 bước liên tiếp không tăng; còn lại **VÁ TIẾP**.
   - Test: chỉ đếm câu chung; nền thắng thì dừng; 5 → 5 → 4 thì dừng, 4 → 4 → 6 thì chưa.
 - **Đoán trước:** so ngây thơ, nhánh nào thắng? So cùng câu thì sao?
 - **Làm:**
@@ -342,18 +342,18 @@ Lúc viết, đột biến "bỏ bắt tên công nghệ" làm `TestBatTenCongNg
 ```text
 so NGÂY THƠ (khác câu): nền 6/12 · mới 7/10
 so CÙNG CÂU (6 câu [c07 c08 c09 c10 c11 c12], SMOKE): nền 4/6 · mới 3/6
-dừng vá: true (nhánh nền thắng hoặc hoà trên cùng câu)
+luật dừng vá: CẦN NGƯỜI XEM (chỉ 6 câu chung (SMOKE): chưa đủ để kết luận nhánh nào hơn)
 ```
 
-Lúc viết, cả hai đột biến đều làm test đỏ (`rc=1`), gỡ bằng bản sao thì xanh.
+Lúc viết, cả hai đột biến đều làm test đỏ (`rc=1`), gỡ bằng bản sao thì xanh; đột biến thứ ba "bỏ nhánh SMOKE" cũng đỏ (6 câu ra DỪNG thay vì CẦN NGƯỜI XEM).
 </details>
 
 <details><summary>Giải thích</summary>
 
 - So ngây thơ: mới 70 % so với nền 50 %, trông như thắng. Nhưng nhánh mới được chạy trên 4 câu **dễ hơn** mà nhánh nền không chạy.
 - Trên 6 câu chung: nền 4, mới 3. **Nhánh nền thắng.** Kết luận đảo ngược hoàn toàn.
-- 6 câu là SMOKE: không đủ để nói nhánh nào tốt hơn, chỉ đủ để nói **chưa có bằng chứng** nhánh mới tốt hơn. Muốn kết luận thì cần đủ câu chung và kiểm định cặp (McNemar, keyword 08).
-- Luật dừng là chữ trong `~/.claude/CLAUDE.md` từ trước, mà vẫn bị vượt 5 lần (gốc G4). `dungVa` là bước đầu biến nó thành máy kiểm. Muốn nó **cứng** thì phải đặt vào script chạy A/B, để script từ chối mở bước vá mới khi `dungVa` trả `true` (keyword 14).
+- 6 câu là SMOKE: không đủ để nói nhánh nào tốt hơn, chỉ đủ để nói **chưa có bằng chứng** nhánh mới tốt hơn. Vì vậy máy trả **CẦN NGƯỜI XEM**, không tự ra DỪNG. Muốn máy tự kết luận thì cần ≥ 20 câu chung và kiểm định cặp (McNemar, keyword 08).
+- Luật dừng là chữ trong `~/.claude/CLAUDE.md` từ trước, mà vẫn bị vượt 5 lần (gốc G4). `dungVa` là bước đầu biến nó thành máy kiểm. Muốn nó **cứng** thì phải đặt vào script chạy A/B, để script từ chối mở bước vá mới khi `dungVa` trả DỪNG hay CẦN NGƯỜI XEM (keyword 14).
 </details>
 
 #### Thí nghiệm 3 (giấy bút): một việc thật đi hết khung
@@ -496,3 +496,4 @@ Ví dụ:
 |---|---|---|
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 16 của `README.md` | — |
 | 06/11/2026 | tự soát: cổng 9 câu ở `qit/08:9-17` (câu 9 không có lời gốc); ý 3 của TD ở `lt/07:34-35`; bảng WHAT/WHO/HOW ở `lt/07:39-49` | người viết (SELF REVIEW) |
+| 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): câu "mô hình tối giản" gán nhầm cho TD → tách 📝 người ghi; 🎙 sai nhãn ở "Constraints" (chữ slide); "TN2 biến luật thành máy kiểm" → 2/3 vế; `dungVa` kết luận trên mẫu SMOKE → thêm CẦN NGƯỜI XEM; lint phiếu thêm MƠ HỒ cho mục "chưa rõ"/"không có"; 3 đột biến đỏ | người soát độc lập |

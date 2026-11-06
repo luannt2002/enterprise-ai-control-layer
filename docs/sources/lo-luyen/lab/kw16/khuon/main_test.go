@@ -1,6 +1,17 @@
 package main
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
+
+func du(n int) []string { // n câu chung giả, để qua ngưỡng SMOKE
+	out := make([]string, n)
+	for i := range out {
+		out[i] = fmt.Sprintf("c%02d", i)
+	}
+	return out
+}
 
 func TestChiSoTrenCauChung(t *testing.T) {
 	nen := map[string]bool{"a": true, "b": false, "c": true}
@@ -11,18 +22,25 @@ func TestChiSoTrenCauChung(t *testing.T) {
 	}
 }
 
+// Mẫu chung < 20 câu: không tự kết luận, đưa người xem.
+func TestSmokeThiCanNguoiXem(t *testing.T) {
+	if kq, _ := dungVa(soSanh{chung: du(6), nenDat: 4, moiDat: 3, nhan: "SMOKE"}, nil); kq != "CẦN NGƯỜI XEM" {
+		t.Errorf("6 câu chung phải ra CẦN NGƯỜI XEM, ra %q", kq)
+	}
+}
+
 func TestNenThangThiDung(t *testing.T) {
-	if dung, _ := dungVa(soSanh{chung: []string{"a", "b"}, nenDat: 2, moiDat: 1}, []int{1, 2, 3}); !dung {
-		t.Error("nhánh nền thắng trên cùng câu mà không báo dừng")
+	if kq, _ := dungVa(soSanh{chung: du(20), nenDat: 12, moiDat: 11, nhan: "đủ cỡ"}, []int{1, 2, 3}); kq != "DỪNG" {
+		t.Errorf("nhánh nền thắng trên 20 câu chung mà không báo DỪNG; ra %q", kq)
 	}
 }
 
 func TestHaiBuocKhongTangThiDung(t *testing.T) {
-	s := soSanh{chung: []string{"a", "b"}, nenDat: 0, moiDat: 2}
-	if dung, _ := dungVa(s, []int{3, 5, 5, 4}); !dung {
-		t.Error("5 → 5 → 4 là 2 bước liên tiếp không tăng mà không báo dừng")
+	s := soSanh{chung: du(20), nenDat: 10, moiDat: 12, nhan: "đủ cỡ"}
+	if kq, _ := dungVa(s, []int{3, 5, 5, 4}); kq != "DỪNG" {
+		t.Errorf("5 → 5 → 4 là 2 bước liên tiếp không tăng mà không báo DỪNG; ra %q", kq)
 	}
-	if dung, _ := dungVa(s, []int{3, 4, 4, 6}); dung {
-		t.Error("chỉ một bước không tăng mà đã báo dừng")
+	if kq, _ := dungVa(s, []int{3, 4, 4, 6}); kq != "VÁ TIẾP" {
+		t.Errorf("chỉ một bước không tăng mà đã dừng; ra %q", kq)
 	}
 }

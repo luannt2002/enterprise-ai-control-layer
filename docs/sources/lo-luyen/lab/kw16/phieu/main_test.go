@@ -23,3 +23,10 @@ func TestThieuPhanKhongCanAI(t *testing.T) {
 		t.Error("phiếu không nói phần nào không cần AI mà không bị bắt")
 	}
 }
+
+// Mục có mà ghi "chưa rõ" / "không có": báo MƠ HỒ (hỏi lại khách), không coi là đủ.
+func TestMucChuaRoLaMoHo(t *testing.T) {
+	if loi := strings.Join(kiem(mau["phiếu bắt đầu từ công nghệ"]), "; "); !strings.Contains(loi, `MƠ HỒ: mục "Sai thì mất gì" ghi "chưa rõ"`) {
+		t.Errorf("\"Sai thì mất gì: chưa rõ\" phải bị báo mơ hồ; ra %q", loi)
+	}
+}

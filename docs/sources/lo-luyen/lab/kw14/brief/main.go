@@ -1,0 +1,62 @@
+// Lint cho một brief giao việc cho agent: biến luật "nhắc trong review" thành MÁY kiểm (LT: lt/03:96).
+// Luật: ≤ 15 dòng; đủ 6 mục (khuôn brief của tệp hiểu 3 §13.2); "Xong khi" phải là phép thử TRƯỢT được:
+// có một lệnh trong `…`, hoặc có một ngưỡng bằng số.
+package main
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+var cacMuc = []string{"Bối cảnh", "Mục tiêu", "Xong khi", "Bằng chứng", "Đã biết", "Ràng buộc"}
+
+var (
+	reLenh = regexp.MustCompile("`[^`]+`")
+	reSo   = regexp.MustCompile(`\d`)
+)
+
+func kiem(brief string) []string {
+	var loi []string
+	dong := strings.Split(strings.TrimSpace(brief), "\n")
+	if len(dong) > 15 {
+		loi = append(loi, fmt.Sprintf("dài %d dòng (> 15)", len(dong)))
+	}
+	noi := map[string]string{}
+	for _, d := range dong {
+		for _, m := range cacMuc {
+			if strings.HasPrefix(strings.TrimSpace(d), m+":") {
+				noi[m] = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(d), m+":"))
+			}
+		}
+	}
+	for _, m := range cacMuc {
+		if _, co := noi[m]; !co {
+			loi = append(loi, "thiếu mục \""+m+"\"")
+		}
+	}
+	if x, co := noi["Xong khi"]; co && !reLenh.MatchString(x) && !reSo.MatchString(x) {
+		loi = append(loi, "\"Xong khi\" không trượt được: không có lệnh `…` và không có ngưỡng số")
+	}
+	return loi
+}
+
+var mau = map[string]string{
+	"brief tốt": "Bối cảnh: bot báo dầu trả trùng phiếu khi mạng chập chờn\nMục tiêu: mỗi yêu cầu chỉ tạo đúng 1 phiếu\n" +
+		"Xong khi: `go test ./core/phieu -run TestGuiLai` xanh và đột biến bỏ khoá chống trùng làm test đỏ\n" +
+		"Bằng chứng: đầu ra lệnh trên + số phiếu đọc lại từ database\nĐã biết: lỗi ở core/phieu/ghi.go\nRàng buộc: không đổi schema",
+	"thiếu Xong khi": "Bối cảnh: bot báo dầu trả trùng phiếu\nMục tiêu: hết trùng\nBằng chứng: log\nĐã biết: core/phieu\nRàng buộc: không đổi schema",
+	"Xong khi mơ hồ": "Bối cảnh: bot báo dầu trả trùng phiếu\nMục tiêu: hết trùng\nXong khi: làm cho chuẩn, chạy ổn\n" +
+		"Bằng chứng: log\nĐã biết: core/phieu\nRàng buộc: không đổi schema",
+}
+
+func main() {
+	for _, ten := range []string{"brief tốt", "thiếu Xong khi", "Xong khi mơ hồ"} {
+		loi := kiem(mau[ten])
+		if len(loi) == 0 {
+			fmt.Printf("%-16s → ĐẠT\n", ten)
+			continue
+		}
+		fmt.Printf("%-16s → TRẢ LẠI: %s\n", ten, strings.Join(loi, "; "))
+	}
+}

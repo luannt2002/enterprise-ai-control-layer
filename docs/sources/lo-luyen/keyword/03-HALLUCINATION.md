@@ -309,7 +309,10 @@ Bắt 3 / 7 câu.
   - **câu 6:** 250 có trong bằng chứng, nhưng là của **xe tải**. Đây là kiểu 5, trộn chủ thể;
   - **câu 7:** số 400 đúng, nhưng nghĩa bị đảo ("không vượt" thành "được vượt"). Đây là kiểu 4, và là câu **nguy hiểm nhất** trong 7 câu.
 - Chương trình in "KHÔNG THẤY VI PHẠM (chưa chắc đúng)", không in "ĐÚNG". Qua bộ kiểm chỉ có nghĩa là **bộ kiểm này** không thấy lỗi **lớp này**.
-- Vì vậy EAIS không dừng ở kiểm số. `BindClaims` ràng mỗi số vào một claim **đủ sáu chiều** (cùng chủ thể, chỉ số, kỳ, nguồn, đơn vị, tổng), và có bộ kiểm chủ thể riêng (mục 5.6). Câu 6 sẽ trượt ở đó.
+- Vì vậy EAIS không dừng ở kiểm số, và bộ kiểm khác nhau theo nhánh (5.6):
+  - câu 6 (250 lít, số của **xe tải**, lấy từ tài liệu) ở luồng (b) bị chặn ngay ở `ForbidDimensions`: lượng dầu không được lấy từ tài liệu (`knowledge.go:329-349`). Nếu là một dữ kiện không phải lượng, `Subjects` sẽ bắt vì xe tải khác nhóm với máy đào;
+  - ở luồng (a), số do code truy vấn, câu do mẫu dựng; `BindClaims` ràng mỗi số vào claim **đủ sáu chiều** (chủ thể, chỉ số, kỳ, nguồn, đơn vị, tổng);
+  - câu 7 (đảo nghĩa "không vượt") thì không bộ kiểm nào trong bảng 5.6 so **nghĩa** câu: số 400 có trong bằng chứng nên vẫn qua `Fidelity`. Chặn nó phải nhờ trích nguyên văn (S8 mặc định của EAIS) hoặc người đọc.
 - Test `main_test.go` giữ ba điều:
   - cách đọc số ("4.000.000" = 4000000, "0,41k" = 410, "4,5" = 4,5);
   - số **mơ hồ** ("4.000", "4,000": một dấu ngăn, đúng 3 chữ số sau) bị báo, không tự chọn nghĩa;
@@ -408,19 +411,32 @@ Bắt 3 / 7 câu.
 
 ### 5.6 Trong EAIS (commit `f24c0e9`)
 
-**Bước S9 của luồng L2 HỎI** là tầng "sau khi sinh" của 5.2.5. Năm bộ kiểm, mỗi bộ bắt một lớp.
+**Bước S9 có HAI dạng, theo nhánh** (`core/pipeline/ask.go` @`f24c0e9`). Đừng gộp: bộ kiểm khác nhau vì người viết câu khác nhau.
 
 Mọi `tệp:dòng` dưới đây ở mức **`SOURCE_VERIFIED`** @`f24c0e9`: đã đọc mã, **chưa** chạy test của từng bộ kiểm.
 
+**Nhánh số liệu, luồng (a):** câu do **mẫu** của tenant dựng (S8 `ask.go:646-651`, `FromTemplate: true`), **0 lời gọi model**. S9 ở `ask.go:658-668`:
+
 | Bộ kiểm | Bắt kiểu (5.2.3) | Vị trí |
 |---|---|---|
-| `Fidelity`: mọi **số** trong câu trả lời phải có trong bằng chứng; mọi **mã** cũng vậy. Tên thực thể như "EX-03" được che trước khi đếm | 1, 2, 6 | `reliability/validation/numeric.go:19-24`, vi phạm `number_without_evidence` `:37`, `code_without_evidence` `:44` |
-| `BindClaims`: mỗi số trong câu bằng giá trị của một claim; mỗi claim khớp **đủ sáu chiều** với bằng chứng nó trỏ tới: chủ thể, chỉ số, kỳ, nguồn, đơn vị, tổng | 5 (số đúng chủ thể sai) | `reliability/validation/binding.go:38-45` |
-| `Bound`: bản nháp của model phải có claim, và mỗi claim trỏ tới bằng chứng **có trong ngữ cảnh đã đưa**. "Model không được tự thêm nguồn" | 3, 6 | `reliability/validation/knowledge.go:303-310` |
-| kiểm chủ thể: câu trả lời nêu đối tượng khác nhóm với đoạn được trích thì báo `SUBJECT_MISMATCH` | 5 | `reliability/validation/subject.go:54` |
-| kiểm lượng: lượng nghiệp vụ không được lấy từ tài liệu (`QUANTITY_FROM_DOCUMENT`) | 1 (số liệu không có nguồn số liệu) | `reliability/validation/knowledge.go:342` |
+| `Fidelity`: mọi **số**, mọi **mã** trong câu phải có trong bằng chứng; tên thực thể như "EX-03" được che trước khi đếm | 1, 2, 6 | `reliability/validation/numeric.go:19-24`; gọi ở `ask.go:660` |
+| `BindClaims`: mỗi số trong câu bằng giá trị của một claim; mỗi claim khớp **đủ sáu chiều** với bằng chứng nó trỏ tới: chủ thể, chỉ số, kỳ, nguồn, đơn vị, tổng | 5 (số đúng mà gắn sai chủ thể / kỳ) | gọi ở `ask.go:661` |
 
-**Trượt thì sao:** `core/pipeline/ask.go:658-668`. Có vi phạm thì câu của model bị **thay** bằng mẫu `fallback_unverified`, và kết cục ghi là `OutcomeSystemFailure`, với lời chú trong mã: "câu không kiểm được thì không giao như thành công".
+Trượt: câu bị thay bằng mẫu `fallback_unverified`, kết cục `OutcomeSystemFailure`, lời chú trong mã: "câu không kiểm được thì không giao như thành công" (`ask.go:664-667`). Ở nhánh này câu sai là lỗi **của hệ** (mẫu hay claim sai), vì không có model nào để đổ lỗi.
+
+**Nhánh tri thức, luồng (b):** câu do **model** viết (S8 `ask.go:786`). S9 ở `ask.go:832-850`, hai tầng:
+
+| Bộ kiểm | Bắt kiểu (5.2.3) | Vị trí |
+|---|---|---|
+| `Bound`: bản nháp phải có claim, mỗi claim trỏ tới bằng chứng **có trong ngữ cảnh đã đưa**; model không được tự thêm nguồn | 3, 6 | `reliability/validation/knowledge.go:303-310`; gọi ở `ask.go:833` |
+| `Fidelity`: mọi số trong câu phải có trong các đoạn đã đưa | 1, 2 | gọi ở `ask.go:834` |
+| `ForbidDimensions`: **lượng nghiệp vụ** (lít, …) không được lấy từ tài liệu: `QUANTITY_FROM_DOCUMENT` | 1 (số liệu không có nguồn số liệu) | `reliability/validation/knowledge.go:329-349`; gọi ở `ask.go:835` |
+| `ForbidUnitWords`: chữ đơn vị của chỉ số nghiệp vụ trong câu tri thức | 1 | `reliability/validation/knowledge.go:45`; gọi ở `ask.go:836` |
+| `Subjects`: câu trả lời mang dữ kiện của đối tượng **khác cùng nhóm** (máy đào ≠ xe tải) | 5 | `reliability/validation/subject.go:54`; gọi ở `ask.go:846` |
+
+Trượt:
+- bốn bộ đầu: thay bằng `fallback_unverified`, kết cục `OutcomeSystemFailure` (`ask.go:841`);
+- `Subjects`: trả **"không có"** (`no_knowledge`), kết cục `OutcomeInsufficientEvidence` (`ask.go:849`). Kho không có căn cứ cho đối tượng được hỏi là **thiếu bằng chứng**, không phải lỗi hệ thống.
 
 **Tầng "trước khi sinh" ở EAIS:**
 - **Câu hỏi đòi lượng nghiệp vụ mà chỉ có tài liệu**, ví dụ "bao nhiêu lít dầu": không gọi model, báo thiếu bằng chứng, vì "tài liệu không phải nguồn của số liệu (P4)" (`core/pipeline/ask.go:699-701`).
@@ -588,4 +604,4 @@ Cần:
 | 06/11/2026 | bộ kiểm thí nghiệm 1: "4.000" / "4,000" giờ báo **mơ hồ**, không tự đọc thành 4; thêm test, đột biến đỏ | agent ngoài |
 | 06/11/2026 | 5.2.3: một câu sai mang được nhiều nhãn; 5.2.7: bảng số đo (lọt, chặn oan, im sai, bắt lỗi cài) và luật SMOKE; thí nghiệm 2–4 gắn SMOKE | agent ngoài |
 | 06/11/2026 | thêm mức bằng chứng cho 5.6, mục 5.10, 5.11 | theo skill `hoc-sau-keyword` |
-
+| 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): 5.6 trộn bộ kiểm S9 của nhánh số liệu (mẫu, `ask.go:658-668`: `Fidelity` + `BindClaims`) với nhánh tri thức (model, `ask.go:832-850`: `Bound`, `Fidelity`, `ForbidDimensions`, `ForbidUnitWords`, rồi `Subjects` → `InsufficientEvidence`). Tách thành hai bảng; sửa lời giải câu 6 (bị `ForbidDimensions` chặn, không phải `BindClaims`) | người soát độc lập |

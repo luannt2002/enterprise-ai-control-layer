@@ -15,6 +15,7 @@ type thaoTac struct {
 }
 
 // denyKhop mô phỏng luật deny Edit(/core/**): chỉ xét tool sửa tệp, và chỉ thư mục core/ đúng tên (không phải core2/).
+// Giả định CHƯA KIỂM: luật Edit(...) áp cho cả tool Write. Chưa đối chiếu tài liệu permissions (keyword 14, 5.10).
 func denyKhop(t thaoTac) bool {
 	return (t.tool == "Edit" || t.tool == "Write") && strings.HasPrefix(t.dich, "core/")
 }
@@ -64,5 +65,5 @@ func main() {
 			lot++
 		}
 	}
-	fmt.Printf("chỉ có lời dặn trong prompt: %d / 100 lần agent vẫn sửa core/ (mềm: không bảo đảm)\n", lot)
+	fmt.Printf("chỉ có lời dặn (mô phỏng, tuân 90 %% đặt sẵn): %d / 100 lần agent vẫn sửa core/ (mềm: không bảo đảm)\n", lot)
 }

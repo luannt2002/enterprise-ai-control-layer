@@ -1,6 +1,6 @@
 // Lint cho một brief giao việc cho agent: biến luật "nhắc trong review" thành MÁY kiểm (LT: lt/03:96).
 // Luật: ≤ 15 dòng; đủ 6 mục (khuôn brief của tệp hiểu 3 §13.2); "Xong khi" phải là phép thử TRƯỢT được:
-// có một lệnh trong `…`, hoặc có một ngưỡng bằng số.
+// có một lệnh trong `…`, hoặc có một ngưỡng (so sánh với số, hay phần trăm). Có số mà không rõ là ngưỡng → MƠ HỒ.
 package main
 
 import (
@@ -12,8 +12,9 @@ import (
 var cacMuc = []string{"Bối cảnh", "Mục tiêu", "Xong khi", "Bằng chứng", "Đã biết", "Ràng buộc"}
 
 var (
-	reLenh = regexp.MustCompile("`[^`]+`")
-	reSo   = regexp.MustCompile(`\d`)
+	reLenh   = regexp.MustCompile("`[^`]+`")
+	reSo     = regexp.MustCompile(`\d`)
+	reNguong = regexp.MustCompile(`(≥|≤|>=|<=|<|>|=)\s*\d|\d\s*%`) // ngưỡng: so sánh với một số, hoặc phần trăm
 )
 
 func kiem(brief string) []string {
@@ -35,8 +36,12 @@ func kiem(brief string) []string {
 			loi = append(loi, "thiếu mục \""+m+"\"")
 		}
 	}
-	if x, co := noi["Xong khi"]; co && !reLenh.MatchString(x) && !reSo.MatchString(x) {
-		loi = append(loi, "\"Xong khi\" không trượt được: không có lệnh `…` và không có ngưỡng số")
+	if x, co := noi["Xong khi"]; co && !reLenh.MatchString(x) && !reNguong.MatchString(x) {
+		if reSo.MatchString(x) { // có số nhưng không rõ là ngưỡng ("xong 2 việc"): không tự quyết, đưa người xem
+			loi = append(loi, "MƠ HỒ: \"Xong khi\" có số nhưng không có lệnh `…` hay ngưỡng (≥, ≤, <, >, =, %): cần người xem")
+		} else {
+			loi = append(loi, "\"Xong khi\" không trượt được: không có lệnh `…` và không có ngưỡng số")
+		}
 	}
 	return loi
 }

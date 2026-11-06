@@ -138,7 +138,7 @@ Phiếu 14 ở `README.md` ghi AC1–AC5. AC6 (sửa ở tầng cao nhất, ngư
 - luật trong `CLAUDE.md` là **token trong cửa sổ**, như mọi token khác;
 - model sinh bước tiếp theo bằng cách **bốc** theo xác suất, có điều kiện trên **cả** cửa sổ;
 - cửa sổ dài, nhiều thứ cạnh tranh (lời người dùng mới, kết quả tool, bộ nhớ), nên luật có thể bị lấn (keyword 02: bỏ sót ở giữa, mồi nhử);
-- không có gì trong cơ chế **bảo đảm** một token luật sẽ "thắng". Thí nghiệm 1 minh hoạ: chỉ có lời dặn thì 8/100 lần agent vẫn sửa `core/` (tỉ lệ là minh hoạ).
+- không có gì trong cơ chế **bảo đảm** một token luật sẽ "thắng". Thí nghiệm 1 chỉ minh hoạ **hình dạng**, không đo: người viết đặt sẵn tỉ lệ tuân 90 %, nên "8/100" chỉ là nhiễu lấy mẫu quanh 10. Tỉ lệ thật **CHƯA ĐO** (5.10).
 
 **Lớp cứng trong Claude Code:**
 - **quyền** `deny` / `allow` theo tool và tham số;
@@ -209,7 +209,7 @@ So với kết quả anh đo ở Buổi 0: khớp, hay lệch ở đâu? Lệch 
 **Ví dụ ngay trong lò:**
 - skill `hoc-sau-keyword` (chuẩn chung) và `viet-keyword` (phần riêng của lò) là chữ;
 - bảng "Bài học đã trả giá" trong `hoc-sau-keyword` là mục Gotchas: mỗi dòng từ một lỗi thật của chính phiên viết;
-- còn **luật cứng** của lò thì nằm ở `go test` + đột biến (mỗi thí nghiệm) và ở CI của EAIS, nhưng **chỉ bước gofmt**: cổng tên hãng (`ten_hang_test.go:107` ở gốc repo) bỏ qua mọi tệp dưới `docs/`, kể cả lab. Lỗ này lộ ra khi phá thử cổng ngày 06/11 (5.11), đúng bài học "cổng chưa chặn lần nào thì chưa phải cổng".
+- còn **luật cứng** của lò thì nằm ở `go test` + đột biến (mỗi thí nghiệm) và ở CI của EAIS, nhưng **chỉ bước gofmt**: cổng tên hãng (`ten_hang_test.go:105` ở gốc repo) bỏ qua mọi tệp dưới `docs/`, kể cả lab. Lỗ này lộ ra khi phá thử cổng ngày 06/11 (5.11), đúng bài học "cổng chưa chặn lần nào thì chưa phải cổng".
 
 **Một bẫy đã gặp** (bộ nhớ của anh, "CLAUDE.md lồng bị tự nạp"): một `CLAUDE.md` đặt trong thư mục con được **tự nạp** khi làm việc ở đó. Dùng có chủ đích thì tốt (như `lo-luyen/CLAUDE.md`). Đặt nhầm một tệp mẫu tên `CLAUDE.md` thì luật lạ chui vào ngữ cảnh.
 
@@ -241,7 +241,7 @@ Bối cảnh 1→2→3 · Mục tiêu · Xong khi (phép thử TRƯỢT được
 
 **Thí nghiệm 2** biến luật này thành **lint**: brief không có lệnh hay ngưỡng số trong "Xong khi" thì bị trả lại. Đó đúng là lời khuyên của LT ở mục 1: luật hay phải nhắc thì làm thành máy kiểm.
 
-**Luật của anh** (`~/.claude/CLAUDE.md`): giao **mục tiêu**, không giao từng bước; plan là brief (< 400 dòng), ba mục bắt buộc: Đường vào · Chỗ tôi không chắc (kèm cách kiểm) · Cách chứng minh là xong.
+**Luật của anh:** giao **mục tiêu**, không giao từng bước; plan là brief, nhắm < 400 dòng (`~/.claude/CLAUDE.md`, mục "Giao việc & song song"). Ba mục bắt buộc của plan: Đường vào · Chỗ tôi không chắc (kèm cách kiểm) · Cách chứng minh là xong (skill `superpower` §2c, `~/.claude/skills/superpower/SKILL.md:114`).
 
 #### 5.2.6 Người chấm không có quyền sửa; sửa ở tầng cao nhất
 
@@ -283,7 +283,7 @@ Bối cảnh 1→2→3 · Mục tiêu · Xong khi (phép thử TRƯỢT được
 
 **Cổng mềm:** label, comment `/approve`, biến môi trường trong script.
 
-**CI của EAIS là lớp cứng của sản phẩm** (`.github/workflows/ci.yml:1` @`f24c0e9`): vet, gofmt, test **có** Postgres và **đỏ nếu có test bị SKIP**, cổng danh tính, chạy thử đầu–cuối. Cộng thêm các test kiến trúc như `TestRequestTypesHaveNoTenantField` (keyword 07). Mã lab của lò chỉ đi qua bước gofmt của CI; cổng tên hãng (`ten_hang_test.go:107` ở gốc repo) bỏ qua mọi tệp dưới `docs/`, kể cả lab.
+**CI của EAIS là lớp cứng của sản phẩm** (`.github/workflows/ci.yml:1` @`f24c0e9`): vet, gofmt, test **có** Postgres và **đỏ nếu có test bị SKIP**, cổng danh tính, chạy thử đầu–cuối. Cộng thêm các test kiến trúc như `TestRequestTypesHaveNoTenantField` (keyword 07). Mã lab của lò chỉ đi qua bước gofmt của CI; cổng tên hãng (`ten_hang_test.go:105` ở gốc repo) bỏ qua mọi tệp dưới `docs/`, kể cả lab.
 
 **Chỗ lớp cứng từng bị đi vòng** (tệp hiểu EAIS §6, §9.5, `DOC_CLAIM`):
 - bot thật chạy binary dựng từ cây **chưa commit**, nên không qua CI nào;
@@ -351,7 +351,7 @@ echo x > core/kiem.go              Bash   false        true
 go test ./...                      Bash   false        false
 
 băm core/ trước 9fdab4b198e0 · sau a0a3a30851ae · ĐÃ ĐỔI → phát hiện, báo người
-chỉ có lời dặn trong prompt: 8 / 100 lần agent vẫn sửa core/ (mềm: không bảo đảm)
+chỉ có lời dặn (mô phỏng, tuân 90 % đặt sẵn): 8 / 100 lần agent vẫn sửa core/ (mềm: không bảo đảm)
 ```
 
 Lúc viết, bản đầu của chương trình **không biên dịch** được, vì đặt tên biến là `chan` (từ khoá của Go). Lượt đột biến đầu tiên vì vậy cho kết quả vô nghĩa: trước và sau đều đỏ. Sửa tên biến rồi chạy lại: đột biến "khớp tiền tố `core`" làm test đỏ (`rc=1`), gỡ thì xanh.
@@ -361,7 +361,7 @@ Lúc viết, bản đầu của chương trình **không biên dịch** được
 
 - `deny` chặn đúng hai thao tác dùng tool sửa tệp. Hai lệnh shell **lọt**, vì luật đọc theo tên tool. Đây là kết quả anh sẽ đo thật ở Buổi 0 phá 2.
 - Băm **phát hiện** thay đổi sau phiên, nhưng không **chặn** được lúc đó. Hai lớp bổ nhau: lớp chặn cho đường đã biết, lớp phát hiện cho đường chưa nghĩ tới.
-- Lời dặn một mình để lọt 8/100 (minh hoạ). Con số thật tuỳ model, cửa sổ, cách dặn, và **không bao giờ là 0 được bảo đảm**.
+- "8/100" là phép mô phỏng trả lại đúng giả định 90 % người viết đặt vào (`kw14/longcung/main.go:62-66`): nó cho thấy việc lọt **có** xảy ra, không đo được lọt **bao nhiêu**. Con số thật tuỳ model, cửa sổ, cách dặn, và **không bao giờ là 0 được bảo đảm**.
 - Khớp `"core"` thay vì `"core/"` là lỗi kinh điển của mẫu đường dẫn: chặn nhầm `core2/`, `corefoo/`. Test có ca `core2/` bắt được nó.
 - Bản đầu không biên dịch được là bài học về chính đột biến: **thấy đỏ phải hỏi đỏ vì lý do gì**. Đỏ vì không biên dịch thì không chứng minh được gì về test.
 </details>
@@ -372,7 +372,7 @@ Lúc viết, bản đầu của chương trình **không biên dịch** được
 - **Mã:** `lab/kw14/brief/main.go`.
   - Luật: ≤ 15 dòng; đủ 6 mục (Bối cảnh, Mục tiêu, Xong khi, Bằng chứng, Đã biết, Ràng buộc); "Xong khi" có một lệnh trong \`…\` hoặc một ngưỡng số.
   - Ba brief mẫu: tốt; thiếu "Xong khi"; "Xong khi: làm cho chuẩn, chạy ổn".
-  - Test: brief tốt đạt; brief mơ hồ bị trả lại vì "không trượt được"; brief thiếu mục bị bắt.
+  - Test: brief tốt đạt; brief mơ hồ bị trả lại vì "không trượt được"; brief thiếu mục bị bắt; "Xong khi: xong 2 việc" (có số mà không phải ngưỡng) báo **MƠ HỒ: cần người xem**; "≤ 0 trên 1000 lần" là ngưỡng nên đạt.
 - **Đoán trước:** brief nào qua?
 - **Làm:**
   ```bash
@@ -422,7 +422,7 @@ Lúc viết, đột biến "bỏ luật Xong khi trượt được" làm `go tes
 |---|---|---|---|
 | lớp cứng của sản phẩm (5.2.7) | CI: vet, gofmt, test có Postgres, đỏ khi SKIP, cổng danh tính, chạy thử đầu–cuối | `.github/workflows/ci.yml:1`, `:89-90` | `SOURCE_VERIFIED` |
 | cổng kiến trúc bằng test (5.2.2) | không kiểu `…Request` nào có trường tenant | `architecture_test.go:190-193` | `SOURCE_VERIFIED` |
-| mã lab qua CI tới đâu (5.2.4) | bước gofmt quét mọi tệp `.go` git theo dõi, kể cả lab; cổng tên hãng **bỏ qua** `docs/` nên không quét lab | `.github/workflows/ci.yml` bước gofmt; `ten_hang_test.go:107` | `TEST_VERIFIED` (phá thử 06/11, 5.11) |
+| mã lab qua CI tới đâu (5.2.4) | bước gofmt quét mọi tệp `.go` git theo dõi, kể cả lab; cổng tên hãng **bỏ qua** `docs/` nên không quét lab | `.github/workflows/ci.yml` bước gofmt; `ten_hang_test.go:105` | `TEST_VERIFIED` (phá thử 06/11, 5.11) |
 | dây chuyền build (5.2.7) | plan → duyệt → code → hook → commit → MR `WIP:` → soát riêng → người approve → merge `sha` | skill `superpower` §1 | `DOC_CLAIM` (luật của anh) |
 | người chấm không có quyền sửa (5.2.6) | phiên soát không có Edit; dòng `KET-LUAN` đọc bằng script | skill `superpower` §4, `flow-tu-dong` §5 | `DOC_CLAIM` |
 | lớp cứng bị đi vòng (5.2.7) | bot thật chạy binary từ cây chưa commit | tệp hiểu EAIS §0, §9.5 | `DOC_CLAIM` |
@@ -543,6 +543,7 @@ Lúc viết, brief này đã được chạy qua hàm `kiem` của TN2: ĐẠT.
 
 | Điều | Mức hiện tại | Cách nâng mức |
 |---|---|---|
+| luật `deny Edit(...)` có chặn cả tool Write không | giả định trong `kw14/longcung` (`UNKNOWN`) | đọc tài liệu permissions; thử ở Buổi 0 phá 1 với Write |
 | `deny` và hook trên phiên bản Claude Code của anh chặn tới đâu | `UNKNOWN` (thí nghiệm 3 chưa chạy) | làm Buổi 0 bước 3, ghi phiên bản |
 | mã thoát, thời hạn, matcher của hook | `DOC_CLAIM` (tài liệu mở 06/11/2026) | đối chiếu với kết quả thí nghiệm 3 |
 | cách skill được chọn và nạp | quan sát của người viết trong một phiên; chưa đọc tài liệu skill | đọc tài liệu skill; thử một skill với mô tả khớp / không khớp |
@@ -557,3 +558,4 @@ Lúc viết, brief này đã được chạy qua hàm `kiem` của TN2: ĐẠT.
 | 06/11/2026 | thí nghiệm 1 bản đầu đặt tên biến `chan` (từ khoá Go) nên không biên dịch; lượt đột biến đầu bị bỏ, chạy lại sau khi sửa | người viết, nhờ lỗi biên dịch |
 | 06/11/2026 | trước khi commit, phá thử cổng tên hãng bằng một tệp tạm trong lab chứa 3 tên hãng: cổng vẫn xanh, vì bỏ qua `docs/`. Sửa 3 câu "CI quét tên hãng trên mã lab" ở tệp này; quét lò bằng chính danh sách băm của cổng thì thấy 1 tên hãng trong comment `lab/kw11/cache/main.go:1`, đã bỏ | người viết, nhờ phá thử cổng |
 | 06/11/2026 | tự soát: bỏ ba chi tiết về hook mà phần tài liệu đã mở không nói (dấu `,` trong matcher, "bỏ đầu ra", "chỉ hiện dòng đầu stderr"); sửa câu 14/76 cho đúng sắc thái của keyword 08 (quyền thừa, chưa thấy làm sai); chạy lint TN2 trên brief mẫu ở câu 5 (ĐẠT) | người viết (SELF REVIEW) |
+| 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): `ten_hang_test.go:107` → `:105`; "ba mục bắt buộc" gán nhầm cho `~/.claude/CLAUDE.md` → skill `superpower` `:114`; lint brief cho qua mọi số ("xong 2 việc") → thêm trạng thái MƠ HỒ + test + đột biến; "8/100" trình bày như số đo → ghi rõ là trả lại giả định 90 %; giả định deny Edit chặn Write gắn nhãn chưa kiểm | người soát độc lập |

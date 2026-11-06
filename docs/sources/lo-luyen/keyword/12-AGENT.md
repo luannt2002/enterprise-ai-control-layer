@@ -14,7 +14,7 @@
 > **tôi muốn** hiểu agent thật ra là vòng lặp gì, ai dừng nó, sai chồng sai ra sao, và lấy gì làm bằng chứng nó đã làm đúng,
 > **để** biết vì sao EAIS đang **đóng** agent, khi nào mới đáng mở, và nếu mở thì cái phanh phải nằm ở đâu.
 
-**Kịch bản** (thí nghiệm 1, dựng lại từ đúng loại lỗi LT kể). Hỏi agent "so lượng dầu máy 03 tuần này với tuần trước". Agent đọc đúng hai con số 1.240 và 1.100, rồi trả lời "**tăng 140 lít**". Câu trả lời **đúng**, nhưng con số 140 do model **tự trừ**, không đến từ tool nào.
+**Kịch bản** (thí nghiệm 2, dựng lại từ đúng loại lỗi LT kể). Hỏi agent "so lượng dầu máy 03 tuần này với tuần trước". Agent đọc đúng hai con số 1.240 và 1.100, rồi trả lời "**tăng 140 lít**". Câu trả lời **đúng**, nhưng con số 140 do model **tự trừ**, không đến từ tool nào.
 
 Bước kiểm của code chặn câu đó. Nếu không có bước kiểm, lần sau model "trừ" ra 410 cũng sẽ được giao y như vậy.
 
@@ -134,7 +134,7 @@ Phiếu 12 ở `README.md` ghi AC1–AC5. AC6 (giữ vòng sạch, roadmap 2.7) 
 - Nó dừng khi **sinh ra** chữ "xong", tức là một lần bốc token (keyword 01).
 - Nó có thể lặp mãi một lời gọi sai, hoặc dừng sớm khi chưa đủ dữ liệu.
 
-**Năm cái phanh, đều do code giữ** (tệp hiểu 3 §5.10: `max_steps / time / tokens / tool_calls / cost`, ngắt mạch khi lỗi lặp):
+**Năm cái phanh, đều do code giữ** (tệp hiểu 3 §5.10: `max_steps / time / tokens / tool_calls / cost`, ngắt mạch khi lỗi lặp). Lab `kw12/vong` mới có **2** trong 5 (số bước, lỗi liên tiếp); ba phanh còn lại là bài cho anh ở L3.1:
 
 | Phanh | Chặn gì | Vượt thì |
 |---|---|---|
@@ -326,8 +326,9 @@ Lúc viết, đột biến "bỏ phanh lỗi lặp" làm `go test` đỏ (`rc=1`
 
 - **Mục tiêu:** thấy một câu trả lời **đúng** vẫn bị chặn, vì có một con số không đến từ tool nào; và vì sao điều đó là đúng.
 - **Mã:** cùng `lab/kw12/vong/main.go`, `-model=gia-tot`: model giả đọc đúng hai tuần, rồi trả lời kèm hiệu số **tự tính**.
-  - Hàm `soNgoaiVet`: mọi số trong câu trả lời cuối (trừ mã máy) phải có **nguyên con số** trong kết quả tool của vết.
-  - Test: số đều có trong vết thì qua; "140" (tự trừ) bị báo; "100" (chuỗi con của 1100) bị báo.
+  - Hàm `soNgoaiVet`: mọi số trong câu trả lời cuối (trừ mã máy) phải có **nguyên con số** trong kết quả tool của vết. Số có dấu ngăn ("1.240", "1,240") đọc **nguyên khối** và vào nhóm **mơ hồ**: cần người xem, không giao, không tự chọn nghĩa (đọc số đủ ở `lab/kw03/kiemso`).
+  - Vòng gọi subllm đọc `finish_reason`: khác `stop` thì tính là lỗi, đếm vào phanh.
+  - Test: số đều có trong vết thì qua; "140" (tự trừ) bị báo; "100" (chuỗi con của 1100) bị báo; "1.240" vào nhóm mơ hồ nguyên khối; máy chủ giả trả nội dung hợp lệ nhưng `finish_reason = content_filter` thì vòng dừng vì lỗi lặp.
 - **Đoán trước:** câu "tuần này 1240, tuần trước 1100, tăng 140" có được giao không?
 - **Làm:** `GOTOOLCHAIN=local go run ./kw12/vong -model=gia-tot`
 - **Vế đỏ:** bỏ điều kiện trong `soNgoaiVet`. Test phải **đỏ**.
@@ -377,7 +378,8 @@ agent 6 bước              6     7050    360    10.4s        73.5%
 
 - Agent 6 bước: gấp khoảng **8,8 lần** token vào (7.050 / 800, tính bằng phép chia), gấp 6 lần thời gian, và đúng ít hơn 23,5 điểm phần trăm.
 - Token tăng **nhanh hơn** số bước: mỗi vòng gửi lại toàn bộ lịch sử (keyword 02).
-- Làm thêm với p = 0,99: 0,99⁶ ≈ 94,1 %, vẫn dưới 97 %, và thời gian vẫn gấp nhiều lần. Với việc có **thứ tự bước biết trước**, pipeline thắng ở mọi trục.
+- Làm thêm với p = 0,99: 0,99⁶ ≈ 94,1 %, vẫn dưới 97 %, và thời gian vẫn gấp nhiều lần.
+- **Giới hạn của bảng:** đây là **phép tính trên giả định** (0,95 mỗi bước của agent, 0,97 cho pipeline, số token mỗi bước do người viết đặt), không phải số đo; nó không thể ra kết quả khác giả định. Nó chỉ cho thấy **hình dạng**: sai số nhân lên theo số bước, token tăng nhanh hơn số bước. Muốn kết luận "pipeline thắng" cho một việc thật thì phải đo cả hai trên cùng bộ câu (keyword 16, TN2).
 - Bảng này **không** nói agent luôn thua: với việc mà số bước không biết trước, pipeline cố định có thể **không làm được**. Nhưng câu đó phải được chứng minh bằng ca và số đo (`CLAUDE.md` §19).
 </details>
 
@@ -419,7 +421,7 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 |---|---|---|
 | agent đóng (5.2.8) | route `AGENT` (cùng `TOOL`, `WORKFLOW`, `DIRECT_LLM`, `FULL_TEXT_SEARCH`) chưa nối: báo lỗi, không giả vờ trả lời | `core/pipeline/ask.go:318-321`; khai báo `core/contracts/contracts.go:204-215` |
 | quy trình thuộc code (5.2.4) | luật: workflow / state machine trước; agent chỉ khi có ca | `CLAUDE.md` §15, §19 |
-| pipeline cố định thay agent (5.2.4) | lệnh ghi đi C0 → C7, mỗi bước là code; C7 đọc lại | `execution/commands/pipeline.go:55-58`, `:905-964` (keyword 05) |
+| pipeline cố định thay agent (5.2.4) | lệnh ghi đi C0 → C7, mỗi bước là code; C7 đọc lại | `execution/commands/pipeline.go:56-59`, `:905-964` (keyword 05) |
 | model đề nghị một lần, quyền ở code (5.2.6) | dự phòng S4 chỉ đổi sang đúng một ý định; quyền, phạm vi, khe do S5 | `ask.go:55-57` (keyword 06) |
 | vết là bằng chứng (5.2.5) | không lưu được vết thì không giao | `cmd/eais/server.go:259` (keyword 08) |
 
@@ -553,3 +555,4 @@ Không sửa vì:
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 12 của `README.md`; thêm AC6 (giữ vòng sạch) vào phiếu | — |
 | 06/11/2026 | `soNgoaiVet` bản đầu so chuỗi con ("100" khớp "1100"); sửa sang so nguyên con số, thêm test | người viết, trước khi chạy test |
 | 06/11/2026 | không dẫn `ask.go:44` (bản tổng hợp C ghi là "trần bước chưa có") vì ở `f24c0e9` dòng đó là hằng `howLongTie` | người viết, khi kiểm dòng |
+| 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): `soNgoaiVet` cắt "1.240" thành "1" và "240", không báo mơ hồ → đọc nguyên khối, trả nhóm mơ hồ; vòng subllm không đọc `finish_reason` dù sơ đồ ghi có → thêm, kèm test nội dung hợp lệ + `content_filter` (test bản đầu dùng JSON hỏng nên không phân biệt được, người viết sửa); ghi rõ lab mới có 2/5 phanh; kịch bản "tăng 140" là TN2; bảng TN3 là phép tính trên giả định | người soát độc lập |

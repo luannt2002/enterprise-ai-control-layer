@@ -48,23 +48,27 @@ func chayTool(b buoc) (string, error) {
 	return v, nil
 }
 
-var reSo = regexp.MustCompile(`\d+`)
+// reSo bắt cả số có dấu ngăn ("1.240", "1,240") thành MỘT token, để không cắt nó thành "1" và "240".
+var reSo = regexp.MustCompile(`\d+(?:[.,]\d+)*`)
 
 // soNgoaiVet: số trong câu trả lời cuối mà không có, nguyên con số, trong kết quả tool nào của vết (bỏ qua mã máy "03").
-func soNgoaiVet(traLoi string, vet []string) []string {
+// Số có dấu ngăn thì MƠ HỒ ("1.240" là 1240 hay 1,24?): trả riêng, không tự chọn nghĩa (đọc số đủ ở lab/kw03/kiemso).
+func soNgoaiVet(traLoi string, vet []string) (ngoai, moHo []string) {
 	co := map[string]bool{}
 	for _, v := range vet {
 		for _, x := range reSo.FindAllString(v, -1) {
 			co[x] = true
 		}
 	}
-	var out []string
 	for _, x := range reSo.FindAllString(traLoi, -1) {
-		if x != "03" && !co[x] {
-			out = append(out, x)
+		switch {
+		case strings.ContainsAny(x, ".,"):
+			moHo = append(moHo, x)
+		case x != "03" && !co[x]:
+			ngoai = append(ngoai, x)
 		}
 	}
-	return out
+	return ngoai, moHo
 }
 
 // chay: trả câu trả lời, lý do dừng, và vết các kết quả tool đã thật sự chạy.
@@ -121,10 +125,16 @@ func goiSubllm(msgs []tin) (string, error) {
 	}
 	defer r.Body.Close()
 	var v struct {
-		Choices []struct{ Message tin } `json:"choices"`
+		Choices []struct {
+			Message      tin
+			FinishReason string `json:"finish_reason"`
+		} `json:"choices"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&v); err != nil || r.StatusCode != 200 || len(v.Choices) == 0 {
 		return "", fmt.Errorf("subllm trả %d, giải mã: %v", r.StatusCode, err)
+	}
+	if f := v.Choices[0].FinishReason; f != "stop" { // bị cắt (length) hay bị lọc: không dùng như câu trọn vẹn
+		return "", fmt.Errorf("finish_reason=%q, không phải stop", f)
 	}
 	return v.Choices[0].Message.Content, nil
 }
@@ -145,9 +155,13 @@ func main() {
 	traLoi, lyDo, vet := chay(goi, "So lượng dầu máy 03 tuần này với tuần trước.", func(s string) { fmt.Println(s) })
 	fmt.Println("→", lyDo)
 	if traLoi != "" {
-		if x := soNgoaiVet(traLoi, vet); len(x) > 0 {
+		x, mo := soNgoaiVet(traLoi, vet)
+		switch {
+		case len(mo) > 0:
+			fmt.Printf("→ KIỂM: số %v viết có dấu ngăn, MƠ HỒ: cần người xem, KHÔNG giao câu này\n", mo)
+		case len(x) > 0:
 			fmt.Printf("→ KIỂM: số %v không có trong vết tool, KHÔNG giao câu này\n", x)
-		} else {
+		default:
 			fmt.Println("→ KIỂM: mọi số trong câu trả lời đều có trong vết tool")
 		}
 	}

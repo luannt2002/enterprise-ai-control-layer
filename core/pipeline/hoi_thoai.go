@@ -105,7 +105,7 @@ func (a *Ask) rewrite(ctx context.Context, now time.Time, pr contracts.Principal
 	}
 	r, err := a.Deps.Rewriter.Rewrite(ctx, RewriteRequest{Question: in.Raw, History: hist, Vocabulary: vocab})
 	switch {
-	case err != nil && !contracts.IsThirdParty(err):
+	case err != nil && !transientThirdParty(err):
 		return out, err
 	case err != nil:
 		return keep("viết lại câu hỏi lỗi (" + contracts.FaultOf(err) + ")")
@@ -133,12 +133,13 @@ func (a *Ask) rewrite(ctx context.Context, now time.Time, pr contracts.Principal
 			dropped = append(dropped, q)
 			continue
 		}
-		if kp, ok := a.Deps.IntentFallback.(KnowledgeProbe); ok && kp.MinCover > 0 {
+		// MinCover = 0 chỉ tắt luật phủ chữ (uncovered trả ""), KHÔNG tắt cổng "không đoạn nào qua ngưỡng" của câu viết lại
+		if kp, ok := a.Deps.IntentFallback.(KnowledgeProbe); ok {
 			def, _ := a.RT.Intents.Def(ncls.Intent.Name)
 			kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: now, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(nin)})
 			ev, err := kp.Knowledge.Retrieve(kctx, a.RT.Policy.Holding(pr, def.Capability), q, knowledgeK)
 			if n := (*contracts.KnowledgeNotice)(nil); err != nil && !errors.As(err, &n) {
-				if contracts.IsThirdParty(err) {
+				if transientThirdParty(err) {
 					return keep("dò độ phủ của câu viết lại lỗi (" + contracts.FaultOf(err) + ")")
 				}
 				return out, err

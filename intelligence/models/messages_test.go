@@ -55,6 +55,7 @@ func TestMessagesGateway(t *testing.T) {
 		{http.StatusTooManyRequests, `{}`, contracts.ThirdParty(ProtocolMessages, contracts.KindRateLimit)},
 		{http.StatusBadGateway, `{}`, contracts.ThirdParty(ProtocolMessages, contracts.KindUnavailable)},
 		{http.StatusUnauthorized, `{}`, contracts.FaultCode},
+		{http.StatusForbidden, `{}`, contracts.ThirdParty(ProtocolMessages, "http_403")}, // tài khoản bị từ chối: bên thứ ba (04/11)
 		{http.StatusOK, `không phải json`, contracts.ThirdParty(ProtocolMessages, contracts.KindBadResponse)},
 	} {
 		status, reply = c.status, c.reply

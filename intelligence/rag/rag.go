@@ -76,6 +76,20 @@ type chunk struct {
 	text  string
 	terms map[string]bool
 	key   string // EmbedKey(embedText): khoá vector của đoạn, tính một lần lúc dựng
+	// whole: bảng chứa đoạn (hàng bảng, hay câu dẫn mang bảng) cho widen; nil = đoạn khác.
+	whole *wholeTable
+	// pos: vị trí trong ix.chunks (đoạn cùng tài liệu nằm liền nhau theo thứ tự thân); path: đường dẫn mục; label: ô đầu của hàng bảng ("" = không phải
+	// hàng bảng) — cho extend (AdjacentChunks, TableSlots).
+	pos         int
+	path, label string
+}
+
+// wholeTable là CẢ một bảng của tài liệu cho ngữ cảnh trả lời (widen): seq = dòng header (dòng câu dẫn nếu câu dẫn mang bảng), text = đường
+// dẫn mục + câu dẫn (nếu có) + header + mọi hàng theo thứ tự tài liệu — bảng có câu dẫn thì text đúng bằng chữ của đoạn câu dẫn.
+// text rỗng = quá trần (maxTableRows / maxTableRunes), giữ từng hàng.
+type wholeTable struct {
+	seq, rows, runes int
+	text             string
 }
 
 // MemoryIndex là chỉ mục tri thức trong bộ nhớ của MỘT tenant. Đoạn = một dòng của tài liệu (SOP
@@ -164,7 +178,7 @@ func queryTerms(s string) map[string]bool {
 // dẫn mục từ các dòng tiêu đề markdown ("Chương II › Mục 3 › Điều 18. …"), rỗng khi thân không có tiêu đề. tail: bảng câu dẫn mang theo
 // — vào bằng chứng, không chấm điểm.
 type item struct {
-	seq, hseq                int // hseq: vị trí dòng header của bảng chứa hàng (chỉ có nghĩa khi table)
+	seq, hseq                int // hseq: vị trí dòng header của bảng chứa hàng (khi table), hay của bảng câu dẫn mang theo (khi tail != "")
 	text, header, path, tail string
 	table                    bool
 }
@@ -195,6 +209,16 @@ func markerRank(line string) int {
 // maxGroup là trần độ dài (ký tự) của một nhóm câu dẫn + mục con; dài hơn thì tách thành nhiều đoạn, đoạn nào cũng mở bằng câu dẫn.
 // shortcut: đếm ký tự, không đếm token; đo bằng tokenizer thật khi có ngân sách ngữ cảnh (ROADMAP-RAG §6.5).
 const maxGroup = 1200
+
+// Trần an toàn của đoạn CẢ BẢNG (KnowledgeQuery.WholeTables): bảng quá maxTableRows hàng hay quá maxTableRunes ký tự (cả bảng, kèm câu dẫn
+// nếu có) thì giữ từng hàng như cũ — bảng lớn đưa nguyên vào ngữ cảnh chiếm hết chỗ của đoạn khác, và bảng tra cứu dài (danh mục thuật ngữ)
+// mỗi hàng đã đứng một mình được. Đo 02/11 trên một kho thật (820 tài liệu, 134 bảng): chỉ bảng thuật ngữ 86 hàng quá trần; bảng được mở
+// rộng dài nhất 5.034 ký tự, nhiều hàng nhất 33 hàng.
+// shortcut: đếm ký tự, không đếm token; đổi sang ngân sách token khi có tokenizer thật (ROADMAP-RAG §6.5).
+const (
+	maxTableRows  = 60
+	maxTableRunes = 8000
+)
 
 // parseBody là luật DUY NHẤT nhận bảng (chỉ mục và cổng chất lượng cùng dùng): chỉ là bảng khi dòng "|" có dòng
 // phân cách ngay sau; dòng phân cách không bao giờ là một dòng có chữ; hàng có dòng phân cách ngay sau là header của
@@ -296,7 +320,7 @@ func parseBody(body string) []item {
 			}
 		}
 		if utf8.RuneCountInString(it.text+tail) <= maxGroup {
-			it.tail = tail
+			it.tail, it.hseq = tail, h
 		}
 	}
 	return out
@@ -657,29 +681,62 @@ func NewMemoryIndex(tenant string, docs []Document) *MemoryIndex {
 		}
 		ix.docs = append(ix.docs, d)
 		// scored: phần chữ được chấm điểm (cùng tiêu đề); text: phần chữ đi vào bằng chứng.
-		add := func(seq int, text, scored string) {
-			ix.chunks = append(ix.chunks, chunk{doc: d, seq: seq, text: text, terms: indexTerms(d.Title + " " + scored), key: EmbedKey(d.Title + ": " + text)})
+		add := func(seq int, text, scored string, whole *wholeTable, path, label string) {
+			ix.chunks = append(ix.chunks, chunk{doc: d, seq: seq, text: text, terms: indexTerms(d.Title + " " + scored), key: EmbedKey(d.Title + ": " + text), whole: whole,
+				pos: len(ix.chunks), path: path, label: label})
 		}
-		for _, it := range parseBody(d.Body) {
+		items := parseBody(d.Body)
+		tables := map[int]*wholeTable{} // dòng header → cả bảng
+		for _, it := range items {
+			if it.table && it.text != "" {
+				t := tables[it.hseq]
+				if t == nil {
+					t = &wholeTable{seq: it.hseq, text: pathLine(it.path) + it.header}
+					tables[it.hseq] = t
+				}
+				t.text += "\n" + it.text
+				t.rows++
+			}
+		}
+		for _, it := range items {
+			if t := tables[it.hseq]; it.tail != "" && t != nil { // câu dẫn đã mang cả bảng: bảng là chính đoạn câu dẫn, không lặp
+				t.seq, t.text = it.seq, pathLine(it.path)+it.text+it.tail
+			}
+		}
+		for _, t := range tables {
+			if t.runes = utf8.RuneCountInString(t.text); t.rows > maxTableRows || t.runes > maxTableRunes {
+				t.text = ""
+			}
+		}
+		for _, it := range items {
 			// Đường dẫn mục đứng đầu đoạn và được chấm điểm cùng chữ của đoạn: hỏi "Điều 18 quy định gì" thì khoản của Điều 18 không
 			// có chữ "Điều 18" nhưng đường dẫn có (U3b). Riêng hàng bảng không chấm đường dẫn — như header, nó chung cho mọi hàng.
-			pre := ""
-			if it.path != "" {
-				pre = it.path + "\n"
-			}
+			pre := pathLine(it.path)
 			switch {
 			case !it.table:
-				add(it.seq, pre+it.text+it.tail, it.path+" "+it.text)
+				var whole *wholeTable
+				if it.tail != "" {
+					whole = tables[it.hseq]
+				}
+				add(it.seq, pre+it.text+it.tail, it.path+" "+it.text, whole, it.path, "")
 			case it.text == "": // bảng chỉ có header
-				add(it.seq, pre+it.header, it.path+" "+it.header)
+				add(it.seq, pre+it.header, it.path+" "+it.header, nil, it.path, "")
 			default:
 				// Hàng bảng: đoạn mang header (hàng đứng một mình là số không đơn vị — CON-T-005) nhưng chỉ chữ của hàng
 				// được chấm điểm: header chung cho mọi hàng, cộng điểm thì câu chạm từ của header kéo mọi hàng vượt ngưỡng.
-				add(it.seq, pre+it.header+"\n"+it.text, it.text)
+				add(it.seq, pre+it.header+"\n"+it.text, it.text, tables[it.hseq], it.path, cells(it.text)[0])
 			}
 		}
 	}
 	return ix
+}
+
+// pathLine: đường dẫn mục đứng đầu đoạn, một dòng; rỗng khi thân không có tiêu đề.
+func pathLine(path string) string {
+	if path == "" {
+		return ""
+	}
+	return path + "\n"
 }
 
 func allowed(d *Document, pr contracts.Principal) bool {
@@ -915,11 +972,143 @@ func (ix *MemoryIndex) Retrieve(ctx context.Context, pr contracts.Principal, que
 	if len(hits) > k {
 		rep.Beyond, hits = len(hits)-k, hits[:k]
 	}
-	out := make([]contracts.Evidence, 0, len(hits))
+	out, cs := make([]contracts.Evidence, 0, len(hits)), make([]*chunk, 0, len(hits))
 	for _, h := range hits {
-		out = append(out, evidenceOf(h.c, h.s))
+		out, cs = append(out, evidenceOf(h.c, h.s)), append(cs, h.c)
 	}
-	return out, nil
+	cs, out = ix.extend(ctx, query, df, seen, func(c *chunk) bool {
+		return vis[c.doc] && serving[c.doc.ID] == 1 && servable(c.doc, today)
+	}, cs, out)
+	return widen(ctx, cs, out), nil
+}
+
+// extend thêm đoạn ngoài top-k cho ngữ cảnh TRẢ LỜI theo cờ của lượt (KnowledgeQuery), SAU xếp hạng và TRƯỚC widen; ok báo đoạn được dùng làm
+// căn cứ (cùng luật quyền / phiên bản của đường gọi). Hai luật, mỗi đoạn thêm ghi một dòng vào RetrievalReport.Added:
+//   - AdjacentChunks n: mỗi đoạn văn đã chọn kéo theo tới n đoạn liền trước / sau CÙNG tài liệu, CÙNG mục, không phải hàng bảng — quy trình và
+//     kiến nghị viết thành nhiều dòng văn xuôi (mỗi dòng một đoạn) mất bước giữa mà câu trả lời vẫn đọc như đủ (cs100: CS054, CS055, CS060).
+//     Đoạn kề đứng SAU mọi đoạn đã chọn (theo hạng đoạn gốc, trong mỗi gốc theo thứ tự tài liệu), điểm như bảng thêm: top-k giữ nguyên hạng —
+//     ev[0] là đoạn trúng cho dự phòng Extractive và cho cầu chọn đoạn hạng cao nhất (soát vòng 2: đoạn kề trước đứng đầu ⇒ CS037 trích nhầm
+//     "6. Cốc chảy" của dòng liền trên "7. Bám dính cắt ô").
+//   - TableSlots n (cần WholeTables): thêm tới n bảng chưa có trong kết quả mà một hàng có ô đầu mở bằng ≥ 2 từ là CỤM có trong câu hỏi ("Độ nhớt tại
+//     25℃ (KU)" ↔ "kết quả đo độ nhớt của 2 mẫu") — câu hỏi kết quả đo / so mẫu bị đoạn văn dài lấn hết top-k (đề 13 câu: câu 12, 13). Bảng xếp theo
+//     điểm từ khoá của hàng khớp (cùng điểm với đường từ khoá); widen mở hàng thành cả bảng.
+func (ix *MemoryIndex) extend(ctx context.Context, query string, df map[string]int, seen int, ok func(*chunk) bool, cs []*chunk,
+	out []contracts.Evidence) ([]*chunk, []contracts.Evidence) {
+	kq, has := contracts.KnowledgeQueryFrom(ctx)
+	if !has || (kq.AdjacentChunks <= 0 && (kq.TableSlots <= 0 || !kq.WholeTables)) || len(cs) == 0 {
+		return cs, out
+	}
+	in := map[*chunk]bool{}
+	for _, c := range cs {
+		in[c] = true
+	}
+	// Đoạn kề và bảng thêm mang điểm của đoạn xếp CUỐI trong top-k (cùng thang điểm của đường gọi — xếp lại / cosine / từ khoá): bên gọi xếp theo điểm thì chúng
+	// đứng sau các đoạn đã chọn, không nhảy lên đầu vì điểm từ khoá khác thang. Điểm từ khoá thật ghi ở vết.
+	floor := out[len(out)-1].Confidence
+	var lines []string
+	if n := kq.AdjacentChunks; n > 0 {
+		var ncs []*chunk                       // đoạn kề, nối sau top-k
+		near := func(c *chunk, d int) *chunk { // đoạn cách c d vị trí, cùng tài liệu + mục, là đoạn văn; nil = không
+			p := c.pos + d
+			if p < 0 || p >= len(ix.chunks) {
+				return nil
+			}
+			x := &ix.chunks[p]
+			if x.doc != c.doc || x.path != c.path || x.label != "" || x.whole != nil || in[x] || !ok(x) {
+				return nil
+			}
+			return x
+		}
+		budget := max(len(cs), 2*n) // trần: số đoạn thêm không vượt số đoạn đã chọn (ít nhất đủ hai phía của một đoạn) — đoạn xếp cao được thêm trước
+		for i, c := range cs {
+			if c.label != "" || c.whole != nil || budget <= 0 { // hàng bảng / câu dẫn mang bảng: widen lo
+				continue
+			}
+			var before, after []*chunk
+			for d := 1; d <= n && budget > 0; d++ {
+				x := near(c, -d)
+				if x == nil {
+					break
+				}
+				before, in[x], budget = append([]*chunk{x}, before...), true, budget-1
+			}
+			for d := 1; d <= n && budget > 0; d++ {
+				x := near(c, d)
+				if x == nil {
+					break
+				}
+				after, in[x], budget = append(after, x), true, budget-1
+			}
+			for _, x := range before {
+				ncs = append(ncs, x)
+				lines = append(lines, fmt.Sprintf("%s: đoạn kề trước %s (cùng mục)", evidenceID(x.doc, x.seq), out[i].ID))
+			}
+			for _, x := range after {
+				ncs = append(ncs, x)
+				lines = append(lines, fmt.Sprintf("%s: đoạn kề sau %s (cùng mục)", evidenceID(x.doc, x.seq), out[i].ID))
+			}
+		}
+		for _, x := range ncs {
+			cs, out = append(cs, x), append(out, evidenceOf(x, floor))
+		}
+	}
+	if n := kq.TableSlots; n > 0 && kq.WholeTables {
+		have := map[*wholeTable]bool{}
+		for _, c := range cs {
+			if c.whole != nil {
+				have[c.whole] = true
+			}
+		}
+		q := slices.Sorted(maps.Keys(queryTerms(query)))
+		best := map[*wholeTable]*chunk{}
+		score := map[*wholeTable]float64{}
+		for i := range ix.chunks {
+			c := &ix.chunks[i]
+			if c.label == "" || c.whole == nil || c.whole.text == "" || have[c.whole] || !labelAsked(c.label, query) || !ok(c) {
+				continue
+			}
+			if s := idfScore(c, q, df, seen); best[c.whole] == nil || s > score[c.whole] {
+				best[c.whole], score[c.whole] = c, s
+			}
+		}
+		tabs := slices.Collect(maps.Keys(best))
+		slices.SortFunc(tabs, func(a, b *wholeTable) int {
+			if score[a] != score[b] {
+				if score[a] > score[b] {
+					return -1
+				}
+				return 1
+			}
+			if c := strings.Compare(best[a].doc.ID, best[b].doc.ID); c != 0 {
+				return c
+			}
+			return a.seq - b.seq
+		})
+		for _, t := range tabs[:min(n, len(tabs))] {
+			c := best[t]
+			cs, out = append(cs, c), append(out, evidenceOf(c, floor))
+			lines = append(lines, fmt.Sprintf("%s: thêm bảng — hàng «%s» khớp chỉ tiêu câu hỏi nêu, điểm từ khoá %.2f", evidenceID(c.doc, c.seq), c.label, score[t]))
+		}
+	}
+	report(ctx).Added = strings.Join(lines, "\n")
+	return cs, out
+}
+
+// labelAsked: TÊN chỉ tiêu của hàng bảng — ô đầu bỏ phần từ "(", chữ số, ",", ":" hay chữ "tại" / "ở" trở đi — có ≥ 2 từ và câu hỏi chứa NGUYÊN cụm
+// đó: "Độ nhớt tại 25℃ (KU)" → "Độ nhớt" khớp "đo độ nhớt"; "Thời gian ráo mặt (phút)" không khớp "thời gian từng bước"; "Độ bóng (GU) 60°" không khớp
+// "sơn bóng có độ cứng". Luật dấu của normalization.ContainsPhrase.
+func labelAsked(label, query string) bool {
+	if i := strings.IndexAny(label, "(0123456789,:"); i >= 0 {
+		label = label[:i]
+	}
+	var w []string
+	for _, x := range strings.Fields(label) {
+		if f := normalization.Fold(strings.ToLower(x)); f == "tai" || f == "o" {
+			break
+		}
+		w = append(w, x)
+	}
+	return len(w) >= 2 && normalization.ContainsPhrase(query, strings.Join(w, " "))
 }
 
 // commonMinDocs: số tài liệu người hỏi thấy tối thiểu để "có ở mọi tài liệu" là bằng chứng một từ là từ KHUNG của kho. Với hai tài liệu, đó chỉ
@@ -1106,16 +1295,57 @@ func dupText() func(*chunk) bool {
 
 // evidenceOf dựng bằng chứng của đoạn, mã tất định "mã@vN#vị-trí" (tài liệu không phiên bản: "mã#vị-trí").
 func evidenceOf(c *chunk, score float64) contracts.Evidence {
-	id := fmt.Sprintf("%s#%d", c.doc.ID, c.seq) // tài liệu không phiên bản: giữ đúng dạng mã cũ
-	if c.doc.Version > 0 {
-		id = fmt.Sprintf("%s@v%d#%d", c.doc.ID, c.doc.Version, c.seq)
-	}
 	return contracts.Evidence{
-		ID: id, Kind: contracts.EvidencePassage, Text: c.text,
+		ID: evidenceID(c.doc, c.seq), Kind: contracts.EvidencePassage, Text: c.text,
 		Source: contracts.SourceRef{SourceType: "document", Name: c.doc.Title, DocumentID: c.doc.ID,
 			DocumentVersion: c.doc.Version},
 		Confidence: score,
 	}
+}
+
+func evidenceID(d *Document, seq int) string {
+	if d.Version > 0 {
+		return fmt.Sprintf("%s@v%d#%d", d.ID, d.Version, seq)
+	}
+	return fmt.Sprintf("%s#%d", d.ID, seq) // tài liệu không phiên bản: giữ đúng dạng mã cũ
+}
+
+// widen: lượt lấy ngữ cảnh TRẢ LỜI (KnowledgeQuery.WholeTables) — đoạn thuộc một bảng (hàng, hay câu dẫn mang bảng) được thay bằng CẢ bảng
+// (wholeTable) ở chỗ của đoạn xếp cao nhất của bảng đó, điểm của đoạn đó; đoạn sau của cùng bảng gộp vào, không lặp. Một hàng chỉ có header +
+// hàng đó: câu hỏi liệt kê / cộng / so cột thì model thiếu hàng và từ chối. Chỉ mở rộng SAU khi xếp hạng: cách chấm không đổi (header vẫn
+// không cộng điểm cho hàng), số đoạn không vượt k (chỗ trống không lấp thêm). out[i] là bằng chứng của cs[i]. Bảng quá trần giữ từng hàng.
+func widen(ctx context.Context, cs []*chunk, out []contracts.Evidence) []contracts.Evidence {
+	if kq, ok := contracts.KnowledgeQueryFrom(ctx); !ok || !kq.WholeTables {
+		return out
+	}
+	res, lines, at := make([]contracts.Evidence, 0, len(out)), []string{}, map[*wholeTable]int{} // at: bảng → dòng vết của nó
+	for i, c := range cs {
+		t := c.whole
+		j, seen := at[t]
+		switch {
+		case t == nil:
+			res = append(res, out[i])
+			continue
+		case t.text == "": // quá trần: từng hàng như cũ
+			res = append(res, out[i])
+			if !seen {
+				lines = append(lines, fmt.Sprintf("bảng %s: %d hàng / %d ký tự, vượt trần %d hàng / %d ký tự — không mở rộng, giữ từng hàng đã chấm:",
+					evidenceID(c.doc, t.seq), t.rows, t.runes, maxTableRows, maxTableRunes))
+			}
+		case !seen:
+			e := out[i]
+			e.ID, e.Text = evidenceID(c.doc, t.seq), t.text
+			res = append(res, e)
+			lines = append(lines, fmt.Sprintf("%s: mở rộng thành cả bảng (%d hàng, %d ký tự) từ đoạn đã chấm:", e.ID, t.rows, t.runes))
+		}
+		if !seen {
+			j = len(lines) - 1
+			at[t] = j
+		}
+		lines[j] += fmt.Sprintf(" #%d", c.seq)
+	}
+	report(ctx).Tables = strings.Join(lines, "\n")
+	return res
 }
 
 // LoadMarkdown đọc tài liệu của một tenant từ thư mục: docs/<tệp>.md (dòng đầu "# <tiêu đề>") +

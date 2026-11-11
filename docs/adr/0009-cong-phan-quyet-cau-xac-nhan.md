@@ -299,3 +299,101 @@ chiều; vá từng dạng thì họ lỗi chưa đóng (bốn vòng soát, vòn
 
 **KHOÁ:** từ mã này cổng phán quyết không nhận thêm luật. Lỗ mới cùng họ: ghi nợ, giữ fail-closed (không phán quyết); chỉ mở lại khi
 gặp phán quyết sai chiều (brief §9.6).
+
+## Bổ sung 04/11: S2 đọc số theo ngữ pháp cụm số (bước 2 của L-THIET-KE-SUA-GOC-0411) — CHƯA commit
+
+Phần này không thêm luật nào vào cổng. Nó đổi bộ đọc số bằng chữ ở S2 (`data/normalization/numwords_vi.go`, `engine.go`), là bộ đọc mà
+cổng, S4 và S9 dùng chung.
+
+**Quyết định (ngữ pháp cụm số)**
+- Dãy từ chỉ số liền nhau được cắt thành cụm bằng chính bộ đọc. Một cụm bị loại thì phần đuôi của nó không được đọc lại thành một số khác.
+- Cụm phải có **lõi**: chữ số, "mười" hoặc "rưỡi". Cụm không lõi và **không có đơn vị theo sau** không phải số: "tỷ lệ", "phần trăm",
+  "Triệu chứng", "hàng nghìn", "công ty", "li ti".
+- **Hàng đứng một mình** là nói tắt (1 × hàng), chỉ là số khi đơn vị của lexicon đứng ngay sau, và mang cờ nói tắt. Điều kiện: cụm không
+  lõi, chỉ gồm hàng (trăm, nghìn, triệu, tỷ, kể cả hàng ghép). Ví dụ: "trăm đồng", "tỷ đồng", "nghìn lít", "trăm triệu đồng".
+- **Hàng ghép là một span, giá trị nhân.**
+  - "hai nghìn tỷ" = 2·10¹². Trước đây ra 1.000.002.000.
+  - "100 nghìn tỷ" = 10¹⁴. Trước đây tách thành "100 nghìn" và "tỷ".
+- **Hàng đứng sau chữ số:**
+  - Hậu tố nhân nuốt được thì đã nuốt: "1,2 nghìn", "500 nghìn đồng".
+  - Không nuốt được thì từ đó vẫn được đọc như một cụm riêng, như luật cũ. Ví dụ "500 nghin đồng" trong câu có dấu: hậu tố của lexicon chỉ
+    so bỏ dấu khi cả câu không dấu, nên ra "500" và "nghin đồng" = 1.000 VND.
+  - Riêng `AmbiguousNumberWords` (đọc nguyên văn một span): hàng đứng sau chữ số là hậu tố của số đó, không phải nói tắt.
+- **Dấu xét theo cả cụm.** Cụm *nhất quán* khi:
+  - không có từ chỉ khớp sau khi bỏ dấu; hoặc
+  - cả cụm không dấu **và** từ bỏ dấu ở mép cụm không dính vào từ có dấu bên cạnh.
+
+  Theo định nghĩa này:
+  - "cấp ba nghin tam tram lit dầu" (từ đứng sau cũng **không dấu**) là cụm nhất quán: 3.800 L, có phán quyết;
+  - "…tam tram **lít**" (đơn vị có dấu đứng sau), "hai nghìn tam tram", "công ty hai", "sau giờ" là cụm **không** nhất quán.
+- **Cụm không nhất quán có từ chỉ hàng** vẫn đọc trên cả cụm (bản bỏ dấu, như luật cũ), nhưng chỉ khi đơn vị của lexicon đứng ngay sau, và
+  luôn mang cờ nói tắt. Ví dụ: "ba tram nghin đồng" = 300.000 VND, "năm trăm nghin đồng", "ty đồng", "…tam tram lít" = 3.800 L.
+  - Cụm không nhất quán chỉ có chữ số lẻ ("sau giờ", "Sau công") không phải số.
+  - Sau cụm là thuật ngữ chứ không phải đơn vị ("cấp hai nghin dầu"), hay không có gì, thì không phải số (fail-closed).
+
+**Hệ quả theo chặng** (đo bằng ma trận và winreport bên dưới)
+- **Cổng phán quyết:** span nói tắt và span cụm không nhất quán đều trả `AmbiguousNumberWords` = true, nên luật 5 không phán quyết. Cụm
+  không đọc thì không có con số xác nhận, nên cũng không phán quyết. Không có phán quyết mới, không có phán quyết đổi chiều.
+- **S4 (S4AS-02):** câu tiền nào luật cũ hỏi lại về tiền thì luật mới cũng hỏi lại. Ngược lại không đúng hoàn toàn: có những câu tiền mà
+  **cả hai luật đều không hỏi tiền** (lỗi có sẵn, xem mục nợ).
+- **S9:** thấy độ lớn của span tiền / lượng nói tắt khi lexicon khai đơn vị. "100 nghìn tỷ đồng" = 10¹⁴ được kiểm, kể cả khi pack không khai
+  đơn vị tiền. Bằng chứng "tỷ lệ 15 %", "công ty", "Ti" không còn nuôi số bịa 1 tỷ.
+- **Đường nạp:** suy từ đọc mã `data/ingestion/ingest.go:369-372`, chưa chạy. Cụm không đọc được thì 0 lượng → `ReasonMissingValue`, cách ly.
+
+**Giữ nguyên**
+- Các dạng D-OP-14 (giá trị và cờ). `TestParseViNumberWords` và `TestAmbiguousNumberWords` không đổi một dòng.
+- Luật 5 và mọi luật cổng ở trên.
+
+**Ma trận** (`scratchpad/b2/win/matran/`, sinh bằng mã, chạy lại được)
+- Chiều của ma trận: tiền tố (chữ số / chữ có dấu / chữ không dấu / không có) × 6 hàng ở dạng có dấu / không dấu / trộn × hậu tố
+  ("", "rưỡi", "ruoi") × 7 đơn vị × 2 khung câu (câu tiền, câu xác nhận lít), tổng 3.822 câu.
+- Mỗi câu chạy qua bộ đọc (span) và qua winreport, luật cũ (S2 gốc qua overlay) so với luật mới.
+- Kết quả: **0 ô tệ hơn**; 128 ô cải thiện; 183 ô mất số hoặc mất phán quyết theo hướng an toàn; còn lại như cũ, trong đó có lỗi có sẵn.
+
+**Nợ đã biết**
+- **"ty" / "ti" + MỌI đơn vị của lexicon ⇒ 10⁹** (có sẵn từ HEAD). Ví dụ:
+  - "Công ty Đồng Nai hôm qua cấp cho máy 03 bao nhiêu lít dầu?" bị hỏi lại về **tiền**, cả luật cũ lẫn luật mới (winreport D-01);
+  - "Máy 03 của công ty Đồng Nai … 3850 lít … đúng không?": không phán quyết (D-02).
+  - Có test ghim ("Công ty Đồng Tâm"). Muốn chặn phải có từ điển ("công ty").
+  - Số "0 lần 'ty' + đơn vị tiền" chỉ đo trên kho và câu thật của **tenant thật (`units: []`)**. Đó **không** phải bằng chứng cho
+    construction, vốn khai "đồng".
+- P7, cần từ điển tách từ; 0 ca trên câu thật và kho của tenant thật. Bộ đọc trả các giá trị sai sau, có test ghim:
+  - "một tỷ lệ" = 10⁹;
+  - "2 tỷ lệ" = 2·10⁹;
+  - "2 triệu tỷ lệ" = 2·10¹⁵;
+  - "100 nghìn tỷ lệ" = 10¹⁴.
+- Ghép hàng sau chữ số theo loại token (chỉ ghép khi sau hàng là đơn vị / từ số / dấu câu) đã thử ở đột biến ND32 và bị loại: nó làm lọt
+  "100 nghìn tỷ đồng" khi pack không khai đơn vị tiền.
+- **Lỗi có sẵn từ HEAD**, ma trận cho thấy luật mới như cũ:
+  - "2 triệu rưỡi đồng" ⇒ 2.000.000, không đơn vị, nên câu tiền không bị hỏi lại về tiền;
+  - "2 triệu 500 nghìn đồng" (chưa có trong ma trận);
+  - "dong" không dấu trong câu có dấu không khớp đơn vị;
+  - "500 nghin đồng" trong câu có dấu ⇒ "500" và 1.000 VND, không phải 500.000 VND;
+  - "phần trăm" + MỌI đơn vị của lexicon ⇒ 100 × đơn vị đó ("phần trăm khối lượng" = 100 m3, "phần trăm giờ máy" = 100 h, "phần trăm
+    công nhân" = 100 công). Từ HEAD đã vậy; nay mang cờ nói tắt. Tốt hơn HEAD: "phần trăm dầu", "Cụ trăm tuổi" không còn là số;
+  - "li ti" + từ số trong câu có dấu ("Bọt li ti hai bên") vẫn ra 1,2·10⁹, như luật cũ;
+  - "trăm năm" = 150, như luật cũ.
+- `AmbiguousNumberWords("80 phần trăm")` nay = true (HEAD: false): "trăm" trong bí danh đơn vị "phần trăm" bị coi là hàng đứng một mình.
+  Hiện chưa có tác dụng: construction chỉ có chỉ số L, tenant thật `units: []`. Pack có chỉ số % sẽ mất phán quyết cho "N phần trăm".
+- Cụm không nhất quán đứng trước **thuật ngữ** (không phải đơn vị) không còn đọc: "cấp hai nghin dầu" luật cũ ra 2.000 L, luật mới không số. Đây
+  là fail-closed, mất phán quyết chứ không đổi chiều; nằm trong 183 ô "mất (an toàn)" của ma trận.
+- **Tenant thật hiện có `units: []`.** Mọi luật "chỉ là số khi đơn vị đứng sau" không có hiệu lực ở đó: "Vốn tỷ đồng" không có span, S9
+  **không kiểm** độ lớn đó, và "hết trieu đồng" không có tín hiệu tiền từ span. Muốn kiểm thì pack phải khai đơn vị tiền.
+- Hàng đứng một mình không có đơn vị ("Doanh thu nghìn tỷ.") không phải số.
+- Câu gõ hoàn toàn không dấu "cong ty hai …" vẫn ra 1,2·10⁹: không đủ thông tin để phân định.
+- Pack khai hậu tố "k" thì "2K" / "1K" (tên hệ sản phẩm) thành 2.000 / 1.000. Đây là việc của pack, không thuộc S2.
+
+**Số đo** (bộ nhãn do người sửa tự soạn, tức tự chấm; chi tiết ở báo cáo P-BAO-CAO-BUOC2-S2-0411 vòng 4)
+- `TestCumSoBoNhan`, 91 cụm, đo **trên cùng bộ**: luật mới precision 0,840 / recall 0,851; luật cũ 0,571 / 0,811. Mọi lệch của luật mới nằm
+  ở ca ghim có lý do: nợ P7, "Công ty Đồng Tâm", và các lỗi có sẵn từ HEAD ghim nguyên.
+- Diff span trên 183 câu hỏi thật và 818 tệp kho, mỗi lexicon (tenant thật, construction):
+  - câu hỏi: bỏ 8, thêm 0;
+  - kho: bỏ 204 với tenant thật và 203 với construction, thêm 0;
+  - 0 span đổi giá trị.
+- winreport 117 / H1 / H3 / H4, đường bộ nhớ: 0 dòng khác. Cổng WIN: đúng mốc. Probe 38 câu (`probe.sh`): 0 câu tiền bị trả lít **mới**. M-15 "tốn 500 nghin đồng" và
+  M-16 "tốn 2 trieu đồng" trả lít ở **cả hai** luật (lỗi có sẵn). Người soát vòng 4 thử thêm 95 câu ngoài ma trận: 93 giống hệt luật cũ, 2 câu
+  đổi theo hướng an toàn.
+- Danh mục đột biến `scripts/dot-bien/n44-doc-so-bang-chu.sh`:
+  - thêm ND18–ND37 và gói `reliability/validation`;
+  - neo không khớp thì dòng in "KHÔNG ÁP ĐƯỢC";
+  - cuối danh mục in tổng và thoát 1 nếu có dòng không áp được, sống sót, không biên dịch hay nền đỏ.

@@ -22,14 +22,14 @@ import (
 
 const (
 	maxModelAttempts = 3
-	eaisMaxQuestion  = 2000             // trần câu hỏi của EAIS, ký tự (core/pipeline.MaxTextRunes)
-	maxHistoryBytes  = 24 << 10         // trần tổng byte nội dung lịch sử một hội thoại: vượt ngữ cảnh model thì mọi lượt sau của nhóm đều lỗi
-	modelTimeout     = 60 * time.Second // mỗi lần gọi model
-	maxModelWait     = 20 * time.Second // Retry-After dài hơn thì báo bận ngay: chờ hàng giờ là giữ chỗ, câu mới bị 503
-	eaisTimeout      = 45 * time.Second // EAIS tự cắt lượt hỏi ở 30 giây (cmd/eais server.askTimeout)
-	maxResponse      = 1 << 20          // trần thân phản hồi đọc từ model / EAIS
-	maxConversations = 1000             // trần số hội thoại giữ lịch sử
-	historyTTL       = 24 * time.Hour   // hội thoại không có lượt thành công nào trong chừng này thì quên
+	eaisMaxQuestion  = 2000              // trần câu hỏi của EAIS, ký tự (core/pipeline.MaxTextRunes)
+	maxHistoryBytes  = 24 << 10          // trần tổng byte nội dung lịch sử một hội thoại: vượt ngữ cảnh model thì mọi lượt sau của nhóm đều lỗi
+	modelTimeout     = 600 * time.Second // mỗi lần gọi model (02/11: chờ cổng LLM tới 10 phút như EAIS)
+	maxModelWait     = 20 * time.Second  // Retry-After dài hơn thì báo bận ngay: chờ hàng giờ là giữ chỗ, câu mới bị 503
+	eaisTimeout      = 690 * time.Second // EAIS tự cắt lượt hỏi ở 660 giây (cmd/eais server.askTimeout)
+	maxResponse      = 1 << 20           // trần thân phản hồi đọc từ model / EAIS
+	maxConversations = 1000              // trần số hội thoại giữ lịch sử
+	historyTTL       = 24 * time.Hour    // hội thoại không có lượt thành công nào trong chừng này thì quên
 )
 
 // ---------------------------------------------------------------------------
@@ -41,11 +41,19 @@ type chatMessage struct {
 	Content string `json:"content"`
 }
 
-// chatRequest CHỈ gồm model, messages (và max_tokens khi cấu hình): không thêm trường chọn nhà cung cấp / tài khoản — proxy phía sau tự chọn.
+// chatRequest gồm model, messages, max_tokens khi cấu hình, và provider khi cấu hình LLM_PROVIDER (02/11: cổng phía sau đòi chọn tài
+// khoản đích danh, không tự chọn).
 type chatRequest struct {
-	Model     string `json:"model"`
-	Messages  []any  `json:"messages"` // chatMessage; tin cuối của lượt có ảnh là imageMessage
-	MaxTokens int    `json:"max_tokens,omitempty"`
+	Model           string `json:"model"`
+	Provider        string `json:"provider,omitempty"`
+	Messages        []any  `json:"messages"` // chatMessage; tin cuối của lượt có ảnh là imageMessage
+	MaxTokens       int    `json:"max_tokens,omitempty"`
+	ReasoningEffort string `json:"reasoning_effort,omitempty"` // FILE_REASONING_EFFORT ở đường tệp / hội thoại; rỗng = không gửi
+}
+
+// modelCall: một lời gọi model — lời dặn hệ thống, ghi chú định dạng (formatNote / expertFormatNote / rỗng), mức suy luận, mục đích (log).
+type modelCall struct {
+	system, note, effort, purpose string
 }
 
 // imageMessage: tin user nhiều phần của lượt có ảnh — chữ rồi từng ảnh dạng data URI base64 (model không tự tải URL).
@@ -106,21 +114,65 @@ func (l *llmAnswerer) ask(ctx context.Context, in inbound) (string, string, erro
 // LLM_SYSTEM_PROMPT; dự phòng của phòng EAIS: thêm FALLBACK_SYSTEM_PROMPT). Thử lại 429 / 5xx / lỗi mạng / hết giờ, tối đa maxModelAttempts lần và chỉ khi lần
 // nghỉ kế tiếp còn trước hạn của ctx; nghỉ theo Retry-After nếu có. Lỗi trả về không mang nội dung (chỉ mã, lớp lỗi) vì nó đi vào log.
 func (l *llmAnswerer) askAs(ctx context.Context, in inbound, system string) (string, string, error) {
-	return l.askWith(ctx, in, system, chatMessage{Role: "user", Content: labeled(in)})
+	return l.askWith(ctx, in, modelCall{system: system, note: formatNote, purpose: "chữ"}, l.history(ctx, in), chatMessage{Role: "user", Content: labeled(in)})
 }
 
-// askWith như askAs, với tin cuối user cho sẵn (lượt có ảnh: imageMessage).
-func (l *llmAnswerer) askWith(ctx context.Context, in inbound, system string, user any) (string, string, error) {
+// history: lịch sử gửi model cho lượt. Phòng FILE_ROOMS khi bật HISTORY_DB_MESSAGES: đọc từ DB chat (bền qua khởi động lại, có cả tin người và tin bot,
+// A3); DB lỗi thì dùng RAM. Còn lại: RAM như cũ. Ghi nguồn / số tin / byte vào nhật ký lượt.
+func (l *llmAnswerer) history(ctx context.Context, in inbound) []chatMessage {
+	cfg, t := l.b.cfg, turnOf(ctx)
+	src, cause := "ram", ""
+	if cfg.HistoryDBMessages > 0 && l.b.room != nil && cfg.FileRooms[strings.TrimLeft(in.ConversationID, "0")] {
+		start := time.Now()
+		ms, err := l.b.room.history(ctx, in, cfg.HistoryDBMessages)
+		t.stage("lịch sử DB", start)
+		if err == nil {
+			h, used := historyMessages(ms)
+			l.b.log.Info("lịch sử", "message_id", in.MessageID, "nguồn", "db", "tin phòng", len(ms), "tin dùng", used, "byte", msgBytes(h))
+			t.do(func(t *turnLog) { t.History = &histLog{Source: "db", Messages: used, Bytes: msgBytes(h)} })
+			return h
+		}
+		src, cause = "db-lỗi→ram", err.Error()
+		l.b.log.Warn("lịch sử", "message_id", in.MessageID, "nguồn", src, "lỗi", cause)
+	}
+	h := l.hist.get(in.ConversationID, time.Now())
+	l.b.log.Info("lịch sử", "message_id", in.MessageID, "nguồn", src, "tin dùng", len(h), "byte", msgBytes(h))
+	t.do(func(t *turnLog) { t.History = &histLog{Source: src, Messages: len(h), Bytes: msgBytes(h), Err: cause} })
+	return h
+}
+
+// askWith gửi [system + speakerNote + note, hist…, user]; user là tin cuối cho sẵn (lượt có ảnh: imageMessage). Một dòng log "gọi model" mỗi lời gọi (mục đích,
+// model, effort, số tin lịch sử, byte thân, số lần, ms, lỗi, độ dài trả lời — không nội dung, không khoá) và một mục nhật ký lượt.
+func (l *llmAnswerer) askWith(ctx context.Context, in inbound, mc modelCall, hist []chatMessage, user any) (answer, _ string, err error) {
 	cfg := l.b.cfg
-	msgs := []any{chatMessage{Role: "system", Content: system + " " + speakerNote + " " + formatNote}}
-	for _, m := range l.hist.get(in.ConversationID, time.Now()) {
+	system := strings.TrimSpace(mc.system + " " + speakerNote + " " + mc.note)
+	msgs := []any{chatMessage{Role: "system", Content: system}}
+	for _, m := range hist {
 		msgs = append(msgs, m)
 	}
-	body, err := marshalJSON(chatRequest{Model: cfg.LLMModel, Messages: append(msgs, user), MaxTokens: cfg.MaxTokens})
+	images := 0
+	if im, ok := user.(imageMessage); ok {
+		images = len(im.Content) - 1
+	}
+	body, err := marshalJSON(chatRequest{Model: cfg.LLMModel, Provider: cfg.LLMProvider, Messages: append(msgs, user), MaxTokens: cfg.MaxTokens,
+		ReasoningEffort: mc.effort})
 	if err != nil {
 		return "", "", err
 	}
-	for attempt := 1; ; attempt++ {
+	start, attempt := time.Now(), 0
+	defer func() {
+		ms, cause := time.Since(start).Milliseconds(), ""
+		if err != nil {
+			cause = err.Error()
+		}
+		l.b.log.Info("gọi model", "message_id", in.MessageID, "mục đích", mc.purpose, "tên model", cfg.LLMModel, "effort", mc.effort, "số tin lịch sử", len(hist),
+			"số ảnh", images, "byte thân", len(body), "số lần", attempt, "ms", ms, "ký tự trả lời", utf8.RuneCountInString(answer), "lỗi", cause)
+		turnOf(ctx).do(func(t *turnLog) {
+			t.Models = append(t.Models, modelLog{Purpose: mc.purpose, Model: cfg.LLMModel, Effort: mc.effort, System: utf8.RuneCountInString(system),
+				History: len(hist), Images: images, BodyBytes: len(body), Attempts: attempt, MS: ms, Answer: utf8.RuneCountInString(answer), Err: cause})
+		})
+	}()
+	for attempt = 1; ; attempt++ {
 		answer, wait, err := l.once(ctx, body)
 		if err == nil {
 			return answer, "", nil

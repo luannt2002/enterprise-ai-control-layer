@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +18,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
@@ -59,7 +62,7 @@ type server struct {
 }
 
 func newServer(a *app, principals map[string]contracts.Principal, log *slog.Logger) *server {
-	return &server{app: a, st: a.st, log: log, principals: principals, askTimeout: 30 * time.Second}
+	return &server{app: a, st: a.st, log: log, principals: principals, askTimeout: 660 * time.Second}
 }
 
 // errBody là thân mọi phản hồi lỗi. trace_id chỉ có khi vết của lượt đã lưu bền được.
@@ -67,6 +70,18 @@ type errBody struct {
 	Error   string `json:"error"`
 	Fault   string `json:"fault,omitempty"`
 	TraceID string `json:"trace_id,omitempty"`
+}
+
+// trần / mặc định k của /v1/evidence (như knowledge_k của pack)
+const (
+	maxEvidenceK     = 12
+	defaultEvidenceK = 6
+)
+
+// evidenceRequest là thân POST /v1/evidence: câu cần tìm đoạn tài liệu, k đoạn (0 = mặc định). Như askRequest: không trường định danh.
+type evidenceRequest struct {
+	Text string `json:"text"`
+	K    int    `json:"k"`
 }
 
 // askRequest là thân POST /v1/ask. KHÔNG có trường tenant / principal / vai: những thứ đó chỉ đến từ token (CLAUDE.md §11, §21).
@@ -80,6 +95,7 @@ func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("POST /v1/ask", s.authed(s.ask))
+	mux.HandleFunc("POST /v1/evidence", s.authed(s.evidence))
 	mux.HandleFunc("POST /v1/ingest", s.authed(s.ingest))
 	mux.HandleFunc("GET /v1/trace/{id}", s.authed(s.traceGet))
 	// Mỗi tool khai trong tools.yaml có MỘT route lệnh, đăng ký lúc khởi động (HOP-DONG §2.6.2). Tên lạ rơi vào 404 và sai phương thức rơi vào 405 của
@@ -263,6 +279,68 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request, pr contracts.Princi
 	writeJSON(w, http.StatusOK, out.Response)
 }
 
+// evidence trả đoạn tài liệu người hỏi được đọc cho một câu (pipeline.Ask.Evidence: S2 + S6, không sinh câu, không kiểm) — cho cầu chat dựng ngữ cảnh
+// lượt có tệp người hỏi gửi. Quyền đọc theo ý định tri thức của pack (knowledge_fallback) như lượt tri thức. Không lưu vết lượt (không có câu trả lời
+// nào ra từ đây); một dòng log đủ tái hiện lần tra (evidenceLog): câu tra (băm + 80 ký tự đầu), k, đường truy xuất, mã + điểm từng đoạn, đoạn thêm,
+// lý do im, thời gian — không nội dung đoạn.
+// shortcut: không có vết P8 cho lần lấy đoạn — câu trả lời cuối do cầu dựng; thêm vết khi cầu chuyển sang hỏi qua /v1/ask có tệp.
+func (s *server) evidence(w http.ResponseWriter, r *http.Request, pr contracts.Principal) {
+	ctx, cancel := context.WithTimeout(r.Context(), s.askTimeout)
+	defer cancel()
+	var req evidenceRequest
+	if status, err := decodeStrict(w, r, &req, "text, k"); err != nil {
+		writeJSON(w, status, errBody{Error: err.Error(), Fault: publicFault(contracts.FaultInput)})
+		return
+	}
+	switch n := utf8.RuneCountInString(strings.TrimSpace(req.Text)); {
+	case n == 0 || n > pipeline.MaxTextRunes:
+		writeJSON(w, http.StatusBadRequest, errBody{Error: fmt.Sprintf("text phải có 1–%d ký tự", pipeline.MaxTextRunes), Fault: publicFault(contracts.FaultInput)})
+		return
+	case req.K < 0 || req.K > maxEvidenceK:
+		writeJSON(w, http.StatusBadRequest, errBody{Error: fmt.Sprintf("k phải trong 0–%d (0 = %d)", maxEvidenceK, defaultEvidenceK), Fault: publicFault(contracts.FaultInput)})
+		return
+	case req.K == 0:
+		req.K = defaultEvidenceK
+	}
+	name := s.app.rt.KnowledgeFallback
+	if name == "" {
+		writeJSON(w, http.StatusNotFound, errBody{Error: "pack chưa khai ý định tri thức (knowledge_fallback)"})
+		return
+	}
+	start := time.Now()
+	ev, rep, err := s.app.askFor(s.app.dataVersionNow()).Evidence(ctx, pr, name, req.Text, req.K)
+	if err != nil {
+		fault, msg := traces.SanitizeError(err)
+		s.log.Error("lấy đoạn tài liệu lỗi", append(evidenceLog(pr, req.Text, req.K, rep, nil, start), "fault", fault, "lỗi", msg)...)
+		writeJSON(w, contracts.HTTPStatus(err), errBody{Error: "không lấy được đoạn tài liệu (xem log của server)", Fault: publicFault(fault)})
+		return
+	}
+	if ev == nil {
+		ev = []contracts.Evidence{}
+	}
+	s.log.Info("lấy đoạn tài liệu", evidenceLog(pr, req.Text, req.K, rep, ev, start)...)
+	writeJSON(w, http.StatusOK, map[string]any{"evidence": ev})
+}
+
+// evidenceLog: trường log của một lần /v1/evidence — đủ để tái hiện và so lần tra (cùng câu ⇒ cùng băm) mà không chép chữ tài liệu ra log. Câu tra qua
+// traces.Sanitize (che khoá / bí mật lẫn trong câu); "câu_tra" là câu thật vào chỉ mục (mã viết lại, viết tắt mở — cùng giới hạn 80 ký tự), rỗng khi
+// lỗi trước bước truy xuất.
+func evidenceLog(pr contracts.Principal, text string, k int, rep contracts.RetrievalReport, ev []contracts.Evidence, start time.Time) []any {
+	sum := sha256.Sum256([]byte(text))
+	cut := func(s string) string {
+		r := []rune(traces.Sanitize(strings.Join(strings.Fields(s), " ")))
+		return string(r[:min(80, len(r))])
+	}
+	head := cut(text)
+	ids := make([]string, len(ev))
+	for i, e := range ev {
+		ids[i] = fmt.Sprintf("%s=%.3f", e.ID, e.Confidence)
+	}
+	return []any{"tenant", pr.TenantID, "principal", pr.ID, "câu_băm", hex.EncodeToString(sum[:6]), "câu_đầu", head, "câu_tra", cut(rep.Query), "k", k,
+		"đường", rep.Path, "số đoạn", len(ev), "đoạn", strings.Join(ids, " "), "thêm", strings.ReplaceAll(rep.Added, "\n", " | "),
+		"bảng", strings.ReplaceAll(rep.Tables, "\n", " | "), "im", rep.Silence, "sàn", rep.Floored, "khôi_phục_dấu", rep.Restored, "ms", time.Since(start).Milliseconds()}
+}
+
 // handle gọi Handle với phiên bản dữ liệu dv của lượt, biến panic thành lỗi của mã để lượt vẫn có vết (net/http chỉ đóng kết nối và không ai biết lượt đó đã hỏng).
 func (s *server) handle(ctx context.Context, pr contracts.Principal, req contracts.AskRequest, dv string) (out pipeline.Outcome, err error) {
 	defer func() {
@@ -347,38 +425,44 @@ func inputErr(msg string) error { return contracts.Errorf(contracts.FaultInput, 
 // tenant / principal / vai — định danh chỉ đến từ token), không có nội dung thừa sau đối tượng. Trả mã HTTP khi lỗi.
 func decodeAsk(w http.ResponseWriter, r *http.Request) (askRequest, int, error) {
 	var req askRequest
+	status, err := decodeStrict(w, r, &req, "text, conversation_id, message_id")
+	return req, status, err
+}
+
+// decodeStrict giải mã thân theo luật của decodeAsk vào req; fields là danh sách trường hợp lệ cho lời lỗi trường lạ.
+func decodeStrict(w http.ResponseWriter, r *http.Request, req any, fields string) (int, error) {
 	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
-		return req, http.StatusUnsupportedMediaType, inputErr("Content-Type phải là application/json")
+		return http.StatusUnsupportedMediaType, inputErr("Content-Type phải là application/json")
 	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAskBody))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
+	if err := dec.Decode(req); err != nil {
 		var tooBig *http.MaxBytesError
 		switch {
 		case errors.As(err, &tooBig):
-			return req, http.StatusRequestEntityTooLarge, inputErr(fmt.Sprintf("thân yêu cầu quá %d byte", maxAskBody))
+			return http.StatusRequestEntityTooLarge, inputErr(fmt.Sprintf("thân yêu cầu quá %d byte", maxAskBody))
 		case errors.Is(err, io.EOF):
-			return req, http.StatusBadRequest, inputErr("thân yêu cầu rỗng")
+			return http.StatusBadRequest, inputErr("thân yêu cầu rỗng")
 		case strings.HasPrefix(err.Error(), "json: unknown field "):
-			return req, http.StatusBadRequest, inputErr(unknownFieldMessage(strings.Trim(strings.TrimPrefix(err.Error(), "json: unknown field "), `"`)))
+			return http.StatusBadRequest, inputErr(unknownFieldMessage(strings.Trim(strings.TrimPrefix(err.Error(), "json: unknown field "), `"`), fields))
 		}
-		return req, http.StatusBadRequest, inputErr("thân yêu cầu không phải JSON hợp lệ: " + err.Error())
+		return http.StatusBadRequest, inputErr("thân yêu cầu không phải JSON hợp lệ: " + err.Error())
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return req, http.StatusBadRequest, inputErr("thân yêu cầu có nội dung thừa sau đối tượng JSON")
+		return http.StatusBadRequest, inputErr("thân yêu cầu có nội dung thừa sau đối tượng JSON")
 	}
-	return req, 0, nil
+	return 0, nil
 }
 
 // unknownFieldMessage nói rõ vì sao một trường lạ bị từ chối; trường nhắm định danh được nêu luật riêng.
-func unknownFieldMessage(name string) string {
+func unknownFieldMessage(name, fields string) string {
 	lower := strings.ToLower(name)
 	for _, k := range []string{"tenant", "principal", "role", "scope", "user", "token", "auth"} {
 		if strings.Contains(lower, k) {
 			return fmt.Sprintf("thân yêu cầu không được mang %q: tenant, principal, vai và phạm vi chỉ lấy từ token, không bao giờ từ thân", name)
 		}
 	}
-	return fmt.Sprintf("trường lạ %q: thân chỉ nhận text, conversation_id, message_id", name)
+	return fmt.Sprintf("trường lạ %q: thân chỉ nhận %s", name, fields)
 }
 
 // command xử lý một lượt lệnh (HOP-DONG §2.6.2): giải mã chặt thân thành commands.Request, chạy pipeline C0 → C7 với Principal của token, lưu vết chín bước

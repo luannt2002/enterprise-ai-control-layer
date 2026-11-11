@@ -314,6 +314,9 @@ func Bound(draft contracts.Draft, ev []contracts.Evidence) []contracts.Violation
 	}
 	var out []contracts.Violation
 	for _, c := range draft.Claims {
+		if c.Kind == contracts.ClaimExpert {
+			continue // ý kiến thức nghề không trỏ đoạn nào: S9 kiểm theo kiểu (TypedClaims)
+		}
 		ok := len(c.EvidenceIDs) > 0
 		for _, id := range c.EvidenceIDs {
 			ok = ok && known[id]

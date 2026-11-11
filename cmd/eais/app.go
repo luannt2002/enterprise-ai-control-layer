@@ -23,6 +23,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/pipeline"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/tenant"
+	"github.com/luannt2002/enterprise-ai-control-layer/core/tenant/meta"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/entityresolution"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/ingestion"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/sourceoftruth"
@@ -190,9 +191,13 @@ func newApp(cfg config, st store, log *slog.Logger) (*app, error) {
 	return a, nil
 }
 
-// enableHybrid dựng truy hồi lai từ biến môi trường: embedder bắt buộc; reranker khi EAIS_RERANK_PROVIDER đặt; ngưỡng / số đoạn xếp lại như bộ đo
-// (EAIS_RAG_MIN_SCORE, EAIS_RAG_POOL). Chỉ dựng, không gửi gì ra ngoài: nhúng ở embed (serveDev, ingest).
+// enableHybrid dựng truy hồi lai từ biến môi trường: embedder bắt buộc; reranker khi EAIS_RERANK_PROVIDER đặt; ngưỡng theo hybridThresholds; số đoạn
+// xếp lại như bộ đo (EAIS_RAG_POOL). Chỉ dựng, không gửi gì ra ngoài: nhúng ở embed (serveDev, ingest).
 func (a *app) enableHybrid() error {
+	th, err := hybridThresholds(a.rt.Meta.RerankThresholds) // trước kho: lệch pack ↔ model xếp lại là lỗi cấu hình, báo dù kho nào
+	if err != nil {
+		return err
+	}
 	ps, ok := a.st.(*pgstore.Store)
 	if !ok {
 		return errors.New("truy hồi lai cần kho PG (vector lưu ở bảng document_vectors)")
@@ -201,18 +206,13 @@ func (a *app) enableHybrid() error {
 	if err != nil {
 		return err
 	}
-	sem := &rag.Semantic{Embedder: e}
+	sem := &rag.Semantic{Embedder: e, MinScore: th.MinScore, ChunkFloor: th.ChunkFloor, MinRatio: th.MinRatio}
 	if os.Getenv("EAIS_RERANK_PROVIDER") != "" {
 		r, err := models.NewReranker(models.ServiceFromEnv("RERANK"))
 		if err != nil {
 			return err
 		}
 		sem.Reranker = r
-	}
-	if v := os.Getenv("EAIS_RAG_MIN_SCORE"); v != "" {
-		if sem.MinScore, err = strconv.ParseFloat(v, 64); err != nil || !(sem.MinScore >= 0) || math.IsInf(sem.MinScore, 0) { // !(≥ 0): NaN
-			return fmt.Errorf("EAIS_RAG_MIN_SCORE %q phải là số ≥ 0", v)
-		}
 	}
 	if v := os.Getenv("EAIS_RAG_POOL"); v != "" {
 		if sem.Pool, err = strconv.Atoi(v); err != nil || sem.Pool <= 0 {
@@ -221,8 +221,40 @@ func (a *app) enableHybrid() error {
 	}
 	ps.Semantic = sem
 	a.log.Warn("BẬT truy hồi lai: chữ đoạn tài liệu của tenant + câu hỏi gửi ra dịch vụ nhúng; câu hỏi + đoạn ứng viên gửi ra dịch vụ xếp lại (nếu bật)",
-		"không_gian", e.Name(), "xếp_lại", sem.Reranker != nil, "min_score", sem.MinScore)
+		"không_gian", e.Name(), "xếp_lại", sem.Reranker != nil, "min_score", sem.MinScore, "ngưỡng_của_model", th.Model, "chunk_floor", sem.ChunkFloor,
+		"min_ratio", sem.MinRatio)
 	return nil
+}
+
+// hybridThresholds trả ngưỡng của đường lai (MinScore, ChunkFloor, MinRatio). Pack khai rerank_thresholds: lấy từ pack, sau khi kiểm model xếp lại
+// đang cấu hình (EAIS_RERANK_MODEL khi EAIS_RERANK_PROVIDER đặt — đúng Name() của reranker) là model đã dùng chọn ngưỡng; EAIS_RAG_MIN_SCORE phải trống
+// (một nguồn ngưỡng). Lệch thì lỗi và app KHÔNG khởi động. Đóng như kiểm không gian vector (thiếu vector thì lượt hỏi lỗi, không hạ về từ khoá) nhưng
+// sớm hơn — lúc khởi động, vì lệch là cấu hình tĩnh: ngưỡng chọn cho model khác là ngưỡng sai, chạy tiếp hay hạ về từ khoá đều âm thầm đổi chất lượng
+// câu trả lời. Pack không khai: EAIS_RAG_MIN_SCORE như cũ, không sàn từng đoạn.
+func hybridThresholds(t *meta.RerankThresholds) (meta.RerankThresholds, error) {
+	v := os.Getenv("EAIS_RAG_MIN_SCORE")
+	if t == nil {
+		var th meta.RerankThresholds
+		if v != "" {
+			var err error
+			if th.MinScore, err = strconv.ParseFloat(v, 64); err != nil || !(th.MinScore >= 0) || math.IsInf(th.MinScore, 0) { // !(≥ 0): NaN
+				return th, fmt.Errorf("EAIS_RAG_MIN_SCORE %q phải là số ≥ 0", v)
+			}
+		}
+		return th, nil
+	}
+	if v != "" {
+		return *t, fmt.Errorf("pack.yaml khai rerank_thresholds nên EAIS_RAG_MIN_SCORE (%q) phải trống: một nguồn ngưỡng", v)
+	}
+	model := ""
+	if os.Getenv("EAIS_RERANK_PROVIDER") != "" {
+		model = os.Getenv("EAIS_RERANK_MODEL") // như ServiceFromEnv("RERANK").Model; cổng TestKhongCoDuongGoiModelThat chỉ cho ServiceFromEnv trong New<Vai>(…)
+	}
+	if model != t.Model {
+		return *t, fmt.Errorf("pack.yaml rerank_thresholds chọn cho model xếp lại %q nhưng EAIS_RERANK_MODEL đang là %q (EAIS_RERANK_PROVIDER trống = không xếp lại): "+
+			"chọn lại ngưỡng cho model này rồi sửa pack, hoặc đặt lại model cũ", t.Model, model)
+	}
+	return *t, nil
 }
 
 // embed nhúng chữ còn thiếu của kho tri thức tenant và xoá vector thừa (pgstore EmbedKnowledge); không làm gì khi truy hồi lai tắt.
@@ -299,7 +331,7 @@ func (a *app) setAsk(dv string) {
 	d := pipeline.Deps{Directory: a.st, Facts: a.st, Knowledge: a.st, Model: a.model, DataVersion: dv, Now: a.clock,
 		Rewriter: a.rewriter, History: a.history}
 	if name := a.rt.KnowledgeFallback; name != "" {
-		d.IntentFallback = pipeline.KnowledgeProbe{Knowledge: a.st, Name: name, MinCover: pipeline.ProbeMinCover}
+		d.IntentFallback = pipeline.KnowledgeProbeFor(a.st, name, a.rt.KnowledgeMinCover)
 	}
 	a.ask.Store(&pipeline.Ask{RT: a.rt, Deps: d})
 }
@@ -576,16 +608,17 @@ func countUsage(ctx context.Context, u contracts.Usage) {
 // S10). Lời gọi chỉ được dùng tới hạn của lượt trừ answerReserve: câu nhiều ý gọi S8 một lần mỗi ý, cộng lớp viết lại, tổng vẫn không vượt hạn lượt —
 // ý nào tới lượt mà hạn còn lại không đủ thì không gọi model (dự phòng ngay, không tính lời gọi).
 const (
-	answerBudget  = 10 * time.Second
+	answerBudget  = 600 * time.Second // 02/11 (chủ dự án): chờ cổng LLM tới 10 phút — câu cần suy luận sâu; bên chat chờ callback nên không nghẽn
 	answerReserve = 3 * time.Second
 )
 
-// answerFallback là S8 bằng model (D-RAG-08), chỉ route RAG thuần có bằng chứng tài liệu (pipeline chỉ gọi S8 khi S7 còn đoạn). Phần tài liệu của
+// answerFallback là S8 bằng model (D-RAG-08), chỉ route RAG thuần (pipeline gọi S8 khi S7 còn đoạn — trừ chế độ kiến thức nghề, xem cuối). Phần tài liệu của
 // câu HYBRID không ra model: trích nguyên văn như khi pack không bật. Lượt RAG trích nguyên văn (dự phòng) — lỗi bên thứ ba không làm hỏng lượt — khi
 // model lỗi (hết giờ, 4xx / 5xx, phản hồi rỗng / không đọc được), trả bản nháp SAI KHUÔN (văn xuôi, thiếu answer, không gắn được bằng chứng đã đưa:
 // validation.Bound), hạn lượt không đủ, hay câu hỏi mang chuỗi giống bí mật (traces.Sanitize — không gửi ra ngoài, như lớp viết lại). Từ chối đúng
 // khuôn (Refused) là câu trả lời của model, giữ. Usage của lượt chỉ tính lời gọi thật sự gửi tới model. Đường 2 của D-RAG-08 — không tài liệu nào
-// trả lời được thì trả lời chung bằng model — CHƯA có: câu đó vẫn ra mẫu câu "không có".
+// trả lời được thì trả lời chung bằng model — chỉ có khi pack chọn answer_mode bang_chung_va_kien_thuc_nghe: pipeline gọi S8 không kèm bằng chứng (ý
+// kiến thức nghề có nhãn); pack không chọn thì câu đó vẫn ra mẫu câu "không có".
 type answerFallback struct {
 	model  models.Gateway
 	budget time.Duration
@@ -627,8 +660,10 @@ func (f answerFallback) Generate(ctx context.Context, req models.Request) (contr
 func (f answerFallback) unusable(d contracts.Draft, err error, ev []contracts.Evidence) string {
 	if err != nil {
 		fault, msg := traces.SanitizeError(err)
-		if fault == contracts.FaultCode { // 4xx khác 429 (401 / 403 / 404…): khoá, model hay điểm cuối sai — lỗi cấu hình, mọi lượt sẽ như vậy
+		if fault == contracts.FaultCode { // 4xx khác 429 / 402 / 403 (401 / 404…): khoá, model hay điểm cuối sai — lỗi cấu hình, mọi lượt sẽ như vậy
 			f.log.Error("model sinh câu bị từ chối: lỗi CẤU HÌNH — kiểm EAIS_ANSWER_* (khoá / model / điểm cuối); lượt này trích nguyên văn", "fault", fault, "lỗi", msg)
+		} else if contracts.IsThirdParty(err) && !contracts.Retryable(err) { // 402 / 403: tài khoản nhà cung cấp bị từ chối — kéo dài, mọi lượt sẽ như vậy
+			f.log.Error("model sinh câu bị từ chối: TÀI KHOẢN nhà cung cấp (hết số dư / chưa thanh toán / không có quyền); lượt này trích nguyên văn", "fault", fault, "lỗi", msg)
 		} else {
 			f.log.Warn("model sinh câu lỗi: lượt này trích nguyên văn", "fault", fault, "lỗi", msg)
 		}

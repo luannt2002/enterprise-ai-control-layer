@@ -40,6 +40,15 @@ const MaxTextRunes = 2000
 // knowledgeK là số đoạn tài liệu tối đa đưa cho model trong một lượt.
 const knowledgeK = 3
 
+// contextK: số đoạn tối đa của ngữ cảnh TRẢ LỜI — knowledge_k của pack khi đặt, không thì knowledgeK. Bước dò vẫn dùng knowledgeK.
+// shortcut: chưa có trần TỔNG độ dài ngữ cảnh (whole_tables bật thì tệ nhất k × maxTableRunes ký tự); thêm khi đo thấy model vai ANSWER bị tràn.
+func (a *Ask) contextK() int {
+	if k := a.RT.Meta.KnowledgeK; k > 0 {
+		return k
+	}
+	return knowledgeK
+}
+
 // howLongTie: câu "bao lâu" đổi đoạn đầu sang đoạn nêu khoảng thời gian chỉ khi điểm của nó ≥ howLongTie × điểm đoạn đầu.
 // shortcut: ngưỡng chọn trên bộ phát triển 26/10 (đường từ khoá, ví dụ kho tri thức: đoạn đúng ở 0,87–0,96 điểm đoạn đầu tuỳ vai người hỏi; đoạn sai chủ đề ở
 // 0,24–0,25) — đo lại trên bộ giữ lại và trên đường lai trước khi tin.
@@ -126,6 +135,7 @@ func (a *Ask) Handle(ctx context.Context, pr contracts.Principal, req contracts.
 	// Từ đây mọi truy vấn mang tenant của Principal: tầng lưu trữ đặt GUC cho RLS từ giá trị này.
 	ctx = contracts.WithTenant(ctx, pr.TenantID)
 	ctx = context.WithValue(ctx, askedKey{}, req.Text)
+	ctx = context.WithValue(ctx, conversationKey{}, req.ConversationID)
 	var led *draftLedger // sổ bản nháp của lượt, chỉ để S10 đối chiếu với câu giao (why.go); noWhy thì không có sổ
 	if !a.noWhy {
 		ctx, led = withLedger(ctx)
@@ -705,6 +715,35 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 	if a.Deps.Knowledge == nil || a.Deps.Model == nil {
 		return contracts.Errorf(contracts.FaultCode, "route tri thức cần chỉ mục tài liệu và gateway model")
 	}
+	// Chế độ trả lời của pack (answer_mode bang_chung_va_kien_thuc_nghe): model trả ý có kiểu; không có bằng chứng đạt thì trả lời bằng kiến thức nghề
+	// có nhãn thay cho "không có". Phần tri thức của HYBRID giữ chế độ cũ (câu có vế số liệu nghiệp vụ không ra model — D-RAG-08).
+	expert := a.RT.Meta.ExpertMode() && !hybrid
+	// Câu hỏi mang số (validation.AsksNumber — luật của ý kiến thức nghề: chữ số, số / lượng / mã S2 đọc ra, ký hiệu, từ chỉ số mọi cách viết, "không" /
+	// "tư" ở chỗ của số; thêm từng từ gõ không dấu) thì chỉ bằng
+	// chứng xác nhận được số đó: ý kiến thức nghề không nguồn trỏ được tới số của câu hỏi mà không cần nhắc lại chữ số ("mức anh chị nêu là chuẩn", "nhiệt độ phòng như
+	// anh chị nêu là ngưỡng") — S9 không kiểm được nghĩa (soát bước 10 vòng 1, CHẶN-4). Lượt đó đi chế độ chỉ bằng chứng. Xét cả câu người gõ lẫn câu
+	// đưa model (câu viết lại có thể mang số của lượt trước).
+	if expert && (validation.AsksNumber(a.RT.Normalizer, askedText(ctx), now) || validation.AsksNumber(a.RT.Normalizer, in.Raw, now)) {
+		expert = false
+		if !a.noWhy {
+			why.Generate.Reason("%scâu hỏi mang số: chế độ %s không áp — chỉ bằng chứng xác nhận được số, lượt này trả lời chỉ bằng chứng", part,
+				a.RT.Meta.AnswerMode)
+		}
+	}
+	// Lượt nối tiếp: câu hỏi không mang số nhưng các lượt trước (cùng cửa sổ lớp viết lại đọc) mang số — lớp viết lại tắt hay bỏ mất số thì model không
+	// thấy số mà vẫn "xác nhận" mù được ("Đúng vậy, mức đó là chuẩn"). Đọc lịch sử lỗi thì cũng không áp (đóng khi lỗi).
+	if expert && a.Deps.History != nil {
+		hist, err := a.Deps.History.Recent(ctx, pr.TenantID, pr.ID, conversationOf(ctx), rewriteHistoryTurns)
+		if err != nil || slices.ContainsFunc(hist, func(t Turn) bool {
+			return validation.AsksNumber(a.RT.Normalizer, t.Question, now) || validation.AsksNumber(a.RT.Normalizer, t.Answer, now)
+		}) {
+			expert = false
+			if !a.noWhy {
+				why.Generate.Reason("%slịch sử hội thoại mang số: chế độ %s không áp — lượt nối tiếp có thể trỏ tới số của lượt trước, lượt này trả lời chỉ bằng chứng",
+					part, a.RT.Meta.AnswerMode)
+			}
+		}
+	}
 	// S6 — truy xuất (tenant + ACL tài liệu do capability tri thức kiểm)
 	// Mốc người hỏi nêu quyết bản tài liệu. HYBRID: mốc thường là kỳ của phần số liệu ("EX-03 ngày 19/10 … rồi quy trình …"), quy trình áp dụng là bản hiệu
 	// lực vào mốc đó — nên mốc ở đâu trong câu cũng tính; câu tri thức thuần chỉ tính mốc mở đầu câu (askedMark)
@@ -712,8 +751,10 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 	var rep contracts.RetrievalReport
 	qin := a.expandAbbr(query, now) // truy xuất bằng câu đã mở viết tắt của pack
 	ev, err := traces.Measure(tr, "retrieve", func() ([]contracts.Evidence, error) {
-		kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: asOf, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(qin), Report: &rep})
-		return a.Deps.Knowledge.Retrieve(kctx, pr, qin.Raw, knowledgeK)
+		// WholeTables (theo pack): hàng bảng trong ngữ cảnh trả lời thành cả bảng — câu liệt kê / cộng / so cột cần đủ hàng (bước dò không đặt cờ)
+		kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: asOf, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(qin), Report: &rep, WholeTables: a.RT.Meta.WholeTables,
+			Answer: true})
+		return a.Deps.Knowledge.Retrieve(kctx, pr, qin.Raw, a.contextK())
 	})
 	prefix := part
 	if hybrid {
@@ -729,7 +770,7 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 		var n *contracts.KnowledgeNotice
 		switch {
 		case errors.As(err, &n): // không phải lỗi hệ thống: nói rõ cho người hỏi (BR-DOC-01)
-			noteExecute(why, prefix, rep, nil, knowledgeK)
+			noteExecute(why, prefix, rep, nil, a.contextK())
 			why.Execute.Reason("%sdừng ở thông báo phiên bản của tài liệu %s: không trả đoạn nào (các bản ở S7)", prefix, n.DocumentID)
 			noteNotice(why, hybrid, n)
 			name, text, outcome := a.versionNotice(n, resp, hybrid)
@@ -744,9 +785,9 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 		}
 		return err
 	}
-	noteExecute(why, prefix, rep, ev, knowledgeK)
-	noteRetrieved(why, prefix, ev, knowledgeK)
-	if len(ev) == 0 {
+	noteExecute(why, prefix, rep, ev, a.contextK())
+	noteRetrieved(why, prefix, ev, a.contextK())
+	if len(ev) == 0 && !expert {
 		a.noteNoEvidence(why, prefix)
 		fail("no_knowledge", contracts.OutcomeInsufficientEvidence, nil)
 		return nil
@@ -763,14 +804,14 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 			}
 			kept = append(kept, e)
 		}
-		if len(kept) == 0 {
+		if len(kept) == 0 && !expert {
 			if !a.noWhy {
 				why.Generate.Reason("%sthoát sớm SAU truy xuất, model chưa được gọi: không đoạn nào đã truy xuất mang đủ điều câu hỏi đòi (đoạn bị loại ở S7)", prefix)
 			}
 			fail("no_knowledge", contracts.OutcomeInsufficientEvidence, nil)
 			return nil
 		}
-		if need.HowLong && !normalization.Timed(kept[0].Text) {
+		if len(kept) > 0 && need.HowLong && !normalization.Timed(kept[0].Text) {
 			// chỉ khi hai đoạn gần ngang điểm: đoạn đầu bỏ xa thì nó mới là đoạn đúng chủ đề ("nghỉ ốm … bao lâu" không được đổi sang đoạn nghỉ phép có số)
 			if i := slices.IndexFunc(kept, func(e contracts.Evidence) bool { return normalization.Timed(e.Text) }); i > 0 && kept[0].Confidence > 0 && kept[i].Confidence >= howLongTie*kept[0].Confidence {
 				why.Context.Reason("%scâu hỏi bao lâu: %s nêu khoảng thời gian, điểm %.3f gần ngang %s (%.3f) nên xếp lên trước", prefix, kept[i].ID, kept[i].Confidence, kept[0].ID, kept[0].Confidence)
@@ -788,8 +829,19 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 	// nên token ngay sau một chữ toàn chiều rộng chỉ nhận ra ở câu gốc (in.Raw đã gấp chữ đó về ASCII dính liền), khoá viết toàn chiều rộng chỉ ở in.Raw.
 	typed := askedText(ctx)
 	secret := traces.Sanitize(in.Raw) != in.Raw || traces.Sanitize(typed) != typed
+	if expert && len(ev) == 0 && !a.noWhy {
+		why.Generate.Reason("%skhông có bằng chứng đạt (S6 / S7): chế độ %s — gọi model không kèm bằng chứng, chỉ nhận ý kiến thức nghề có nhãn", prefix, a.RT.Meta.AnswerMode)
+	}
+	role := ""
+	if p := a.RT.Meta.Prompt; p != nil {
+		role = p.Role
+		if !a.noWhy {
+			why.Generate.Reason("%slời dặn S8 của pack: tệp %s, phiên bản %s, hiệu lực từ %s (tệp nằm trong băm pack_version)", prefix, a.RT.Meta.AnswerPrompt,
+				p.Version, p.EffectiveFrom)
+		}
+	}
 	draft, err := traces.Measure(tr, "generate", func() (contracts.Draft, error) {
-		return a.Deps.Model.Generate(ctx, models.Request{Question: in.Raw, Evidence: ev, Hybrid: hybrid, Secret: secret})
+		return a.Deps.Model.Generate(ctx, models.Request{Question: in.Raw, Evidence: ev, Hybrid: hybrid, Secret: secret, Expert: expert, Role: role})
 	})
 	if err != nil {
 		if hybrid {
@@ -808,33 +860,74 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 		fail("no_knowledge", contracts.OutcomeInsufficientEvidence, nil)
 		return nil
 	}
-	a.noteModelDraft(ctx, why, prefix, draft.Model, draft.Text)
+	// Ý có kiểu chỉ có ở bản nháp model viết; bản nháp trích nguyên văn (model tất định, dự phòng của ứng dụng khi model lỗi hay câu mang bí mật) đi
+	// đường cũ — không bằng chứng thì nó không có gì để giao, như chế độ cũ.
+	typedDraft, doc := expert && !draft.Verbatim, true
+	if expert && len(ev) == 0 && !typedDraft {
+		if !a.noWhy {
+			why.Generate.Reason("%sbản nháp của %s không có ý có kiểu mà không có bằng chứng: không có gì để giao", prefix, draft.Model)
+		}
+		fail("no_knowledge", contracts.OutcomeInsufficientEvidence, nil)
+		return nil
+	}
+	if typedDraft {
+		draft.Text, doc = a.typedBody(draft)
+		a.noteTyped(ctx, why, prefix, draft)
+	} else {
+		a.noteModelDraft(ctx, why, prefix, draft.Model, draft.Text)
+	}
 	// S9 — kiểm. Số hiệu mục / văn bản mà câu trả lời nhắc lại ĐÚNG như người hỏi gõ ở lượt này ("Điều 11", "khoản 2" — sectionRefs) là tên chỗ được hỏi,
 	// không phải dữ kiện: số hiệu đó được che ĐÚNG vị trí của nó trước khi kiểm số. Mọi số khác — lượng, tiền, ngày, kể cả số người hỏi gõ — vẫn kiểm: câu trả
 	// lời tri thức là chữ tự do của model, model lặp lại số SAI của người hỏi ("báo trước 30 ngày đúng không?" → "Đúng, 30 ngày") phải bị chặn. Số hiệu lấy
 	// từ câu người hỏi gõ, không từ câu viết lại.
+	// Pack bật number_kinds (S9 có loại số, validation.TypedFidelity): thêm số hiệu bảng / hình, và số người hỏi đưa / số tính ra được nhận không cần
+	// bằng chứng — số người hỏi đưa lấy từ câu người hỏi gõ, trừ số hiệu của nó, và CHỈ số làm tiền đề của một câu hỏi nội dung: câu có dấu hiệu có /
+	// không ở bất kỳ đâu ("đúng không", "chứ gì", "… đúng không thì … bao lâu?") thì không, nên ca ở trên vẫn bị chặn (validation.AskedNumbers); bản
+	// nháp phải nhắc nó trong đúng cụm của câu hỏi, cả phía trước lẫn phía sau số.
+	// Bản nháp có kiểu (chế độ kiến thức nghề): S9 kiểm từng ý gốc theo kiểu (validation.TypedClaims).
 	opts := normalization.Options{Now: now}
+	byKind := a.RT.Meta.NumberKinds
+	question := a.RT.Normalizer.Normalize(askedText(ctx), opts)
+	qrefs := sectionRefs(question, byKind)
 	asked := map[string]bool{}
-	for _, r := range sectionRefs(a.RT.Normalizer.Normalize(askedText(ctx), opts)) {
+	for _, r := range qrefs {
 		asked[r.key] = true
 	}
 	numbers := draft // bản nháp đưa cho bước kiểm số
+	var masked []string
 	if len(asked) > 0 {
 		got := a.RT.Normalizer.Normalize(draft.Text, opts)
 		b := []byte(got.Raw)
-		for _, r := range sectionRefs(got) {
+		for _, r := range sectionRefs(got, byKind) {
 			if asked[r.key] {
 				copy(b[r.num[0]:r.num[1]], strings.Repeat(" ", r.num[1]-r.num[0]))
 				numbers.Text = string(b)
+				masked = append(masked, r.key)
 			}
 		}
 	}
+	var kinds []validation.NumberKind
 	violations, _ := traces.Measure(tr, "validate", func() ([]contracts.Violation, error) {
 		v := validation.Bound(draft, ev)
-		v = append(v, validation.Fidelity(a.RT.Normalizer, numbers, contracts.ContextPackage{Evidence: ev}, nil, now)...)
+		if typedDraft { // câu hỏi không mang số (luồng chỉ vào chế độ này khi đó) nên không có số hiệu nào của người hỏi để che
+			v = append(v, validation.TypedClaims(a.RT.Normalizer, draft.Claims, contracts.ContextPackage{Evidence: ev}, now)...)
+		} else if byKind {
+			skip := make([][2]int, len(qrefs))
+			for i, r := range qrefs {
+				skip[i] = r.num
+			}
+			var fv []contracts.Violation
+			fv, kinds = validation.TypedFidelity(a.RT.Normalizer, numbers, contracts.ContextPackage{Evidence: ev}, validation.AskedNumbers(question, skip), now)
+			v = append(v, fv...)
+		} else {
+			v = append(v, validation.Fidelity(a.RT.Normalizer, numbers, contracts.ContextPackage{Evidence: ev}, nil, now)...)
+		}
 		v = append(v, validation.ForbidDimensions(a.RT.Normalizer, draft, a.factDimensions(), now)...)
 		return append(v, validation.ForbidUnitWords(draft.Text, a.factUnitWords())...), nil
 	})
+	if byKind {
+		a.noteNumberKinds(why, prefix, masked, kinds)
+	}
 	if len(violations) > 0 {
 		why.Context.Reject("%sbản nháp bị loại ở S9 nên không đoạn nào được trích dẫn", prefix)
 		a.noteRejected(ctx, why, prefix, draft.Text)
@@ -849,9 +942,18 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 		fail("no_knowledge", contracts.OutcomeInsufficientEvidence, subj)
 		return nil
 	}
-	cited := citations(draft, ev)
+	src := draft
+	if typedDraft { // chỉ ý từ tài liệu được trích dẫn: ý kiến thức nghề không trích đoạn nào, kể cả khi model có ghi id
+		src.Claims = slices.DeleteFunc(slices.Clone(draft.Claims), func(c contracts.Claim) bool { return c.Kind != contracts.ClaimEvidence })
+	}
+	cited := citations(src, ev)
 	noteCited(why, prefix, ev, cited)
 	resp.Citations = append(resp.Citations, cited...)
+	if !doc { // không ý nào từ tài liệu: câu giao là phần kiến thức nghề có nhãn (knowledge_expert_only), đã dựng ở typedBody
+		resp.Answer, resp.Outcome = draft.Text, contracts.OutcomeResolved
+		resp.Verdict = contracts.Verdict{Pass: true, Action: contracts.ActionAccept}
+		return nil
+	}
 	vars := map[string]string{"title": cited[0].Source.Name, "procedure": draft.Text}
 	if !draft.Verbatim { // model viết lại: mẫu chính có thể ghi "trích nguyên văn"; pack khai <mẫu>_model thì dùng mẫu đó
 		if _, ok := a.RT.Templates[tmpl+"_model"]; ok {
@@ -1017,6 +1119,14 @@ type askedKey struct{}
 
 // askedText là câu người hỏi gõ ở lượt này (Handle đặt) — mốc thời gian chỉ lấy từ đó, không từ câu model viết lại.
 func askedText(ctx context.Context) string { s, _ := ctx.Value(askedKey{}).(string); return s }
+
+type conversationKey struct{}
+
+// conversationOf trả mã hội thoại của lượt (Handle đặt vào ctx) — để chế độ kiến thức nghề đọc lịch sử của đúng hội thoại.
+func conversationOf(ctx context.Context) string {
+	s, _ := ctx.Value(conversationKey{}).(string)
+	return s
+}
 
 // noteNotice ghi S7 khi chỉ mục trả thông báo phiên bản thay cho đoạn: không đoạn nào được trích, kèm các bản người hỏi thấy.
 func noteNotice(why *traces.Why, hybrid bool, n *contracts.KnowledgeNotice) {

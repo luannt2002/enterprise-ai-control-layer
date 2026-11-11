@@ -469,3 +469,15 @@ func (r truyTheoCau) Retrieve(_ context.Context, _ contracts.Principal, q string
 	}
 	return nil, nil
 }
+
+// Ngưỡng phủ 0 (pack khai knowledge_fallback_min_cover: 0) chỉ tắt LUẬT PHỦ CHỮ: câu viết lại mà chỉ mục không trả đoạn nào vẫn bị bỏ
+// (cổng "không đoạn nào qua ngưỡng" của hoi_thoai.go) — soát độc lập 04/11: điều kiện cũ MinCover > 0 tắt luôn cả cổng này.
+func TestVietLaiDoPhu0VanCanDoan(t *testing.T) {
+	a, _ := soTayAsk(t)
+	const goc = "Nghỉ ốm đột xuất thì báo cho ai?"
+	r := truyTheoCau{} // chỉ mục không trả đoạn nào
+	v := &vietLaiGia{bang: map[string]RewriteResult{goc: viet("Theo quy trình nghỉ phép, nghỉ ốm đột xuất thì báo ai?")}}
+	a.Deps.Knowledge, a.Deps.Rewriter = r, v
+	a.Deps.IntentFallback = KnowledgeProbeFor(r, "hoi_so_tay", new(float64))
+	s4Co(t, hoiSoTay(t, a, "nhan-vien", "c", goc), "không đoạn nào qua ngưỡng")
+}

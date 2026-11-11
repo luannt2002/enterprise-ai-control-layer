@@ -69,6 +69,7 @@ type inbound struct {
 	ExpiresAt       time.Time
 	Attachments     []attachment // có thể vắng (nil); chỉ phần tử hợp lệ
 	Dropped         []string     // lý do các phần tử attachments bị bỏ (parseAttachments) — cầu log, không 400
+	Context         []string     // chữ các tin người hỏi gửi ngay trước / tin được trích (enrich, không đến từ webhook)
 }
 
 // attachment là một phần tử của attachments: tệp (ảnh / tệp) đi kèm câu hỏi. Bắt buộc: message_id (chữ số — tin chứa tệp), kind ("image" | "file"),
@@ -352,11 +353,12 @@ const ellipsis = "…"
 func clampAnswer(s string) string { return truncate(strings.TrimSpace(s), maxAnswerBytes) }
 
 // truncate: s dài quá limit (≥ 4) byte thì cắt ở ranh giới rune (không bao giờ giữa một rune) sao cho kết quả cộng "…" (3 byte) ≤ limit.
+// limit < 4 thì ra "…" (có thể dài hơn limit) thay vì panic: panic ở goroutine một lượt là sập cả cầu.
 func truncate(s string, limit int) string {
 	if len(s) <= limit {
 		return s
 	}
-	cut := limit - len(ellipsis)
+	cut := max(0, limit-len(ellipsis))
 	for cut > 0 && !utf8.RuneStart(s[cut]) {
 		cut--
 	}

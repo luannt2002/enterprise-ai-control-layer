@@ -188,3 +188,107 @@ func TestEmbedderRerankerKieuHep(t *testing.T) {
 		}
 	}
 }
+
+// FieldNames: nhà cung cấp cùng giao thức nhưng khác tên trường (vd output_dimension / input_type / top_k) — thân gửi đi mang tên mới, KHÔNG
+// mang tên cũ (nơi nhận từ chối trường lạ); điểm xếp lại trả ở "data" cũng đọc được như "results". Cặp viết sai là lỗi cấu hình lúc dựng.
+func TestDoiTenTruongGuiDi(t *testing.T) {
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = map[string]any{}
+		b, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(b, &got)
+		if r.URL.Path == "/v1/rerank" {
+			_, _ = io.WriteString(w, `{"object":"list","data":[{"relevance_score":0.9,"index":1},{"relevance_score":0.2,"index":0}]}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"data":[{"index":0,"embedding":[0.1,0.2]}]}`)
+	}))
+	defer srv.Close()
+	e, err := NewEmbedder(ServiceConfig{Provider: ProtocolEmbeddings, BaseURL: srv.URL + "/v1", APIKey: "k", Model: "m", Dim: 2, QueryTask: "query",
+		FieldNames: "dimensions:output_dimension, task: input_type"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Embed(context.Background(), []string{"a"}, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, cu := got["dimensions"]; cu || got["output_dimension"] != float64(2) || got["input_type"] != "query" || got["task"] != nil {
+		t.Errorf("thân nhúng phải đổi tên trường: %v", got)
+	}
+	r, err := NewReranker(ServiceConfig{Provider: ProtocolRerank, BaseURL: srv.URL + "/v1", APIKey: "k", Model: "m", FieldNames: "top_n:top_k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := r.Rerank(context.Background(), "q", []string{"a", "b"})
+	if err != nil || fmt.Sprint(s) != "[0.2 0.9]" {
+		t.Errorf("điểm ở \"data\" theo thứ tự đoạn: %v %v", s, err)
+	}
+	if _, cu := got["top_n"]; cu || got["top_k"] != float64(2) {
+		t.Errorf("thân xếp lại phải đổi top_n → top_k: %v", got)
+	}
+	for _, bad := range []string{"dimensions", "dimensions:", "dimension:x", "top_n:top_k", "dimensions:a,task:a", "dimensions:a,dimensions:b",
+		"task:input", "task:model", "dimensions:task", "task:input type"} { // trùng trường của thân = ghi đè im lặng
+		if _, err := NewEmbedder(ServiceConfig{Provider: ProtocolEmbeddings, BaseURL: "https://e.example/v1", APIKey: "k", Model: "m", Dim: 2, FieldNames: bad}); contracts.FaultOf(err) != contracts.FaultCode {
+			t.Errorf("FIELD_NAMES %q của nhúng: muốn lỗi cấu hình, được %v", bad, err)
+		}
+	}
+	for _, bad := range []string{"task:x", "top_n:query", "top_n:documents"} {
+		if _, err := NewReranker(ServiceConfig{Provider: ProtocolRerank, BaseURL: "https://r.example/v1", APIKey: "k", Model: "m", FieldNames: bad}); contracts.FaultOf(err) != contracts.FaultCode {
+			t.Errorf("FIELD_NAMES %q của xếp lại: muốn lỗi cấu hình, được %v", bad, err)
+		}
+	}
+	// dây nối biến môi trường: EAIS_EMBED_FIELD_NAMES phải tới được constructor (bỏ đọc biến thì cặp sai lọt qua)
+	t.Setenv("EAIS_EMBED_PROVIDER", ProtocolEmbeddings)
+	t.Setenv("EAIS_EMBED_MODEL", "m")
+	t.Setenv("EAIS_EMBED_API_KEY", "k")
+	t.Setenv("EAIS_EMBED_BASE_URL", "https://embed.example/v1")
+	t.Setenv("EAIS_EMBED_DIM", "2")
+	t.Setenv("EAIS_EMBED_FIELD_NAMES", "x")
+	if _, err := NewEmbedder(ServiceFromEnv("EMBED")); contracts.FaultOf(err) != contracts.FaultCode {
+		t.Errorf("EAIS_EMBED_FIELD_NAMES sai phải là lỗi cấu hình, được %v", err)
+	}
+}
+
+// Nhiều khoá (API_KEY "k1, k2,k3"): mỗi yêu cầu dùng khoá kế tiếp, vòng lại từ đầu; khoá rỗng là lỗi cấu hình. Một khoá: như cũ.
+func TestNhieuKhoaLuanPhien(t *testing.T) {
+	var auth []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = append(auth, strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+		if r.URL.Path == "/v1/rerank" {
+			_, _ = io.WriteString(w, `{"results":[{"index":0,"relevance_score":0.5}]}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"data":[{"index":0,"embedding":[0.1,0.2]}]}`)
+	}))
+	defer srv.Close()
+	e, err := NewEmbedder(ServiceConfig{Provider: ProtocolEmbeddings, BaseURL: srv.URL + "/v1", APIKey: "k1, k2,k3", Model: "m", Dim: 2, Batch: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Embed(context.Background(), []string{"a", "b", "c", "d"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(auth) != "[k1 k2 k3 k1]" {
+		t.Errorf("nhúng 4 lô phải luân phiên k1 k2 k3 k1, được %v", auth)
+	}
+	auth = nil
+	r, err := NewReranker(ServiceConfig{Provider: ProtocolRerank, BaseURL: srv.URL + "/v1", APIKey: "r1,r2", Model: "m"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		if _, err := r.Rerank(context.Background(), "q", []string{"a"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if fmt.Sprint(auth) != "[r1 r2 r1]" {
+		t.Errorf("xếp lại 3 lần phải luân phiên r1 r2 r1, được %v", auth)
+	}
+	for _, bad := range []string{"k1,,k2", "k1,", ",k1", " , "} {
+		if _, err := NewEmbedder(ServiceConfig{Provider: ProtocolEmbeddings, BaseURL: "https://e.example/v1", APIKey: bad, Model: "m", Dim: 2}); contracts.FaultOf(err) != contracts.FaultCode {
+			t.Errorf("API_KEY %q: muốn lỗi cấu hình, được %v", bad, err)
+		} else if strings.Contains(err.Error(), "k1") {
+			t.Errorf("lỗi cấu hình không được lộ khoá: %v", err)
+		}
+	}
+}

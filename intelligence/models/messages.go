@@ -75,6 +75,7 @@ type MessagesTrace struct {
 }
 
 // SystemPrompt trả chỉ dẫn hệ thống gửi model — để lệnh chạy benchmark ghi băm của nó vào manifest.
+// shortcut: đúng khi lệnh chạy không đặt Request.Expert / Request.Role (g7run hiện nay); đo A/B lời dặn pack qua g7run thì băm systemFor của lượt.
 func SystemPrompt() string { return messagesSystem }
 
 // messagesSystem là chỉ dẫn hệ thống cho model: chỉ dùng bằng chứng, trả JSON có id bằng chứng. Luật (a)–(e) viết chung cho mọi tenant (không
@@ -147,7 +148,7 @@ func (m *Messages) Generate(ctx context.Context, req Request) (contracts.Draft, 
 		fmt.Fprintf(&user, "[%s] %s\n", e.ID, e.Text)
 	}
 	mreq := messagesRequest{
-		Model: m.Model, MaxTokens: m.MaxTokens, Temperature: m.Temperature, System: messagesSystem,
+		Model: m.Model, MaxTokens: m.MaxTokens, Temperature: m.Temperature, System: systemFor(messagesSystem, "", req),
 		Messages: []messagesTurn{{Role: "user", Content: user.String()}},
 	}
 	if m.Thinking != "" {
@@ -163,7 +164,7 @@ func (m *Messages) Generate(ctx context.Context, req Request) (contracts.Draft, 
 	client := m.Client
 	if client == nil {
 		// Không đi theo chuyển hướng: x-api-key là header tuỳ biến, Go KHÔNG tự bỏ nó khi chuyển hướng sang đích khác.
-		client = &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		client = &http.Client{Timeout: 600 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
 	var raw []byte
 	for attempt := 1; ; attempt++ {
@@ -208,6 +209,9 @@ func (m *Messages) Generate(ctx context.Context, req Request) (contracts.Draft, 
 			fmt.Errorf("phản hồi không có câu trả lời trọn vẹn của model (stop_reason %q, có khối chữ: %v)", mr.StopReason, hasText))
 	}
 	usage := contracts.Usage{InputTokens: mr.Usage.InputTokens, OutputTokens: mr.Usage.OutputTokens, CacheRead: mr.Usage.CacheRead, CacheWrite: mr.Usage.CacheWrite}
+	if req.Expert {
+		return typedDraft(text.String(), m.Model, usage), nil
+	}
 	var out struct {
 		Answer      string   `json:"answer"`
 		EvidenceIDs []string `json:"evidence_ids"`
@@ -302,8 +306,8 @@ func (m *Messages) send(ctx context.Context, client *http.Client, body []byte, a
 		return raw, true, contracts.Errorf(contracts.ThirdParty(m.Provider, contracts.KindUnavailable), fmt.Sprintf("model: lỗi máy chủ %d", resp.StatusCode))
 	case resp.StatusCode != http.StatusOK:
 		// 4xx khác (khoá sai, model sai tên, tham số không được nhận…) là lỗi cấu hình của ta — thử lại
-		// không giúp gì.
-		return raw, false, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("model: yêu cầu bị từ chối %d", resp.StatusCode))
+		// không giúp gì; riêng 402 / 403 (tài khoản bị từ chối) là lỗi bên thứ ba (rejected).
+		return raw, false, rejected(m.Provider, resp.StatusCode, fmt.Sprintf("model: yêu cầu bị từ chối %d", resp.StatusCode))
 	}
 	return raw, false, nil
 }
@@ -353,6 +357,8 @@ type Config struct {
 	Effort      string // "" = không gửi; một trong EffortLevels
 	MaxRetries  int    // số lần thử lại khi lỗi tạm; < 0 là lỗi cấu hình
 	Headers     string // "" = không gửi thêm; "tên=giá trị;tên=giá trị" (parseHeaders) — chỉ giao thức Messages
+	// GatewayProvider: tên tài khoản ở cổng LLM phía sau (trường "provider"; KHÁC Provider = giao thức); "" = không gửi — chỉ giao thức chat.
+	GatewayProvider string
 }
 
 // ThinkingTypes và EffortLevels là các giá trị client chịu gửi (tài liệu nhà cung cấp, tra 20/10/2026).
@@ -406,7 +412,7 @@ func EndpointForLog(raw string) string {
 
 // ConfigFromEnv đọc cấu hình từ EAIS_MODEL_PROVIDER, EAIS_MODEL, EAIS_MODEL_BASE_URL,
 // EAIS_MODEL_API_KEY, EAIS_MODEL_MAX_TOKENS, EAIS_MODEL_TEMPERATURE, EAIS_MODEL_THINKING,
-// EAIS_MODEL_EFFORT, EAIS_MODEL_MAX_RETRIES (trống = 2), EAIS_MODEL_HEADERS. Khoá chỉ nằm trong bộ nhớ, không in ra đâu.
+// EAIS_MODEL_EFFORT, EAIS_MODEL_MAX_RETRIES (trống = 2), EAIS_MODEL_HEADERS, EAIS_MODEL_GATEWAY_PROVIDER. Khoá chỉ nằm trong bộ nhớ, không in ra đâu.
 
 func ConfigFromEnv() Config {
 	c := Config{
@@ -414,6 +420,7 @@ func ConfigFromEnv() Config {
 		BaseURL: modelEnv("BASE_URL"), APIKey: modelEnv("API_KEY"),
 		Temperature: modelEnv("TEMPERATURE"), Thinking: modelEnv("THINKING"),
 		Effort: modelEnv("EFFORT"), MaxRetries: 2, Headers: modelEnv("HEADERS"),
+		GatewayProvider: strings.TrimSpace(modelEnv("GATEWAY_PROVIDER")),
 	}
 	if v := modelEnv("MAX_TOKENS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
@@ -507,7 +514,8 @@ func New(c Config) (Gateway, error) {
 		if c.MaxRetries < 0 || c.MaxRetries > MaxRetriesLimit {
 			return nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("EAIS_MODEL_MAX_RETRIES phải là số trong [0, %d]", MaxRetriesLimit))
 		}
-		m := &Chat{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries}, BaseURL: c.BaseURL, APIKey: c.APIKey, Model: c.Model, MaxTokens: c.MaxTokens}
+		m := &Chat{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries}, BaseURL: c.BaseURL, APIKey: c.APIKey, Model: c.Model, MaxTokens: c.MaxTokens,
+			GatewayProvider: c.GatewayProvider}
 		if m.MaxTokens == 0 {
 			m.MaxTokens = 1024
 		}

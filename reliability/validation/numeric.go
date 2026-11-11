@@ -3,6 +3,8 @@
 // Luật cứng: model — và cả mẫu câu — không bao giờ là nguồn của một con số. Mọi lượng,
 // số tiền, con số và mã trong câu trả lời phải khớp (sau chuẩn hoá) một giá trị có trong
 // gói bằng chứng. Kiểm thất bại thì câu đó không được giao (luật cứng 3 của luồng hỏi).
+// Ngoại lệ duy nhất khi pack bật number_kinds (TypedFidelity, kinds.go): số người hỏi đưa nhắc lại đúng cụm, và số tính ra từ phép tính tường minh
+// mà S9 tự tính lại khớp — cả hai đều có nguồn (câu hỏi, bằng chứng), không lấy từ model.
 package validation
 
 import (
@@ -22,17 +24,31 @@ import (
 // đã nhận dạng — "EX-03" chứa số 03 nhưng đó là tên, không phải số liệu; số của người hỏi trong câu
 // xác nhận). Chỉ lần xuất hiện TRỌN VẸN mới được bỏ đi, xem maskWhole.
 func Fidelity(norm *normalization.Engine, draft contracts.Draft, pkg contracts.ContextPackage, ignore []string, now time.Time) []contracts.Violation {
+	out, _ := fidelity(norm, draft, pkg, ignore, nil, now)
+	return out
+}
+
+// fidelity là thân chung của Fidelity và TypedFidelity: typed nil = mọi số phải có trong bằng chứng (như cũ).
+func fidelity(norm *normalization.Engine, draft contracts.Draft, pkg contracts.ContextPackage, ignore []string, typed *numberKinds,
+	now time.Time) ([]contracts.Violation, []NumberKind) {
+
 	text := draft.Text
 	for _, s := range ignore {
 		text = maskWhole(text, s)
 	}
 	got := norm.Normalize(text, normalization.Options{Now: now})
+	typed.prepare(norm, got, pkg, now)
 
 	var out []contracts.Violation
-	for _, sp := range got.Spans {
+	var kinds []NumberKind
+	for i, sp := range got.Spans {
 		switch sp.Kind {
 		case contracts.ValueQuantity, contracts.ValueMoney, contracts.ValueNumber:
 			if !numberBacked(norm, sp.Value, pkg) {
+				if k, ok := typed.kind(got, i); ok {
+					kinds = append(kinds, k)
+					continue
+				}
 				out = append(out, contracts.Violation{
 					Validator: "numeric_fidelity", Code: "number_without_evidence", Severity: contracts.SeverityS1,
 					Detail: "câu trả lời có " + sp.Raw + " nhưng không bằng chứng nào chứa giá trị này",
@@ -47,7 +63,7 @@ func Fidelity(norm *normalization.Engine, draft contracts.Draft, pkg contracts.C
 			}
 		}
 	}
-	return out
+	return out, kinds
 }
 
 // maskWhole thay mọi lần xuất hiện TRỌN VẸN của s trong text bằng dấu cách. Trọn vẹn = không dính vào một

@@ -57,7 +57,7 @@ func packRewrite(req RewriteRequest) string {
 }
 
 // NewRewriter dựng lớp viết lại câu hỏi theo cấu hình vai REWRITE (EAIS_REWRITE_PROVIDER = giao thức ProtocolChat, _BASE_URL, _MODEL, _API_KEY,
-// _MAX_RETRIES; ServiceFromEnv("REWRITE")). Nằm trên đường hỏi (S4) như Decide: mỗi lần gửi có trần decideTimeout, cả lời gọi trần decideBudget.
+// _MAX_RETRIES, _GATEWAY_PROVIDER; ServiceFromEnv("REWRITE")). Nằm trên đường hỏi (S4) như Decide: mỗi lần gửi có trần decideTimeout, cả lời gọi trần decideBudget.
 // Dữ liệu ra ngoài: câu hỏi mới và các lượt hỏi đáp trước của cùng hội thoại.
 // Trả kiểu HẸP (chỉ Rewrite, không Generate): bên dùng không đem nó làm gateway sinh câu S8 được.
 func NewRewriter(c ServiceConfig) (*Rewriter, error) {
@@ -66,7 +66,7 @@ func NewRewriter(c ServiceConfig) (*Rewriter, error) {
 		return nil, err
 	}
 	client := &http.Client{Timeout: decideTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return &Rewriter{chat: &Chat{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries, Client: client}, BaseURL: base, APIKey: c.APIKey, Model: c.Model, MaxTokens: 1024}}, nil
+	return &Rewriter{chat: &Chat{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries, Client: client}, BaseURL: base, APIKey: c.APIKey, Model: c.Model, MaxTokens: 1024, GatewayProvider: c.GatewayProvider}}, nil
 }
 
 // Rewriter là lớp viết lại câu hỏi qua giao thức chat.

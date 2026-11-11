@@ -86,17 +86,25 @@ func (a *Ask) expandAbbr(in contracts.NormalizedInput, now time.Time) contracts.
 // refLabels là nhãn đánh mục / số hiệu văn bản quy phạm tiếng Việt: lớp từ đóng của ngôn ngữ, không của một tenant (như chữ hỏi ở normalization/hoi_vi.go).
 var refLabels = []string{"điều", "khoản", "điểm", "mục", "chương", "phụ lục", "thông tư", "nghị định", "quyết định"}
 
+// docLabels là nhãn đánh số bảng / hình của tài liệu ("bảng 3.3", "hình 2.4"): số hiệu theo sau là TÊN chỗ được nhắc như số hiệu văn bản. Chỉ khi pack
+// bật number_kinds (S9 có loại số); pack khác giữ đúng refLabels.
+var docLabels = []string{"bảng", "hình", "biểu đồ", "sơ đồ"}
+
 // refPattern: "<nhãn> [số] <số hiệu>" — nhãn có dấu hay gõ không dấu, không phân biệt hoa thường; số hiệu là chữ số, có thể nối bằng "." / "/" ("09/2020").
-// refNext: chữ mở đầu phần theo sau số hiệu mà vẫn kết thúc cụm — một nhãn số hiệu khác ("khoản 2 Điều 11") hay "của".
-var refPattern, refNext = func() (*regexp.Regexp, *regexp.Regexp) {
+// refNext: chữ mở đầu phần theo sau số hiệu mà vẫn kết thúc cụm — một nhãn số hiệu khác ("khoản 2 Điều 11") hay "của". docRefPattern / docRefNext: như
+// trên, thêm docLabels.
+var refPattern, refNext = refRegexps(refLabels)
+var docRefPattern, docRefNext = refRegexps(append(slices.Clone(refLabels), docLabels...))
+
+func refRegexps(names []string) (*regexp.Regexp, *regexp.Regexp) {
 	var alt []string
-	for _, l := range refLabels {
+	for _, l := range names {
 		alt = append(alt, regexp.QuoteMeta(l), regexp.QuoteMeta(normalization.Fold(l)))
 	}
 	labels := strings.Join(alt, "|")
 	return regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])((` + labels + `)(?:\s+(?:số|so))?\s+(\d+(?:[./]\d+)*))`),
 		regexp.MustCompile(`(?i)^(?:` + labels + `|của|cua)(?:[^\p{L}\p{N}]|$)`)
-}()
+}
 
 // sectionRef là một số hiệu trong câu đã chuẩn hoá: key = nhãn bỏ dấu viết thường + số hiệu ("dieu 11") để so câu hỏi với câu trả lời; num = vị trí byte
 // của số hiệu trong Raw.
@@ -109,12 +117,20 @@ type sectionRef struct {
 // cụm, không chạm span lượng, tiền, ngày, kỳ nào S2 đọc ("khoản 5 triệu" là món tiền), và cụm dừng ở hết câu, dấu câu, một nhãn khác hay "của" (refNext).
 // Nhãn đồng âm với danh từ mang lượng ("khoản" = món tiền, "điểm" = điểm số) mà có chữ theo sau ("khoản 12 ngày", "Điều 30 ngày", "điểm 8 trở lên") thì
 // không phải số hiệu — số được kiểm như mọi số. Đánh đổi theo hướng an toàn: "Điều 11 quy định …" cũng bị kiểm, chặn oan khi đoạn trích không mang số 11.
-func sectionRefs(in contracts.NormalizedInput) []sectionRef {
+// docs (pack bật number_kinds): nhận thêm docLabels; số hiệu NHIỀU CẤP ("3.3", "2.4") sau nhãn bảng / hình là tên dù có chữ theo sau ("bảng 3.3 mẫu lần 2"
+// — số đếm không viết nhiều cấp; lượng nhiều cấp có đơn vị S2 đọc thì đã bị loại ở luật span dưới).
+func sectionRefs(in contracts.NormalizedInput, docs bool) []sectionRef {
+	pattern, next := refPattern, refNext
+	if docs {
+		pattern, next = docRefPattern, docRefNext
+	}
 	var out []sectionRef
-	for _, m := range refPattern.FindAllStringSubmatchIndex(in.Raw, -1) {
+	for _, m := range pattern.FindAllStringSubmatchIndex(in.Raw, -1) {
 		ns, ne := m[6], m[7]
 		rest := strings.TrimLeft(in.Raw[ne:], " ")
-		if r, _ := utf8.DecodeRuneInString(rest); rest != "" && (unicode.IsLetter(r) || unicode.IsDigit(r)) && !refNext.MatchString(rest) {
+		label := normalization.Fold(strings.ToLower(in.Raw[m[4]:m[5]]))
+		named := docs && slices.ContainsFunc(docLabels, func(l string) bool { return normalization.Fold(l) == label }) && strings.ContainsAny(in.Raw[ns:ne], "./")
+		if r, _ := utf8.DecodeRuneInString(rest); rest != "" && (unicode.IsLetter(r) || unicode.IsDigit(r)) && !next.MatchString(rest) && !named {
 			continue
 		}
 		num := false
@@ -127,7 +143,7 @@ func sectionRefs(in contracts.NormalizedInput) []sectionRef {
 			}
 		}
 		if num {
-			out = append(out, sectionRef{key: normalization.Fold(strings.ToLower(in.Raw[m[4]:m[5]])) + " " + in.Raw[ns:ne], num: [2]int{ns, ne}})
+			out = append(out, sectionRef{key: label + " " + in.Raw[ns:ne], num: [2]int{ns, ne}})
 		}
 	}
 	return out

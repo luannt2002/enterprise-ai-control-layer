@@ -38,7 +38,7 @@ const (
 var retryDelayRe = regexp.MustCompile(`"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"`)
 
 // post gửi in (JSON) tới url kèm header, đọc phản hồi 200 vào out. Lỗi mang nhãn: lỗi tạm third_party:<nhà cung cấp>:<loại>,
-// phản hồi không đọc được bad_response, 4xx khác là lỗi cấu hình của ta. Thông báo lỗi không chứa URL đầy đủ, header hay thân.
+// phản hồi không đọc được bad_response, 402/403 là nhà cung cấp từ chối tài khoản (rejected), 4xx khác (kể cả 401 khoá sai) là lỗi cấu hình của ta. Thông báo lỗi không chứa URL đầy đủ, header hay thân.
 func (c *caller) post(ctx context.Context, url string, header http.Header, in, out any) error {
 	body, err := json.Marshal(in)
 	if err != nil {
@@ -108,7 +108,18 @@ func (c *caller) once(ctx context.Context, client *http.Client, url string, head
 	case resp.StatusCode >= 500:
 		return nil, hint, true, contracts.Errorf(contracts.ThirdParty(c.Provider, contracts.KindUnavailable), fmt.Sprintf("%s: lỗi máy chủ %d", c.Provider, resp.StatusCode))
 	case resp.StatusCode != http.StatusOK:
-		return nil, 0, false, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("%s: yêu cầu bị từ chối %d", c.Provider, resp.StatusCode))
+		return nil, 0, false, rejected(c.Provider, resp.StatusCode, fmt.Sprintf("%s: yêu cầu bị từ chối %d", c.Provider, resp.StatusCode))
 	}
 	return raw, 0, false, nil
+}
+
+// rejected gắn nhãn một phản hồi 4xx (không phải 429): 402 / 403 là nhà cung cấp từ chối TÀI KHOẢN (hết số dư, chưa thanh toán, không có
+// quyền — 04/11 "hết số dư" 403 bị ghi nhầm fault=code, nhìn vết tưởng lỗi mã của ta) ⇒ third_party:<nhà cung cấp>:http_<mã>, không thử lại;
+// 4xx khác (400, 401 khoá sai, 404, 422…) là cấu hình / yêu cầu của ta sai ⇒ lỗi cấu hình / mã.
+func rejected(provider string, status int, msg string) error {
+	switch status {
+	case http.StatusPaymentRequired, http.StatusForbidden:
+		return contracts.Errorf(contracts.ThirdParty(provider, fmt.Sprintf("http_%d", status)), msg)
+	}
+	return contracts.Errorf(contracts.FaultCode, msg)
 }

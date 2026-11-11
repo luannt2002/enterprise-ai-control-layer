@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/policy"
@@ -35,6 +36,9 @@ type intentsFile struct {
 	// KnowledgeFallback: ý định tri thức (route RAG) mà dự phòng S4 chuyển câu sang khi luật không nhận ra ý định mà chỉ mục có đoạn
 	// người hỏi được đọc (pipeline.KnowledgeProbe, D-RAG-03). Rỗng = tắt (mặc định).
 	KnowledgeFallback string `yaml:"knowledge_fallback"`
+	// KnowledgeFallbackMinCover: độ phủ tối thiểu của dự phòng S4 (pipeline.KnowledgeProbe.MinCover). Khai được giá trị, kể cả 0
+	// (tắt luật phủ chữ khi đã có xếp lại); không khai = mặc định pipeline.ProbeMinCover. Con trỏ để phân biệt "khai 0" với "không khai".
+	KnowledgeFallbackMinCover *float64 `yaml:"knowledge_fallback_min_cover"`
 	// NarrowParent: kiểu thực thể cha để router gỡ bí danh mơ hồ theo ngữ cảnh ("máy 07 của dự án A"), kèm tên gọi trong vết (F-005).
 	NarrowParent router.ParentType `yaml:"narrow_parent"`
 	// ConfirmMarkers: cụm biến câu hỏi số liệu thành câu XÁC NHẬN một con số người dùng đưa ra
@@ -79,6 +83,11 @@ var confirmTemplates = []string{"confirm_yes", "confirm_no", "others_note", "app
 // được: câu hỏi thuần tài liệu, và phần quy trình của câu HYBRID).
 var knowledgeTemplates = []string{"no_knowledge", "hybrid_no_knowledge", "knowledge_version_conflict", "knowledge_no_effective",
 	"hybrid_knowledge_version_conflict", "hybrid_knowledge_no_effective", "hybrid_knowledge_error"}
+
+// expertTemplates là mẫu câu của chế độ bang_chung_va_kien_thuc_nghe (answer_mode): câu rào và nhãn là khuôn câu giao của pack, không cố định trong
+// lõi. knowledge_expert bọc phần kiến thức nghề khi câu có ý từ tài liệu, knowledge_expert_only là cả câu khi không ý nào từ tài liệu; cả hai cần
+// {procedure} và chữ ngoài {procedure} (nhãn — lõi không tự thêm nhãn nào).
+var expertTemplates = []string{"knowledge_expert", "knowledge_expert_only"}
 
 type templatesFile struct {
 	Templates map[string]string `yaml:"templates"`
@@ -127,6 +136,8 @@ type Runtime struct {
 	QuantityMarkers []string
 	// KnowledgeFallback: ý định tri thức của dự phòng S4 (knowledge_fallback ở intents.yaml); rỗng = tắt.
 	KnowledgeFallback string
+	// KnowledgeMinCover: độ phủ tối thiểu của dự phòng S4 (knowledge_fallback_min_cover ở intents.yaml); nil = pack không khai, dùng mặc định.
+	KnowledgeMinCover *float64
 	// ExclusiveSubjects: nhóm đối tượng loại trừ nhau (exclusive_subjects ở intents.yaml); rỗng = S9 không kiểm đối tượng.
 	ExclusiveSubjects [][][]string
 }
@@ -320,6 +331,12 @@ func loadQuerySections(dir string, rt *Runtime) []string {
 		rt.ClaimNeutral = inf.ClaimNeutralWords
 		rt.QuantityMarkers = inf.QuantityMarkers
 		rt.KnowledgeFallback = inf.KnowledgeFallback
+		rt.KnowledgeMinCover = inf.KnowledgeFallbackMinCover
+		if c := inf.KnowledgeFallbackMinCover; c != nil && !(*c >= 0 && *c <= 1) { // tỉ lệ: khai nhầm 50 (thay 0.5) là chặn mọi câu, âm thầm
+			problems = append(problems, fmt.Sprintf("intents.yaml: knowledge_fallback_min_cover %v phải trong [0, 1]", *c))
+		} else if c != nil && inf.KnowledgeFallback == "" {
+			problems = append(problems, "intents.yaml: knowledge_fallback_min_cover chỉ có nghĩa khi bật knowledge_fallback")
+		}
 		problems = append(problems, checkExclusiveSubjects(inf.ExclusiveSubjects)...)
 		rt.ExclusiveSubjects = inf.ExclusiveSubjects
 	}
@@ -360,6 +377,18 @@ func loadQuerySections(dir string, rt *Runtime) []string {
 	}
 	if rag {
 		needed = append(needed, knowledgeTemplates...)
+	}
+	if rt.Meta.ExpertMode() {
+		needed = append(needed, expertTemplates...)
+		for _, name := range expertTemplates {
+			text, ok := tf.Templates[name]
+			switch {
+			case ok && !strings.Contains(text, "{procedure}"):
+				problems = append(problems, fmt.Sprintf("templates.yaml: mẫu %s thiếu {procedure}", name))
+			case ok && strings.IndexFunc(strings.ReplaceAll(text, "{procedure}", ""), unicode.IsLetter) < 0: // nhãn là chữ của mẫu, ngoài {procedure}
+				problems = append(problems, fmt.Sprintf("templates.yaml: mẫu %s không có nhãn (chữ ngoài {procedure})", name))
+			}
+		}
 	}
 	if len(inf.ComparisonMarkers) > 0 {
 		needed = append(needed, "compare_total")

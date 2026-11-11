@@ -105,7 +105,7 @@ func TestSectionRefs(t *testing.T) {
 		"Điều 19/10/2026: x":               "",
 	} {
 		var got []string
-		for _, r := range sectionRefs(a.RT.Normalizer.Normalize(s, normalization.Options{})) {
+		for _, r := range sectionRefs(a.RT.Normalizer.Normalize(s, normalization.Options{}), false) {
 			got = append(got, r.key)
 		}
 		if g := strings.Join(got, "|"); g != want {

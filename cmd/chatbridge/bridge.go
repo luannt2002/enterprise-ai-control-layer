@@ -19,6 +19,9 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // busyAnswer: câu cố định gửi khi bộ trả lời (model / EAIS) lỗi hoặc hết lượt thử mà còn trước expires_at. Chọn GỬI thay vì im: thành viên
@@ -73,6 +76,10 @@ type bridge struct {
 	lastTry       time.Duration // lastTryMargin (test đặt nhỏ)
 	seenMax       int           // trần bộ nhớ chống trùng (maxSeen; test đặt nhỏ)
 	img           *imageFetcher // tải ảnh của lượt có ảnh (IMAGE_ROOMS)
+	files         *fileFetcher  // tải tệp của lượt có tệp (FILE_ROOMS)
+	db            *pgxpool.Pool // DB ứng dụng chat, chỉ đọc (enrich); nil = tắt
+	room          roomStore     // lịch sử phòng / tệp theo phòng từ DB chat (A3 / A4); nil = tắt
+	turnMu        sync.Mutex    // ghi tệp nhật ký lượt
 	imageSlots    chan struct{} // trần lượt có ảnh chạy cùng lúc (IMAGE_MAX_INFLIGHT): mỗi lượt giữ ảnh + base64 trong RAM tới khi model trả lời
 	// base: mọi việc chạy dưới nó; stop huỷ nó lúc tắt (worker, lời gọi model / EAIS, vòng gửi lại callback). dropped đếm việc bị bỏ vì tắt.
 	base    context.Context
@@ -90,7 +97,7 @@ func newBridge(cfg config, log *slog.Logger) *bridge {
 	b := &bridge{cfg: cfg, log: log, keyHash: sha256.Sum256([]byte(cfg.Key)), queue: make(chan inbound, cfg.QueueSize),
 		sending: make(chan struct{}, maxSending), reserve: 5 * time.Second, retryBase: time.Second, retryMax: time.Minute,
 		retryAfterMax: maxCallbackRetryAfter, lastTry: lastTryMargin, seenMax: maxSeen, seen: map[string]time.Time{},
-		img: newImageFetcher(cfg.ImageHosts, int64(cfg.ImageMaxBytes)), imageSlots: make(chan struct{}, cfg.ImageMaxInflight)}
+		img: newImageFetcher(cfg.ImageHosts, int64(cfg.ImageMaxBytes)), files: newFileFetcher(cfg.FileHosts, int64(cfg.FileMaxBytes)), imageSlots: make(chan struct{}, cfg.ImageMaxInflight)}
 	b.base, b.stop = context.WithCancel(context.Background())
 	// SSRF: KHÔNG theo chuyển hướng — 3xx từ host được phép có thể trỏ ra host ngoài danh sách. 3xx được coi là lỗi không thử lại.
 	b.client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -112,10 +119,35 @@ func newBridge(cfg config, log *slog.Logger) *bridge {
 // lịch sử llm vì vậy có lượt của phòng EAIS (lượt đã giao, xem eaisAnswerer.delivered). Phòng khác dùng bộ của MODE. Mỗi việc một eaisAnswerer (giữ trạng thái
 // dự phòng của việc đó). Tra theo id đã bỏ số 0 đứng đầu: bên chat dùng id số (int64), "02" là phòng 2 — tra nguyên văn thì câu đó đi model.
 func (b *bridge) answererFor(in inbound) answerer {
-	if urls := in.imageURLs(); len(urls) > 0 && b.cfg.ImageRooms[strings.TrimLeft(in.ConversationID, "0")] {
-		llm, _ := b.ans.(*llmAnswerer) // loadConfig: IMAGE_ROOMS cần MODE=llm
-		return &imageAnswerer{b: b, llm: llm, urls: urls}
+	room := strings.TrimLeft(in.ConversationID, "0")
+	var urls []string
+	var files []attachment
+	if b.cfg.ImageRooms[room] {
+		urls = in.imageURLs()
 	}
+	if b.cfg.FileRooms[room] {
+		files = in.fileAttachments()
+	}
+	// Câu trỏ ngược / đối chiếu / đính chính ở phòng FILE_ROOMS (A4): đường hội thoại — tệp của người hỏi trong FILE_ROOM_WINDOW + lịch sử phòng, không
+	// hỏi EAIS /v1/ask. Không tìm được tệp nào thì đi như câu thường (next).
+	convBy := ""
+	if b.cfg.FileRooms[room] && b.cfg.FileRoomWindow > 0 && b.room != nil {
+		convBy = backRefMatch(in.Question, len(urls)+len(files) > 0)
+	}
+	conv := convBy != ""
+	if len(urls) > 0 || len(files) > 0 || conv {
+		llm, _ := b.ans.(*llmAnswerer) // loadConfig: IMAGE_ROOMS / FILE_ROOMS cần MODE=llm
+		a := &imageAnswerer{b: b, llm: llm, urls: urls, files: files, conv: conv, convBy: convBy}
+		if len(urls)+len(files) == 0 {
+			a.next = b.textAnswererFor(in)
+		}
+		return a
+	}
+	return b.textAnswererFor(in)
+}
+
+// textAnswererFor: bộ trả lời của lượt không có ảnh / tệp (phần sau của answererFor).
+func (b *bridge) textAnswererFor(in inbound) answerer {
 	if callOnly(in.Question) { // chỉ là lời gọi bot (mọi phòng, mọi chế độ): không hỏi EAIS hay model
 		return fixedAnswer{b.cfg.CallOnlyReply, "call_only"}
 	}
@@ -138,16 +170,41 @@ func (b *bridge) answererFor(in inbound) answerer {
 // bộ (answererFor); hết chỗ IMAGE_MAX_INFLIGHT ⇒ lỗi ngay (process gửi câu bận), không chờ; ok = lượt có câu model (delivered chỉ ghi lịch sử khi đó). Một dòng log "ảnh" mỗi lượt: số ảnh, host, tổng byte, ms tải, kết quả,
 // lỗi — không URL đầy đủ, không nội dung.
 type imageAnswerer struct {
-	b    *bridge
-	llm  *llmAnswerer
-	urls []string
-	ok   bool
+	b     *bridge
+	llm   *llmAnswerer
+	urls  []string
+	files []attachment // tệp (đường tệp): rút chữ đưa vào phần chữ của lượt
+	// conv: đường hội thoại (A4) — thêm tệp của người hỏi trong FILE_ROOM_WINDOW, lời dặn hội thoại, nhãn hội thoại, không trả từng câu; có tệp ở phòng
+	// EAIS thì tra kho (/v1/evidence, addKho) như đường tệp — KHÔNG hỏi /v1/ask.
+	conv      bool
+	convBy    string          // cụm trỏ ngược đã khớp (nhật ký lượt)
+	next      answerer        // conv mà không có tệp nào (kể cả từ DB): trả lời như câu thường bằng bộ này
+	delegated bool            // lượt đã giao cho next
+	fromRoom  map[string]bool // message_id của tệp lấy theo cửa sổ phòng (nhật ký lượt)
+	label     string          // nhãn đã gắn (delivered bỏ nó trước khi ghi lịch sử)
+	ok        bool
 }
 
+// imageCodePrompt: lượt ngắn đọc MÃ trong ảnh (A1) — mã chỉ nằm trong ảnh công thức / TDS thì tra kho mới thấy (02/11: U-6299, U-6920, SG-120W… không được tra).
+const imageCodePrompt = "Bạn đọc ảnh để lấy mã. Liệt kê mọi mã nguyên liệu, mã sản phẩm, mã có chữ và số (vd. dạng AB-123, AB123) thấy trong các ảnh, " +
+	"mỗi dòng một mã, không giải thích, không đánh số. Không thấy mã nào thì trả lời KHÔNG CÓ."
+
 func (a *imageAnswerer) ask(ctx context.Context, in inbound) (string, string, error) {
-	cfg := a.b.cfg
+	cfg, t := a.b.cfg, turnOf(ctx)
+	if a.conv {
+		a.roomFiles(ctx, in)
+		if len(a.files)+len(a.urls) == 0 {
+			a.delegated = true
+			t.do(func(t *turnLog) {
+				t.Path, t.Why = pathOf(a.next), fmt.Sprintf("câu trỏ ngược (cụm %q) nhưng không có tệp của người hỏi trong cửa sổ phòng: đi như câu thường", a.convBy)
+			})
+			a.b.log.Info("hội thoại", "message_id", in.MessageID, "kết quả", "không có tệp trong cửa sổ phòng, đi như câu thường")
+			return a.next.ask(ctx, in)
+		}
+	}
 	result, cause := "dùng model", ""
 	var total, fetchMS int64
+	fileRunes := 0
 	defer func() {
 		var hosts []string
 		for _, raw := range a.urls {
@@ -155,9 +212,17 @@ func (a *imageAnswerer) ask(ctx context.Context, in inbound) (string, string, er
 				hosts = append(hosts, u.Hostname())
 			}
 		}
-		a.b.log.Info("ảnh", "message_id", in.MessageID, "số ảnh", len(a.urls), "host", strings.Join(hosts, ","), "tổng byte", total, "ms tải", fetchMS,
-			"kết quả", result, "lỗi", cause)
+		a.b.log.Info("ảnh", "message_id", in.MessageID, "số ảnh", len(a.urls), "số tệp", len(a.files), "ký tự tệp", fileRunes, "host", strings.Join(hosts, ","),
+			"tổng byte", total, "ms tải", fetchMS, "kết quả", result, "lỗi", cause)
+		t.do(func(t *turnLog) {
+			if t.Err == "" && cause != "" {
+				t.Err = result + ": " + cause
+			}
+		})
 	}()
+	t.do(func(t *turnLog) {
+		t.Path, t.Why = "ảnh", fmt.Sprintf("%d ảnh, %d tệp kèm", len(a.urls), len(a.files))
+	})
 	if looksSecret(in.Question) || looksSecret(labeled(in)) {
 		result = "bỏ qua: câu có chuỗi giống bí mật"
 		return imageSecretAnswer, "", nil
@@ -172,15 +237,132 @@ func (a *imageAnswerer) ask(ctx context.Context, in inbound) (string, string, er
 	start := time.Now()
 	uris, n, err := a.b.img.fetch(ctx, a.urls)
 	total, fetchMS = n, time.Since(start).Milliseconds()
+	t.do(func(t *turnLog) { t.Images = len(a.urls) })
 	if err != nil {
 		result, cause = "tải ảnh lỗi", err.Error()
 		return cfg.ImageFailReply, "", nil
 	}
-	parts := []contentPart{{Type: "text", Text: labeled(in)}}
+	text, system, note, effort := labeled(in), cfg.SystemPrompt, formatNote, ""
+	a.label = cfg.ImageLabel
+	if len(in.Context) > 0 {
+		text = "Các tin người hỏi gửi ngay trước (cũ → mới):\n" + defuse(strings.Join(in.Context, "\n")) + "\n\n" + text
+	}
+	if len(a.files) > 0 || a.conv { // đường tệp / hội thoại: lời dặn chuyên gia, định dạng đủ ý, mức suy luận theo cấu hình (A6)
+		system, note, effort = cfg.ExpertPrompt, expertFormatNote, cfg.FileEffort
+	}
+	if len(a.urls) > 0 {
+		system += " " + cfg.ImagePrompt
+	}
+	var fileTexts []string
+	if len(a.files) > 0 {
+		system, a.label = system+" "+cfg.FilePrompt, cfg.FileLabel
+		t.do(func(t *turnLog) { t.Path = "tệp" })
+		left := maxFileRunes
+		for _, f := range a.files {
+			b, err := a.b.files.get(ctx, f.URL)
+			s := ""
+			var imgs [][]byte
+			if err == nil {
+				total += int64(len(b))
+				s, imgs, err = extractText(ctx, b)
+			}
+			if err == nil {
+				uris, err = fileImageURIs(uris, imgs, int64(cfg.ImageMaxBytes))
+			}
+			tf := turnFile{Name: f.FileName, Bytes: len(b), Images: len(imgs), Source: f.Relation}
+			if a.fromRoom[f.MessageID] {
+				tf.Source = "cửa sổ phòng"
+			}
+			if err != nil {
+				tf.Err = err.Error()
+				t.do(func(t *turnLog) { t.Files = append(t.Files, tf) })
+				if a.conv { // đường hội thoại: tệp cũ (URL có thể hết hạn) lỗi thì bỏ tệp đó, còn lịch sử + tệp khác — không bỏ cả lượt
+					a.b.log.Warn("tệp phòng", "message_id", in.MessageID, "kết quả", "bỏ tệp lỗi", "lỗi", err.Error())
+					continue
+				}
+				result, cause = "đọc tệp lỗi", err.Error()
+				return fmt.Sprintf(fileFailReply, f.FileName, err), "", nil
+			}
+			s, cut := truncateRunes(strings.TrimSpace(s), left)
+			left -= utf8.RuneCountInString(s)
+			tf.Runes = utf8.RuneCountInString(s)
+			t.do(func(t *turnLog) { t.Files = append(t.Files, tf) })
+			cutNote := ""
+			if cut {
+				cutNote = fmt.Sprintf(" — CHỈ %d ký tự đầu, phần sau bị cắt", utf8.RuneCountInString(s))
+			}
+			text += fmt.Sprintf("\n\n[TỆP «%s»%s]\n%s\n[HẾT TỆP]", f.FileName, cutNote, s)
+			fileTexts = append(fileTexts, s)
+		}
+		fileRunes, fetchMS = maxFileRunes-left, time.Since(start).Milliseconds()
+		t.stage("tải + rút tệp", start)
+	}
+	haystack := append([]string{in.Question, strings.Join(in.Context, "\n")}, fileTexts...) // A8: ngữ cảnh đã đưa model
+	eaisRoom := cfg.EAISRooms[strings.TrimLeft(in.ConversationID, "0")]
+	// addKho: phòng EAIS — thêm đoạn tài liệu đã nạp cho các mã + từng câu trong tệp (đường tệp và đường hội thoại có tệp dùng chung)
+	addKho := func(codes []string, label string, path string) {
+		qs := khoQueries(in.Question, fileTexts, codes...)
+		ks := time.Now()
+		block, ids, failed := khoBlock(a.b.khoFetch(ctx, qs), maxKhoRunes)
+		t.stage("tra kho", ks)
+		t.do(func(t *turnLog) { t.Given = append(t.Given, givenLog{IDs: ids}) })
+		a.b.log.Info("kho", "message_id", in.MessageID, "số câu tra", len(qs), "số đoạn", len(ids), "câu lỗi", failed, "ms", time.Since(ks).Milliseconds(),
+			"đoạn", strings.Join(ids, ","))
+		if len(ids) > 0 {
+			text += block
+			haystack = append(haystack, block)
+			system, a.label = system+" "+cfg.FileKhoPrompt, label
+			t.do(func(t *turnLog) { t.Path = path })
+		}
+	}
+	switch {
+	case a.conv:
+		system += " " + defaultConvPrompt
+		a.label = defaultConvLabel
+		if len(a.files) > 0 {
+			a.label = defaultConvFileLabel
+		}
+		t.do(func(t *turnLog) {
+			t.Path, t.Why = "hội thoại", fmt.Sprintf("câu trỏ ngược / đối chiếu / đính chính (cụm %q), tệp người hỏi trong cửa sổ phòng", a.convBy)
+		})
+		if len(a.files) > 0 && eaisRoom {
+			addKho(a.imageCodes(ctx, in, uris), defaultConvKhoLabel, "hội thoại + kho")
+		}
+	case len(a.files) > 0:
+		var codes []string
+		if eaisRoom {
+			codes = a.imageCodes(ctx, in, uris)
+		}
+		exam := examQuestions(fileTexts)
+		want, back := wantsAnswers(in.Question), refersBack(in.Question, true)
+		if len(exam) >= 3 && len(exam) <= maxExamQuestions && want && !back { // đối chiếu / đính chính không phải lệnh trả lời đề (kể cả khi đường hội thoại tắt)
+			ans, err := a.perQuestion(ctx, in, exam, codes, eaisRoom, text, system, effort, uris, haystack)
+			if result = "trả từng câu"; err != nil {
+				result, cause = "trả từng câu: mọi câu lỗi", err.Error()
+			}
+			return ans, "", nil
+		}
+		if len(exam) > 0 { // có câu đánh số mà không trả từng câu: ghi vì sao (debug "sao đề 13 câu chỉ ra một khối")
+			a.b.log.Info("từng câu", "message_id", in.MessageID, "kết quả", "không", "số câu", len(exam), "đòi trả lời", want, "trỏ ngược", back)
+			t.do(func(t *turnLog) {
+				t.Why += fmt.Sprintf("; không trả từng câu: %d câu đánh số (cần 3–%d), đòi trả lời=%v, trỏ ngược=%v", len(exam), maxExamQuestions, want, back)
+			})
+		}
+		if eaisRoom { // phòng EAIS: thêm đoạn tài liệu đã nạp cho từng câu trong tệp
+			addKho(codes, cfg.FileKhoLabel, "tệp + kho")
+		}
+	}
+	parts := []contentPart{{Type: "text", Text: text}}
 	for _, u := range uris {
 		parts = append(parts, contentPart{Type: "image_url", ImageURL: &imageURL{URL: u}})
 	}
-	ans, _, err := a.llm.askWith(ctx, in, cfg.SystemPrompt+" "+cfg.ImagePrompt, imageMessage{Role: "user", Content: parts})
+	hist := a.llm.history(ctx, in)
+	for _, h := range hist {
+		haystack = append(haystack, h.Content)
+	}
+	ms := time.Now()
+	ans, _, err := a.llm.askWith(ctx, in, modelCall{system: system, note: note, effort: effort, purpose: "trả lời"}, hist, imageMessage{Role: "user", Content: parts})
+	t.stage("gọi model", ms)
 	switch ans = strings.TrimSpace(ans); {
 	case err != nil:
 		result, cause = "model lỗi", err.Error()
@@ -190,16 +372,88 @@ func (a *imageAnswerer) ask(ctx context.Context, in inbound) (string, string, er
 		return cfg.ImageFailReply, "", nil
 	}
 	a.ok = true
-	return cfg.ImageLabel + "\n" + ans, "", nil
+	if len(a.files) > 0 || a.conv { // A8: đường tệp / hội thoại không qua S9 của EAIS
+		if nums := unverifiedNumbers(ans, haystack...); len(nums) > 0 {
+			if note := unverifiedNote(nums, len(uris) > 0); note != "" {
+				ans += "\n\n" + note
+			}
+			t.do(func(t *turnLog) { t.Unverified = nums })
+		}
+	}
+	t.do(func(t *turnLog) { t.Label = a.label })
+	return a.label + "\n" + ans, "", nil
+}
+
+// roomFiles (A4) thêm tệp của chính người hỏi gửi trong FILE_ROOM_WINDOW (DB chat) vào tệp của lượt: bỏ trùng theo message_id rồi theo tên tệp (gửi lại
+// cùng tên thì giữ bản MỚI nhất), tối đa maxAttachments tệp mới nhất, xếp cũ → mới. DB lỗi: log, giữ tệp đang có.
+func (a *imageAnswerer) roomFiles(ctx context.Context, in inbound) {
+	start := time.Now()
+	fs, err := a.b.room.files(ctx, in, a.b.cfg.FileRoomWindow)
+	turnOf(ctx).stage("tệp phòng DB", start)
+	cause := ""
+	if err != nil {
+		cause = err.Error()
+	}
+	a.fromRoom = map[string]bool{}
+	for _, f := range fs {
+		a.fromRoom[f.MessageID] = true
+	}
+	all := append(slices.Clone(a.files), fs...)
+	slices.SortStableFunc(all, func(x, y attachment) int { return strings.Compare(y.SentAt, x.SentAt) }) // RFC3339 UTC: so chuỗi = so giờ; mới trước
+	var keep []attachment
+	var ids, names []string
+	for _, f := range all {
+		if len(keep) == maxAttachments || slices.Contains(ids, f.MessageID) || f.FileName != "" && slices.Contains(names, f.FileName) {
+			continue
+		}
+		keep, ids, names = append(keep, f), append(ids, f.MessageID), append(names, f.FileName)
+	}
+	slices.Reverse(keep)
+	a.b.log.Info("tệp phòng", "message_id", in.MessageID, "cụm trỏ ngược", a.convBy, "tệp kèm", len(a.files), "tệp DB", len(fs), "giữ", len(keep), "lỗi", cause, "ms", time.Since(start).Milliseconds())
+	a.files = keep
+}
+
+// imageCodes (A1): một lượt model ngắn đọc mã trong ảnh (ảnh chat + ảnh dán trong tệp), mức suy luận thấp khi cấu hình có gửi mức suy luận. Lỗi: log, lượt đi
+// tiếp không có mã từ ảnh.
+func (a *imageAnswerer) imageCodes(ctx context.Context, in inbound, uris []string) []string {
+	if len(uris) == 0 {
+		return nil
+	}
+	effort := ""
+	if a.b.cfg.FileEffort != "" {
+		effort = "low"
+	}
+	parts := []contentPart{{Type: "text", Text: "Liệt kê mã thấy trong các ảnh sau, mỗi dòng một mã."}}
+	for _, u := range uris {
+		parts = append(parts, contentPart{Type: "image_url", ImageURL: &imageURL{URL: u}})
+	}
+	start := time.Now()
+	ans, _, err := a.llm.askWith(ctx, in, modelCall{system: imageCodePrompt, effort: effort, purpose: "mã từ ảnh"}, nil, imageMessage{Role: "user", Content: parts})
+	turnOf(ctx).stage("mã từ ảnh", start)
+	if err != nil {
+		a.b.log.Warn("mã từ ảnh", "message_id", in.MessageID, "lỗi", err.Error())
+		return nil
+	}
+	codes := codesIn(ans)
+	if len(codes) > maxKhoCodes {
+		codes = codes[:maxKhoCodes]
+	}
+	a.b.log.Info("mã từ ảnh", "message_id", in.MessageID, "số ảnh", len(uris), "số mã", len(codes), "mã", strings.Join(codes, ","), "ms", time.Since(start).Milliseconds())
+	turnOf(ctx).do(func(t *turnLog) { t.ImageCodes = codes })
+	return codes
 }
 
 // delivered ghi lượt ảnh đã giao vào lịch sử llm của phòng: câu hỏi gắn nhãn + chữ đã giao bỏ IMAGE_LABEL — không ảnh, không base64, không URL. Như phòng
 // EAIS (KO-16): câu hỏi hay câu giao có chuỗi giống bí mật (model có thể đọc ra từ ảnh) thì không ghi.
 func (a *imageAnswerer) delivered(in inbound, answer string) {
+	if a.delegated {
+		a.next.delivered(in, answer)
+		return
+	}
 	if !a.ok {
 		return
 	}
-	answer = strings.TrimPrefix(answer, strings.Join(splitAnswer(a.b.cfg.ImageLabel), "\n\n")+"\n")
+	answer = strings.TrimPrefix(answer, strings.Join(splitAnswer(a.label), "\n\n")+"\n")
 	for _, s := range []string{in.Question, labeled(in), answer, defuse(answer)} {
 		if looksSecret(s) {
 			return
@@ -381,6 +635,7 @@ func (b *bridge) worker() {
 func (b *bridge) drop(in inbound) {
 	b.dropped.Add(1)
 	b.log.Warn("việc xong", "message_id", in.MessageID, "kết cục", "dropped_shutdown")
+	b.writeTurn(newTurn(in, time.Now()), "dropped_shutdown", time.Now())
 	b.wg.Done()
 }
 
@@ -393,14 +648,37 @@ func (b *bridge) process(in inbound) {
 	}
 	if !start.Before(in.ExpiresAt) { // chờ trong hàng đợi tới quá hạn: không hỏi, không gửi
 		b.log.Warn("việc xong", "message_id", in.MessageID, "kết cục", "expired", "ms", 0)
+		b.writeTurn(newTurn(in, start), "expired", start)
 		b.wg.Done()
 		return
 	}
 	in.Question = dropCallTag(in.Question) // trước MỌI nơi dùng câu hỏi: EAIS, model, lượt dự phòng, lịch sử
-	ctx, cancel := context.WithDeadline(b.base, in.ExpiresAt.Add(-b.reserve))
+	t := newTurn(in, start)
+	ctx, cancel := context.WithDeadline(withTurn(b.base, t), in.ExpiresAt.Add(-b.reserve))
+	es := time.Now()
+	b.enrich(ctx, &in)
+	t.stage("ngữ cảnh DB", es)
+	if len(in.Attachments) == 0 && callOnly(in.Question) && len(in.Context) > 0 {
+		in.Question = strings.Join(in.Context, "\n") // chỉ gọi bot sau vài tin hỏi: các tin đó là câu hỏi
+		t.do(func(t *turnLog) { t.Question = in.Question })
+	}
 	a := b.answererFor(in)
+	t.do(func(t *turnLog) { t.Path = pathOf(a) })
 	answer, traceID, err := a.ask(ctx, in)
 	cancel()
+	ra := a // bộ đã thật sự trả lời: lượt hội thoại không có tệp giao cho next (thường là EAIS)
+	if ia, ok := a.(*imageAnswerer); ok && ia.delegated {
+		ra = ia.next
+	}
+	t.do(func(t *turnLog) {
+		if e, ok := ra.(*eaisAnswerer); ok && e.fellBack != "" {
+			t.Path, t.Why = "eais → model dự phòng", strings.TrimPrefix(t.Why+"; EAIS trả lời không có tài liệu / ngoài phạm vi", "; ")
+		}
+		t.TraceID = traceID
+		if err != nil {
+			t.Err = err.Error()
+		}
+	})
 	parts := splitAnswer(answer)
 	outcome, cause := "answered", ""
 	switch {
@@ -408,6 +686,7 @@ func (b *bridge) process(in inbound) {
 		parts, outcome, cause = []string{busyAnswer}, "busy", err.Error()
 	case len(parts) == 0:
 		b.log.Warn("việc xong", "message_id", in.MessageID, "kết cục", "empty", "ms", time.Since(start).Milliseconds(), "trace_id", traceID)
+		b.writeTurn(t, "empty", start)
 		b.wg.Done()
 		return
 	}
@@ -421,14 +700,35 @@ func (b *bridge) process(in inbound) {
 	select {
 	case b.sending <- struct{}{}:
 	case <-b.base.Done():
-		b.drop(in)
+		b.dropped.Add(1)
+		b.log.Warn("việc xong", "message_id", in.MessageID, "kết cục", "dropped_shutdown")
+		b.writeTurn(t, "dropped_shutdown", start)
+		b.wg.Done()
 		return
 	}
-	go b.deliver(in, a, body, parts, cut, outcome, cause, traceID, start)
+	go b.deliver(in, a, t, body, parts, cut, outcome, cause, traceID, start)
+}
+
+// pathOf: tên đường đi của bộ trả lời cho nhật ký lượt (imageAnswerer tự ghi chi tiết hơn).
+func pathOf(a answerer) string {
+	switch a := a.(type) {
+	case fixedAnswer:
+		return "câu cố định " + a.kind
+	case *eaisAnswerer:
+		return "eais"
+	case *llmAnswerer:
+		return "llm"
+	case *imageAnswerer:
+		if a.conv {
+			return "hội thoại"
+		}
+		return "ảnh"
+	}
+	return "?"
 }
 
 // deliver gửi callback, lưu lịch sử khi bên chat đã nhận (chỉ lượt trả lời thật; a là bộ trả lời đã hỏi việc này) và ghi dòng kết cục (cut = số tin bị trần byte cắt / bỏ).
-func (b *bridge) deliver(in inbound, a answerer, body []byte, parts []string, cut int, outcome, cause, traceID string, start time.Time) {
+func (b *bridge) deliver(in inbound, a answerer, t *turnLog, body []byte, parts []string, cut int, outcome, cause, traceID string, start time.Time) {
 	defer b.wg.Done()
 	defer func() { <-b.sending }()
 	status, attempts, cbErr := b.callback(in, body)
@@ -451,6 +751,13 @@ func (b *bridge) deliver(in inbound, a answerer, body []byte, parts []string, cu
 	}
 	b.log.Log(context.Background(), lv, "việc xong", "message_id", in.MessageID, "kết cục", outcome, "số tin", len(parts), "tin_bị_cắt", cut, "lỗi trả lời", cause,
 		"callback_status", status, "callback_lần", attempts, "lỗi callback", cbCause, "ms", time.Since(start).Milliseconds(), "trace_id", traceID, "câu_cố_định", fixed)
+	t.do(func(t *turnLog) {
+		t.Answer, t.Callback, t.Cut = strings.Join(parts, "\n\n"), status, cut
+		if cbCause != "" {
+			t.Err = strings.TrimPrefix(t.Err+"; callback: "+cbCause, "; ")
+		}
+	})
+	b.writeTurn(t, outcome, start)
 }
 
 var (

@@ -121,3 +121,11 @@ func TestRewriterKhongLaGateway(t *testing.T) {
 		t.Fatal("*Rewriter không được thoả Gateway")
 	}
 }
+
+// Vai REWRITE cũng mang GatewayProvider sang Chat (cổng LLM phía sau đòi chọn tài khoản đích danh).
+func TestNewRewriterGatewayProvider(t *testing.T) {
+	r, err := NewRewriter(ServiceConfig{Provider: ProtocolChat, BaseURL: "http://127.0.0.1:1/v1", Model: "m", APIKey: "k", GatewayProvider: "acc_r"})
+	if err != nil || r.chat.GatewayProvider != "acc_r" {
+		t.Fatalf("NewRewriter: GatewayProvider = %q, %v", r.chat.GatewayProvider, err)
+	}
+}

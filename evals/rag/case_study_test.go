@@ -154,7 +154,7 @@ func TestCaseStudy(t *testing.T) {
 		k.a = &pipeline.Ask{RT: &rtThu, Deps: pipeline.Deps{Directory: s, Facts: s, Knowledge: k.truy, Model: s8,
 			Now: func() time.Time { return day.Add(10 * time.Hour) }}}
 		if name := rtThu.KnowledgeFallback; name != "" {
-			k.a.Deps.IntentFallback = pipeline.KnowledgeProbe{Knowledge: k.truy, Name: name, MinCover: pipeline.ProbeMinCover}
+			k.a.Deps.IntentFallback = pipeline.KnowledgeProbeFor(k.truy, name, rtThu.KnowledgeMinCover)
 		}
 		if vietLai != nil {
 			k.a.Deps.Rewriter, k.a.Deps.History = vietLai, pipeline.NewMemoryHistory(5)
@@ -1369,7 +1369,7 @@ func (d *doiChungKho) hoi(ctx context.Context, c caChung, docs []rag.Document, v
 	a := &pipeline.Ask{RT: &rt, Deps: pipeline.Deps{Directory: d.s, Facts: d.s, Knowledge: d.s, Model: &models.Extractive{},
 		Now: func() time.Time { return d.now }}}
 	if rt.KnowledgeFallback != "" {
-		a.Deps.IntentFallback = pipeline.KnowledgeProbe{Knowledge: d.s, Name: rt.KnowledgeFallback, MinCover: pipeline.ProbeMinCover}
+		a.Deps.IntentFallback = pipeline.KnowledgeProbeFor(d.s, rt.KnowledgeFallback, rt.KnowledgeMinCover)
 	}
 	pr := contracts.Principal{ID: "nguoi-hoi", TenantID: d.tid, Kind: contracts.PrincipalUser, Roles: vai}
 	out, err := a.Handle(tctx, pr, contracts.AskRequest{ConversationID: "doi-chung/" + c.Ma, MessageID: c.Ma, Text: c.Hoi})

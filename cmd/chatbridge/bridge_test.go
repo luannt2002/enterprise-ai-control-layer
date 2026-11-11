@@ -1518,3 +1518,21 @@ func TestCauHinhPhongEAIS(t *testing.T) {
 		}
 	}
 }
+
+// LLM_PROVIDER (02/11): cổng LLM phía sau đòi chọn tài khoản đích danh — đặt thì thân có "provider" đúng giá trị; không đặt thì vẫn
+// đúng [messages model] (TestLLMTraLoiVaNhoLichSu).
+func TestLLMProviderTuyChon(t *testing.T) {
+	e := newEnv(t, chatOK("x"), statuses(), map[string]string{"LLM_PROVIDER": "acc_a"})
+	e.post(e.body(nil))
+	e.b.wg.Wait()
+	b := e.up.bodyN(t, 0)
+	if keys, _ := chatReq(t, b); !slices.Equal(keys, []string{"messages", "model", "provider"}) {
+		t.Errorf("khoá %v, muốn [messages model provider]", keys)
+	}
+	var m struct {
+		Provider string `json:"provider"`
+	}
+	if err := json.Unmarshal(b, &m); err != nil || m.Provider != "acc_a" {
+		t.Errorf("provider = %q, %v", m.Provider, err)
+	}
+}

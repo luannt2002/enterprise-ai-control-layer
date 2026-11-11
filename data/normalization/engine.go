@@ -246,6 +246,7 @@ func (e *Engine) matchQuantity(s string, toks []token, i int, layout bool) (cont
 	end := t.end
 	rule := "number:digits"
 	needUnit := false
+	unitOnly := false // hàng đứng một mình ("tỷ đồng"), cụm không nhất quán dấu ("ba tram nghin đồng"): chỉ là số khi đơn vị đứng ngay sau
 	conf := 1.0
 
 	switch t.kind {
@@ -267,14 +268,14 @@ func (e *Engine) matchQuantity(s string, toks []token, i int, layout bool) (cont
 			rule = "number:digits:vi_thousands"
 		}
 	case tokWord:
-		v, n, hasScale, ok := parseViNumberWords(toks, i)
+		v, n, hasScale, ok, _, u := readNumberPhrase(toks, i)
 		if !ok {
 			return contracts.Span{}, i, false
 		}
 		val, end, rule = v, toks[n-1].end, "number:words"
 		// "năm" một mình còn là "năm (year)": dãy chữ không có hàng chỉ là số khi đứng
 		// ngay trước một đơn vị ("năm người").
-		needUnit = !hasScale
+		needUnit, unitOnly = !hasScale, u
 	}
 
 	if mEnd, factor, frac, ok := e.matchMultiplier(s, end); ok {
@@ -283,6 +284,16 @@ func (e *Engine) matchQuantity(s string, toks []token, i int, layout bool) (cont
 		end = mEnd
 		rule += "+multiplier"
 		needUnit = false
+		// hàng ghép là MỘT span: "100 nghìn tỷ" = 100 × nghìn × tỷ, "2 trăm triệu" — hàng sau lớn hơn hàng trước thì nhân tiếp. "tỷ" đứng
+		// một mình không còn là số (numwords_vi.go), nên không ghép thì "100 nghìn tỷ" chỉ còn "100 nghìn" được kiểm.
+		for {
+			mEnd, factor, frac, ok := e.matchMultiplier(s, end)
+			g, _ := parseDecimal(factor)
+			if !ok || frac.Sign() != 0 || g.Cmp(f) <= 0 {
+				break
+			}
+			val, f, end = new(big.Rat).Mul(val, g), g, mEnd
+		}
 	}
 
 	var unit *UnitDef
@@ -294,7 +305,7 @@ func (e *Engine) matchQuantity(s string, toks []token, i int, layout bool) (cont
 			val = new(big.Rat).Add(val, extra)
 		}
 	}
-	if needUnit && unit == nil {
+	if (needUnit || unitOnly) && unit == nil {
 		return contracts.Span{}, i, false
 	}
 	if !isBoundaryAfter(s, end) {

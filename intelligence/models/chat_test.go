@@ -94,7 +94,11 @@ func TestChatGateway(t *testing.T) {
 	}{
 		{http.StatusTooManyRequests, `{}`, contracts.ThirdParty(ProtocolChat, contracts.KindRateLimit)},
 		{http.StatusBadGateway, `{}`, contracts.ThirdParty(ProtocolChat, contracts.KindUnavailable)},
-		{http.StatusUnauthorized, `{}`, contracts.FaultCode},
+		{http.StatusUnauthorized, `{}`, contracts.FaultCode},                               // khoá sai: cấu hình của ta
+		{http.StatusPaymentRequired, `{}`, contracts.ThirdParty(ProtocolChat, "http_402")}, // tài khoản bị từ chối: bên thứ ba (04/11)
+		{http.StatusForbidden, `{"detail":"Insufficient account balance"}`, contracts.ThirdParty(ProtocolChat, "http_403")},
+		{http.StatusBadRequest, `{}`, contracts.FaultCode}, // yêu cầu của ta sai
+		{http.StatusNotFound, `{}`, contracts.FaultCode},
 		{http.StatusOK, `không phải json`, contracts.ThirdParty(ProtocolChat, contracts.KindBadResponse)},
 		{http.StatusOK, `{"choices":[]}`, contracts.ThirdParty(ProtocolChat, contracts.KindBadResponse)},
 		{http.StatusOK, ok(`{"answer": "Lập biên bản`, "length"), contracts.ThirdParty(ProtocolChat, contracts.KindBadResponse)},
@@ -163,7 +167,7 @@ func TestNewAnswerer(t *testing.T) {
 	if err != nil || a.Name() != "m" {
 		t.Fatalf("NewAnswerer = %#v, %v", a, err)
 	}
-	if c := a.chat; c.MaxTokens != 1024 || c.Model != "m" || c.BaseURL != "http://127.0.0.1:1/v1" || c.MaxRetries != 1 || c.Provider != ProtocolChat {
+	if c := a.chat; c.MaxTokens != 4096 || c.Model != "m" || c.BaseURL != "http://127.0.0.1:1/v1" || c.MaxRetries != 1 || c.Provider != ProtocolChat {
 		t.Fatalf("NewAnswerer dựng Chat = %#v", c)
 	}
 	if ty := reflect.TypeOf(Answerer{}); ty.NumField() != 1 || ty.Field(0).IsExported() { // kiểu hẹp: cấu hình không gán lại được sau khi dựng (soát KO-5S P1-1)
@@ -206,5 +210,38 @@ func TestNewChat(t *testing.T) {
 		if _, err := New(c); contracts.FaultOf(err) != contracts.FaultCode {
 			t.Errorf("%s: muốn lỗi cấu hình, được %v", name, err)
 		}
+	}
+}
+
+// GatewayProvider (02/11): cổng LLM phía sau đòi tên tài khoản trong trường "provider" — có thì gửi, rỗng thì KHÔNG gửi trường này.
+func TestChatGatewayProviderField(t *testing.T) {
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = map[string]any{}
+		_ = json.Unmarshal(b, &got)
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"{\"answer\":\"x\",\"evidence_ids\":[\"E1\"]}"},"finish_reason":"stop"}]}`)
+	}))
+	defer srv.Close()
+	req := Request{Question: "q", Evidence: []contracts.Evidence{{ID: "E1", Text: "x"}}}
+	for _, tc := range []struct{ gp, want string }{{"acc_a", "acc_a"}, {"", ""}} {
+		a, err := NewAnswerer(ServiceConfig{Provider: ProtocolChat, BaseURL: srv.URL + "/v1", Model: "m", APIKey: "k", GatewayProvider: tc.gp})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.Generate(context.Background(), req); err != nil {
+			t.Fatal(err)
+		}
+		v, has := got["provider"]
+		if tc.want == "" && has {
+			t.Errorf("GatewayProvider rỗng mà body vẫn có provider=%v", v)
+		}
+		if tc.want != "" && v != tc.want {
+			t.Errorf("body provider = %v, muốn %q", v, tc.want)
+		}
+	}
+	t.Setenv("EAIS_ANSWER_GATEWAY_PROVIDER", "acc_b")
+	if c := ServiceFromEnv("ANSWER"); c.GatewayProvider != "acc_b" {
+		t.Errorf("ServiceFromEnv không đọc EAIS_ANSWER_GATEWAY_PROVIDER: %q", c.GatewayProvider)
 	}
 }

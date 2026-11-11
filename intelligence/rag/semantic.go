@@ -46,6 +46,10 @@ type Semantic struct {
 	// là bằng chứng. Ngưỡng gắn với model chấm điểm: chọn trên bộ phát triển, kiểm trên bộ độc lập. 0 = chưa có ngưỡng: dùng luật
 	// "biết im" theo chủ đề của đường từ khoá (không bao giờ là "không chặn gì").
 	MinScore float64
+	// ChunkFloor > 0: sàn cho TỪNG đoạn vào ngữ cảnh TRẢ LỜI (KnowledgeQuery.Answer) — đoạn điểm < ChunkFloor, hay < MinRatio × điểm đoạn đầu, không vào
+	// top-k (k động; đường xếp lại xếp điểm giảm dần nên đó là dừng ở đoạn đầu tiên tụt). 0 = tắt, như cũ: nhận đủ k đoạn bất kể điểm. Cùng gắn với
+	// model chấm điểm như MinScore (pack rerank_thresholds).
+	ChunkFloor, MinRatio float64
 }
 
 // rrfK là hằng số của Reciprocal Rank Fusion: điểm = Σ 1 / (rrfK + hạng).
@@ -218,18 +222,37 @@ func (ix *MemoryIndex) hybrid(ctx context.Context, pr contracts.Principal, query
 		}
 		return nil, ix.notice(id, kind, pr)
 	}
-	out, rep, dup := []contracts.Evidence{}, report(ctx), dupText()
+	out, picked, rep, dup := []contracts.Evidence{}, []*chunk{}, report(ctx), dupText()
+	kq, _ := contracts.KnowledgeQueryFrom(ctx)
+	// shortcut: đường chỉ cosine (không xếp lại) đi theo thứ tự RRF, không theo điểm — sàn thành lọc chứ không là dừng, đoạn bị loại vẫn chiếm chỗ k; app
+	// không tới đường này (pack buộc model xếp lại đúng tên), sửa khi có đường bật sàn mà không xếp lại.
+	floor := kq.Answer && sem.ChunkFloor > 0
+	var floored []string      // đoạn lẽ ra vào top-k (như khi tắt sàn) mà sàn loại: mã + điểm cho vết
+	drop := map[*chunk]bool{} // cùng các đoạn đó: đoạn kề / bảng thêm không đưa lại
 	for _, x := range pool {
+		below := floor && (x.score < sem.ChunkFloor || x.score < sem.MinRatio*gate)
 		switch {
 		case serving[x.c.doc.ID] != 1 || !servable(x.c.doc, today):
 		case dup(x.c): // chữ trùng đoạn xếp trước: không chiếm chỗ top-k, không đếm vượt
-		case len(out) < k:
-			out = append(out, evidenceOf(x.c, x.score))
-		case x.score >= sem.MinScore: // cùng nghĩa với đường từ khoá: chỉ đếm đoạn đạt ngưỡng
+		case len(out)+len(floored) < k && below:
+			floored, drop[x.c] = append(floored, fmt.Sprintf("%s %.3f", evidenceID(x.c.doc, x.c.seq), x.score)), true
+		case len(out)+len(floored) < k:
+			out, picked = append(out, evidenceOf(x.c, x.score)), append(picked, x.c)
+		case x.score >= sem.MinScore && !below: // cùng nghĩa với đường từ khoá: chỉ đếm đoạn đạt ngưỡng — và đạt sàn: đoạn dưới sàn k lớn hơn cũng không vào
 			rep.Beyond++
 		}
 	}
-	return out, nil
+	if len(floored) > 0 {
+		drops := ""
+		if sem.MinRatio > 0 {
+			drops = fmt.Sprintf(", tụt dưới %.2f × điểm đoạn đầu %.3f", sem.MinRatio, gate)
+		}
+		rep.Floored = fmt.Sprintf("sàn từng đoạn loại %d đoạn khỏi ngữ cảnh (sàn %.3f%s): %s", len(floored), sem.ChunkFloor, drops, strings.Join(floored, ", "))
+	}
+	picked, out = ix.extend(ctx, query, df, seen, func(c *chunk) bool {
+		return vis[c.doc] && releasable(c.doc) && serving[c.doc.ID] == 1 && servable(c.doc, today) && !drop[c]
+	}, picked, out)
+	return widen(ctx, picked, out), nil
 }
 
 // wordRe: một từ (chữ / số).

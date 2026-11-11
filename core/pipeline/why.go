@@ -395,8 +395,21 @@ func noteExecute(why *traces.Why, prefix string, rep contracts.RetrievalReport, 
 	for i, e := range ev {
 		n.Reason("%s%s (%s): hạng %d, điểm %.3f", prefix, e.ID, e.Source.Name, i+1, e.Confidence)
 	}
+	if rep.Tables != "" { // ngữ cảnh trả lời: hàng bảng → cả bảng, hay bảng quá trần giữ từng hàng
+		for _, l := range strings.Split(rep.Tables, "\n") {
+			n.Reason("%s%s", prefix, l)
+		}
+	}
+	if rep.Added != "" { // ngữ cảnh trả lời: đoạn kề / bảng thêm ngoài top-k (pack adjacent_chunks, table_slots)
+		for _, l := range strings.Split(rep.Added, "\n") {
+			n.Reason("%s%s", prefix, l)
+		}
+	}
 	if rep.Silence != "" {
 		n.Reason("%skhông trả đoạn nào: %s", prefix, rep.Silence)
+	}
+	if rep.Floored != "" { // ngữ cảnh trả lời: đoạn dưới sàn từng đoạn (pack rerank_thresholds.chunk_floor), k động
+		n.Reject("%s%s", prefix, rep.Floored)
 	}
 	if rep.Beyond > 0 {
 		n.Reject("%s%d đoạn khớp khác xếp sau hạng %d: không đưa vào ngữ cảnh (tối đa %d đoạn mỗi lượt)", prefix, rep.Beyond, k, k)
@@ -650,6 +663,20 @@ func (a *Ask) noteRejected(ctx context.Context, why *traces.Why, prefix, text st
 	runes, hash := textDigest(text)
 	n.Reject("%s%s: %d ký tự · băm %s (bản nháp ở S8; lý do loại: các vi phạm nêu ở lý do)", prefix, traces.RejectedDraft, runes, hash)
 	ledgerOf(ctx).reject(prefix, text)
+}
+
+// noteNumberKinds ghi S9 có loại số (pack bật number_kinds): số hiệu người hỏi gõ đã che trước khi kiểm, và từng số không có trong bằng chứng mà vẫn được
+// nhận, kèm loại và căn cứ. Câu giao chưa mang nhãn loại cho người đọc (bước 10) — vết là chỗ duy nhất phân biệt được các số này.
+func (a *Ask) noteNumberKinds(why *traces.Why, prefix string, refs []string, kinds []validation.NumberKind) {
+	if a.noWhy {
+		return
+	}
+	for _, r := range refs {
+		why.Validate.Reason("%sloại số: số hiệu %s người hỏi gõ — số tham chiếu, không phải lượng, không cần bằng chứng", prefix, contracts.Quote(r))
+	}
+	for _, k := range kinds {
+		why.Validate.Reason("%sloại số: %s là số %s (%s) — không có trong bằng chứng; câu giao chưa gắn nhãn loại", prefix, contracts.Quote(k.Raw), k.Kind, k.Detail)
+	}
 }
 
 // noteDelivered ghi S10: số ký tự và băm của câu GIAO (answer là chữ cuối cùng rời Handle), rồi với từng bản nháp trong sổ: câu giao trùng bản nháp (băm

@@ -22,6 +22,11 @@ type Request struct {
 	// Secret: câu người hỏi gõ hoặc câu đưa model (Question — đã chuẩn hoá, có thể là câu viết lại) mang chuỗi mà bộ làm sạch vết nhận ra là bí mật.
 	// Model sinh câu của ứng dụng không nhận lượt này (D-RAG-08); gateway của bộ đo không xét cờ.
 	Secret bool
+	// Expert: lượt đi chế độ trả lời bang_chung_va_kien_thuc_nghe của pack (câu hỏi không mang số) — model trả các ý có kiểu (contracts.Claim.Kind);
+	// Evidence có thể rỗng (không có bằng chứng đạt: chỉ ý kiến thức nghề). false = chỉ bằng chứng (như cũ).
+	Expert bool
+	// Role: lời dặn vai trò của pack (answer_prompt); "" = lời dặn lõi như cũ.
+	Role string
 }
 
 // Gateway sinh một bản nháp từ bằng chứng.

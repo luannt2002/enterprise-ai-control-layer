@@ -30,7 +30,7 @@ Business Reality → Trusted Context → Useful Intelligence → Controlled Acti
 |---|---|---|
 | **MVP** (5 khối M1–M5, D-MVP-00) | **CHƯA RA.** M1: vết S8–S10 + 5a đã ở main, vế đọc vết 78,9% (< 90%, chưa đo lại); M2: mã 0a ở main, sửa R-01 rồi chạy bộ 0a một lần; M3: S4 ở main kèm hồi quy S4CS-02 — sửa hẹp rồi chạy H6 một lần (chủ dự án quyết); M4: P1 153/157; M5: S2–S4, L1 chưa đạt | `docs/STATUS.md`, báo cáo tích hợp |
 | **Fuel WIN** (7 cổng G1–G7) | **0/7** trên bộ giữ lại độc lập; sau tích hợp H1 96/104, H3 122/134, H4 109/119 (bộ ĐÃ công bố, 24/10 tối; trước đó 91 / 112 / 103) | `docs/04-core-mvp.md` §6, `docs/STATUS.md` |
-| **RAG** (luồng L6) | Đã gộp vào main 24/10 (D-RAG-01). Ngoài phạm vi MVP (D-AI-03 = a). App chạy từ khoá + model trích; đường lai (từ khoá + vector + xếp lại) chỉ khi pack bật `hybrid_retrieval` (D-RAG-09, 30/10); model sinh câu S8 khi pack bật `answer_model` (D-RAG-08) | §5 dưới; `docs/ROADMAP-RAG.md` |
+| **RAG** (luồng L6) | Đã gộp vào main 24/10 (D-RAG-01). Ngoài phạm vi MVP (D-AI-03 = a). App chạy từ khoá + model trích; đường lai (từ khoá + vector + xếp lại) chỉ khi pack bật `hybrid_retrieval` (D-RAG-09, 30/10); model sinh câu S8 khi pack bật `answer_model` (D-RAG-08); ngữ cảnh trả lời theo pack (02/11, mặc định như cũ): `knowledge_k` (số đoạn, mặc định 3) và `whole_tables` (trúng hàng bảng ⇒ đưa CẢ bảng; đánh đổi: S9 không còn bắt được số lấy nhầm hàng khác cùng bảng) | §5 dưới; `docs/ROADMAP-RAG.md` |
 | **Nút thắt số 1** | Hiểu ý định S4 chỉ bằng luật: tầng sai đầu tiên ở 13/15 ca đỏ H1, 20/25 H3; với câu hỏi quy trình chỉ 7/92 câu tới được RAG [đo: lai] | `docs/adr/` ADR-0010; `docs/ROADMAP-RAG.md` §10.2 |
 | **Phụ thuộc số 1** | Chưa có doanh nghiệp / người nghiệp vụ thật (D-RM-03) ⇒ mọi kết luận "trên dữ liệu giả lập" | `docs/ROADMAP-DAY-DU.md` §9 |
 | **Câu đang chờ chủ dự án** | D-AI-04, D-AI-05 (sửa hẹp S4CS-02 + chạy H6), Q-P1-9…15, Q-0A-13…16, D-RM-03; phía RAG: D-RAG-02 (12 vai của ACL kho không có trong policy), D-RAG-03 (bật dự phòng S4 B1 — đo lại trên bộ mới sau tích hợp), mở model thật trong app | `docs/CHO-QUYET-DINH.md` |
@@ -287,7 +287,32 @@ EAIS_RAG_DONG_CO=1 go test -count=1 -timeout 40m -run TestDongCoThat ./evals/rag
 
 Mọi nhà cung cấp chỉ cấu hình ở `.env` theo **giao thức** (`EAIS_MODEL_PROVIDER=chat_completions`, `EAIS_EMBED_PROVIDER=embeddings`,
 `EAIS_RERANK_PROVIDER=rerank`); mã không chứa tên hãng, endpoint hay model mặc định. Ngưỡng `EAIS_RAG_MIN_SCORE` gắn với model chấm điểm
-VÀ cách cắt — đổi một trong hai thì chọn lại trên bộ phát triển, kiểm trên bộ độc lập.
+VÀ cách cắt — đổi một trong hai thì chọn lại trên bộ phát triển, kiểm trên bộ độc lập. Pack có thể khai ngưỡng thay biến môi trường
+(`rerank_thresholds` ở `pack.yaml`: `model` xếp lại đã dùng chọn ngưỡng, `min_score`, tuỳ chọn `chunk_floor` = sàn từng đoạn vào ngữ cảnh
+trả lời và `min_ratio`; mặc định không sàn): model đang cấu hình khác `model` của pack thì `eais` không khởi động — mọi lệnh, kể cả
+`ingest`, nên launcher nạp cũng phải đặt đúng `EAIS_RERANK_*` và để trống `EAIS_RAG_MIN_SCORE`. `EAIS_EMBED_PROVIDER` trống thì đường lai tắt
+(một dòng log Warn) và ngưỡng của pack không dùng. Đoạn bị sàn loại không quay lại qua đoạn kề hay bảng thêm; nó vẫn có thể nằm trong CẢ bảng
+(`whole_tables`) của một hàng khác cùng bảng đã được nhận.
+
+`number_kinds: true` (`pack.yaml`, mặc định tắt) cho S9 của route tri thức kiểm số theo LOẠI: ngoài số có trong bằng chứng, câu trả lời được
+nhắc lại số người hỏi gõ làm tiền đề của câu hỏi nội dung (cùng giá trị, đơn vị kể cả phần đuôi "m2" / "độ C", và cụm từ hai phía của số; câu có
+dấu hiệu có / không ở bất kỳ đâu thì không), số hiệu bảng / hình người hỏi gõ, và số tính ra từ phép tính viết tường minh mà S9 tự tính lại khớp
+("=" đúng bằng, "≈" trong làm tròn; toán hạng có nguồn cùng đơn vị; kết quả không trùng toán hạng); loại số ghi ở vết S9. Câu giao chưa gắn
+nhãn loại cho người đọc. Phép tính đổi đơn vị ("2 kg × 2 % = 40 g") chỉ kiểm được khi lexicon của pack khai các đơn vị đó; pack không khai đơn vị
+thì phép tính phải giữ một đơn vị.
+
+`answer_mode` (`pack.yaml`): `chi_bang_chung` (mặc định; không khai = như cũ) hoặc `bang_chung_va_kien_thuc_nghe` (cần `answer_model: true`,
+không dùng cùng `number_kinds`). Ở chế độ sau, S8 trả các ý có kiểu: `bang_chung` (trỏ id đoạn; số / mã phải có trong bằng chứng như cũ) và
+`kien_thuc_nghe` (giải thích, cơ chế, hướng xử lý; không bằng chứng, không được mang số dưới bất kỳ cách viết nào — chữ số, số / mã S2 đọc ra, từ chỉ
+số và mọi cách viết khác của nó trừ từ có nghĩa riêng, "không" / "tư" ở chỗ của số, ký hiệu viết hoa / số La Mã / chữ nối gạch mà pack không khai là
+thuật ngữ — có thì S9 chặn cả câu, P4). Mọi số của câu giao chỉ có một nguồn là bằng chứng: không có ý "phép tính", không nhận số người hỏi đưa. Câu hỏi
+mang số (cùng luật), hay các lượt trước của hội thoại mang số, thì lượt đó đi chế độ chỉ bằng chứng — ý kiến thức nghề không được xác nhận hay lấy số
+của người hỏi làm ngưỡng. Không có bằng
+chứng đạt (S6 trả 0 đoạn, S7 loại hết) thì model được gọi không kèm bằng chứng và câu giao là phần kiến thức nghề có nhãn. Khuôn câu giao là mẫu của
+pack, bắt buộc ở chế độ này: `knowledge_expert`, `knowledge_expert_only` (cần `{procedure}` và nhãn — chữ ngoài `{procedure}`). `answer_prompt: <tệp>.yaml` (tuỳ chọn, mọi chế độ):
+tệp lời dặn S8 nằm ngay trong thư mục pack (`version`, `effective_from` dạng YYYY-MM-DD, `role`) — vai trò THÊM vào trước lời dặn lõi; lõi giữ
+nguyên luật chung (bằng chứng hoặc ý có kiểu, luật sự thật (a)–(e), chống chèn lệnh, khuôn JSON). Tệp được băm vào
+`pack_version`, phiên bản ghi ở vết S8. Không khai = lời dặn lõi y như cũ.
 
 ---
 
@@ -304,7 +329,7 @@ go test ./... -count=1 && scripts/scale-smoke.sh
 
 Trước khi chạy **Một lệnh** (dưới) trong cùng shell: `unset EAIS_PG_ADMIN_DSN EAIS_PG_DSN` — đã `export` cả hai biến này thì `scripts/chay-thu.sh` ghi thẳng vào PG đó mà không hỏi.
 
-Ứng dụng `eais` (một binary: HTTP + CLI) chạy trên PostgreSQL với dữ liệu giả lập seed 42. Mặc định **không gọi model**: luồng hỏi dùng model tất định (extractive). Đường tới model / dịch vụ ngoài có ba, đều phải đặt biến môi trường, mặc định tắt: viết lại câu hỏi (`EAIS_REWRITE_*`, pack bật `knowledge_fallback`), sinh câu S8 (`EAIS_ANSWER_*`, pack bật `answer_model: true` ở `pack.yaml` — chỉ khi có đoạn tài liệu làm bằng chứng; câu không tài liệu nào trả lời được CHƯA có đường trả lời bằng model) và truy hồi lai (`EAIS_EMBED_*` + tuỳ chọn `EAIS_RERANK_*`, pack bật `hybrid_retrieval: true` — gửi chữ mọi đoạn tài liệu đã duyệt ra dịch vụ nhúng, D-RAG-09). Cần: Go (theo `go.mod`), Docker, `curl`, `python3`, `pdftotext` (`poppler-utils`), `flock` (util-linux; tuỳ chọn cho script — thiếu thì script chạy không có khoá dự án và in cảnh báo —, nhưng bắt buộc cho bộ test `go test ./cmd/eais/`; macOS: `brew install flock`).
+Ứng dụng `eais` (một binary: HTTP + CLI) chạy trên PostgreSQL với dữ liệu giả lập seed 42. Mặc định **không gọi model**: luồng hỏi dùng model tất định (extractive). Đường tới model / dịch vụ ngoài có ba, đều phải đặt biến môi trường, mặc định tắt: viết lại câu hỏi (`EAIS_REWRITE_*`, pack bật `knowledge_fallback`), sinh câu S8 (`EAIS_ANSWER_*`, pack bật `answer_model: true` ở `pack.yaml` — chỉ khi có đoạn tài liệu làm bằng chứng; câu không tài liệu nào trả lời được chỉ có đường trả lời bằng model khi pack chọn `answer_mode: bang_chung_va_kien_thuc_nghe`) và truy hồi lai (`EAIS_EMBED_*` + tuỳ chọn `EAIS_RERANK_*`, pack bật `hybrid_retrieval: true` — gửi chữ mọi đoạn tài liệu đã duyệt ra dịch vụ nhúng, D-RAG-09). Cần: Go (theo `go.mod`), Docker, `curl`, `python3`, `pdftotext` (`poppler-utils`), `flock` (util-linux; tuỳ chọn cho script — thiếu thì script chạy không có khoá dự án và in cảnh báo —, nhưng bắt buộc cho bộ test `go test ./cmd/eais/`; macOS: `brew install flock`).
 
 **Một lệnh** (dựng PG → migrate → sinh seed 42 → nạp → chạy server nền → smoke E2E bằng curl → dừng server):
 

@@ -477,7 +477,17 @@ type Claim struct {
 	Period  string `json:"period,omitempty"`
 	Value   *Value `json:"value,omitempty"`
 	Source  string `json:"source,omitempty"` // loại nguồn: warehouse_slip, erp, calculation, question…
+	// Kind: kiểu của ý khi pack chọn chế độ trả lời bang_chung_va_kien_thuc_nghe (ClaimEvidence, ClaimExpert); rỗng = claim của chế độ chỉ bằng
+	// chứng (như cũ).
+	Kind string `json:"kind,omitempty"`
 }
+
+// Kiểu ý (Claim.Kind) của chế độ trả lời bang_chung_va_kien_thuc_nghe. Không có kiểu "số tính ra" hay loại "số người hỏi đưa": mọi số trong câu giao
+// chỉ có một nguồn là bằng chứng (soát bước 10 vòng 1, CHẶN-1 / CHẶN-2).
+const (
+	ClaimEvidence = "bang_chung"     // ý lấy từ bằng chứng: trỏ id đoạn, số phải có trong bằng chứng như cũ
+	ClaimExpert   = "kien_thuc_nghe" // ý kiến thức nghề (cơ chế, nguyên nhân, hướng xử lý): không bằng chứng, không được mang số / mã (P4)
+)
 
 // Draft là câu trả lời CHƯA được kiểm.
 type Draft struct {

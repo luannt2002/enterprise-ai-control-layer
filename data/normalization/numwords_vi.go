@@ -69,6 +69,13 @@ var viNumberWords = func() map[string]viNumWord {
 	return m
 }()
 
+// ratioWord báo a, b là hai chữ của "tỉ lệ" / "tỷ lệ" (cả gõ không dấu "ti le", "ty le"): "tỉ" ở đây là "so sánh", không phải hàng tỷ — không sinh
+// số 1 000 000 000, và cặp số ngay sau là tỉ số chứ không phải ngày / giờ. "le" không dấu tính là "lệ": "hai tỷ lẻ năm" phải viết có dấu mới đọc thành số.
+func ratioWord(a, b string) bool {
+	a, b = strings.ToLower(a), strings.ToLower(b)
+	return (a == "tỉ" || a == "tỷ" || a == "ti" || a == "ty") && (b == "lệ" || b == "le")
+}
+
 // lookupNumberWord tra một từ: có dấu thì tra đúng dấu; không dấu thì tra bản bỏ dấu.
 func lookupNumberWord(word string) (viNumWord, bool) {
 	w := strings.ToLower(word)
@@ -267,7 +274,7 @@ func readViNumberWords(toks []token, i int) (value *big.Rat, next int, hasScale,
 			break
 		}
 		w, isNum := lookupNumberWord(t.text)
-		if !isNum {
+		if !isNum || (j+2 < len(toks) && toks[j+1].kind == tokSpace && ratioWord(t.text, toks[j+2].text)) {
 			break
 		}
 		if w.kind == vwMuoiOrTens {

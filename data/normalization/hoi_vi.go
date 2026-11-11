@@ -226,8 +226,26 @@ var accentedOnly = []string{"mấy", "gì", "nào"}
 // minAskTokens: vế hỏi ngắn hơn số token này thường đã lược chủ ngữ ("ai duyệt?", "cần những gì?") — đứng riêng thì truy xuất không biết hỏi về gì.
 const minAskTokens = 4
 
+// minTopicWords: vế hỏi SAU vế đầu phải tự nêu đối tượng — ít nhất chừng này từ nội dung ngoài lượng đang hỏi (topicWords). Ít hơn ("liều bao nhiêu
+// phần trăm", "liều dùng là bao nhiêu") là lược chủ ngữ của vế trước: tách riêng thì truy xuất trả số của đối tượng khác (audit KO 02/11, A02).
+const minTopicWords = 3
+
 // maxQuestions là trần số ý của một câu hỏi.
 const maxQuestions = 3
+
+// topicWords là từ nội dung của vế hỏi đứng trước "bao nhiêu" / "mấy": phần sau đó là lượng đang hỏi ("phần trăm", "ngày"), không phải đối tượng.
+// shortcut: vế mở đầu bằng "bao nhiêu" ("bao nhiêu ngày phải đổi mật khẩu") ra rỗng nên không tách — thà bỏ sót; nâng khi gặp ca thật.
+func topicWords(seg string) []string {
+	end := len(seg)
+	for _, q := range []string{"bao nhiêu", "mấy"} {
+		for _, sp := range PhraseSpans(seg, q) {
+			if !slices.Contains(accentedOnly, q) || hasDiacritic(seg[sp[0]:sp[1]]) {
+				end = min(end, sp[0])
+			}
+		}
+	}
+	return ContentWords(seg[:end])
+}
 
 // askingClause báo vế câu có chữ hỏi.
 func askingClause(seg string) bool {
@@ -251,7 +269,8 @@ func askingClause(seg string) bool {
 
 // SplitQuestions tách câu hỏi NHIỀU Ý thành các ý (2–3), nil khi không tách. Vế nối bằng "và", ",", ";" hay "?"; các vế đầu câu không có chữ hỏi là
 // ngữ cảnh chung ("Theo quy trình mua sắm, …") và được ghép vào đầu từng ý. Chỉ tách khi MỌI vế sau phần ngữ cảnh đều có chữ hỏi và đủ dài
-// (minAskTokens): vế không có chữ hỏi đứng sau ("…, theo quy định mới") hay vế lược chủ ngữ thì giữ nguyên câu — thà bỏ sót còn hơn tách sai.
+// (minAskTokens), và mọi ý sau ý đầu tự nêu đối tượng (minTopicWords): vế không có chữ hỏi đứng sau ("…, theo quy định mới") hay vế lược chủ ngữ thì giữ
+// nguyên câu — thà bỏ sót còn hơn tách sai.
 func SplitQuestions(text string) []string {
 	s := NFC(text)
 	var segs []string
@@ -279,7 +298,7 @@ func SplitQuestions(text string) []string {
 	for _, seg := range segs {
 		switch {
 		case askingClause(seg):
-			if len(wordToks(strings.TrimRightFunc(seg, unicode.IsPunct))) < minAskTokens {
+			if len(wordToks(strings.TrimRightFunc(seg, unicode.IsPunct))) < minAskTokens || (len(asks) > 0 && len(topicWords(seg)) < minTopicWords) {
 				return nil
 			}
 			asks = append(asks, seg)

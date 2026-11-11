@@ -250,6 +250,14 @@ func afterDayWord(s string, toks []token, i int) bool {
 	return true
 }
 
+// afterRatioWord báo cụm số bắt đầu ở start đứng ngay sau "tỉ lệ / tỷ lệ" (chỉ cách khoảng đệm): đó là một tỉ số ("theo tỉ lệ 1/20", "tỉ lệ 1:20"), không
+// phải ngày hay giờ.
+func afterRatioWord(s string, start int) bool {
+	ls, le := wordBefore(s, start)
+	ts, te := wordBefore(s, ls)
+	return ratioWord(s[ts:te], s[ls:le])
+}
+
 // gluedBefore báo cụm số bắt đầu ở start dính vào thứ đứng ngay trước nó: sau một chữ cái và dấu nối ("PX-12/10", "BB-24/50",
 // "TK-19/10" là mã chữ), hoặc sau một chữ số và dấu "/" ("2/3" của "1/2/3": một dãy số dài hơn, không phải ngày).
 func gluedBefore(s string, start int) bool {

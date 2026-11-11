@@ -91,10 +91,11 @@ var cumSoLabels = []struct {
 	{"ty-le", "tỷ lệ 15 %", []numSpan{{"15", "%"}}, false, "", nil},
 	{"ty-le", "Tỷ lệ 15%.", []numSpan{{"15", "%"}}, false, "", nil},
 	{"ty-le", "tỷ lệ 15%", []numSpan{{"15", ""}}, true, "", nil},
-	{"ty-le", "pha theo một tỷ lệ nhất định", nil, false, `nợ P7: "<số> tỷ lệ" cần từ điển tách từ, chưa có ca thật`, []numSpan{{"1000000000", ""}}},
-	{"ty-le", "Có 2 tỷ lệ cần xét.", []numSpan{{"2", ""}}, false, `nợ P7: "<số> tỷ lệ" cần từ điển tách từ, chưa có ca thật`, []numSpan{{"2000000000", ""}}},
-	{"ty-le", "Có 2 triệu tỷ lệ cần xét.", []numSpan{{"2000000", ""}}, false, `nợ P7: "<số> tỷ lệ" cần từ điển tách từ, chưa có ca thật; ghép hàng sau chữ số giữ "100 nghìn tỷ đồng" khi pack không khai đơn vị tiền`, []numSpan{{"2000000000000000", ""}}},
-	{"ty-le", "100 nghìn tỷ lệ", []numSpan{{"100000", ""}}, false, `nợ P7: "<số> tỷ lệ" cần từ điển tách từ, chưa có ca thật`, []numSpan{{"100000000000000", ""}}},
+	// nợ P7 ("<số> tỷ lệ" đọc thành tỷ) đã trả khi gộp w-s2 11/11 (tách "tỷ lệ" ở S2): bốn ca dưới từ GHIM lỗi thành kiểm theo nhãn.
+	{"ty-le", "pha theo một tỷ lệ nhất định", nil, false, "", nil},
+	{"ty-le", "Có 2 tỷ lệ cần xét.", []numSpan{{"2", ""}}, false, "", nil},
+	{"ty-le", "Có 2 triệu tỷ lệ cần xét.", []numSpan{{"2000000", ""}}, false, "", nil},
+	{"ty-le", "100 nghìn tỷ lệ", []numSpan{{"100000", ""}}, false, "", nil},
 	// trộn dấu: cụm gõ không dấu trong câu có dấu vẫn đọc; trộn TRONG cụm thì không đọc (fail-closed), không đọc thành số khác.
 	// "03", "02": số hiệu viết bằng chữ số — nhãn theo BỘ ĐỌC (S2 coi mọi dãy chữ số là span số; tầng sau che tên thực thể).
 	{"tron-dau", "Máy 03 cấp ba nghin tam tram lit dầu", []numSpan{{"3", ""}, {"3800", "L"}}, false, "", nil},

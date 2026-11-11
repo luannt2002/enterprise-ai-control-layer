@@ -81,7 +81,7 @@ func (e *Engine) Normalize(text string, opt Options) contracts.NormalizedInput {
 			spans, i = append(spans, sp), next
 			continue
 		}
-		if t.kind == tokNum {
+		if t.kind == tokNum && !afterRatioWord(raw, t.start) {
 			sp, next, ok, bad := matchNumericDate(raw, toks, i, opt.Now)
 			if ok && e.quantityFollows(raw, sp) {
 				ok = false
@@ -417,6 +417,9 @@ func (e *Engine) matchMultiplier(s string, pos int) (end int, factor string, fra
 		for _, m := range all {
 			mEnd, ok := matchAliasPrefix(s, p, m.alias, false)
 			if !ok {
+				continue
+			}
+			if ws, we := wordAfter(s, mEnd); ratioWord(s[p:mEnd], s[ws:we]) { // "3 tỷ lệ": ba tỉ số, không phải 3 tỷ
 				continue
 			}
 			// Phần lẻ dính liền, chỉ khi hậu tố viết sát số: "1tr6".

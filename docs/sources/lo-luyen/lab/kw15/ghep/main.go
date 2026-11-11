@@ -8,25 +8,6 @@ import (
 	"strings"
 )
 
-type nguoi struct {
-	ten, tenant string
-	quyen       map[string]bool
-}
-
-// S1: tenant đi theo token đã xác thực (keyword 07). Thân yêu cầu không có quyền đổi tenant.
-var token = map[string]nguoi{
-	"tok-a":   {"kỹ sư A", "a", map[string]bool{"metrics.read": true, "documents.read": true}},
-	"tok-lai": {"lái xe", "a", map[string]bool{"documents.read": true}},
-	"tok-b":   {"kỹ sư B", "b", map[string]bool{"metrics.read": true, "documents.read": true}},
-}
-
-var soLieu = map[string]map[string]float64{"a": {"máy 03": 3850}, "b": {"máy 03": 120}}
-
-var taiLieu = map[string][]string{
-	"a": {"Đổ dầu máy phát: tắt máy trước 5 phút rồi mới mở nắp bình."},
-	"b": {"Kho B nhận dầu vào thứ hai hằng tuần."},
-}
-
 type ketQua struct {
 	duong, traLoi string
 	goiModel      int
@@ -35,6 +16,8 @@ type ketQua struct {
 
 // shortcut: chỉ bắt chữ số liền nhau; bộ đọc số đủ (4k, 4.000, mơ hồ) ở lab/kw03/kiemso.
 var reSo = regexp.MustCompile(`\d+`)
+
+var reMay = regexp.MustCompile(`máy (\d+)`)
 
 // S9: mọi số trong câu trả lời phải có trong bằng chứng (keyword 03, 08).
 func soNgoaiBangChung(traLoi, bangChung string) []string {
@@ -66,10 +49,13 @@ func hoi(tok, cau, tenantTrongThan string, model func(string) string) ketQua {
 	buoc("S1 tenant=" + ng.tenant + " (thân ghi " + tenantTrongThan + ", bỏ qua)")
 	c := strings.ToLower(strings.TrimSpace(cau)) // S2
 	duong, can := "HỎI LẠI", ""                  // S4: luật, không model (keyword 06)
+	soLieuQ := strings.Contains(c, "bao nhiêu")
+	triThucQ := strings.Contains(c, "quy trình") || strings.Contains(c, "thế nào")
 	switch {
-	case strings.Contains(c, "bao nhiêu"):
+	case soLieuQ && triThucQ: // hai ý định hoà nhau: hỏi lại, không chọn đại (như EAIS)
+	case soLieuQ:
 		duong, can = "SỐ LIỆU", "metrics.read"
-	case strings.Contains(c, "quy trình"), strings.Contains(c, "thế nào"):
+	case triThucQ:
 		duong, can = "TRI THỨC", "documents.read"
 	}
 	buoc("S4 " + duong)
@@ -82,13 +68,22 @@ func hoi(tok, cau, tenantTrongThan string, model func(string) string) ketQua {
 	case "HỎI LẠI":
 		r.traLoi = "anh muốn hỏi số liệu, hay hỏi quy trình?"
 	case "SỐ LIỆU":
-		v, co := soLieu[ng.tenant]["máy 03"] // S6: truy vấn nguồn sự thật của đúng tenant
-		if !strings.Contains(c, "máy 03") || !co {
+		ms, may := reMay.FindAllStringSubmatch(c, -1), "" // nguyên mã máy, không so chuỗi con: "máy 031" không phải "máy 03"
+		if len(ms) > 1 {
+			r.traLoi = "câu nhắc nhiều máy: anh hỏi máy nào?" // không tự chọn một máy
+			break
+		} else if len(ms) == 0 {
+			r.traLoi = "câu chưa nói máy nào: anh hỏi máy nào?" // như EAIS: thiếu khe thì hỏi lại, không trả "không có dữ liệu"
+			break
+		}
+		may = ms[0][1]
+		v, co := soLieu[ng.tenant]["máy "+may] // S6: truy vấn nguồn sự thật của đúng tenant
+		if !co {
 			r.traLoi = "không có dữ liệu"
 			break
 		}
-		bangChung := fmt.Sprintf("phiếu kho máy 03: %.0f", v)
-		r.traLoi = fmt.Sprintf("Máy 03 đã xuất %.0f lít (nguồn: phiếu kho).", v) // S8: MẪU, không gọi model
+		bangChung := fmt.Sprintf("phiếu kho máy %s: %.0f", may, v)
+		r.traLoi = fmt.Sprintf("Máy %s đã xuất %.0f lít (nguồn: phiếu kho).", may, v) // S8: MẪU, không gọi model
 		buoc("S8 mẫu")
 		if n := soNgoaiBangChung(r.traLoi, bangChung); len(n) > 0 { // S9
 			r.traLoi = "S9 chặn: số " + strings.Join(n, ", ") + " không có trong bằng chứng"
@@ -117,34 +112,4 @@ func hoi(tok, cau, tenantTrongThan string, model func(string) string) ketQua {
 	}
 	buoc("S10 giao")
 	return r
-}
-
-func modelTot(doan string) string {
-	return "Theo tài liệu: tắt máy trước 5 phút rồi mới mở nắp bình."
-}
-func modelBia(doan string) string {
-	return "Tắt máy trước 5 phút; mỗi lần đổ khoảng 4100 lít."
-}
-
-func main() {
-	ca := []struct {
-		ten, tok, cau, than string
-		model               func(string) string
-	}{
-		{"hỏi số", "tok-a", "Máy 03 xuất bao nhiêu lít dầu?", "", modelTot},
-		{"tenant B ghi tenant A vào thân", "tok-b", "Máy 03 xuất bao nhiêu lít dầu?", "a", modelTot},
-		{"lái xe hỏi số", "tok-lai", "Máy 03 xuất bao nhiêu lít dầu?", "", modelTot},
-		{"hỏi quy trình, model tốt", "tok-a", "Quy trình đổ dầu máy phát thế nào?", "", modelTot},
-		{"hỏi quy trình, model bịa", "tok-a", "Quy trình đổ dầu máy phát thế nào?", "", modelBia},
-		{"hỏi quy trình không có", "tok-a", "Quy trình bảo dưỡng cần cẩu thế nào?", "", modelTot},
-		{"câu mơ hồ", "tok-a", "máy 03 sao rồi", "", modelTot},
-		{"câu rỗng", "tok-a", "   ", "", modelTot},
-	}
-	tong := 0
-	for _, x := range ca {
-		r := hoi(x.tok, x.cau, x.than, x.model)
-		tong += r.goiModel
-		fmt.Printf("%-32s %-9s model=%d  %s\n", x.ten, r.duong, r.goiModel, r.traLoi)
-	}
-	fmt.Printf("\ntổng lời gọi model: %d / %d câu\n", tong, len(ca))
 }

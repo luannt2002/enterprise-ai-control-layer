@@ -70,27 +70,6 @@ func generate(m map[string]map[string]float64, start string, t float64, seed uin
 	return strings.Join(out, " ")
 }
 
-// that là sự thật trong kho: mỗi máy đổ bao nhiêu lít.
-var that = map[string]string{"03": "400", "07": "380", "05": "410"}
-
-// sai tìm khẳng định "máy X … đổ N" trong câu sinh ra mà N khác số kho ghi cho máy X: câu trôi chảy nhưng sai sự thật.
-func sai(text string) []string {
-	var out []string
-	may := ""
-	w := strings.Fields(text)
-	for i, x := range w {
-		switch {
-		case x == ".":
-			may = ""
-		case x == "máy" && i+1 < len(w):
-			may = w[i+1]
-		case x == "đổ" && i+1 < len(w) && may != "" && that[may] != w[i+1]:
-			out = append(out, fmt.Sprintf("máy %s đổ %s (kho ghi %s)", may, w[i+1], that[may]))
-		}
-	}
-	return out
-}
-
 func main() {
 	m := train(kho)
 	fmt.Println("Phân phối sau từ \"máy\":", m["máy"])
@@ -104,7 +83,11 @@ func main() {
 		s := generate(m, "máy", c.t, c.seed)
 		fmt.Printf("%-13s %s\n", c.ten, s)
 		for _, x := range sai(s) {
-			fmt.Printf("%-13s   ↳ khẳng định SAI: %s\n", "", x)
+			nhan := "khẳng định SAI: "
+			if strings.HasPrefix(x, "MƠ HỒ") {
+				nhan = ""
+			}
+			fmt.Printf("%-13s   ↳ %s%s\n", "", nhan, x)
 		}
 	}
 }

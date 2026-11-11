@@ -32,6 +32,9 @@ func theoToken(token string, _ yeuCau) ([]string, error) {
 	if !ok {
 		return nil, fmt.Errorf("token không hợp lệ")
 	}
+	if t == "" { // ca mơ hồ: token hợp lệ mà không mang tenant; không đoán tenant nào, không trả rỗng như "không có phiếu"
+		return nil, fmt.Errorf("MƠ HỒ: token không mang tenant")
+	}
 	return soPhieu[t], nil
 }
 

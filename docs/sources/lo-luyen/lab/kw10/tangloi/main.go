@@ -3,7 +3,10 @@
 // Thêm hai ô cho câu KHÔNG có đáp án: biết im (đúng) và bịa; và im sai cho câu CÓ đáp án.
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 const (
 	n = 5 // số ứng viên truy hồi lấy về
@@ -43,6 +46,8 @@ func phanLoai(l luot) string {
 		return "TẦNG 1: không tìm thấy"
 	case p >= k:
 		return "TẦNG 2: tìm thấy, không lọt vào ngữ cảnh"
+	case l.traLoi != l.dapAn && strings.Contains(l.traLoi, l.dapAn): // "4000" chứa "400": khớp chuỗi con sẽ chấm nhầm là đúng
+		return "MƠ HỒ: câu trả lời chứa đáp án mà không trùng, cần người chấm"
 	case l.traLoi != l.dapAn:
 		return "TẦNG 3: có trong ngữ cảnh mà trả lời sai"
 	}

@@ -53,6 +53,9 @@ func cosine(a, b []float64) float64 {
 
 // soSanh: chỉ so hai vector cùng không gian; khác thì báo lỗi thay vì trả một con số vô nghĩa.
 func soSanh(a, b vecto) (float64, error) {
+	if a.khongGian == "" || b.khongGian == "" { // như CHECK (space <> '') của EAIS: không ghi không gian thì không so
+		return 0, fmt.Errorf("MƠ HỒ: vector không ghi không gian, không biết có so được không")
+	}
 	if a.khongGian != b.khongGian || len(a.v) != len(b.v) {
 		return 0, fmt.Errorf("khác không gian (%s ≠ %s): phải nhúng lại bằng cùng một model", a.khongGian, b.khongGian)
 	}

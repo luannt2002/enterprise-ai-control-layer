@@ -1,5 +1,6 @@
 // So nhánh mới với nhánh nền CHỈ trên cùng câu, và luật dừng vá (keyword 16; ~/.claude/CLAUDE.md câu 5):
-// nhánh nền thắng hoặc hoà · 2 bước liên tiếp không tăng ⇒ DỪNG vá, xét lại khuôn. Số liệu là minh hoạ, không phải số của case thật.
+// nhánh nền thắng · 2 bước liên tiếp không tăng ⇒ DỪNG vá, xét lại khuôn. Vế "hoặc hoà" là luật của lò (keyword 16), không có
+// trong CLAUDE.md. Số liệu là minh hoạ, không phải số của case thật.
 package main
 
 import (

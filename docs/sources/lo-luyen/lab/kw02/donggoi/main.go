@@ -34,28 +34,52 @@ const (
 
 func uocToken(s string) int { return (len(s) + byteMoiT - 1) / byteMoiT }
 
-func main() {
-	ngan := cuaSo - system - cauHoi - chuaRa
-	fmt.Printf("Ngân sách cho tài liệu: %d − %d − %d − %d = %d token (ước byte/%d)\n\n", cuaSo, system, cauHoi, chuaRa, ngan, byteMoiT)
+// quyet: một đoạn đã được xét. san = bỏ vì dưới sàn điểm; dung = token đã dùng sau khi xét đoạn này.
+type quyet struct {
+	d        doan
+	t, dung  int
+	vao, san bool
+}
 
+// chon: đoạn điểm cao xét trước; dưới sàn thì bỏ (xét trước chuyện chỗ), không vừa ngân sách thì bỏ.
+func chon(kho []doan, ngan int) []quyet {
 	ds := append([]doan(nil), kho...)
 	sort.Slice(ds, func(i, j int) bool { return ds[i].diem > ds[j].diem })
 	dung := 0
-	var vao []doan
+	var out []quyet
 	for _, d := range ds {
-		t := uocToken(d.text)
+		q := quyet{d: d, t: uocToken(d.text)}
 		switch {
 		case d.diem < diemSan:
-			fmt.Printf("  BỎ  %-8s điểm %.2f  %3d token  dưới sàn %.2f: lạc đề, đưa vào chỉ thêm nhiễu\n", d.id, d.diem, t, diemSan)
-		case dung+t > ngan:
-			fmt.Printf("  BỎ  %-8s điểm %.2f  %3d token  không vừa (đã dùng %d/%d)\n", d.id, d.diem, t, dung, ngan)
+			q.san = true
+		case dung+q.t <= ngan:
+			dung += q.t
+			q.vao = true
+		}
+		q.dung = dung
+		out = append(out, q)
+	}
+	return out
+}
+
+// nganSach: phần cửa sổ còn cho tài liệu, sau chỉ dẫn hệ thống, câu hỏi và phần chừa cho câu trả lời.
+func nganSach() int { return cuaSo - system - cauHoi - chuaRa }
+
+func main() {
+	ngan := nganSach()
+	fmt.Printf("Ngân sách cho tài liệu: %d − %d − %d − %d = %d token (ước byte/%d)\n\n", cuaSo, system, cauHoi, chuaRa, ngan, byteMoiT)
+	var vao []doan
+	for _, q := range chon(kho, ngan) {
+		switch {
+		case q.san:
+			fmt.Printf("  BỎ  %-8s điểm %.2f  %3d token  dưới sàn %.2f: lạc đề, đưa vào chỉ thêm nhiễu\n", q.d.id, q.d.diem, q.t, diemSan)
+		case !q.vao:
+			fmt.Printf("  BỎ  %-8s điểm %.2f  %3d token  không vừa (đã dùng %d/%d)\n", q.d.id, q.d.diem, q.t, q.dung, ngan)
 		default:
-			dung += t
-			vao = append(vao, d)
-			fmt.Printf("  VÀO %-8s điểm %.2f  %3d token  (đã dùng %d/%d)\n", d.id, d.diem, t, dung, ngan)
+			vao = append(vao, q.d)
+			fmt.Printf("  VÀO %-8s điểm %.2f  %3d token  (đã dùng %d/%d)\n", q.d.id, q.d.diem, q.t, q.dung, ngan)
 		}
 	}
-
 	fmt.Println("\nNgữ cảnh gửi cho model (mỗi đoạn mang nhãn nguồn, để câu trả lời dẫn được và code kiểm được):")
 	fmt.Println("----")
 	for _, d := range vao {

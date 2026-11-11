@@ -1,4 +1,4 @@
-// "Jev giả": một model QUYẾT ĐỊNH cho câu có / không. Nó không sinh chữ, chỉ trả xác suất "có",
+// Model quyết định giả: một model QUYẾT ĐỊNH cho câu có / không. Nó không sinh chữ, chỉ trả xác suất "có",
 // nên nhãn luôn hợp lệ. Nhưng mỗi lần gọi có nhiễu nhỏ (như số thực đổi theo lô, keyword 01),
 // nên câu sát ngưỡng có thể lật nhãn. So hai cách dùng: một ngưỡng 0,5 với ba vùng do code giữ.
 package main

@@ -9,6 +9,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"regexp"
+	"sort"
+	"strings"
 )
 
 const phienBan = "2026-07-28"
@@ -45,13 +48,19 @@ var cong = map[string]any{
 		"properties": map[string]any{"may": map[string]any{"type": "string"}, "tuan": map[string]any{"type": "string", "enum": []string{"nay", "truoc"}}}},
 }
 
+var reMot = regexp.MustCompile(`^\d$`)
+
 func xuLy(y yeuCau) (any, *loiRPC) {
 	var p struct {
 		Meta      map[string]any             `json:"_meta"`
 		Name      string                     `json:"name"`
 		Arguments map[string]json.RawMessage `json:"arguments"`
 	}
-	_ = json.Unmarshal(y.Params, &p)
+	if len(y.Params) > 0 {
+		if err := json.Unmarshal(y.Params, &p); err != nil { // lỗi đọc params phải báo đúng loại, không đổ sang lỗi phiên bản
+			return nil, &loiRPC{-32602, "Invalid params: " + err.Error()}
+		}
+	}
 	if v, _ := p.Meta["io.modelcontextprotocol/protocolVersion"].(string); v != phienBan {
 		return nil, &loiRPC{-32602, fmt.Sprintf("UnsupportedProtocolVersionError: nhận %q, hỗ trợ [%q]", v, phienBan)}
 	}
@@ -66,12 +75,26 @@ func xuLy(y yeuCau) (any, *loiRPC) {
 		if p.Name != "doc_so_dau" {
 			return nil, &loiRPC{-32602, "tool không có: " + p.Name}
 		}
-		if _, co := p.Arguments["tenant"]; co {
-			return nil, &loiRPC{-32602, "tham số không được mang tenant: tenant gắn phía server"}
+		ten := make([]string, 0, len(p.Arguments))
+		for k := range p.Arguments {
+			if strings.EqualFold(k, "tenant") { // xét trước mọi khoá lạ: thông báo luôn nói rõ là tenant; không phân biệt hoa thường
+				return nil, &loiRPC{-32602, "tham số không được mang tenant: tenant gắn phía server"}
+			}
+			ten = append(ten, k)
+		}
+		sort.Strings(ten)
+		for _, k := range ten { // lược đồ đóng: chỉ may, tuan
+			if k != "may" && k != "tuan" {
+				return nil, &loiRPC{-32602, "tham số lạ: " + k}
+			}
 		}
 		var may, tuan string
-		_ = json.Unmarshal(p.Arguments["may"], &may)
-		_ = json.Unmarshal(p.Arguments["tuan"], &tuan)
+		if json.Unmarshal(p.Arguments["may"], &may) != nil || json.Unmarshal(p.Arguments["tuan"], &tuan) != nil {
+			return nil, &loiRPC{-32602, "may và tuan phải là chuỗi"}
+		}
+		if reMot.MatchString(may) {
+			return nil, &loiRPC{-32602, fmt.Sprintf("MƠ HỒ: máy %q có thể là \"0%s\", không tự thêm số 0", may, may)}
+		}
 		v, ok := so[tenantServer()][may+"/"+tuan]
 		if !ok {
 			return nil, &loiRPC{-32602, fmt.Sprintf("không có số cho máy %q tuần %q", may, tuan)}

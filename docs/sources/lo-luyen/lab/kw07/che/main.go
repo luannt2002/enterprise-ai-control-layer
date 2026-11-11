@@ -8,12 +8,19 @@ import (
 	"strings"
 )
 
-const daChe = "[ĐÃ CHE]"
+const (
+	daChe     = "[ĐÃ CHE]"     // chắc là bí mật: có nhãn (api_key=, Bearer)
+	daCheMoHo = "[CHE: MƠ HỒ]" // chỉ giống bí mật theo hình dạng: che cho an toàn, nhưng gọi tên là nghi để đếm và xét
+)
+
+// tenKhoa: tên khoá có nhãn, kể cả tên ghép (access_token, client_secret).
+const tenKhoa = `(?i)\b([\w-]*?(?:api[_-]?key|token|password|secret|mat_khau))`
 
 var (
-	reGan    = regexp.MustCompile(`(?i)\b(api[_-]?key|token|password|secret|mat_khau)(\s*[:=]\s*)\S+`)
-	reBearer = regexp.MustCompile(`(?i)\b(bearer\s+)\S+`)
-	reDai    = regexp.MustCompile(`\b[A-Za-z0-9_-]{24,}\b`) // chuỗi dài liền, không dấu cách
+	reNhay   = regexp.MustCompile(tenKhoa + `("?\s*[:=]\s*")[^"]*`)                            // giá trị trong ngoặc kép (JSON, password="…"): che tới dấu nháy đóng
+	reGan    = regexp.MustCompile(tenKhoa + `("?\s*[:=]\s*)(?:(?:bearer|basic)\s+)?[^\s"]+`)   // giá trị trần; "token: Bearer x" che cả x
+	reBearer = regexp.MustCompile(`(?i)\b(bearer\s+|authorization["\[\s:]*basic\s+)[^\s"\]]+`) // cả dạng JSON "Authorization": "Basic …" và map[Authorization:[Basic …]]
+	reDai    = regexp.MustCompile(`\b[A-Za-z0-9_-]{24,}\b`)                                    // chuỗi dài liền, không dấu cách
 )
 
 func coChuVaSo(s string) bool {
@@ -22,13 +29,14 @@ func coChuVaSo(s string) bool {
 	}) >= 0
 }
 
-// che: thà che dư (mất một mã lô khi đọc log) còn hơn lộ một khoá.
+// che: thà che dư (mất một mã lô khi đọc log) còn hơn lộ một khoá. Chỗ không phân biệt được thì che VÀ gắn nhãn MƠ HỒ.
 func che(s string) string {
+	s = reNhay.ReplaceAllString(s, "${1}${2}"+daChe)
 	s = reGan.ReplaceAllString(s, "${1}${2}"+daChe)
 	s = reBearer.ReplaceAllString(s, "${1}"+daChe)
 	return reDai.ReplaceAllStringFunc(s, func(m string) string {
 		if coChuVaSo(m) {
-			return daChe
+			return daCheMoHo
 		}
 		return m
 	})

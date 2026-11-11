@@ -26,8 +26,12 @@ func kiem(phieu string) []string {
 			loi = append(loi, "thiếu mục \""+m+"\"")
 			continue
 		}
+		if strings.Count(phieu, m+":") > 1 { // không chọn dòng nào thay người viết (như kw14/brief)
+			loi = append(loi, "MƠ HỒ: mục \""+m+"\" ghi hơn một lần")
+			continue
+		}
 		v, _, _ := strings.Cut(phieu[i+len(m)+1:], "\n")
-		if v = strings.ToLower(strings.TrimSpace(v)); v == "" || v == "chưa rõ" || v == "không có" {
+		if v = strings.ToLower(strings.TrimFunc(v, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })); v == "" || v == "chưa rõ" || v == "không có" {
 			loi = append(loi, "MƠ HỒ: mục \""+m+"\" ghi \""+v+"\": cần người hỏi lại khách") // không tự điền, không bác thẳng
 		}
 	}

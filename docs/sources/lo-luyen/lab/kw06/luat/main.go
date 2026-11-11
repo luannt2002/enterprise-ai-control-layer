@@ -23,22 +23,37 @@ var luat = []struct {
 	{taiLieu, []string{"quy trình", "quy định", "định mức", "ai duyệt"}},
 }
 
-// phanLoai trả ý định, hoặc HOI_LAI khi không khớp gì hay khớp từ hai ý định trở lên.
-func phanLoai(cau string) string {
+// khop trả các ý định có từ khoá xuất hiện trong câu.
+func khop(cau string) []string {
 	c := strings.ToLower(cau)
-	var khop []string
+	var out []string
 	for _, l := range luat {
 		for _, t := range l.tu {
 			if strings.Contains(c, t) {
-				khop = append(khop, l.yDinh)
+				out = append(out, l.yDinh)
 				break
 			}
 		}
 	}
-	if len(khop) == 1 {
-		return khop[0]
+	return out
+}
+
+// phanLoai trả ý định, hoặc HOI_LAI khi không khớp gì hay khớp từ hai ý định trở lên.
+// Hai lối không chắc khác nhau: hoà nhau thì EAIS cũng hỏi lại; không nhận ra thì lab hỏi lại, còn pack construction
+// của EAIS từ chối (unmatched_route: REJECT). main in riêng hai lối.
+func phanLoai(cau string) string {
+	if k := khop(cau); len(k) == 1 {
+		return k[0]
 	}
-	return hoiLai // 0 ý định: luật không nhận ra · ≥ 2 ý định: hoà nhau
+	return hoiLai
+}
+
+// loiKhongChac gọi tên lối không chắc của một câu HOI_LAI: 0 ý định khớp là "không nhận ra", từ 2 trở lên là "hoà".
+func loiKhongChac(cau string) string {
+	if len(khop(cau)) == 0 {
+		return "không nhận ra"
+	}
+	return "hoà"
 }
 
 // bo: câu hỏi và đáp án do người gán. "HAI_Y" là câu hỏi hai ý.
@@ -64,7 +79,7 @@ func main() {
 		ket := "ĐÚNG"
 		switch {
 		case ra == hoiLai:
-			ket, khongChac = "KHÔNG CHẮC → hỏi lại", khongChac+1
+			ket, khongChac = "KHÔNG CHẮC ("+loiKhongChac(x.cau)+") → hỏi lại", khongChac+1
 		case ra == x.dapAn:
 			dung++
 		default:

@@ -41,6 +41,24 @@ func catTheoMuc(s string) []string {
 	return append(out, strings.Join(cur, "\n"))
 }
 
+// moHoMuc: không có dòng "# " nào, hay có dòng "#" thiếu dấu cách, thì không cắt theo mục được: báo MƠ HỒ để người xem,
+// không tự đoán chỗ cắt (rơi về cắt cố định là âm thầm làm mất bảng).
+func moHoMuc(s string) string {
+	co := false
+	for _, dong := range strings.Split(s, "\n") {
+		switch {
+		case strings.HasPrefix(dong, "# "):
+			co = true
+		case strings.HasPrefix(dong, "#"):
+			return fmt.Sprintf("MƠ HỒ: dòng %q giống tiêu đề mà thiếu dấu cách", dong)
+		}
+	}
+	if !co {
+		return "MƠ HỒ: không có tiêu đề \"# \" nào, không cắt theo mục được"
+	}
+	return ""
+}
+
 func diem(doan string, tu []string) int {
 	d, n := strings.ToLower(doan), 0
 	for _, t := range tu {
@@ -55,6 +73,10 @@ func diem(doan string, tu []string) int {
 var can = []string{"máy đào | 400", "lít tối đa mỗi lần", "2026", "qt-01"}
 
 func main() {
+	if m := moHoMuc(taiLieu); m != "" {
+		fmt.Println(m)
+		return
+	}
 	tu := strings.Fields("máy đào được đổ tối đa bao nhiêu lít mỗi lần")
 	for _, c := range []struct {
 		ten string

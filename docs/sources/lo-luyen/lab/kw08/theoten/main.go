@@ -9,6 +9,8 @@ import (
 
 type ketQua map[string]string // tên test → PASS / FAIL / SKIP
 
+var hopLe = map[string]bool{"PASS": true, "FAIL": true, "SKIP": true}
+
 func demXanh(k ketQua) int {
 	n := 0
 	for _, v := range k {
@@ -36,6 +38,8 @@ func theoTen(nen, moi ketQua) []string {
 		a, coA := nen[t]
 		b, coB := moi[t]
 		switch {
+		case coA && !hopLe[a], coB && !hopLe[b]: // log cụt, "ERROR"…: không đoán là xanh hay đỏ
+			out = append(out, t+": MƠ HỒ (trạng thái "+a+" → "+b+" không phải PASS / FAIL / SKIP): cần người xem")
 		case !coB:
 			out = append(out, t+": MẤT (có ở bản nền, không còn ở bản mới)")
 		case !coA:

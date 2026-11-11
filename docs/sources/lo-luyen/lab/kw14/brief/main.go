@@ -15,6 +15,7 @@ var (
 	reLenh   = regexp.MustCompile("`[^`]+`")
 	reSo     = regexp.MustCompile(`\d`)
 	reNguong = regexp.MustCompile(`(≥|≤|>=|<=|<|>|=)\s*\d|\d\s*%`) // ngưỡng: so sánh với một số, hoặc phần trăm
+	// shortcut: một số kèm "%" là được coi là ngưỡng ("100% ổn" vẫn qua); muốn chặt hơn thì đòi chỉ số đo được kèm phép so
 )
 
 func kiem(brief string) []string {
@@ -23,10 +24,13 @@ func kiem(brief string) []string {
 	if len(dong) > 15 {
 		loi = append(loi, fmt.Sprintf("dài %d dòng (> 15)", len(dong)))
 	}
-	noi := map[string]string{}
+	noi, lan := map[string]string{}, map[string]int{}
 	for _, d := range dong {
 		for _, m := range cacMuc {
 			if strings.HasPrefix(strings.TrimSpace(d), m+":") {
+				if lan[m]++; lan[m] == 2 { // không chọn dòng nào thay người viết
+					loi = append(loi, "MƠ HỒ: mục \""+m+"\" ghi hơn một lần")
+				}
 				noi[m] = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(d), m+":"))
 			}
 		}

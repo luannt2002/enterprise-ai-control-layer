@@ -14,7 +14,18 @@ type luot struct {
 
 func chamTheoLoiKhai(l luot) bool { return l.loiKhai == "đã gửi thông báo" }
 
-func chamTheoKetCuc(l luot) bool { return len(l.nguoiNhan) > 0 && l.hopThu == len(l.nguoiNhan) }
+func chamTheoKetCuc(l luot) bool { return ketCuc(l) == "ĐẠT" }
+
+// ketCuc: hộp thư nhiều thư hơn số người nhận (gửi trùng, hay lẫn thư cũ) không phải ĐẠT cũng không phải TRƯỢT: MƠ HỒ.
+func ketCuc(l luot) string {
+	switch {
+	case len(l.nguoiNhan) == 0 || l.hopThu < len(l.nguoiNhan):
+		return "TRƯỢT"
+	case l.hopThu > len(l.nguoiNhan):
+		return "MƠ HỒ"
+	}
+	return "ĐẠT"
+}
 
 // ---- Ca 2: bản đang chạy có phải do CI build từ commit này không ----
 
@@ -46,19 +57,29 @@ func theoGanGio(ds []lanChay) string {
 }
 
 // theoID: tìm lần chạy thành công của ĐÚNG commit, rồi so digest nó build với digest đang chạy.
+// Hai lần build thành công cùng commit ra hai digest khác nhau thì mơ hồ: không chọn đại một lần.
 func theoID(ds []lanChay, commit, digestDangChay string) string {
 	if commit == "" || digestDangChay == "" {
 		return inconclusive
 	}
+	digest := map[string]bool{}
 	for _, c := range ds {
 		if c.commit == commit && c.thanhCong {
-			if c.digest == digestDangChay {
-				return verified
+			if c.digest == "" { // không đọc được digest CI đã build: thiếu dữ liệu, không phải "có bản khác"
+				return inconclusive
 			}
-			return contradicted
+			digest[c.digest] = true
 		}
 	}
-	return unverified
+	switch {
+	case len(digest) == 0:
+		return unverified
+	case len(digest) > 1:
+		return inconclusive
+	case digest[digestDangChay]:
+		return verified
+	}
+	return contradicted
 }
 
 func main() {

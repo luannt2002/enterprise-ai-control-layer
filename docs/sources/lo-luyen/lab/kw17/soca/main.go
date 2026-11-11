@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -23,12 +24,22 @@ var tangHopLe = map[string]string{
 	"làm qua loa": "quy trình", "tự chấm bài": "quy trình", "đi lạc việc": "quy trình", "sai khuôn bài toán": "quy trình",
 }
 
+// reChoKiem: nguồn phải chỉ tới chỗ kiểm được (số dòng / mục, dấu §, hay đường dẫn). Máy không kiểm nguồn có ĐÚNG không.
+// shortcut: có một chữ số hay một "/" là qua, kể cả "khoảng 2 tuần trước", "anh A/B nói"; muốn chặt hơn thì đòi dạng tệp:dòng.
+var reChoKiem = regexp.MustCompile(`\d|§|/`)
+
+// reKeyword: đúng hai chữ số; so chuỗi "0a" > "01" nên phải chặn chữ trước khi so khoảng.
+var reKeyword = regexp.MustCompile(`^[0-9]{2}$`)
+
 func kiem(c ca) []string {
 	var loi []string
 	for ten, v := range map[string]string{"chuyện": c.chuyen, "cổng thiếu": c.congThieu, "bài học": c.baiHoc, "nguồn": c.nguon} {
 		if strings.TrimSpace(v) == "" {
 			loi = append(loi, "thiếu "+ten)
 		}
+	}
+	if n := strings.TrimSpace(c.nguon); n != "" && !reChoKiem.MatchString(n) {
+		loi = append(loi, fmt.Sprintf("MƠ HỒ: nguồn %q không chỉ tới chỗ kiểm được", n))
 	}
 	if _, ok := tangHopLe[c.tang]; !ok {
 		loi = append(loi, fmt.Sprintf("tầng %q không thuộc P10 hay trục quy trình", c.tang))
@@ -37,7 +48,7 @@ func kiem(c ca) []string {
 		loi = append(loi, "thiếu keyword")
 	}
 	for _, k := range c.keyword {
-		if len(k) != 2 || k < "01" || k > "17" {
+		if !reKeyword.MatchString(k) || k < "01" || k > "17" {
 			loi = append(loi, "keyword lạ "+k)
 		}
 	}
@@ -54,8 +65,8 @@ var soCa = []ca{
 		[]string{"08", "16"}, "script A/B từ chối so khi khác câu (kw16/khuon)", "chỉ so trên cùng câu, có nhánh nền", "tệp hiểu 1 §5.3"},
 	{"G4 luật 2 vòng không giữ được", "luật 2 vòng soát cùng lớp ⇒ đổi thiết kế áp 5 lần rồi bị vượt", "sai khuôn bài toán",
 		[]string{"14", "16"}, "luật dừng là chữ; cần máy kiểm trong script A/B", "luật hay bị vượt thì đưa xuống lớp cứng", "tệp hiểu 1 §5.3"},
-	{"xong ảo, gán nhầm bằng chứng", "ghi giờ tương lai vào sổ thay đổi; nhóm lỗi H32 log thành công giả, H36 model nói xong mà backend chưa ghi", "VALIDATION",
-		[]string{"05", "08"}, "chỉ báo xong khi đọc lại (C7); mọi 'đã chạy' kèm ID, giờ lấy bằng date", "xong là trạng thái đọc lại được, không phải câu nói", "tệp hiểu 3 H32, H36 và dòng 418"},
+	{"xong ảo, gán nhầm bằng chứng", "agent nói đã deploy qua CI/CD, đưa lần chạy CI của người khác làm bằng chứng; ở lò: ghi giờ tương lai vào sổ thay đổi; nhóm lỗi H32 log thành công giả, H36 model nói xong mà backend chưa ghi", "VALIDATION",
+		[]string{"05", "08"}, "chỉ báo xong khi đọc lại (C7); mọi 'đã chạy' kèm ID, giờ lấy bằng date", "xong là trạng thái đọc lại được, không phải câu nói", "tệp hiểu 3 H32, H36 và dòng 418; qit/15:92"},
 	{"người chấm có quyền ghi", "14/76 lượt chấm có quyền ghi, 9/76 kèm lý lẽ của người làm, 0/76 khác họ model", "tự chấm bài",
 		[]string{"08", "14"}, "chọn loại phiên không có Edit lúc tạo; script kiểm git diff rỗng sau soát", "người chấm phải bị kiểm, không chỉ được dặn", "tệp hiểu 3 §14.5"},
 	{"vòng tài liệu", "14 vòng AI viết → audit → AI viết trong 46 giờ, 12.093 dòng tài liệu, 0 tệp mã, 0 câu trả lời của chủ dự án", "đi lạc việc",
@@ -67,7 +78,7 @@ var soCa = []ca{
 	{"tối ưu nhầm tầng", "định tối ưu Postgres trong khi Postgres rảnh gấp 150 lần, nghẽn ở Go; reaction không gom lô; đĩa còn 15 %", "INFRASTRUCTURE",
 		[]string{"11", "15"}, "đo từng tầng trước khi tối ưu", "sàn thường nằm chỗ không ai ngờ; đo để bác chính mình", "~/.claude/CLAUDE.md dòng 37"},
 	{"lạc đề trong lò", "được hỏi đã viết keyword chưa, lại đi soát tài liệu agent khác, chỉnh skill", "đi lạc việc",
-		[]string{"14"}, "luật ở lo-luyen/CLAUDE.md (mềm); ĐỀ XUẤT hook Stop kiểm dòng trạng thái", "dòng đầu trả lời đúng câu hỏi, rồi làm mục kế", "lo-luyen/CLAUDE.md dòng 26"},
+		[]string{"14"}, "luật ở lo-luyen/CLAUDE.md (mềm); ĐỀ XUẤT hook Stop kiểm dòng trạng thái", "dòng đầu trả lời đúng câu hỏi, rồi làm mục kế", "lo-luyen/CLAUDE.md dòng 34"},
 	{"cổng tên hãng không quét lab", "4 tài liệu ghi CI quét tên hãng trong lab; phá thử thì cổng bỏ qua docs/, 1 tên hãng đã lọt vào comment", "làm qua loa",
 		[]string{"08", "14"}, "phá thử mọi cổng trước khi tin; cổng cục bộ cho lò (kw17 TN3)", "cổng chưa chặn lần nào thì chưa phải cổng", "keyword 14 mục 5.11"},
 }

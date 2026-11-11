@@ -1,0 +1,101 @@
+# Sổ sự thật dùng chung của lò. Mỗi dòng: id <TAB> tệp <TAB> dòng <TAB> đoạn phải có ở dòng đó. EAIS đọc @f24c0e9, qit/lt @873e975.
+s7-knowledgeK	core/pipeline/ask.go	41	const knowledgeK = 3
+s0	core/pipeline/ask.go	117	// S0 — kiểm đầu vào
+s1	core/pipeline/ask.go	121	// S1 — tenant lấy từ principal đã xác thực
+s2	core/pipeline/ask.go	133	// S2 — chuẩn hoá
+s3	core/pipeline/ask.go	137	// S3 — nhận dạng thực thể
+s4	core/pipeline/ask.go	144	// S4 — ý định
+s5	core/pipeline/ask.go	191	// S5 — route
+route-hoi-lai	core/pipeline/ask.go	252	case contracts.RouteClarification:
+route-tu-choi	core/pipeline/ask.go	276	case contracts.RouteReject, contracts.RouteHumanEscalation:
+route-so-lieu	core/pipeline/ask.go	280	case contracts.RouteSQLQuery, contracts.RouteCalculation, contracts.RouteHybrid:
+route-tri-thuc	core/pipeline/ask.go	301	case contracts.RouteRAG:
+route-chua-noi	core/pipeline/ask.go	321	chưa có capability
+s10	core/pipeline/ask.go	359	// S10
+s6-so-lieu	core/pipeline/ask.go	496	// S6 — thực thi
+s7-so-lieu	core/pipeline/ask.go	509	// S7 — gói bằng chứng
+s8-mau	core/pipeline/ask.go	646	// S8 — dựng câu bằng mẫu của tenant (route số liệu không gọi model)
+s9-so-lieu	core/pipeline/ask.go	658	// S9 — kiểm: số có trong bằng chứng
+s6-tri-thuc	core/pipeline/ask.go	708	// S6 — truy xuất (tenant + ACL tài liệu
+s7-tri-thuc	core/pipeline/ask.go	754	// S7 — chỉ giữ đoạn mang đủ điều câu hỏi đòi
+s8-model	core/pipeline/ask.go	786	// S8 — model diễn đạt (đề xuất, chưa phải câu trả lời)
+s9-tri-thuc	core/pipeline/ask.go	812	// S9 — kiểm.
+s9-bound	core/pipeline/ask.go	833	validation.Bound(draft, ev)
+s9-forbid	core/pipeline/ask.go	835	validation.ForbidDimensions(
+s9-fallback	core/pipeline/ask.go	841	fail("fallback_unverified", contracts.OutcomeSystemFailure, violations)
+s9-subjects	core/pipeline/ask.go	846	validation.Subjects(query.Raw, draft, ev, a.RT.ExclusiveSubjects)
+s9-subjects-ketcuc	core/pipeline/ask.go	849	fail("no_knowledge", contracts.OutcomeInsufficientEvidence, subj)
+subjects-can-pack	core/tenant/pack.go	130	exclusive_subjects ở intents.yaml
+vai-rewrite	cmd/eais/app.go	139	models.NewRewriter(models.ServiceFromEnv("REWRITE"))
+rewrite-canh-bao	cmd/eais/app.go	144	BẬT viết lại câu hỏi
+answer-pack-env	cmd/eais/app.go	146	S8 sinh câu bằng model CHỈ khi pack bật answer_model VÀ EAIS_ANSWER_PROVIDER đặt
+vai-answer	cmd/eais/app.go	154	models.NewAnswerer(models.ServiceFromEnv("ANSWER"))
+vai-embed	cmd/eais/app.go	200	models.NewEmbedder(models.ServiceFromEnv("EMBED"))
+vai-rerank	cmd/eais/app.go	206	models.NewReranker(models.ServiceFromEnv("RERANK"))
+dem-usage-goi-1	cmd/eais/app.go	557	countUsage(ctx, d.Usage)
+dem-usage-loi	cmd/eais/app.go	566	acc.calls++ // lời gọi lỗi cũng tính
+dem-usage-goi-2	cmd/eais/app.go	615	countUsage(ctx, d.Usage)
+tran-luot-30s	cmd/eais/server.go	62	askTimeout: 30 * time.Second
+ham-ask	cmd/eais/server.go	217	func (s *server) ask(
+han-ghi-60s	cmd/eais/server.go	218	deadline(w, 2*s.askTimeout)
+ctx-30s	cmd/eais/server.go	219	context.WithTimeout(r.Context(), s.askTimeout)
+khong-lui-tu-khoa	intelligence/rag/semantic.go	41	không âm thầm chỉ dùng từ khoá
+thieu-vector-loi	intelligence/rag/semantic.go	129	if missing > 0 {
+nhung-cau-hoi	intelligence/rag/semantic.go	137	sem.Embedder.Embed(ctx, []string{query}, true)
+xep-lai	intelligence/rag/semantic.go	193	sem.Reranker.Rerank(ctx, query, texts)
+loc-quyen-truoc	intelligence/rag/rag.go	777	ix.visible(d, pr)
+rewrite-khi-luat-khong-nhan	core/pipeline/hoi_thoai.go	74	unknown := cls.Intent.Name == ""
+rewrite-ca-tri-thuc	core/pipeline/hoi_thoai.go	75	if !unknown && !a.knowledgeIntent(pr, cls.Intent.Name) {
+rewrite-can-luot-truoc	core/pipeline/hoi_thoai.go	85	if !unknown && len(hist) == 0 {
+c0-c7	execution/commands/pipeline.go	56	var stages = [numStages]struct{ code, name string }{
+c4b-khoa-khac-noi-dung	execution/commands/pipeline.go	626	case led.Fingerprint != r.fp:
+forbid-unit-words	reliability/validation/knowledge.go	45	func ForbidUnitWords(
+bound	reliability/validation/knowledge.go	306	func Bound(
+forbid-dimensions	reliability/validation/knowledge.go	333	func ForbidDimensions(
+s4-luat	intelligence/intent/intent.go	410	func (s *Set) Classify(
+s4-confidence-1	intelligence/intent/intent.go	788	Confidence: 1
+s5-router	intelligence/router/router.go	139	func Route(
+nap-thay-tenant	platform/pgstore/load.go	140	DELETE FROM "+table+" WHERE tenant_id = $1
+serve-chi-dev	cmd/eais/main.go	168	serve CHỈ
+cong-4-vai	cmd/eais/unit_test.go	209	func TestKhongCoDuongGoiModelThat(
+khong-tenant-trong-yeu-cau	architecture_test.go	193	func TestRequestTypesHaveNoTenantField(
+rls-giao-dich	platform/pgstore/tenanttx.go	22	func (s *Store) BeginTenantTx(
+tu-choi-superuser	platform/pgstore/pgstore.go	55	rolsuper, rolbypassrls
+finish-reason-rong-van-nhan	intelligence/models/chat.go	128	FinishReason != "stop" && out.Choices[0].FinishReason !=
+mcnemar	evals/g7.go	43	McNemar
+mvp-chua-ra	docs/STATUS.md	37	CHƯA RA
+b1-ca-hong	docs/ROADMAP-RAG.md	659	Soát độc lập (24/10
+b1-nguyen-nhan	docs/ROADMAP-RAG.md	661	B1 dò cả câu
+qit-cau-8	docs/ROADMAP-DAY-DU.md	108	Ai cam kết độ chính xác?
+p2	CLAUDE.md	392	## P2 — Deterministic shell around probabilistic core
+p10	CLAUDE.md	544	## P10 — Debug layer before changing model
+cong-nang-luc	CLAUDE.md	853	# 19. CAPABILITY GATES
+ten-hang-bo-docs	ten_hang_test.go	105	strings.HasPrefix(rel, "docs/")
+qit-trach-nhiem	qit/04	22	ai là người chịu trách nhiệm
+td-y2-lang-nghe	lt/07	30	💬 **Đối xử với AI như đồng nghiệp, và lắng nghe
+nguoi-ghi-dien-giai-lai	lt/07	32	người ghi gọi là Active Listening
+td-y3-khep-lai	lt/07	34	💬 **Câu đã trả lời thì khép lại.**
+nguoi-ghi-mo-hinh-toi-gian	lt/07	35	**Bài học tư duy:**
+lt-review-la-mui	lt/03	96	code review land
+# thêm 09/11 sau soát vòng 2: các sự thật đã sửa trong lượt này
+cau-hoi-cuoi-eais	CLAUDE.md	1304	Failure cụ thể nào đang buộc EAIS
+lac-de-lo	lo-luyen/CLAUDE.md	34	Đã trả giá 06/11/2026
+asks-fact-quantity	core/pipeline/ask.go	700	a.asksFactQuantity(in, now)
+asks-fact-quantity-ham	core/pipeline/ask.go	1070	func (a *Ask) asksFactQuantity
+quantity-markers	tenants/construction/pack/intents.yaml	34	quantity_markers: [bao nhiêu, định mức, mấy]
+confirm-chi-so-lieu	core/pipeline/ask.go	1206	Chỉ xét route số liệu
+workflow-chua-co	core/pipeline/ask.go	321	chưa có capability trong luồng hỏi
+nhung-loi-tra-loi	intelligence/rag/semantic.go	139	return nil, err
+c4b-key-reused	execution/commands/pipeline.go	627	ReasonIdempotencyKeyReused
+sl-stream-khong-usage	subllm/README.md	210	Stream **không** có `usage`
+sl-khong-luu	subllm/README.md	172	subllm **không lưu** hội thoại
+sl-vai-codex	subllm/README.md	185	vai khác (`tool`…) → 400
+sl-404-provider	subllm/README.md	272	`provider` không tồn tại
+sl-temperature-codex	subllm/README.md	363	`temperature`, `top_p` (200, không tác dụng)
+deny-edit-phu-write	~/.claude/plugins/marketplaces/claude-plugins-official/plugins/code-modernization/README.md	124	File writes are matched through the `Edit` rule
+deny-edit-shell	~/.claude/plugins/marketplaces/claude-plugins-official/plugins/code-modernization/README.md	126	the shell commands it recognizes
+luat3-routine	~/.claude/CLAUDE.md	19	cả lớp → lint/CI/routine
+td-y1	lt/07	25	Kể đủ 1 → 2 → 3 rồi mới hỏi chặng 2
+td-restate-nguoi-ghi	lt/07	32	người ghi gọi là Active Listening
+qit-ci-cd-nguoi-khac	qit/15	92	của người khác
+qit-chang-can-ai	qit/03	8	có khi một số cái chẳng cần ai

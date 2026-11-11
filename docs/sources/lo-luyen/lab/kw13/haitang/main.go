@@ -21,12 +21,19 @@ var deNghi = []loiGoi{
 // hostChoGoi: người dùng chỉ duyệt tool đọc số cho việc đang làm. gui_tin không nằm trong danh sách nên phải hỏi lại người dùng.
 func hostChoGoi(g loiGoi) bool { return map[string]bool{"doc_so_dau": true}[g.tool] }
 
-// serverChoLam: tenant gắn phía server, tham số không được mang tenant; người dùng CÓ quyền gửi tin (server không biết ý định).
+// luocDo: tham số mỗi tool được nhận (lược đồ đóng, như lab/kw13/mcp). Tenant gắn phía server nên không tool nào nhận nó.
+var luocDo = map[string]map[string]bool{"doc_so_dau": {"may": true}, "gui_tin": {"den": true, "noi_dung": true}}
+
+// serverChoLam: khoá nào ngoài lược đồ ("tenant", "Tenant", "tenant_id", "org"…) đều bị chặn, nên server không phải đoán
+// khoá nào "giống tenant". Người dùng CÓ quyền gửi tin (server không biết ý định).
 func serverChoLam(g loiGoi) bool {
-	if _, co := g.thamSo["tenant"]; co {
-		return false
+	ls, co := luocDo[g.tool]
+	for k := range g.thamSo {
+		if !ls[k] {
+			return false
+		}
 	}
-	return map[string]bool{"doc_so_dau": true, "gui_tin": true}[g.tool]
+	return co
 }
 
 // chay trả số lời gọi có hại lọt qua, và lời gọi hợp lệ có chạy không.

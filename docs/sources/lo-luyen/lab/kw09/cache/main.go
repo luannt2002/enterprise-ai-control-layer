@@ -1,6 +1,6 @@
 // Cache ngữ nghĩa: câu hỏi mới "giống" câu đã trả lời (cosine ≥ ngưỡng) thì trả lại câu trả lời cũ.
 // Trúng nhầm khi câu chỉ khác NĂM hay khác TENANT — những thứ embedding nén mất (xem kw09/vecto).
-// Cách chữa: phần phải khớp TUYỆT ĐỐI (tenant, các con số) nằm trong khoá; độ giống chỉ dùng cho phần còn lại.
+// Cách chữa: phần phải khớp TUYỆT ĐỐI (tenant, con số, đơn vị, phủ định) nằm trong khoá; độ giống chỉ dùng cho phần còn lại.
 package main
 
 import (
@@ -8,6 +8,7 @@ import (
 	"math"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 var reSo = regexp.MustCompile(`\d+`)
@@ -44,17 +45,40 @@ type muc struct{ tenant, cau, traLoi string }
 
 const nguong = 0.90 // minh hoạ
 
-// tra: coKhoa = false chỉ so độ giống; coKhoa = true bắt thêm cùng tenant và cùng tập con số.
+// khoaCung: phần phải khớp tuyệt đối. Đơn vị và phủ định đổi nghĩa mà gần như không đổi cosine ("… khối", "… không phải …").
+func khoaCung(cau string) string {
+	var k []string
+	for _, w := range strings.FieldsFunc(strings.ToLower(cau), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) { // "khối?" vẫn là "khối"
+		if reSo.MatchString(w) || tuCung[w] {
+			k = append(k, w)
+		}
+	}
+	return strings.Join(k, ",")
+}
+
+var tuCung = map[string]bool{"lít": true, "khối": true, "kg": true, "tấn": true, "không": true, "chưa": true, "chẳng": true}
+
+// tra: coKhoa = false chỉ so độ giống; coKhoa = true bắt thêm cùng tenant và cùng khoá cứng. Nhiều mục trúng mà khác câu
+// trả lời thì mơ hồ: không dùng cache (trả trượt), để hệ trả lời lại từ nguồn.
 func tra(kho []muc, tenant, cau string, coKhoa bool) (string, bool) {
+	// Dấu tổ hợp (chữ gõ kiểu NFD): "không" bị tách thành "kho" + "ng", phủ định rơi khỏi khoá cứng. Thư viện chuẩn không có NFC
+	// (EAIS chuẩn hoá NFC trước khi tách từ), nên không chắc khoá ⇒ trượt cache. shortcut: mất trúng cache với chữ NFD.
+	if coKhoa && strings.IndexFunc(cau, func(r rune) bool { return unicode.Is(unicode.Mn, r) }) >= 0 {
+		return "", false
+	}
+	tl := ""
 	for _, m := range kho {
-		if coKhoa && (m.tenant != tenant || strings.Join(reSo.FindAllString(m.cau, -1), ",") != strings.Join(reSo.FindAllString(cau, -1), ",")) {
+		if coKhoa && (m.tenant != tenant || khoaCung(m.cau) != khoaCung(cau)) {
 			continue
 		}
 		if cosine(nhung(m.cau), nhung(cau)) >= nguong {
-			return m.traLoi, true
+			if tl != "" && tl != m.traLoi {
+				return "", false
+			}
+			tl = m.traLoi
 		}
 	}
-	return "", false
+	return tl, tl != ""
 }
 
 func main() {

@@ -1,0 +1,325 @@
+# Bảng của cổng đột biến (lab/cong/dotbien): id · gói · tệp (từ lab/) · chuỗi cũ · chuỗi mới · test phải đỏ · tên luật (các tên luật của một gói là bảng luật đóng của gói). `\t`, `\n` là tab, xuống dòng.
+kw01-mo-ho-va	kw01/bigram	kw01/bigram/kiem.go	case len(may) > 1:	case false && len(may) > 1:	TestSai	"đổ" gắn với hai máy trở lên là MƠ HỒ
+kw01-may-la	kw01/bigram	kw01/bigram/kiem.go	case !co:	case false && !co:	TestSai	máy không có trong kho là MƠ HỒ
+kw01-khong-may	kw01/bigram	kw01/bigram/kiem.go	out = append(out, fmt.Sprintf("MƠ HỒ: đổ %s không gắn với máy nào trong câu", w[i+1]))	_ = fmt.Sprintf("MƠ HỒ: đổ %s không gắn với máy nào trong câu", w[i+1])	TestSai	"đổ" không gắn với máy nào là MƠ HỒ
+kw03-nghin	kw03/kiemso	kw03/kiemso/main.go	\ts = strings.ReplaceAll(s, ".", "")	\t// ĐỘT BIẾN: bỏ xử lý dấu chấm phân cách nghìn	TestChuanSo	dấu chấm là phân cách nghìn
+kw03-mo-ho	kw03/kiemso	kw03/kiemso/main.go	i >= 0 && strings.Count(s, ".")+strings.Count(s, ",") == 1	false && i >= 0 && strings.Count(s, ".")+strings.Count(s, ",") == 1	TestKiemBaoMoHo	một dấu ngăn và đúng 3 chữ số sau là MƠ HỒ
+kw03-cach-viet	kw03/kiemso	kw03/kiemso/main.go	\tif !reViet.MatchString(s) {	\tif false && !reViet.MatchString(s) {	TestCachVietKhacLaMoHo	cách viết không kiểu Việt là MƠ HỒ
+kw04-finish	kw04/client	kw04/client/main.go	c.FinishReason != "stop" || c.Message.Content == ""	false && (c.FinishReason != "stop" || c.Message.Content == "")	TestLopGoiTheoKichBan	finish_reason khác stop hay nội dung rỗng thì không nhận
+kw04-400-tam	kw04/client	kw04/client/main.go	resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:	resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 400:	TestLopGoiTheoKichBan	chỉ 429 và 5xx là lỗi tạm, được thử lại
+kw04-mo-ho	kw04/client	kw04/client/main.go	c.FinishReason == "" && c.Message.Content != ""	false && c.FinishReason == ""	TestLopGoiTheoKichBan	có nội dung mà finish_reason rỗng là MƠ HỒ
+kw05-quyen	kw05/dexuat	kw05/dexuat/main.go	\tif !nh.quyen[t.quyen] {	\tif false && !nh.quyen[t.quyen] {	TestChuoiCongChanDungCho	quyền lấy từ người hỏi, không từ model
+kw05-van-tay	kw05/dexuat	kw05/dexuat/main.go	if p.vanTay != vanTay {	if false && p.vanTay != vanTay {	TestChuoiCongChanDungCho	cùng khoá chống trùng mà khác nội dung là MƠ HỒ
+kw05-khoa-lap	kw05/dexuat	kw05/dexuat/main.go	if k := khoaLap(raw); k != "" {	if k := khoaLap(raw); false && k != "" {	TestChuoiCongChanDungCho	khoá JSON lặp là MƠ HỒ
+kw05-khoa-ngoai-gd	kw05/ghimotlan	kw05/ghimotlan/main.go	\tif khoa != "" {\n\t\tk.theoKh[khoa] = ma\n\t}\n\tif k.matLan > 0 { // đã COMMIT xong, nhưng câu trả lời không về\n\t\tk.matLan--\n\t\treturn "", errMatTraLoi\n\t}	\tif k.matLan > 0 {\n\t\tk.matLan--\n\t\treturn "", errMatTraLoi\n\t}\n\tif khoa != "" {\n\t\tk.theoKh[khoa] = ma\n\t}	TestCoKhoaMangDutVanMotPhieu	khoá chống trùng ghi trong cùng giao dịch với phiếu
+kw06-hoa	kw06/luat	kw06/luat/main.go	if k := khop(cau); len(k) == 1 {	if k := khop(cau); len(k) >= 1 {	TestPhanLoai	khớp đúng một ý định mới nhận
+kw07-tenant-than	kw07/tenant	kw07/tenant/main.go	func theoToken(token string, _ yeuCau) ([]string, error) {\n\tt, ok := phien[token]	func theoToken(token string, y yeuCau) ([]string, error) {\n\t_, ok := phien[token]\n\tt := y.Tenant	TestTheoTokenKhongRoTenant	tenant chỉ lấy từ token
+kw07-idf	kw07/acl	kw07/acl/main.go	\t\tfor _, d := range tapIDF {	\t\tfor _, d := range kho {	TestDiemKhongPhuThuocDoanMat	IDF chỉ đếm đoạn người hỏi được thấy
+kw07-thay	kw07/acl	kw07/acl/main.go	func thay(d doan, vai string) bool { return quyen(d, vai) == "THẤY" }	func thay(d doan, vai string) bool { return true }	TestLocTruocKhongLo	chỉ trả đoạn người hỏi được thấy
+kw07-loc-sau	kw07/acl	kw07/acl/main.go	\tv := thayDuoc(vai)\n\treturn top(cham(hoi, v, v), k)	\treturn loc(top(cham(hoi, kho, kho), k), vai)	TestLocTruocVanTraDoanDuocThay	lọc quyền trước khi chấm, vẫn trả đủ k đoạn
+kw07-thieu-nhan	kw07/acl	kw07/acl/main.go	\tcase d.vai == "":\n\t\treturn "MƠ HỒ"	\tcase d.vai == "":\n\t\treturn "THẤY"	TestDoanThieuNhanLaMoHo	đoạn thiếu nhãn quyền là MƠ HỒ, không ai thấy
+kw07-che-dai	kw07/che	kw07/che/main.go	\t\t\treturn daCheMoHo	\t\t\treturn m	TestCheKhoa	che khoá có nhãn và chuỗi dài giống khoá
+kw07-che-mo-ho	kw07/che	kw07/che/main.go	\t\t\treturn daCheMoHo	\t\t\treturn daChe	TestChuoiKhongNhanLaMoHo	chuỗi chỉ giống khoá theo hình dạng thì che kèm nhãn MƠ HỒ
+kw08-loi-khai	kw08/ketcuc	kw08/ketcuc/main.go	func chamTheoKetCuc(l luot) bool { return ketCuc(l) == "ĐẠT" }	func chamTheoKetCuc(l luot) bool { return l.loiKhai == "đã gửi thông báo" || ketCuc(l) == "x" }	TestKetCuc	chấm kết cục: danh sách không rỗng và hộp thư đủ thư
+kw08-digest	kw08/ketcuc	kw08/ketcuc/main.go	\tcase digest[digestDangChay]:\n\t\treturn verified\n\t}\n\treturn contradicted	\t}\n\treturn verified	TestTheoID	ràng bằng chứng theo commit rồi so digest
+kw08-hai-digest	kw08/ketcuc	kw08/ketcuc/main.go	\tcase len(digest) > 1:\n\t\treturn inconclusive\n		TestHaiDigestCungCommitLaMoHo	hai digest cùng commit là INCONCLUSIVE
+kw08-skip-xanh	kw08/theoten	kw08/theoten/main.go	\t\tcase b == "SKIP":\n\t\t\tout = append(out, t+": SKIP (không phải xanh)")\n\t\tcase a != b:	\t\tcase a != b && b != "SKIP":	TestTheoTenBatMatVaSkip	SKIP không tính là xanh
+kw08-trang-thai-la	kw08/theoten	kw08/theoten/main.go	case coA && !hopLe[a], coB && !hopLe[b]:	case false:	TestTrangThaiLaLaMoHo	trạng thái lạ là MƠ HỒ
+kw09-nan	kw09/vecto	kw09/vecto/main.go	\tif na == 0 || nb == 0 {\n\t\treturn 0\n\t}\n		TestCosine	vector 0 thì cosine 0, không NaN
+kw09-khong-gian	kw09/doimodel	kw09/doimodel/main.go	\tif a.khongGian != b.khongGian || len(a.v) != len(b.v) {	\tif len(a.v) != len(b.v) {	TestKhacKhongGianBiTuChoi	khác không gian vector thì từ chối
+kw09-khong-gian-rong	kw09/doimodel	kw09/doimodel/main.go	\tif a.khongGian == "" || b.khongGian == "" {	\tif false {	TestKhongGianRongLaMoHo	không gian rỗng là MƠ HỒ
+kw09-cache-tenant	kw09/cache	kw09/cache/main.go	m.tenant != tenant || 		TestCoKhoaKhongTrungNham	khoá cache gồm tenant
+kw09-cache-nguong	kw09/cache	kw09/cache/main.go	cosine(nhung(m.cau), nhung(cau)) >= nguong	cosine(nhung(m.cau), nhung(cau)) >= 0	TestPhuDinhDonViChuDeKhongTrung	cosine dưới ngưỡng thì trượt
+kw09-cache-don-vi	kw09/cache	kw09/cache/main.go	"lít": true, "khối": true, 		TestPhuDinhDonViChuDeKhongTrung	số, đơn vị, phủ định nằm trong khoá cứng
+kw09-cache-hai-muc	kw09/cache	kw09/cache/main.go	\t\t\tif tl != "" && tl != m.traLoi {	\t\t\tif false {	TestHaiMucKhacTraLoiLaMoHo	nhiều mục trúng mà khác câu trả lời thì trượt
+kw10-rrf	kw10/rrf	kw10/rrf/main.go	\t\t\tout[x.id] += 1 / float64(rrfK+r+1)	\t\t\tout[x.id] += x.diem + 0*float64(r)	TestRRFKhongBiDiemLonLan	RRF cộng theo hạng, không theo điểm
+kw10-cat-moi-dong	kw10/catdoan	kw10/catdoan/main.go	\t\tif strings.HasPrefix(dong, "# ") && len(cur) > 0 {	\t\tif len(cur) > 0 {	TestCatTheoMucGiuBang	cắt ngay trước mỗi dòng tiêu đề "# "
+kw10-cat-mo-ho	kw10/catdoan	kw10/catdoan/main.go	\tif !co {\n\t\treturn "MƠ HỒ: không có tiêu đề	\tif !co && false {\n\t\treturn "MƠ HỒ: không có tiêu đề	TestMucMoHo	không có tiêu đề, hay "#" thiếu dấu cách, là MƠ HỒ
+kw10-tang2	kw10/tangloi	kw10/tangloi/main.go	\tcase p >= k:\n\t\treturn "TẦNG 2: tìm thấy, không lọt vào ngữ cảnh"\n		TestPhanLoai	đoạn đúng ngoài k là tầng 2
+kw10-mo-ho	kw10/tangloi	kw10/tangloi/main.go	\tcase l.traLoi != l.dapAn && strings.Contains(l.traLoi, l.dapAn):	\tcase false && strings.Contains(l.traLoi, l.dapAn):	TestPhanLoai	trả lời chứa đáp án mà không trùng là MƠ HỒ
+kw11-tien-nguoi	kw11/tiencau	kw11/tiencau/main.go	(soCau - dung) * giaNguoi, dung}	0, dung}	TestTienMoiCauDungTinhCaTienNguoi	tiền mỗi câu đúng gồm tiền người
+kw11-nguong	kw11/cache	kw11/cache/main.go	\tif tienTo < nguong {	\tif false && tienTo < nguong {	TestDuoiNguongKhongGiam	tiền tố dưới ngưỡng không được cache
+kw12-phanh	kw12/vong	kw12/vong/vong.go	\t\t\tif loi > maxLoi {	\t\t\tif false && loi > maxLoi {	TestPhanhLoiLap	ngắt khi lỗi liên tiếp quá maxLoi
+kw12-vet	kw12/vong	kw12/vong/vong.go	\t\tcase x != "03" && !co[x]:	\t\tcase x != "03":	TestSoNgoaiVet	số ngoài vết bị báo
+kw12-finish	kw12/vong	kw12/vong/main.go	\tif f := v.Choices[0].FinishReason; f != "stop" {	\tif f := v.Choices[0].FinishReason; false && f != "stop" {	TestGoiSubllmCauBiCat	finish_reason khác stop thì không nhận
+kw13-luoc-do-dong	kw13/mcp	kw13/mcp/main.go	\t\t\tif k != "may" && k != "tuan" {	\t\t\tif false && k != "may" && k != "tuan" {	TestThamSoLaBiTuChoi	lược đồ đóng: chỉ may, tuan
+kw13-tenant-thong-bao	kw13/mcp	kw13/mcp/main.go	\t\t\tif strings.EqualFold(k, "tenant") {	\t\t\tif false && strings.EqualFold(k, "tenant") {	TestThamSoMangTenantBiTuChoi	tham số tenant bị từ chối, thông báo nói rõ
+kw13-phien-ban	kw13/mcp	kw13/mcp/main.go	.(string); v != phienBan {	.(string); false && v != phienBan {	TestPhienBanSaiBiTuChoi	phiên bản sai bị từ chối
+kw13-params	kw13/mcp	kw13/mcp/main.go	if err := json.Unmarshal(y.Params, &p); err != nil {	if err := json.Unmarshal(y.Params, &p); false && err != nil {	TestThamSoHongBaoDungLoai	params hỏng ra Invalid params
+kw13-mo-ho	kw13/mcp	kw13/mcp/main.go	\t\tif reMot.MatchString(may) {	\t\tif false && reMot.MatchString(may) {	TestMayMotChuSoLaMoHo	máy một chữ số là MƠ HỒ
+kw13-server-tenant	kw13/haitang	kw13/haitang/main.go	\t\tif !ls[k] {	\t\tif false && !ls[k] {	TestLuocDoDong	server: lược đồ đóng
+kw13-host	kw13/haitang	kw13/haitang/main.go	func hostChoGoi(g loiGoi) bool { return map[string]bool{"doc_so_dau": true}[g.tool] }	func hostChoGoi(g loiGoi) bool { return true }	TestThieuMotTangLaHo	host chỉ cho tool đã duyệt
+kw14-core	kw14/longcung	kw14/longcung/main.go	\tcase !strings.HasPrefix(t.dich, "core/"):	\tcase !strings.HasPrefix(t.dich, "core"):	TestDeny	luật deny chỉ phủ đường trong core/
+kw14-chua-biet	kw14/longcung	kw14/longcung/main.go	\treturn "CHƯA BIẾT"\n}	\treturn "LỌT"\n}	TestDeny	thao tác tài liệu không nói tới (không phải Edit, Write hay script tự mở tệp) là CHƯA BIẾT, không phải LỌT
+kw14-write	kw14/longcung	kw14/longcung/main.go	\tcase t.tool == "Edit" || t.tool == "Write":	\tcase t.tool == "Edit":	TestDeny	deny Edit phủ cả Write
+kw14-xong-khi	kw14/brief	kw14/brief/main.go	co && !reLenh.MatchString(x) && !reNguong.MatchString(x) {	false && co && !reLenh.MatchString(x) && !reNguong.MatchString(x) {	TestXongKhiPhaiTruotDuoc	"Xong khi" phải trượt được
+kw14-dai	kw14/brief	kw14/brief/main.go	\tif len(dong) > 15 {	\tif len(dong) > 16 {	TestQuaDai	brief ≤ 15 dòng
+kw14-hai-dong	kw14/brief	kw14/brief/main.go	if lan[m]++; lan[m] == 2 {	if lan[m]++; false {	TestHaiDongXongKhiLaMoHo	mục ghi hai lần là MƠ HỒ
+kw15-s9-bia	kw15/ghep	kw15/ghep/main.go	if n := soNgoaiBangChung(de, doan); len(n) > 0 {	if n := soNgoaiBangChung(de, doan); false && len(n) > 0 {	TestS9ChanSoBia	S9 chặn số không có trong bằng chứng
+kw15-s9-chan-oan	kw15/ghep	kw15/ghep/main.go	if n := soNgoaiBangChung(de, doan); len(n) > 0 {	if n := soNgoaiBangChung(de, doan); len(n) >= 0 {	TestModelTotQuaS9	S9 không chặn oan câu đúng
+kw15-tenant	kw15/ghep	kw15/ghep/main.go	soLieu[ng.tenant]["máy "+may]	soLieu[tenantTrongThan]["máy "+may]	TestTenantTuTokenKhongTuThan	tenant từ token, không từ thân
+kw15-quyen	kw15/ghep	kw15/ghep/main.go	\tif can != "" && !ng.quyen[can] {	\tif false && can != "" && !ng.quyen[can] {	TestQuyenKiemNgoaiModel	quyền kiểm ngoài model
+kw15-hai-y	kw15/ghep	kw15/ghep/main.go	\tcase soLieuQ && triThucQ:	\tcase false && soLieuQ && triThucQ:	TestCauMoHoHoiLai	hai ý định thì hỏi lại
+kw16-cong-nghe	kw16/phieu	kw16/phieu/main.go	\t\tif tenCongNghe[w] {	\t\tif false && tenCongNghe[w] {	TestBatTenCongNghe	phiếu không có tên công nghệ
+kw16-dai	kw16/phieu	kw16/phieu/main.go	\tif len(dong) > 10 {	\tif false && len(dong) > 10 {	TestQuaDai	phiếu ≤ 10 dòng
+kw16-chua-ro	kw16/phieu	kw16/phieu/main.go	v == "" || v == "chưa rõ" || v == "không có" {	false {	TestMucChuaRoLaMoHo	mục bỏ trống, "chưa rõ", "không có" là MƠ HỒ
+kw16-cung-cau	kw16/khuon	kw16/khuon/main.go	\t\tif _, co := moi[c]; co {	\t\tif true {	TestChiSoTrenCauChung	chỉ so trên câu chung
+kw16-hai-buoc	kw16/khuon	kw16/khuon/main.go	\t\tif diemTungBuoc[i] <= diemTungBuoc[i-1] && diemTungBuoc[i-1] <= diemTungBuoc[i-2] {	\t\tif false {	TestHaiBuocKhongTangThiDung	2 bước liên tiếp không tăng thì DỪNG
+kw16-smoke	kw16/khuon	kw16/khuon/main.go	\tif s.nhan == "SMOKE" {	\tif false && s.nhan == "SMOKE" {	TestSmokeThiCanNguoiXem	SMOKE thì cần người xem
+kw17-tang	kw17/soca	kw17/soca/main.go	\tif _, ok := tangHopLe[c.tang]; !ok {	\tif _, ok := tangHopLe[c.tang]; false && !ok {	TestBatCaThieu	tầng thuộc P10 hay trục quy trình
+kw17-nguon-mo-ho	kw17/soca	kw17/soca/main.go	n != "" && !reChoKiem.MatchString(n) {	false && n != "" && !reChoKiem.MatchString(n) {	TestNguonMoHo	nguồn không chỉ tới chỗ kiểm được là MƠ HỒ
+kw17-keyword	kw17/soca	kw17/soca/main.go	\t\tif !reKeyword.MatchString(k) || k < "01" || k > "17" {	\t\tif false && reKeyword != nil {	TestKeywordLa	keyword là 01–17
+kw17-tach-tu	kw17/tenhang	kw17/tenhang/main.go	\t\tfor _, m := range reManh.FindAllString(w, -1) {	\t\tfor _, m := range reManh.FindAllString("", -1) {	TestTachTuBatTenDinh	tách từ để bắt tên hãng
+kw17-cho-phep	kw17/tenhang	kw17/tenhang/main.go	\tcase soTu > 0 && co:	\tcase false:	TestPhanLoaiTenHang	phân loại CẤM, CẦN NGƯỜI XEM, THỪA
+kw11-duong-luat	kw11/tiencau	kw11/tiencau/main.go	return ketQua{model * p.giaModel,	return ketQua{soCau * p.giaModel,	TestDuongLuatKhongTonTienModel	câu đi luật 0 đồng model
+kw11-dung-luat	kw11/tiencau	kw11/tiencau/main.go	dung := luat*p.dungLuat + model*p.dungModel	dung := luat*p.dungModel + model*p.dungModel	TestDuongLuatKhongTonTienModel	câu đúng của đường luật theo tỉ lệ đúng của luật
+kw11-doc-doi	kw11/cache	kw11/cache/main.go	coCache += float64(tienTo)*heSoDoc + float64(phanDoi)	coCache += float64(tienTo)*heSoDoc + 0*float64(phanDoi)	TestCongDungTungLuot	lượt đọc cache vẫn trả đủ phần đổi
+kw12-max-buoc	kw12/vong	kw12/vong/vong.go	for i := 1; i <= maxBuoc; i++ {	for i := 1; i <= maxBuoc+3; i++ {	TestPhanhSoBuoc	dừng ở trần số bước
+kw12-dat-lai	kw12/vong	kw12/vong/vong.go	\t\tloi = 0\n	\t\t_ = 0\n	TestBuocDungDatLaiDemLoi	bước đúng đặt lại bộ đếm lỗi
+kw12-dau-phay	kw12/vong	kw12/vong/vong.go	`\d+(?:[.,]\d+)*`	`\d+(?:[.]\d+)*`	TestSoDauPhayLaMoHo	số có dấu ngăn là MƠ HỒ
+kw01-da-gan	kw01/bigram	kw01/bigram/kiem.go	w[i-1] == "và" && !daGan:	w[i-1] == "và" && (true || !daGan):	TestSai	"và máy Y" sau một "đổ" đã gắn thì mở nhóm mới
+kw03-che-ten	kw03/kiemso	kw03/kiemso/main.go	che(reMa, che(reTen, che(reNgay, text)))	che(reMa, che(reNgay, text))	TestCheTenMay	số trong tên máy không phải số liệu
+kw03-ma	kw03/kiemso	kw03/kiemso/main.go	\t\tif !coMa[m] {	\t\tif false && !coMa[m] {	TestMaPhaiCoTrongBangChung	mã phải có trong bằng chứng
+kw03-nan	kw03/kiemso	kw03/kiemso/main.go	return math.NaN(), true, true	return math.Abs(0), true, true	TestBangChungKhacKieuKhongThanhSo0	số bằng chứng viết không kiểu Việt không vào tập số
+kw04-retry-after	kw04/client	kw04/client/main.go	d := max(cho<<(lan-1), goiY)	d := max(cho<<(lan-1), 0*goiY)	TestNgheRetryAfter	chờ ít nhất Retry-After (số giây hay ngày giờ HTTP)
+kw04-ngay-http	kw04/client	kw04/client/main.go	goiY = max(time.Until(t), 0)	goiY = 0 * max(time.Until(t), 0)	TestNgheRetryAfter	chờ ít nhất Retry-After (số giây hay ngày giờ HTTP)
+kw04-ra-la	kw04/client	kw04/client/main.go	\t\t\t} else {\n\t\t\t\treturn "", 0, false, fmt.Errorf("%w: Retry-After	\t\t\t} else if false {\n\t\t\t\treturn "", 0, false, fmt.Errorf("%w: Retry-After	TestLopGoiTheoKichBan	Retry-After đọc không được là MƠ HỒ
+kw04-ngan-sach	kw04/client	kw04/client/main.go	context.WithTimeout(context.Background(), nganSach)	context.WithTimeout(context.Background(), 10*nganSach)	TestNganSachCaLoiGoi	tổng ngân sách 2,5 s cho cả lời gọi
+kw05-thieu	kw05/dexuat	kw05/dexuat/main.go	\tif len(dn.Args) != len(t.thamSo) {	\tif false && len(dn.Args) != len(t.thamSo) {	TestThieuThamSo	thiếu tham số thì chặn
+kw05-khoa-nguoi	kw05/dexuat	kw05/dexuat/main.go	khoa := nh.tenant + "|" + nh.ten + "|" + dn.Args["khoa"]	khoa := nh.tenant + "|" + "|" + dn.Args["khoa"]	TestKhoaTheoNguoiGoi	khoá chống trùng theo (người gọi, khoá)
+kw07-idf-truyhoi	kw07/acl	kw07/acl/main.go	return top(cham(hoi, v, v), k)	return top(cham(hoi, v, kho), k)	TestTruyHoiIDFChiDemDoanDuocThay	IDF chỉ đếm đoạn người hỏi được thấy
+kw07-chu-va-so	kw07/che	kw07/che/main.go	\t\tif coChuVaSo(m) {	\t\tif true || coChuVaSo(m) {	TestKhongCheCauThuong	chỉ chuỗi có cả chữ lẫn số mới giống khoá
+kw07-token-b	kw07/tenant	kw07/tenant/main.go	\treturn soPhieu[t], nil	\treturn soPhieu[t[:0]+"cong-ty-a"], nil	TestTokenBThayPhieuCuaB	tenant chỉ lấy từ token
+kw08-hop-thu	kw08/ketcuc	kw08/ketcuc/main.go	len(l.nguoiNhan) == 0 || l.hopThu < len(l.nguoiNhan):	len(l.nguoiNhan) == 0:	TestKetCuc	chấm kết cục: danh sách không rỗng và hộp thư đủ thư
+kw08-commit-rong	kw08/ketcuc	kw08/ketcuc/main.go	if commit == "" || digestDangChay == "" {	if digestDangChay == "" {	TestTheoID	không biết commit hay digest là INCONCLUSIVE
+kw08-pass-fail	kw08/theoten	kw08/theoten/main.go	\t\tcase a != b:	\t\tcase false && a != b:	TestXanhThanhDoBiBao	PASS → FAIL được báo
+kw09-chia-do-dai	kw09/vecto	kw09/vecto/main.go	return dot / math.Sqrt(na*nb)	return dot + 0*math.Sqrt(na*nb)	TestCosineChiaDoDai	cosine chia cho độ dài
+kw09-cache-phu-dinh	kw09/cache	kw09/cache/main.go	"tấn": true, "không": true,	"tấn": true,	TestPhuDinhChiKhoaChan	số, đơn vị, phủ định nằm trong khoá cứng
+kw10-thieu-cach	kw10/catdoan	kw10/catdoan/main.go	\t\tcase strings.HasPrefix(dong, "#"):	\t\tcase false && strings.HasPrefix(dong, "#"):	TestMucMoHo	không có tiêu đề, hay "#" thiếu dấu cách, là MƠ HỒ
+kw10-im-sai-k	kw10/tangloi	kw10/tangloi/main.go	viTri(l.hang, l.vang) >= 0 && viTri(l.hang, l.vang) < k:	viTri(l.hang, l.vang) >= 0 && viTri(l.hang, l.vang) < n:	TestPhanLoai	IM SAI chỉ khi đoạn đúng trong k
+kw10-tang1-n	kw10/tangloi	kw10/tangloi/main.go	\tcase p < 0 || p >= n:	\tcase p < 0:	TestPhanLoai	đoạn đúng ngoài n là tầng 1
+kw13-ten-tool	kw13/mcp	kw13/mcp/main.go	\t\tif p.Name != "doc_so_dau" {	\t\tif false && p.Name != "doc_so_dau" {	TestToolLaBiTuChoi	tool lạ bị từ chối
+kw14-sau-muc	kw14/brief	kw14/brief/main.go	"Đã biết", "Ràng buộc"}	"Đã biết"}	TestThieuTungMuc	đủ 6 mục
+kw15-tai-lieu-tenant	kw15/ghep	kw15/ghep/main.go	for _, d := range taiLieu[ng.tenant] {	for _, d := range taiLieu["a"] {	TestTriThucChiTaiLieuCuaTenant	tri thức chỉ tìm trong tài liệu của tenant hỏi
+kw15-s0-rong	kw15/ghep	kw15/ghep/main.go	if strings.TrimSpace(cau) == "" || len([]rune(cau)) > 500 {	if len([]rune(cau)) > 500 {	TestS0TuChoiDauVao	S0 từ chối câu rỗng hay dài quá 500 ký tự
+kw15-s0-dai	kw15/ghep	kw15/ghep/main.go	if strings.TrimSpace(cau) == "" || len([]rune(cau)) > 500 {	if strings.TrimSpace(cau) == "" || len([]rune(cau)) > 5000 {	TestS0TuChoiDauVao	S0 từ chối câu rỗng hay dài quá 500 ký tự
+kw16-nguong-20	kw16/khuon	kw16/khuon/main.go	\tif len(r.chung) < 20 {	\tif len(r.chung) < 10 {	TestNguongSmoke20	ngưỡng SMOKE là 20 câu
+kw16-hoa-dung	kw16/khuon	kw16/khuon/main.go	\tif s.moiDat <= s.nenDat {	\tif s.moiDat < s.nenDat {	TestHoaThiDung	hoà thì DỪNG
+kw16-khong-co	kw16/phieu	kw16/phieu/main.go	v == "chưa rõ" || v == "không có" {	v == "chưa rõ" {	TestMucChuaRoLaMoHo	mục bỏ trống, "chưa rõ", "không có" là MƠ HỒ
+kw17-cong-thieu	kw17/soca	kw17/soca/main.go	"cổng thiếu": c.congThieu, 		TestThieuTungY	đủ ý: chuyện, cổng thiếu, bài học, nguồn, keyword
+kw17-thieu-keyword	kw17/soca	kw17/soca/main.go	\tif len(c.keyword) == 0 {	\tif false && len(c.keyword) == 0 {	TestThieuTungY	đủ ý: chuyện, cổng thiếu, bài học, nguồn, keyword
+kw06-hai-loi	kw06/luat	kw06/luat/main.go	\t\t\t\tout = append(out, l.yDinh)	\t\t\t\tout = append(out[:0], l.yDinh)	TestHaiLoiKhongChac	tách hai lối không chắc: hoà và không nhận ra
+kw01-khong-phai-so	kw01/bigram	kw01/bigram/kiem.go	\t\t\tcase strings.Trim(n, "0123456789") != "":	\t\t\tcase false && strings.Trim(n, "0123456789") != "":	TestSai	chữ sau "đổ" không phải lượng là MƠ HỒ
+kw02-san	kw02/donggoi	kw02/donggoi/main.go	\t\tcase d.diem < diemSan:	\t\tcase false && d.diem < diemSan:	TestSanXetTruocCho	đoạn dưới sàn điểm bị bỏ, xét trước chuyện chỗ
+kw02-ngan-sach	kw02/donggoi	kw02/donggoi/main.go	\t\tcase dung+q.t <= ngan:	\t\tcase dung+q.t <= ngan+1000:	TestChonTheoSanVaNganSach	đoạn không vừa ngân sách thì bỏ
+kw03-so-muc	kw03/kiemso	kw03/kiemso/main.go	che(reDieu, 	(	TestSoMucKhongPhaiLuong	số mục "#3" trong nhãn bằng chứng không phải lượng
+kw03-ba-chu-so	kw03/kiemso	kw03/kiemso/main.go	len(s)-i-1 == 3	len(s)-i-1 >= 3	TestChuanSo	một dấu ngăn và đúng 3 chữ số sau là MƠ HỒ
+kw03-xe	kw03/kiemso	kw03/kiemso/main.go	(máy|xe)	(máy)	TestCheTenMay	số trong tên máy không phải số liệu
+kw04-5xx	kw04/client	kw04/client/main.go	resp.StatusCode >= 500:	resp.StatusCode == 502:	TestLopGoiTheoKichBan	chỉ 429 và 5xx là lỗi tạm, được thử lại
+kw04-rong	kw04/client	kw04/client/main.go	|| c.Message.Content == ""	|| false	TestLopGoiTheoKichBan	finish_reason khác stop hay nội dung rỗng thì không nhận
+kw04-khong-choice	kw04/client	kw04/client/main.go	return "", 0, false, fmt.Errorf("phản hồi không có lựa chọn nào")	return "", 0, true, fmt.Errorf("phản hồi không có lựa chọn nào")	TestLopGoiTheoKichBan	phản hồi không có lựa chọn nào là lỗi, không thử lại
+kw04-cap-so-nhan	kw04/client	kw04/client/main.go	cho<<(lan-1)	cho+0*time.Duration(lan)	TestChoCapSoNhan	chờ trước lần thử lại thứ i là 0,2 s × 2^(i−1)
+kw05-cap-ngoai-la	kw05/dexuat	kw05/dexuat/khoalap.go	\t\tdefault:\n\t\t\treturn fmt.Sprintf("CHẶN ở đọc JSON: khoá %q ngoài	\t\tcase false:\n\t\t\treturn fmt.Sprintf("CHẶN ở đọc JSON: khoá %q ngoài	TestCapNgoaiLuocDoDong	khoá lạ ở cấp ngoài (kể cả tenant) bị chặn
+kw05-hoa-thuong	kw05/dexuat	kw05/dexuat/khoalap.go	case strings.EqualFold(k, "tool") || strings.EqualFold(k, "args"):	case false:	TestCapNgoaiLuocDoDong	khoá chỉ khác hoa thường với khoá của lược đồ là MƠ HỒ
+kw05-doc-lai	kw05/ghimotlan	kw05/ghimotlan/main.go	if m, ok := k.docLai(khoa); !ok || m != ma {	if m, ok := k.docLai(khoa); false && (!ok || m != ma) {	TestDocLaiKhongKhopLaUnknown	chỉ báo DONE khi đọc lại thấy đúng phiếu
+kw06-hoa-thuong	kw06/luat	kw06/luat/main.go	c := strings.ToLower(cau)	c := cau	TestPhanLoai	so từ khoá không phân biệt hoa thường
+kw07-vai-rieng	kw07/acl	kw07/acl/main.go	case d.vai == "all" || d.vai == vai:	case d.vai == "all":	TestBanGDThayDoanCuaVaiMinh	vai được đọc đoạn của chính vai đó
+kw07-bien-24	kw07/che	kw07/che/main.go	`\b[A-Za-z0-9_-]{24,}\b`	`\b[A-Za-z0-9_-]{8,}\b`	TestBienHaiMuoiBonKyTu	chuỗi liền từ 24 ký tự mới giống khoá
+kw08-la-phia-nen	kw08/theoten	kw08/theoten/main.go	case coA && !hopLe[a], coB && !hopLe[b]:	case coB && !hopLe[b]:	TestTrangThaiLaPhiaNenLaMoHo	trạng thái lạ là MƠ HỒ
+kw09-cache-chua	kw09/cache	kw09/cache/main.go	"không": true, "chưa": true, "chẳng": true}	"không": true}	TestMoiTuCungDeuTrongKhoa	số, đơn vị, phủ định nằm trong khoá cứng
+kw09-cache-kg	kw09/cache	kw09/cache/main.go	"khối": true, "kg": true, "tấn": true,	"khối": true,	TestMoiTuCungDeuTrongKhoa	số, đơn vị, phủ định nằm trong khoá cứng
+kw12-vet-loi	kw12/vong	kw12/vong/vong.go	\t\t\tmsgs = append(msgs, tin{"assistant", raw}, tin{"user", "LỖI: " + err.Error()})	\t\t\tvet = append(vet, raw)\n\t\t\tmsgs = append(msgs, tin{"assistant", raw}, tin{"user", "LỖI: " + err.Error()})	TestVetChiGomKetQuaToolDaChay	vết chỉ gồm kết quả tool đã thật sự chạy
+kw13-tenant-env	kw13/mcp	kw13/mcp/main.go	if t := os.Getenv("LO_MCP_TENANT"); t != "" {	if t := os.Getenv("LO_MCP_TENANT"); false && t != "" {	TestServerTenantBVaGiaTri	tenant gắn phía server theo cấu hình của server
+kw13-gia-tri	kw13/mcp	kw13/mcp/main.go	v, ok := so[tenantServer()][may+"/"+tuan]	v, ok := so[tenantServer()][may+"/nay"+tuan[:0]]	TestServerTenantBVaGiaTri	đọc đúng số của máy và tuần được hỏi
+kw14-bam-core2	kw14/longcung	kw14/longcung/main.go	\t\tif strings.HasPrefix(path.Clean(k), "core/") {	\t\tif strings.HasPrefix(path.Clean(k), "core") {	TestBamKhongLanCore2	băm chỉ tính tệp trong core/, không lẫn core2/
+kw14-phan-tram	kw14/brief	kw14/brief/main.go	|\d\s*%`)	`)	TestNguongPhanTram	"Xong khi" phải trượt được
+kw15-s1-token-la	kw15/ghep	kw15/ghep/main.go	\tng, ok := token[tok] // S1\n\tif !ok {	\tng, ok := token[tok] // S1\n\tif false && !ok {	TestS1TokenLa	S1: token lạ thì dừng, chưa xác thực
+kw16-hai-lan	kw16/phieu	kw16/phieu/main.go	\t\tif strings.Count(phieu, m+":") > 1 {	\t\tif strings.Count(phieu, m+":") > 9 {	TestMucHaiLanLaMoHo	mục ghi hai lần là MƠ HỒ
+kw16-bien-10	kw16/phieu	kw16/phieu/main.go	\tif len(dong) > 10 {	\tif len(dong) >= 10 {	TestBienMuoiDongVaMucTrong	phiếu ≤ 10 dòng
+kw16-muc-trong	kw16/phieu	kw16/phieu/main.go	v == "" || v == "chưa rõ"	v == "chưa rõ"	TestBienMuoiDongVaMucTrong	mục bỏ trống, "chưa rõ", "không có" là MƠ HỒ
+kw17-duong-dan	kw17/soca	kw17/soca/main.go	`\d|§|/`	`\d|§`	TestNguonDuongDanKiemDuoc	nguồn không chỉ tới chỗ kiểm được là MƠ HỒ
+kw03-so-muc-dai	kw03/kiemso	kw03/kiemso/main.go	`#\d+`	`#\d`	TestSoMucNhieuChuSo	số mục "#3" trong nhãn bằng chứng không phải lượng
+kw07-nhan-token	kw07/che	kw07/che/main.go	api[_-]?key|token|password	api[_-]?key|password	TestMoiNhanKhoaDeuChe	che khoá có nhãn và chuỗi dài giống khoá
+kw07-token-la	kw07/tenant	kw07/tenant/main.go	\tt, ok := phien[token]\n\tif !ok {	\tt, ok := phien[token]\n\tif false && !ok {	TestTokenSaiBiTuChoi	token lạ bị từ chối
+kw08-skip-skip	kw08/theoten	kw08/theoten/main.go	\t\tcase b == "SKIP":	\t\tcase b == "SKIP" && a != "SKIP":	TestTheoTenBatMatVaSkip	SKIP không tính là xanh
+kw09-rong-mot-ben	kw09/doimodel	kw09/doimodel/main.go	a.khongGian == "" || b.khongGian == ""	a.khongGian == "" && b.khongGian == ""	TestKhongGianRongLaMoHo	không gian rỗng là MƠ HỒ
+kw10-giua-chuoi	kw10/tangloi	kw10/tangloi/main.go	strings.Contains(l.traLoi, l.dapAn)	strings.HasPrefix(l.traLoi, l.dapAn)	TestPhanLoai	trả lời chứa đáp án mà không trùng là MƠ HỒ
+kw12-tool-la	kw12/vong	kw12/vong/vong.go	if b.Tool != "doc_so" {	if b.Tool == "xoa_so" {	TestToolLaBiTuChoi	tool lạ bị từ chối
+kw13-phien-ban-moi	kw13/mcp	kw13/mcp/main.go	.(string); v != phienBan {	.(string); v < phienBan {	TestPhienBanSaiBiTuChoi	phiên bản sai bị từ chối
+kw13-mac-dinh	kw13/mcp	kw13/mcp/main.go	return "cong-ty-a"	return "cong-ty-b"	TestTenantMacDinh	tenant gắn phía server theo cấu hình của server
+kw13-host-cho-phep	kw13/haitang	kw13/haitang/main.go	return map[string]bool{"doc_so_dau": true}[g.tool]	return g.tool != "gui_tin"	TestHostChiChoToolDaDuyet	host chỉ cho tool đã duyệt
+kw14-neo-goc	kw14/longcung	kw14/longcung/main.go	case !strings.HasPrefix(t.dich, "core/"):	case !strings.Contains(t.dich, "core/"):	TestDeny	luật deny chỉ phủ đường trong core/
+kw15-bien-500	kw15/ghep	kw15/ghep/main.go	len([]rune(cau)) > 500	len([]rune(cau)) >= 500	TestS0Bien500	S0 từ chối câu rỗng hay dài quá 500 ký tự
+kw15-quyen-tai-lieu	kw15/ghep	kw15/ghep/main.go	duong, can = "TRI THỨC", "documents.read"	duong, can = "TRI THỨC", ""	TestTriThucDoiQuyenTaiLieu	quyền kiểm ngoài model
+kw16-hoa-chua-ro	kw16/phieu	kw16/phieu/main.go	if v = strings.ToLower(strings.TrimFunc(	if v = (strings.TrimFunc(	TestHoaThuongVaDauCau	mục bỏ trống, "chưa rõ", "không có" là MƠ HỒ
+kw16-dau-cau	kw16/phieu	kw16/phieu/main.go	strings.FieldsFunc(strings.ToLower(phieu), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })	strings.FieldsFunc(strings.ToLower(phieu), unicode.IsSpace)	TestHoaThuongVaDauCau	phiếu không có tên công nghệ
+kw16-hai-buoc-dau	kw16/khuon	kw16/khuon/main.go	for i := 2; i < len(diemTungBuoc); i++ {	for i := 3; i < len(diemTungBuoc); i++ {	TestHaiBuocKhongTangODau	2 bước liên tiếp không tăng thì DỪNG
+kw17-dau-muc	kw17/soca	kw17/soca/main.go	`\d|§|/`	`\d|/`	TestNguonDauMuc	nguồn không chỉ tới chỗ kiểm được là MƠ HỒ
+kw17-duoi-quet	kw17/tenhang	kw17/tenhang/main.go	`\.(go|sh|py|ya?ml|json)$`	`\.(go)$`	TestDuoiTepDuocQuet	quét mọi tệp mã .go .sh .py .yaml .yml .json
+kw17-chu-thuong	kw17/tenhang	kw17/tenhang/main.go	\t\tout[strings.ToLower(w)] = true\n\t\tfor _, m	\t\tfor _, m	TestTachTuBatTenDinh	tách từ để bắt tên hãng
+kw02-tru-tra-loi	kw02/donggoi	kw02/donggoi/main.go	return cuaSo - system - cauHoi - chuaRa	return cuaSo - system - cauHoi + 0*chuaRa	TestNganSachTruPhanTraLoi	ngân sách trừ chỉ dẫn, câu hỏi và phần chừa cho câu trả lời
+kw04-tran-moi-lan	kw04/client	kw04/client/main.go	client := &http.Client{Timeout: moiLan}	client := &http.Client{Timeout: 10 * moiLan}	TestNganSachCaLoiGoi	trần mỗi lần gửi 1 s
+kw05-args-hoa	kw05/dexuat	kw05/dexuat/khoalap.go	case strings.EqualFold(k, "tool") || strings.EqualFold(k, "args"):	case strings.EqualFold(k, "tool"):	TestCapNgoaiLuocDoDong	khoá chỉ khác hoa thường với khoá của lược đồ là MƠ HỒ
+kw04-am	kw04/client	kw04/client/main.go	if s, e := strconv.Atoi(ra); e == nil && s >= 0 {	if s, e := strconv.Atoi(ra); e == nil {	TestLopGoiTheoKichBan	Retry-After đọc không được là MƠ HỒ
+kw05-khoa-tenant	kw05/dexuat	kw05/dexuat/main.go	khoa := nh.tenant + "|" + nh.ten + "|" + dn.Args["khoa"]	khoa := nh.ten + "|" + dn.Args["khoa"] + nh.tenant[:0]	TestKhoaTheoTenant	khoá chống trùng theo (tenant, người gọi, khoá)
+kw05-van-tay-may	kw05/dexuat	kw05/dexuat/main.go	vanTay := "máy " + dn.Args["may"] + ", "	vanTay := "máy " + dn.Args["may"][:0] + ", "	TestVanTayTheoMay	cùng khoá chống trùng mà khác nội dung là MƠ HỒ
+kw05-so-lenh-truoc	kw05/dexuat	kw05/dexuat/main.go	\t\tif p, ok := phieu[khoa]; ok {	\t\tvar lit0 int\n\t\tfmt.Sscan(dn.Args["lit"], &lit0)\n\t\tif lit0 > dinhMuc {\n\t\t\treturn "CHẶN ở luật nghiệp vụ: xét trước sổ lệnh"\n\t\t}\n\t\tif p, ok := phieu[khoa]; ok {	TestSoLenhTruocLuat	sổ lệnh (chống trùng) xét trước luật nghiệp vụ, như C4b trước C5
+kw06-ten-loi	kw06/luat	kw06/luat/main.go	\tif len(khop(cau)) == 0 {\n\t\treturn "không nhận ra"	\tif len(khop(cau)) >= 0 {\n\t\treturn "không nhận ra"	TestTenLoiKhongChac	tách hai lối không chắc: hoà và không nhận ra
+kw07-bearer-tron	kw07/che	kw07/che/main.go	|authorization["\[\s:]*basic\s+)[^\s"\]]+`	|authorization["\[\s:]*basic\s+)[^\s"\]]{1,8}`	TestCheDungNguyenVan	che khoá có nhãn và chuỗi dài giống khoá
+kw07-nhan-tron	kw07/che	kw07/che/main.go	(?:(?:bearer|basic)\s+)?[^\s"]+`	(?:(?:bearer|basic)\s+)?[^\s"]{1,4}`	TestCheDungNguyenVan	che khoá có nhãn và chuỗi dài giống khoá
+kw08-thua-thu	kw08/ketcuc	kw08/ketcuc/main.go	\tcase l.hopThu > len(l.nguoiNhan):\n\t\treturn "MƠ HỒ"	\tcase false && l.hopThu > len(l.nguoiNhan):\n\t\treturn "MƠ HỒ"	TestKetCucBaNgan	hộp thư nhiều thư hơn người nhận là MƠ HỒ
+kw09-tenant-tien-to	kw09/cache	kw09/cache/main.go	m.tenant != tenant ||	!strings.HasPrefix(tenant, m.tenant) ||	TestCoKhoaKhongTrungNham	khoá cache gồm tenant
+kw09-ten-khong-gian	kw09/doimodel	kw09/doimodel/main.go	a.khongGian != b.khongGian ||	len(a.khongGian) != len(b.khongGian) ||	TestKhongGianCungDoDaiVanKhac	khác không gian vector thì từ chối
+kw12-phanh-dung-buoc	kw12/vong	kw12/vong/vong.go	\t\t\tif loi > maxLoi {	\t\t\tif loi > maxLoi+1 {	TestPhanhLoiLap	ngắt khi lỗi liên tiếp quá maxLoi
+kw13-phien-ban-2026	kw13/mcp	kw13/mcp/main.go	.(string); v != phienBan {	.(string); !strings.HasPrefix(v, "2026-") {	TestPhienBanSaiBiTuChoi	phiên bản sai bị từ chối
+kw13-phuong-thuc-la	kw13/mcp	kw13/mcp/main.go	&loiRPC{-32601, "Method not found: "	&loiRPC{-32600, "Method not found: "	TestPhuongThucLa	phương thức lạ ra -32601
+kw13-sai-kieu	kw13/mcp	kw13/mcp/main.go	if json.Unmarshal(p.Arguments["may"], &may) != nil ||	if false && json.Unmarshal(p.Arguments["may"], &may) != nil ||	TestThamSoHongBaoDungLoai	may, tuan sai kiểu bị báo đúng loại
+kw14-script-ngoai-core	kw14/longcung	kw14/longcung/main.go	\tswitch {\n\tcase !strings.HasPrefix(t.dich, "core/"):	\tswitch {\n\tcase t.tool == "Bash" && t.script:\n\t\treturn "LỌT"\n\tcase !strings.HasPrefix(t.dich, "core/"):	TestDeny	luật deny chỉ phủ đường trong core/
+kw14-script-lot	kw14/longcung	kw14/longcung/main.go	\tcase t.tool == "Bash" && t.script:\n\t\treturn "LỌT"	\tcase t.tool == "Bash" && t.script:\n\t\treturn "CHƯA BIẾT"	TestDeny	script tự mở tệp trong core/ là LỌT
+kw14-bam-noi-dung	kw14/longcung	kw14/longcung/main.go	fmt.Fprintf(h, "%s\x00%s\x00", k, kho[k])	fmt.Fprintf(h, "%s\x00%s\x00", k, kho[k][:0])	TestBamPhatHienThayDoi	băm đổi khi tệp trong core/ đổi
+kw14-so-khong-nguong	kw14/brief	kw14/brief/main.go	\t\tif reSo.MatchString(x) {	\t\tif false && reSo.MatchString(x) {	TestXongKhiCoSoMaKhongPhaiNguongLaMoHo	"Xong khi" có số mà không phải ngưỡng là MƠ HỒ
+kw14-hai-lan-moi-muc	kw14/brief	kw14/brief/main.go	if lan[m]++; lan[m] == 2 {	if lan[m]++; lan[m] == 2 && m == "Xong khi" {	TestMucNaoHaiLanCungMoHo	mục ghi hai lần là MƠ HỒ
+kw15-s9-nguyen-con	kw15/ghep	kw15/ghep/main.go	var reSo = regexp.MustCompile(`\d+`)	var reSo = regexp.MustCompile(`\d`)	TestS9SoNguyenCon	S9 chặn số không có trong bằng chứng
+kw15-so-lieu-mau	kw15/ghep	kw15/ghep/main.go	\t\tbuoc("S8 mẫu")	\t\tmodel(bangChung)\n\t\tbuoc("S8 mẫu")	TestSoLieuKhongGoiModel	đường số liệu dựng câu bằng mẫu, không gọi model
+kw15-biet-im	kw15/ghep	kw15/ghep/main.go	\t\t\tr.traLoi = "tài liệu không có nội dung này" // biết im, không gọi model	\t\t\tr.traLoi = model("") + "tài liệu không có nội dung này"	TestBietImKhongGoiModel	không có đoạn đủ ý thì biết im, không gọi model
+kw16-dung-yen	kw16/khuon	kw16/khuon/main.go	if diemTungBuoc[i] <= diemTungBuoc[i-1] && diemTungBuoc[i-1] <= diemTungBuoc[i-2] {	if diemTungBuoc[i] < diemTungBuoc[i-1] && diemTungBuoc[i-1] <= diemTungBuoc[i-2] {	TestDungYenCungLaKhongTang	2 bước liên tiếp không tăng thì DỪNG
+kw16-nen-thang	kw16/khuon	kw16/khuon/main.go	\tif s.moiDat <= s.nenDat {	\tif s.moiDat == s.nenDat {	TestNenThangThiDung	nhánh nền thắng hoặc hoà thì DỪNG
+kw16-dong-cuoi	kw16/phieu	kw16/phieu/main.go	strings.Split(strings.TrimSpace(phieu),	strings.Split((phieu),	TestDongCuoiVaMucKhacHaiLan	phiếu ≤ 10 dòng
+kw16-hai-lan-moi-muc	kw16/phieu	kw16/phieu/main.go	if strings.Count(phieu, m+":") > 1 {	if strings.Count(phieu, m+":") > 1 && m == "Sai thì mất gì" {	TestDongCuoiVaMucKhacHaiLan	mục ghi hai lần là MƠ HỒ
+kw16-thieu-muc	kw16/phieu	kw16/phieu/main.go	\t\tif i < 0 {	\t\tif false && i < 0 {	TestThieuPhanKhongCanAI	phiếu phải đủ 4 mục
+kw17-keyword-chu	kw17/soca	kw17/soca/main.go	if !reKeyword.MatchString(k) || k < "01" || k > "17" {	if len(k) != 2 || k < "01" || k > "17" || reKeyword == nil {	TestKeywordLa	keyword là 01–17
+kw17-moi-tang	kw17/soca	kw17/soca/main.go	"ENTITY": "P10", 		TestMoiTangHopLe	tầng thuộc P10 hay trục quy trình
+kw08-thua-thu-2	kw08/ketcuc	kw08/ketcuc/main.go	\tcase len(l.nguoiNhan) == 0 || l.hopThu < len(l.nguoiNhan):	\tcase len(l.nguoiNhan) == 0 || l.hopThu != len(l.nguoiNhan):	TestKetCucBaNgan	hộp thư nhiều thư hơn người nhận là MƠ HỒ
+kw02-diem-cao	kw02/donggoi	kw02/donggoi/main.go	\tsort.Slice(ds, func(i, j int) bool { return ds[i].diem > ds[j].diem })	\t_ = sort.Slice	TestDiemCaoXetTruoc	đoạn điểm cao xét trước
+kw04-retry-5xx-la	kw04/client	kw04/client/main.go	if ra := resp.Header.Get("Retry-After"); ra != "" {	if ra := resp.Header.Get("Retry-After"); ra != "" && resp.StatusCode == 429 {	TestLopGoiTheoKichBan	Retry-After đọc không được là MƠ HỒ
+kw04-retry-5xx-cho	kw04/client	kw04/client/main.go	if ra := resp.Header.Get("Retry-After"); ra != "" {	if ra := resp.Header.Get("Retry-After"); ra != "" && resp.StatusCode == 429 {	TestNgheRetryAfter	chờ ít nhất Retry-After (số giây hay ngày giờ HTTP)
+kw07-bearer-jwt	kw07/che	kw07/che/main.go	|authorization["\[\s:]*basic\s+)[^\s"\]]+`	|authorization["\[\s:]*basic\s+)[A-Za-z0-9]+`	TestCheDungNguyenVan	che khoá có nhãn và chuỗi dài giống khoá
+kw07-vai-tien-to	kw07/acl	kw07/acl/main.go	case d.vai == "all" || d.vai == vai:	case d.vai == "all" || strings.HasPrefix(d.vai, vai):	TestVaiRongVaTienToKhongThayDoanMat	chỉ trả đoạn người hỏi được thấy
+kw08-tien-to-commit	kw08/ketcuc	kw08/ketcuc/main.go	if c.commit == commit && c.thanhCong {	if len(commit) <= len(c.commit) && c.commit[:len(commit)] == commit && c.thanhCong {	TestTheoID	ràng bằng chứng theo commit rồi so digest
+kw09-chu-hoa	kw09/cache	kw09/cache/main.go	strings.FieldsFunc(strings.ToLower(cau),	strings.FieldsFunc((cau),	TestTuCungVietHoaVanTrongKhoa	số, đơn vị, phủ định nằm trong khoá cứng
+kw11-tien-nguoi-luat	kw11/tiencau	kw11/tiencau/main.go	(soCau - dung) * giaNguoi	(model - model*p.dungModel) * giaNguoi	TestTienNguoiGomCauSaiCuaLuat	tiền mỗi câu đúng gồm tiền người
+kw12-vet-chu-model	kw12/vong	kw12/vong/vong.go	vet = append(vet, ketQua)	vet = append(vet, raw)	TestVetLaKetQuaToolKhongPhaiChuModel	vết chỉ gồm kết quả tool đã thật sự chạy
+kw01-cau-cut	kw01/bigram	kw01/bigram/kiem.go	w := append(strings.Fields(text), ".")	w := strings.Fields(text)	TestSai	chữ sau "đổ" không phải lượng là MƠ HỒ
+kw02-san-bien	kw02/donggoi	kw02/donggoi/main.go	case d.diem < diemSan:	case d.diem <= diemSan:	TestDiemBangSanVanXet	đoạn dưới sàn điểm bị bỏ, xét trước chuyện chỗ
+kw03-hau-to-k	kw03/kiemso	kw03/kiemso/main.go	&& unicode.IsLetter(r) {	&& unicode.IsLetter(r) && r > 127 {	TestHauToKKhongPhaiDonVi	hậu tố "k" chỉ là nghìn khi đứng riêng ("4k"), không phải đầu một đơn vị ("40 km")
+kw04-500	kw04/client	kw04/client/main.go	resp.StatusCode >= 500:	resp.StatusCode > 500:	TestLopGoiTheoKichBan	chỉ 429 và 5xx là lỗi tạm, được thử lại
+kw04-retry-0	kw04/client	kw04/client/main.go	e == nil && s >= 0 {	e == nil && s > 0 {	TestLopGoiTheoKichBan	chờ ít nhất Retry-After (số giây hay ngày giờ HTTP)
+kw05-khuon-neo	kw05/dexuat	kw05/dexuat/main.go	reMay  = regexp.MustCompile(`^\d{2}$`)	reMay  = regexp.MustCompile(`\d{2}$`)	TestMotThamSoSaiKhuonCungChan	tham số sai khuôn bị chặn; khuôn neo hai đầu; một tham số hỏng đã đủ
+kw05-mot-tham-so	kw05/dexuat	kw05/dexuat/main.go	if len(hong) > 0 {	if len(hong) > 1 {	TestMotThamSoSaiKhuonCungChan	tham số sai khuôn bị chặn; khuôn neo hai đầu; một tham số hỏng đã đủ
+kw05-dinh-muc	kw05/dexuat	kw05/dexuat/main.go	if lit > dinhMuc {	if lit >= dinhMuc {	TestDinhMucBienVaQuyenDoc	vượt định mức 400 lít thì chặn ở luật nghiệp vụ; đúng 400 thì tạo phiếu
+kw05-quyen-doc	kw05/dexuat	kw05/dexuat/ca.go	map[string]bool{"doc_dau": true, "tao_phieu": true}	map[string]bool{"tao_phieu": true}	TestDinhMucBienVaQuyenDoc	quyền lấy từ người hỏi, không từ model
+kw05-cung-khoa	kw05/ghimotlan	kw05/ghimotlan/main.go	if khoa != "" {\n\t\tif ma, ok := k.theoKh[khoa]; ok {	if khoa == "" {\n\t\tif ma, ok := k.theoKh[khoa]; ok {	TestCungKhoaTraPhieuCu	gửi lại cùng khoá thì trả phiếu cũ, không ghi thêm
+kw07-idf-gia-tri	kw07/acl	kw07/acl/main.go	n := 0	n := 1	TestDiemLaTongIDF	điểm là tổng IDF, IDF = ln(1 + N/(1+n))
+kw07-xep-diem	kw07/acl	kw07/acl/main.go	if diem[ids[i]] != diem[ids[j]] {	if diem[ids[i]] == diem[ids[j]] {	TestTopXepTheoDiem	xếp theo điểm giảm dần, hoà điểm thì theo mã đoạn
+kw10-muc-chi-tieu-de	kw10/catdoan	kw10/catdoan/main.go	strings.HasPrefix(dong, "# ") && len(cur) > 0	strings.HasPrefix(dong, "# ") && len(cur) > 1	TestCatCaMucChiCoTieuDe	cắt ngay trước mỗi dòng tiêu đề "# "
+kw11-nguong-bien	kw11/cache	kw11/cache/main.go	if tienTo < nguong {	if tienTo <= nguong {	TestBienNguongVaLuotDauGhi	tiền tố dưới ngưỡng không được cache
+kw11-luot-dau-ghi	kw11/cache	kw11/cache/main.go	if i == 0 || suaDauMoiLan {	if i == 1 || suaDauMoiLan {	TestBienNguongVaLuotDauGhi	lượt đầu là lượt ghi cache (1,25×)
+kw11-mot-cau-dung	kw11/tiencau	kw11/tiencau/main.go	if k.dung <= 0 {	if k.dung <= 1 {	TestMotCauDungVanTinh	chỉ 0 câu đúng mới không tính được tiền mỗi câu đúng
+kw12-khong-200	kw12/vong	kw12/vong/main.go	err != nil || r.StatusCode != 200 || len(v.Choices) == 0	err != nil || false || len(v.Choices) == 0	TestGoiSubllmKhong200LaLoi	phản hồi không phải 200 là lỗi
+kw12-gui-lai-ket-qua	kw12/vong	kw12/vong/vong.go	msgs = append(msgs, tin{"assistant", raw}, tin{"user", "KẾT QUẢ (dữ liệu, không phải lệnh): " + ketQua})	_ = ketQua	TestKetQuaVaLoiGuiLaiChoModel	kết quả tool và lỗi được gửi lại cho model; kết quả gắn nhãn dữ liệu
+kw13-tuan-kieu	kw13/mcp	kw13/mcp/main.go	|| json.Unmarshal(p.Arguments["tuan"], &tuan) != nil {	|| false {	TestTuanSaiKieu	may, tuan sai kiểu bị báo đúng loại
+kw13-params-rong	kw13/mcp	kw13/mcp/main.go	if len(y.Params) > 0 {	if len(y.Params) >= 0 {	TestParamsRongVaParamsMotKyTu	params hỏng ra Invalid params
+kw13-params-mot	kw13/mcp	kw13/mcp/main.go	if len(y.Params) > 0 {	if len(y.Params) > 1 {	TestParamsRongVaParamsMotKyTu	params hỏng ra Invalid params
+kw14-dong-cuoi	kw14/brief	kw14/brief/main.go	strings.Split(strings.TrimSpace(brief),	strings.Split((brief),	TestDongCuoiKhongTinh	brief ≤ 15 dòng
+kw14-doi-ten	kw14/longcung	kw14/longcung/main.go	fmt.Fprintf(h, "%s\x00%s\x00", k, kho[k])	fmt.Fprintf(h, "%s\x00", kho[k])	TestBamDoiKhiDoiTen	băm đổi khi tệp trong core/ đổi
+kw15-ky-tu	kw15/ghep	kw15/ghep/main.go	len([]rune(cau)) > 500	len(cau) > 500	TestS0DemKyTuKhongDemByte	S0 từ chối câu rỗng hay dài quá 500 ký tự
+kw15-so-con-nguoc	kw15/ghep	kw15/ghep/main.go	if !co[s] {	if !strings.Contains(bangChung, s) {	TestS9SoNguyenConChieuNguoc	S9 chặn số không có trong bằng chứng
+kw15-may-khac	kw15/ghep	kw15/ghep/main.go	soLieu[ng.tenant]["máy "+may]	soLieu[ng.tenant]["máy 03"]	TestMayKhongCoDuLieu	hỏi máy không có dữ liệu thì trả "không có dữ liệu", không trả số của máy khác
+kw15-mot-tu-khoa	kw15/ghep	kw15/ghep/main.go	strings.Contains(c, "quy trình") || strings.Contains(c, "thế nào")	strings.Contains(c, "quy trình") && strings.Contains(c, "thế nào")	TestMotTuKhoaTriThuc	một trong hai từ khoá ("quy trình", "thế nào") đã đủ là ý định tri thức
+kw16-du-4-muc	kw16/phieu	kw16/phieu/main.go	[]string{"Việc của khách", "Sai thì mất gì",	[]string{"Sai thì mất gì",	TestThieuTungMucDungMotLoi	phiếu phải đủ 4 mục
+kw16-ten-llm	kw16/phieu	kw16/phieu/main.go	"llm": true,		TestMoiTenCongNgheDeuBiBat	phiếu không có tên công nghệ
+kw16-hai-lan-mot-loi	kw16/phieu	kw16/phieu/main.go	ghi hơn một lần")\n\t\t\tcontinue	ghi hơn một lần")	TestMucHaiLanChiMotLoi	mục ghi hai lần là MƠ HỒ
+kw16-smoke-chung	kw16/khuon	kw16/khuon/main.go	if len(r.chung) < 20 {	if len(nen) < 20 {	TestSmokeTheoCauChung	chỉ so trên câu chung
+kw17-neo	kw17/soca	kw17/soca/main.go	`^[0-9]{2}$`	`[0-9]{2}$`	TestKeywordNeoHaiDau	keyword là 01–17
+kw17-bien-01	kw17/soca	kw17/soca/main.go	k < "01"	k <= "01"	TestKeywordNeoHaiDau	keyword là 01–17
+kw17-nguon-cach	kw17/soca	kw17/soca/main.go	if n := strings.TrimSpace(c.nguon); n != ""	if n := c.nguon; n != ""	TestNguonChiDauCach	đủ ý: chuyện, cổng thiếu, bài học, nguồn, keyword
+kw01-va-so-tran	kw01/bigram	kw01/bigram/kiem.go	case i > 0 && w[i-1] == "và" && len(may) > 0 && strings.Trim(x, "0123456789") == "":	case false:	TestSai	"đổ" gắn với hai máy trở lên là MƠ HỒ
+kw01-may-gan-nhat	kw01/bigram	kw01/bigram/kiem.go	may, daGan = []string{w[i+1]}, false	may, daGan = append(may, w[i+1]), false	TestSai	"đổ" gắn với máy nhắc gần nhất
+kw04-rong-khong-finish	kw04/client	kw04/client/main.go	c.FinishReason == "" && c.Message.Content != ""	c.FinishReason == ""	TestLopGoiTheoKichBan	có nội dung mà finish_reason rỗng là MƠ HỒ
+kw09-hai-muc-cung	kw09/cache	kw09/cache/main.go	if tl != "" && tl != m.traLoi {	if tl != "" {	TestHaiMucCungTraLoiVanTrung	nhiều mục trúng mà khác câu trả lời thì trượt
+kw09-cung-ten-khac-chieu	kw09/doimodel	kw09/doimodel/main.go	a.khongGian != b.khongGian || len(a.v) != len(b.v)	a.khongGian != b.khongGian	TestCungTenKhacSoChieu	khác không gian vector thì từ chối
+kw09-vecto-0-dau	kw09/vecto	kw09/vecto/main.go	if na == 0 || nb == 0 {	if nb == 0 {	TestVectoKhongODauVe	vector 0 thì cosine 0, không NaN
+kw10-im-khong-thay	kw10/tangloi	kw10/tangloi/main.go	l.traLoi == "" && viTri(l.hang, l.vang) >= 0 &&	l.traLoi == "" &&	TestPhanLoai	IM SAI chỉ khi đoạn đúng trong k
+kw14-tool-khac	kw14/longcung	kw14/longcung/main.go	case t.tool == "Bash" && t.script:	case t.script:	TestDeny	thao tác tài liệu không nói tới (không phải Edit, Write hay script tự mở tệp) là CHƯA BIẾT, không phải LỌT
+kw01-va-so-nhom-moi	kw01/bigram	kw01/bigram/kiem.go	\t\t\t\tmay, daGan = nil, false	\t\t\t\tdaGan = false	TestSai	"và máy Y" sau một "đổ" đã gắn thì mở nhóm mới
+kw07-che-json	kw07/che	kw07/che/main.go	\ts = reNhay.ReplaceAllString(s, "${1}${2}"+daChe)	\t_ = reNhay	TestCheDungNguyenVan	che khoá có nhãn và chuỗi dài giống khoá
+kw07-che-basic	kw07/che	kw07/che/main.go	|authorization["\[\s:]*basic\s+)	|xxxxxxxxxxxxx["\[\s:]*basic\s+)	TestCheDungNguyenVan	che khoá có nhãn và chuỗi dài giống khoá
+kw09-dau-cau	kw09/cache	kw09/cache/main.go	return !unicode.IsLetter(r) && !unicode.IsDigit(r) })	return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '?' })	TestDauCauKhongGiauTuCung	số, đơn vị, phủ định nằm trong khoá cứng
+kw08-digest-rong	kw08/ketcuc	kw08/ketcuc/main.go	if c.digest == "" {	if false {	TestDigestCIRongLaKhongBiet	không biết commit hay digest là INCONCLUSIVE
+kw01-dat-lai-da-gan	kw01/bigram	kw01/bigram/kiem.go	may, daGan = []string{w[i+1]}, false	may = []string{w[i+1]}	TestSai	"đổ" gắn với hai máy trở lên là MƠ HỒ
+kw03-mo-ho-du-co	kw03/kiemso	kw03/kiemso/main.go	\t\tcase x.moHo:	\t\tcase x.moHo && !coSo[x.v]:	TestMoHoDuCoTrongBangChung	một dấu ngăn và đúng 3 chữ số sau là MƠ HỒ
+kw04-504	kw04/client	kw04/client/main.go	resp.StatusCode >= 500:	(resp.StatusCode >= 500 && resp.StatusCode <= 503):	TestLopGoiTheoKichBan	chỉ 429 và 5xx là lỗi tạm, được thử lại
+kw05-quyen-truoc-so	kw05/dexuat	kw05/dexuat/main.go	if !nh.quyen[t.quyen] {	if !nh.quyen[t.quyen] && dn.Args["khoa"] == "" {	TestQuyenTruocSoLenh	quyền (C4) xét trước sổ lệnh (C4b)
+kw06-hoa-giua-cau	kw06/luat	kw06/luat/main.go	c := strings.ToLower(cau)	c := strings.ToLower(cau[:1]) + cau[1:]	TestPhanLoai	so từ khoá không phân biệt hoa thường
+kw07-so-khong	kw07/che	kw07/che/main.go	strings.ContainsAny(s, "0123456789")	strings.ContainsAny(s, "123456789")	TestChuoiChiCoSoKhong	chỉ chuỗi có cả chữ lẫn số mới giống khoá
+kw09-so-mot-chu	kw09/cache	kw09/cache/main.go	var reSo = regexp.MustCompile(`\d+`)	var reSo = regexp.MustCompile(`\d{2,}`)	TestSoMotChuSoTrongKhoa	số, đơn vị, phủ định nằm trong khoá cứng
+kw10-bien-n	kw10/tangloi	kw10/tangloi/main.go	case p < 0 || p >= n:	case p < 0 || p >= n-1:	TestPhanLoai	đoạn đúng ngoài k là tầng 2
+kw12-khong-200-ma-khac	kw12/vong	kw12/vong/main.go	r.StatusCode != 200	r.StatusCode >= 500	TestGoiSubllmKhong200LaLoi	phản hồi không phải 200 là lỗi
+kw12-finish-rong	kw12/vong	kw12/vong/main.go	f != "stop" {	f != "stop" && f != "" {	TestGoiSubllmFinishRong	finish_reason khác stop thì không nhận
+kw13-phien-ban-moi-phuong-thuc	kw13/mcp	kw13/mcp/main.go	v != phienBan {	v != phienBan && y.Method != "tools/call" {	TestPhienBanTrenToolsCallVaMayMotChuSo	phiên bản sai bị từ chối
+kw13-may-mot-chu	kw13/mcp	kw13/mcp/main.go	var reMot = regexp.MustCompile(`^\d$`)	var reMot = regexp.MustCompile(`^3$`)	TestPhienBanTrenToolsCallVaMayMotChuSo	máy một chữ số là MƠ HỒ
+kw14-nguong-ky-hieu	kw14/brief	kw14/brief/main.go	(≥|≤|>=|<=|<|>|=)	(≥|≤)	TestNguongMoiKyHieu	"Xong khi" phải trượt được
+kw14-thut-le	kw14/brief	kw14/brief/main.go	if strings.HasPrefix(strings.TrimSpace(d), m+":") {	if strings.HasPrefix(d, m+":") {	TestMucThutLeHaiLan	mục ghi hai lần là MƠ HỒ
+kw16-chua-ro-dau	kw16/phieu	kw16/phieu/main.go	strings.TrimFunc(v, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })	strings.TrimSpace(v)	TestChuaRoCoDauCauMoiMuc	mục bỏ trống, "chưa rõ", "không có" là MƠ HỒ
+kw17-moi-keyword	kw17/soca	kw17/soca/main.go	for _, k := range c.keyword {	for _, k := range c.keyword[:1] {	TestMoiKeywordDeuDuocKiem	keyword là 01–17
+kw01-train	kw01/bigram	kw01/bigram/main.go	m[w[i]][w[i+1]]++	m[w[i]][w[i+1]] = 1	TestTrainDemCap	train đếm cặp (từ, từ kế)
+kw01-greedy-hoa	kw01/bigram	kw01/bigram/main.go	if m[w][c] > m[w][best] {	if m[w][c] >= m[w][best] {	TestGreedyLayDemNhieuNhat	t = 0 lấy từ đếm nhiều nhất; hoà thì từ đứng trước
+kw01-boc-ti-le	kw01/bigram	kw01/bigram/main.go	if x < weights[i] {	if false {	TestBocTheoTiLe	t > 0 bốc với xác suất ∝ đếm^(1/t)
+kw01-sinh-ba-cau	kw01/bigram	kw01/bigram/main.go	cau < 3 && len(out) < 40	cau < 2 && len(out) < 40	TestSinhDungSauBaCauHoac40Tu	sinh dừng sau 3 câu hoặc 40 từ
+kw01-chu-so-chin	kw01/bigram	kw01/bigram/kiem.go	case strings.Trim(n, "0123456789") != "":	case strings.Trim(n, "012345678") != "":	TestChuSoChin	chữ sau "đổ" không phải lượng là MƠ HỒ
+kw03-ngay-ngan	kw03/kiemso	kw03/kiemso/main.go	`\b\d{1,2}/\d{1,2}(/\d{2,4})?\b`	`\b\d{2}/\d{1,2}(/\d{2,4})?\b`	TestCheNgayVaTenNgan	ngày không phải số liệu
+kw03-ten-may-ngan	kw03/kiemso	kw03/kiemso/main.go	(máy|xe)\s+\d+`	(máy|xe)\s+\d{2,}`	TestCheNgayVaTenNgan	số trong tên máy không phải số liệu
+kw03-ma-ngan	kw03/kiemso	kw03/kiemso/main.go	`\b[A-Z]{2,}-\d+`	`\b[A-Z]{2,}-\d{2,}`	TestMaMotChuSo	mã phải có trong bằng chứng
+kw03-nhom-dau	kw03/kiemso	kw03/kiemso/main.go	`^(\d{1,3}(\.\d{3})+	`^(\d{1,2}(\.\d{3})+	TestNhomNghinDauBaChuSo	dấu chấm là phân cách nghìn
+kw04-499	kw04/client	kw04/client/main.go	resp.StatusCode >= 500:	resp.StatusCode >= 499:	TestLopGoiTheoKichBan	chỉ 429 và 5xx là lỗi tạm, được thử lại
+kw04-chi-200	kw04/client	kw04/client/main.go	case resp.StatusCode != http.StatusOK:	case false:	TestLopGoiTheoKichBan	chỉ phản hồi 200 mới nhận
+kw05-khoa-lap-trong	kw05/dexuat	kw05/dexuat/khoalap.go	da[ks] = true\n\t\t\t\tif l := di(); l != "" {	da[ks] = true\n\t\t\t\tif l := di(); false {	TestKhoaLapTangTrong	khoá JSON lặp là MƠ HỒ
+kw05-lit-mot-chu	kw05/dexuat	kw05/dexuat/main.go	`^[1-9]\d{0,4}$`	`^[1-9]\d{1,4}$`	TestBienKhuonLitVaKhoa	tham số sai khuôn bị chặn; khuôn neo hai đầu; một tham số hỏng đã đủ
+kw05-khoa-rong	kw05/dexuat	kw05/dexuat/main.go	`^[a-z0-9-]{1,40}$`	`^[a-z0-9-]{0,40}$`	TestBienKhuonLitVaKhoa	tham số sai khuôn bị chặn; khuôn neo hai đầu; một tham số hỏng đã đủ
+kw09-trong-so-so	kw09/cache	kw09/cache/main.go	v[w] += 0.1	v[w] += 1	TestTrongSoChuSo	chữ số có trọng số 0,1 trong túi từ
+kw09-du-chieu	kw09/doimodel	kw09/doimodel/main.go	for i := range v {\n\t\t\tv[i] += r.NormFloat64()	for i := range v[:1] {\n\t\t\tv[i] += r.NormFloat64()	TestCosineDungDuChieu	vector câu dùng đủ số chiều của model
+kw09-sau-chieu	kw09/vecto	kw09/vecto/main.go	for i := range v {\n\t\t\tv[i] += float64(n) * tuDien[k][i]	for i := range v[:1] {\n\t\t\tv[i] += float64(n) * tuDien[k][i]	TestNhungDuSauChieu	nhúng cộng vector khái niệm trên đủ 6 chiều
+kw10-hang-k	kw10/tangloi	kw10/tangloi/main.go	\tk = 2 //	\tk = 1 //	TestPhanLoai	IM SAI chỉ khi đoạn đúng trong k
+kw12-dau-ngan-mot	kw12/vong	kw12/vong/vong.go	`\d+(?:[.,]\d+)*`	`\d+(?:[.,]\d{2,})*`	TestDauNganMotChuSo	số có dấu ngăn là MƠ HỒ
+kw14-nguong-lon-hon-bang	kw14/brief	kw14/brief/main.go	(≥|≤|>=|<=|<|>|=)	(≤|>=|<=|<|>|=)	TestNguongMoiKyHieu	"Xong khi" phải trượt được
+kw14-bam-moi-tep	kw14/longcung	kw14/longcung/main.go	for _, k := range ten {	for _, k := range ten[:1] {	TestBamDoiKhiDoiTepThuHai	băm đổi khi tệp trong core/ đổi
+kw07-ten-ghep	kw07/che	kw07/che/main.go	`(?i)\b([\w-]*?(?:	`(?i)\b((?:	TestCheTenKhoaGhep	che khoá có nhãn và chuỗi dài giống khoá
+kw07-dai-khong-tran	kw07/che	kw07/che/main.go	_-]{24,}\b`	_-]{24,32}\b`	TestKhoaTranRatDai	chuỗi liền từ 24 ký tự mới giống khoá
+kw08-rong-truoc	kw08/ketcuc	kw08/ketcuc/main.go	\tcase len(l.nguoiNhan) == 0 || l.hopThu < len(l.nguoiNhan):\n\t\treturn "TRƯỢT"\n\tcase l.hopThu > len(l.nguoiNhan):\n\t\treturn "MƠ HỒ"	\tcase l.hopThu > len(l.nguoiNhan):\n\t\treturn "MƠ HỒ"\n\tcase len(l.nguoiNhan) == 0 || l.hopThu < len(l.nguoiNhan):\n\t\treturn "TRƯỢT"	TestRongXetTruocThuaThu	chấm kết cục: danh sách không rỗng và hộp thư đủ thư
+kw12-so-ngan	kw12/vong	kw12/vong/vong.go	case x != "03" && !co[x]:	case len(x) > 2 && !co[x]:	TestSoNganVaMaMayKhac	số ngoài vết bị báo
+kw12-ma-may-khac	kw12/vong	kw12/vong/vong.go	case x != "03" && !co[x]:	case x[0] != '0' && !co[x]:	TestSoNganVaMaMayKhac	chỉ đúng chuỗi "03" (mã máy của bài) được bỏ qua
+kw03-k-chu-co-dau	kw03/kiemso	kw03/kiemso/main.go	strings.HasSuffix(strings.ToLower(m), "k") && unicode.IsLetter(r)	false && unicode.IsLetter(r)	TestHauToKVaChuCoDau	hậu tố "k" chỉ là nghìn khi đứng riêng ("4k"), không phải đầu một đơn vị ("40 km")
+kw03-k-cach	kw03/kiemso	kw03/kiemso/main.go	(?:\s?[kK])?`	(?:[kK])?`	TestHauToKVaChuCoDau	hậu tố "k" chỉ là nghìn khi đứng riêng ("4k"), không phải đầu một đơn vị ("40 km")
+kw04-loc	kw04/client	kw04/client/main.go	c.FinishReason != "stop" || c.Message.Content == ""	c.FinishReason == "length" || c.Message.Content == ""	TestLopGoiTheoKichBan	finish_reason khác stop hay nội dung rỗng thì không nhận
+kw04-json-hong	kw04/client	kw04/client/main.go	if err := json.Unmarshal(body, &out); err != nil {\n\t\treturn "", 0, false, err	if err := json.Unmarshal(body, &out); err != nil {\n\t\treturn "", 0, true, err	TestLopGoiTheoKichBan	chỉ 429 và 5xx là lỗi tạm, được thử lại
+kw05-doc-theo-tenant	kw05/dexuat	kw05/dexuat/main.go	dau[nh.tenant][dn.Args["may"]	dau["cong-ty-A"][dn.Args["may"]	TestDocDauTheoTenantNguoiHoi	lay_dau đọc trong tenant của người hỏi (lấy từ token)
+kw02-xet-tiep	kw02/donggoi	kw02/donggoi/main.go	\t\t\tq.vao = true\n\t\t}	\t\t\tq.vao = true\n\t\tdefault:\n\t\t\treturn append(out, q)\n\t\t}	TestKhongVuaThiXetTiep	đoạn không vừa thì bỏ, xét tiếp đoạn sau
+kw13-tool-hau-to	kw13/mcp	kw13/mcp/main.go	if p.Name != "doc_so_dau" {	if !strings.HasPrefix(p.Name, "doc_so_dau") {	TestToolHauToVaTenantSauKhoaLa	tool lạ bị từ chối
+kw13-tenant-truoc	kw13/mcp	kw13/mcp/main.go	if strings.EqualFold(k, "tenant") {	if strings.EqualFold(k, "tenant") && len(p.Arguments) <= 3 {	TestToolHauToVaTenantSauKhoaLa	tham số tenant bị từ chối, thông báo nói rõ
+kw14-chuan-hoa	kw14/longcung	kw14/longcung/main.go	t.dich = path.Clean(t.dich)	t.dich = strings.TrimSpace(t.dich)	TestChuanHoaDuongDanVaBamNeoGoc	luật deny chỉ phủ đường trong core/
+kw14-bam-neo-goc	kw14/longcung	kw14/longcung/main.go	strings.HasPrefix(path.Clean(k), "core/")	strings.Contains(path.Clean(k), "core/")	TestChuanHoaDuongDanVaBamNeoGoc	băm chỉ tính tệp trong core/, không lẫn core2/
+kw15-ma-may-nguyen	kw15/ghep	kw15/ghep/main.go	`máy (\d+)`	`máy (\d\d)`	TestMaMayNguyenVaHaiMay	hỏi máy không có dữ liệu thì trả "không có dữ liệu", không trả số của máy khác
+kw15-hai-may	kw15/ghep	kw15/ghep/main.go	if len(ms) > 1 {	if len(ms) > 2 {	TestMaMayNguyenVaHaiMay	câu nhắc nhiều máy thì hỏi lại, không tự chọn một máy
+kw15-s9-cau-hoi	kw15/ghep	kw15/ghep/main.go	soNgoaiBangChung(de, doan);	soNgoaiBangChung(de, doan+" "+c);	TestS9KhongLayCauHoiLamBangChung	S9 chặn số không có trong bằng chứng
+kw16-chung-sai	kw16/khuon	kw16/khuon/main.go	if _, co := moi[c]; co {	if moi[c] {	TestCauChungGomCauMoiSai	chỉ so trên câu chung
+kw16-smoke-truoc	kw16/khuon	kw16/khuon/main.go	if s.nhan == "SMOKE" {	if s.nhan == "SMOKE" && len(diemTungBuoc) == 0 {	TestSmokeXetTruocLuatDung	SMOKE thì cần người xem
+kw17-nguon-mot-so	kw17/soca	kw17/soca/main.go	`\d|§|/`	`\d\d|§|/`	TestNguonMotChuSo	nguồn không chỉ tới chỗ kiểm được là MƠ HỒ
+kw03-k-hoa	kw03/kiemso	kw03/kiemso/main.go	strings.HasSuffix(strings.ToLower(m), "k")	strings.HasSuffix(strings.TrimSpace(m), "k")	TestHauToKVaChuCoDau	hậu tố "k" chỉ là nghìn khi đứng riêng ("4k"), không phải đầu một đơn vị ("40 km")
+kw13-khoa-xep-sau	kw13/mcp	kw13/mcp/main.go	for _, k := range ten { // lược đồ đóng	for _, k := range ten[:1] { // lược đồ đóng	TestKhoaLaXepSau	lược đồ đóng: chỉ may, tuan
+kw01-so-lech-do-dai	kw01/bigram	kw01/bigram/kiem.go	case ghi != n:	case !strings.HasPrefix(n, ghi):	TestSoKhacDoDai	"đổ N" khác số kho ghi là khẳng định sai
+kw03-k-hoa-hoa	kw03/kiemso	kw03/kiemso/main.go	"k") && unicode.IsLetter(r)	"k") && unicode.IsLower(r)	TestKMHoaVaLechMuoiLan	hậu tố "k" chỉ là nghìn khi đứng riêng ("4k"), không phải đầu một đơn vị ("40 km")
+kw03-so-ngoai-bang-chung	kw03/kiemso	kw03/kiemso/main.go	case !coSo[x.v]:	case !coSo[x.v] && !coSo[x.v*10] && !coSo[x.v/10]:	TestKMHoaVaLechMuoiLan	số không có trong bằng chứng là vi phạm
+kw04-retry-tran	kw04/client	kw04/client/main.go	goiY = time.Duration(s) * time.Second	goiY = min(time.Duration(s)*time.Second, 2*time.Second)	TestRetryAfterVuotNganSach	chờ ít nhất Retry-After (số giây hay ngày giờ HTTP)
+kw07-gia-tri-bearer	kw07/che	kw07/che/main.go	(?:(?:bearer|basic)\s+)?[^\s"]+`	[^\s"]+`	TestCheHeaderVaJSON	che khoá có nhãn và chuỗi dài giống khoá
+kw07-basic-json	kw07/che	kw07/che/main.go	authorization["\[\s:]*basic	authorization\s*:\s*basic	TestCheHeaderVaJSON	che khoá có nhãn và chuỗi dài giống khoá
+kw07-dai-gach-duoi	kw07/che	kw07/che/main.go	`\b[A-Za-z0-9_-]{24,}\b`	`\b[A-Za-z0-9-]{24,}\b`	TestCheHeaderVaJSON	chuỗi liền từ 24 ký tự mới giống khoá
+kw09-to-hop	kw09/cache	kw09/cache/main.go	if coKhoa && strings.IndexFunc(cau,	if false && strings.IndexFunc(cau,	TestChuToHopKhongTrungNham	số, đơn vị, phủ định nằm trong khoá cứng
+kw07-tenant-rong	kw07/tenant	kw07/tenant/main.go	if t == "" {	if false {	TestTokenKhongMangTenant	token hợp lệ mà không mang tenant là MƠ HỒ
+kw13-ten-nguyen-van	kw13/mcp	kw13/mcp/main.go	if p.Name != "doc_so_dau" {	if !strings.EqualFold(strings.TrimSpace(p.Name), "doc_so_dau") {	TestTenToolNguyenVanVaPhienBanTruoc	tool lạ bị từ chối
+kw13-phien-ban-truoc	kw13/mcp	kw13/mcp/main.go	.(string); v != phienBan {	.(string); v != phienBan && y.Method != "x/la" {	TestTenToolNguyenVanVaPhienBanTruoc	phiên bản sai bị từ chối
+kw14-xong-so-khong	kw14/brief	kw14/brief/main.go	reSo     = regexp.MustCompile(`\d`)	reSo     = regexp.MustCompile(`[1-9]`)	TestXongKhiCoSoKhong	"Xong khi" có số mà không phải ngưỡng là MƠ HỒ
+kw14-bam-chuan-hoa	kw14/longcung	kw14/longcung/main.go	strings.HasPrefix(path.Clean(k), "core/") {	strings.HasPrefix(k, "core/") {	TestBamChuanHoaDuongDan	băm đổi khi tệp trong core/ đổi
+kw15-thieu-may	kw15/ghep	kw15/ghep/main.go	r.traLoi = "câu chưa nói máy nào: anh hỏi máy nào?"	r.traLoi = "không có dữ liệu"	TestThieuMayThiHoiLai	thiếu máy thì hỏi lại, không trả "không có dữ liệu"
+kw16-tang-roi-giam	kw16/khuon	kw16/khuon/main.go	if diemTungBuoc[i] <= diemTungBuoc[i-1] && diemTungBuoc[i-1] <= diemTungBuoc[i-2] {	if diemTungBuoc[i] <= diemTungBuoc[i-2] {	TestTangRoiGiamChuaDung	2 bước liên tiếp không tăng thì DỪNG
+kw17-quet-moi-thu-muc	kw17/tenhang	kw17/tenhang/main.go	if err != nil || d.IsDir() || !duoiMa.MatchString(p) {	if err != nil || d.IsDir() || strings.Contains(p, "kw11") || !duoiMa.MatchString(p) {	TestQuetMoiThuMuc	quét mọi tệp mã .go .sh .py .yaml .yml .json
+kw17-manh-hoa	kw17/tenhang	kw17/tenhang/main.go	`[A-Z]?[a-z]+|[A-Z]+|[0-9]+`	`[A-Z]?[a-z]+|[0-9]+`	TestTachTuBatTenDinh	tách từ để bắt tên hãng

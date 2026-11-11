@@ -12,13 +12,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"unicode"
 )
 
 var (
 	reBam    = regexp.MustCompile(`"([0-9a-f]{64})"`)
-	reManh   = regexp.MustCompile(`[A-Z]?[a-z]+|[A-Z]+|[0-9]+`)
+	reManh   = regexp.MustCompile(`[A-Z]?[a-z]+|[A-Z]+|[0-9]+`) // shortcut: "HANGXYZClient" ra mảnh "hangxyzc", "XYZBrandname" ra "randname": tên dính cụm viết hoa có thể lọt
 	duoiMa   = regexp.MustCompile(`\.(go|sh|py|ya?ml|json)$`)
 	thuMucLo = filepath.Join("docs", "sources", "lo-luyen")
 )
@@ -39,6 +40,24 @@ func danhSachCam(goc string) (map[string]bool, error) {
 		cam[m[1]] = true
 	}
 	return cam, nil
+}
+
+// choPhep: tệp của lò được tạm giữ tên hãng, kèm lý do (như tenHangChoPhep của cổng EAIS). Đang rỗng.
+var choPhep = map[string]string{}
+
+// phanLoai: có tên hãng mà không được tạm giữ là CẤM; được tạm giữ là CẦN NGƯỜI XEM (không tự kết luận sạch hay bẩn);
+// được tạm giữ mà không còn tên hãng là THỪA: mục giữ phải gỡ, để tên không quay lại lặng lẽ.
+func phanLoai(rel string, soTu int, giu map[string]string) string {
+	_, co := giu[rel]
+	switch {
+	case soTu > 0 && co:
+		return "CẦN NGƯỜI XEM"
+	case soTu > 0:
+		return "CẤM"
+	case co:
+		return "THỪA"
+	}
+	return ""
 }
 
 // tu: từ chữ thường, cộng các mảnh CamelCase và chữ ↔ số, như cổng EAIS.
@@ -98,7 +117,12 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Printf("băm cấm: %d · tệp mã của lò đã quét: %d · tệp có tên hãng: %d\n", cam, n, len(gap))
-	for f, k := range gap {
-		fmt.Printf("  %s: %d từ\n", f, k)
+	ten := make([]string, 0, len(gap)) // in theo tên: đầu ra tất định
+	for f := range gap {
+		ten = append(ten, f)
+	}
+	sort.Strings(ten)
+	for _, f := range ten {
+		fmt.Printf("  %s: %d từ · %s\n", f, gap[f], phanLoai(f, gap[f], choPhep)) // CẦN NGƯỜI XEM hiện ở đây, test chỉ t.Logf
 	}
 }

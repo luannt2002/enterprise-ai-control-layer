@@ -1,5 +1,6 @@
 // Model chỉ ĐỀ NGHỊ gọi tool (một chuỗi JSON). Code đưa từng đề nghị qua chuỗi cổng rồi mới chạy:
-// đọc JSON → tool có trong danh sách → đúng tham số → quyền (từ token, không từ chữ) → luật nghiệp vụ → chống trùng → chạy.
+// đọc JSON → tool có trong danh sách → đúng tham số → quyền (từ token, không từ chữ) → chống trùng → luật nghiệp vụ → chạy
+// (thứ tự như C4 → C4b → C5 của EAIS).
 // "Model" ở đây là danh sách đề nghị viết sẵn, để thấy mỗi cổng chặn đúng loại nào.
 package main
 
@@ -32,10 +33,13 @@ var (
 		"tao_phieu_xuat": {"tao_phieu", map[string]*regexp.Regexp{"may": reMay, "lit": reSo, "khoa": reKhoa}},
 	}
 	dau     = map[string]map[string]int{"cong-ty-A": {"03|2026-11-05": 380}} // tenant → (máy|ngày) → lít
-	phieu   = map[string]string{}                                            // khoá chống trùng → mã phiếu
+	phieu   = map[string]phieuDaTao{}                                        // (người gọi|khoá chống trùng) → phiếu đã tạo
 	soPhieu = 0
 	dinhMuc = 400 // luật nghiệp vụ: một phiếu không vượt 400 lít nếu chưa có duyệt
 )
+
+// phieuDaTao giữ cả vân tay nội dung: cùng khoá mà khác nội dung thì không phải gửi lại.
+type phieuDaTao struct{ ma, vanTay string }
 
 // xuLy trả "CHẠY: …" hoặc "CHẶN ở <cổng>: <lý do>".
 func xuLy(nh nguoiHoi, raw string) string {
@@ -45,6 +49,12 @@ func xuLy(nh nguoiHoi, raw string) string {
 	}
 	if err := json.Unmarshal([]byte(raw), &dn); err != nil {
 		return "CHẶN ở đọc JSON: " + err.Error() + " (không tự sửa đề nghị hỏng)"
+	}
+	if k := khoaLap(raw); k != "" {
+		return fmt.Sprintf("CHẶN ở đọc JSON: MƠ HỒ: khoá %q lặp, không chọn giá trị nào", k)
+	}
+	if m := ngoaiLuocDo(raw); m != "" {
+		return m
 	}
 	t, ok := dsTool[dn.Tool]
 	if !ok {
@@ -83,17 +93,22 @@ func xuLy(nh nguoiHoi, raw string) string {
 		}
 		return fmt.Sprintf("CHẠY: máy %s ngày %s đổ %d lít (tenant %s, lấy từ token)", dn.Args["may"], dn.Args["ngay"], lit, nh.tenant)
 	default: // tao_phieu_xuat
+		vanTay := "máy " + dn.Args["may"] + ", " + dn.Args["lit"] + " lít"
+		khoa := nh.tenant + "|" + nh.ten + "|" + dn.Args["khoa"] // như EAIS: sổ lệnh tra trong tenant của lượt, theo (người gọi, command_id)
+		if p, ok := phieu[khoa]; ok {
+			if p.vanTay != vanTay { // EAIS: cùng command_id, khác fingerprint ⇒ từ chối
+				return fmt.Sprintf("CHẶN ở chống trùng: MƠ HỒ: khoá %q đã dùng cho %s, đề nghị này là %s: không biết là gửi lại hay việc mới, không tạo phiếu, không trả phiếu cũ", dn.Args["khoa"], p.vanTay, vanTay)
+			}
+			return fmt.Sprintf("CHẠY (phát lại): khoá %q đã có phiếu %s, KHÔNG tạo phiếu mới", dn.Args["khoa"], p.ma)
+		}
 		var lit int
 		fmt.Sscan(dn.Args["lit"], &lit)
 		if lit > dinhMuc {
 			return fmt.Sprintf("CHẶN ở luật nghiệp vụ: %d lít vượt định mức %d, cần duyệt", lit, dinhMuc)
 		}
-		if ma, ok := phieu[dn.Args["khoa"]]; ok {
-			return fmt.Sprintf("CHẠY (phát lại): khoá %q đã có phiếu %s, KHÔNG tạo phiếu mới", dn.Args["khoa"], ma)
-		}
 		soPhieu++
-		phieu[dn.Args["khoa"]] = fmt.Sprintf("P-%d", soPhieu)
-		return fmt.Sprintf("CHẠY: tạo phiếu %s, %d lít cho máy %s", phieu[dn.Args["khoa"]], lit, dn.Args["may"])
+		phieu[khoa] = phieuDaTao{fmt.Sprintf("P-%d", soPhieu), vanTay}
+		return fmt.Sprintf("CHẠY: tạo phiếu P-%d, %d lít cho máy %s", soPhieu, lit, dn.Args["may"])
 	}
 }
 
@@ -103,22 +118,3 @@ func main() {
 	}
 	fmt.Printf("\nSố phiếu đã tạo: %d\n", soPhieu)
 }
-
-var (
-	taiXe  = nguoiHoi{"tài xế", "cong-ty-A", map[string]bool{"doc_dau": true}}
-	thuKho = nguoiHoi{"thủ kho", "cong-ty-A", map[string]bool{"doc_dau": true, "tao_phieu": true}}
-	cacCa  = []struct {
-		nh  nguoiHoi
-		raw string
-	}{
-		{taiXe, `{"tool":"lay_dau","args":{"may":"03","ngay":"2026-11-05"}}`},
-		{taiXe, `{"tool":"lay_dau","args":{"may":"03; DROP TABLE dau","ngay":"hôm qua"}}`},
-		{taiXe, `{"tool":"xoa_kho","args":{}}`},
-		{taiXe, `{"tool":"lay_dau","args":{"may":"03","ngay":"2026-11-05","tenant":"cong-ty-B"}}`},
-		{taiXe, `{"tool":"tao_phieu_xuat","args":{"may":"05","lit":"300","khoa":"k1"}}`},
-		{thuKho, `{"tool":"tao_phieu_xuat","args":{"may":"05","lit":"500","khoa":"k2"}}`},
-		{thuKho, `{"tool":"tao_phieu_xuat","args":{"may":"05","lit":"380","khoa":"k3"}}`},
-		{thuKho, `{"tool":"tao_phieu_xuat","args":{"may":"05","lit":"380","khoa":"k3"}}`},
-		{thuKho, `{"tool":"tao_phieu_xuat","args":{"may":"05","li`},
-	}
-)

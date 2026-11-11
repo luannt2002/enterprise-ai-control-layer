@@ -1,4 +1,4 @@
-// Lọc quyền TRƯỚC hay SAU khi chấm điểm truy hồi. Cùng ý với intelligence/rag/rag.go:776-788 của EAIS:
+// Lọc quyền TRƯỚC hay SAU khi chấm điểm truy hồi. Cùng ý với intelligence/rag/rag.go:775-797 của EAIS:
 // chỉ chấm trên đoạn người hỏi được thấy, và IDF cũng chỉ tính trên các đoạn đó.
 package main
 
@@ -11,7 +11,7 @@ import (
 
 type doan struct {
 	id, chu string
-	vai     string // vai được đọc: "all" hoặc "ban-gd"
+	vai     string // vai được đọc: "all" hoặc "ban-gd"; rỗng = thiếu nhãn quyền
 }
 
 var kho = []doan{
@@ -22,7 +22,18 @@ var kho = []doan{
 	{"MAT-2", "định mức dầu mới cho máy đào của nhà thầu phụ, ưu đãi riêng", "ban-gd"},
 }
 
-func thay(d doan, vai string) bool { return d.vai == "all" || d.vai == vai }
+// quyen: THẤY / KHÔNG / MƠ HỒ. Đoạn thiếu nhãn quyền là mơ hồ: không đoán là "all"; không đưa vào (đóng mặc định), báo để gắn nhãn.
+func quyen(d doan, vai string) string {
+	switch {
+	case d.vai == "":
+		return "MƠ HỒ"
+	case d.vai == "all" || d.vai == vai:
+		return "THẤY"
+	}
+	return "KHÔNG"
+}
+
+func thay(d doan, vai string) bool { return quyen(d, vai) == "THẤY" }
 
 // cham: điểm = tổng IDF của từ câu hỏi có trong đoạn. IDF tính trên tapIDF (tập đoạn dùng để đếm).
 // Cộng theo thứ tự từ cố định để điểm tất định (số thực không kết hợp, keyword 01).
@@ -90,14 +101,20 @@ func thayDuoc(vai string) []doan {
 	return out
 }
 
+// truyHoi là đường đúng, dùng chung cho main và test: lọc theo vai TRƯỚC, rồi chấm và IDF chỉ trên đoạn được thấy.
+func truyHoi(hoi, vai string, k int) []string {
+	v := thayDuoc(vai)
+	return top(cham(hoi, v, v), k)
+}
+
 func main() {
 	hoi, vai, k := "định mức dầu máy đào mới", "doi-truong", 2
 	fmt.Printf("câu hỏi %q · người hỏi vai %q · lấy k=%d đoạn\n\n", hoi, vai, k)
 	tatCa := top(cham(hoi, kho, kho), k)
 	fmt.Println("(a) QUÊN lọc quyền          :", tatCa, "← lộ đoạn mật")
 	fmt.Println("(b) lọc SAU khi lấy top-k   :", loc(tatCa, vai), "← còn ít hoặc rỗng: hệ nói \"không đủ bằng chứng\"")
+	fmt.Println("(c) lọc TRƯỚC rồi mới chấm  :", truyHoi(hoi, vai, k))
 	v := thayDuoc(vai)
-	fmt.Println("(c) lọc TRƯỚC rồi mới chấm  :", top(cham(hoi, v, v), k))
 	d1, d2 := cham(hoi, v, kho)["QT-01"], cham(hoi, v, v)["QT-01"]
 	fmt.Printf("\nđiểm của QT-01 khi IDF đếm cả đoạn mật: %.3f · chỉ đếm đoạn được thấy: %.3f\n", d1, d2)
 }

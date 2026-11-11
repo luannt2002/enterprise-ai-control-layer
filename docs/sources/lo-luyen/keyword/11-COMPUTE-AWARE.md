@@ -3,7 +3,7 @@
 > **Đọc trước:** `02-CONTEXT-WINDOW.md` (5.2.3 tiền n², 5.2.6 cache tiền tố), `04-API-MESSAGES.md` (`usage`, thử lại, trần thời gian), `06-ROUTER-JEV.md` (luật trước, model sau), `08-EVAL-VERIFICATION.md` (câu đúng đã kiểm), `09-EMBEDDING.md` (5.2.7 cache ngữ nghĩa).
 > **Mục tương ứng trong roadmap:** 6.2, 4.4.
 > **Thời lượng:** CHƯA ĐO.
-> **Soát độc lập:** chưa. **Chỗ chưa chứng minh:** 5.10.
+> **Soát độc lập:** vòng 11 **ĐẠT**; lịch sử từng vòng ở 5.11 và `log/NHAT-KY.md`; lỗi các vòng đã sửa ghi cuối 5.10; chờ chủ dự án chọn bước kế (`log/NHAT-KY.md`, mục vòng 11). **Chỗ chưa chứng minh:** 5.10.
 > **Cách đọc:** phiếu (mục 1–4) → lý thuyết (5.1–5.4) → thực hành (5.5) → tự kiểm (5.8).
 
 ---
@@ -17,7 +17,7 @@
 **Câu hỏi của roadmap cũ** (mục 6.2): hệ A đúng 90 % với 100 đồng/câu; hệ B đúng 88 % với 5 đồng/câu. Chọn theo gì?
 
 **Kịch bản thật** (EAIS @`f24c0e9`, `DOC_CLAIM` qua tệp hiểu EAIS §6 và tệp hiểu 3 §12.7):
-- EAIS **có đếm** lời gọi, token vào, token ra, token đọc / ghi cache cho mỗi lượt;
+- EAIS **có đếm** lời gọi, token vào, token ra, token đọc / ghi cache cho mỗi lượt, nhưng chỉ của model viết câu và lớp viết lại câu hỏi; nhúng và xếp lại **không** được đếm (5.2.7);
 - nhưng **chưa có ngân sách hay hạn mức chi phí**;
 - các bảng A/B của tenant đầu tiên **chưa có cột chi phí**.
 
@@ -45,8 +45,8 @@ Sau keyword này anh trả lời được câu A / B ở trên bằng số, và 
 |---|---|---|---|---|
 | AC1 | hai phương án có giá mỗi lời gọi và tỉ lệ đúng | so | tính **tiền trên mỗi câu đúng đã kiểm**, gồm cả tiền xử lý câu sai (người đọc lại, vòng sửa); nói vì sao rẻ mỗi lời gọi chưa chắc rẻ mỗi câu đúng | 5.2.1, TN1, câu 1 |
 | AC2 | một lượt chậm | chẩn đoán | chia thời gian: hàng đợi + mạng + **prefill** + **decode** + kiểm + thử lại; nói khâu nào tăng theo token vào, khâu nào theo token ra; stream đổi gì, không đổi gì | 5.2.2, TN2, TN4, câu 2 |
-| AC3 | một prompt có phần cố định dài | được hỏi "cache tiết kiệm bao nhiêu" | nói ghi cache **đắt hơn**, đọc cache **rẻ hơn**; dưới ngưỡng độ dài thì **không cache mà không báo lỗi**; sửa phần đầu mỗi lượt thì **đắt hơn không cache**; phải **đo** trong `usage` | 5.2.3, TN3, câu 3 |
-| AC4 | một luồng có nhiều bước | đặt model | bỏ hẳn lời gọi model chỗ luật làm được; model **nhỏ** cho việc hẹp; model lớn chỉ cho câu khó; chỉ ra EAIS: đường số liệu 0 lời gọi model (S8 `:646`), vai model chỉ bật khi pack **và** biến môi trường cùng bật | 5.2.4, 5.2.5, câu 4 |
+| AC3 | một prompt có phần cố định dài | được hỏi "cache tiết kiệm bao nhiêu" | nói ghi cache **đắt hơn**, đọc cache **rẻ hơn**; dưới ngưỡng độ dài thì **không cache mà không báo lỗi**; sửa phần đầu mỗi lượt thì **đắt hơn không cache**; phải **đo** trong `usage`; và nói semantic cache khác cache tiền tố: nó có thể trúng nhầm câu phủ định, năm, tenant | 5.2.3, TN3, câu 3 |
+| AC4 | một luồng có nhiều bước | đặt model | bỏ hẳn lời gọi model chỗ luật làm được; model **nhỏ** cho việc hẹp; model lớn chỉ cho câu khó; chỉ ra EAIS: đường số liệu 0 lời gọi model (S8 `core/pipeline/ask.go:647`), vai model chỉ bật khi pack **và** biến môi trường cùng bật | 5.2.4, 5.2.5, câu 4 |
 | AC5 | đề xuất "chạy phân tán / chạy tại máy cho rẻ" | đánh giá | nói tử huyệt compute; chỉ phân tán khi nút thắt **đã đo**; chạy tại máy cần tính **điểm hoà vốn** trước khi tải | 5.2.6, câu 5 |
 | AC6 | một tính năng mới có model | ghi ngân sách | đặt **trần** (số lời gọi, token, tiền) mỗi lượt và mỗi ngày; đếm **cả lời gọi lỗi**; báo cáo A/B phải có cột tiền / câu đúng | 5.2.7, câu 6 |
 
@@ -56,12 +56,12 @@ Sau keyword này anh trả lời được câu A / B ở trên bằng số, và 
 
 - [ ] Mỗi thí nghiệm có khối trong `lab/SO.md`, có dòng `Đoán:`, commit trước khi chạy.
 - [ ] Đã chạy thí nghiệm 1–3; `go test ./kw11/...` xanh; đã thử đột biến cho `tiencau` và `cache` và thấy đỏ.
-- [ ] Thí nghiệm 4: chạy, ghi nhãn **SMOKE**; ghi `prompt_tokens`, `completion_tokens`, thời gian của từng lần.
+- [ ] Thí nghiệm 4: chạy, ghi nhãn **SMOKE**; ghi `prompt_tokens`, `completion_tokens`, thời gian của từng lần; lập **bảng tiền** của hai ca tính từ `usage` của lần chạy thật (giá vào / ra ghi nguồn và ngày).
 - [ ] Đã trả lời 6 câu ở 5.8 trước khi mở đáp án. Đạt AC1–AC6.
 - [ ] Bài lab L5.3 (`lab/04-ROADMAP-LAB.md`) ĐẠT.
 - [ ] Đã viết một "câu mang đi" vào `SO.md`.
 
-Phiếu 11 ở `README.md` ghi AC1–AC5. AC6 (ngân sách, trần) thêm ở đây; phiếu đã được cập nhật cùng lúc.
+AC6 (ngân sách, trần) thêm ở tệp này trước, rồi phiếu 11 ở `README.md` được cập nhật theo; nay phiếu có đủ AC1–AC6.
 
 ---
 
@@ -71,6 +71,7 @@ Phiếu 11 ở `README.md` ghi AC1–AC5. AC6 (ngân sách, trần) thêm ở đ
 
 **Spec:**
 - **Gồm:**
+  - **Theo phiếu** (`README.md` mục 2, Gồm): mục 6.2 roadmap cũ (`nguon/ROADMAP-HIEU-TU-GOC-DEN-NGON.md:378`) · compute-aware architecture: cả tệp, 5.2.1–5.2.7.
   - tiền trên mỗi câu đúng đã kiểm;
   - độ trễ: prefill, decode, thử lại, stream;
   - cache tiền tố;
@@ -145,7 +146,7 @@ Phiếu 11 ở `README.md` ghi AC1–AC5. AC6 (ngân sách, trần) thêm ở đ
 - **độ ổn định** (pass^k, keyword 08);
 - tỉ lệ đúng đo **trên cùng bộ câu**, có nhánh nền.
 
-💡 `qit/15:126`: "Đơn vị đo nên là **chi phí trên mỗi câu trả lời đã kiểm đúng**, không phải số token đã đốt."
+📝 Người ghi learning-with rút ra (`qit/15:126`, không phải lời QIT): đơn vị đo nên là **chi phí trên mỗi câu trả lời đã kiểm đúng**, không phải số token đã đốt.
 
 #### 5.2.2 Độ trễ: prefill, decode, và vì sao trả lời dài chậm hơn hỏi dài
 
@@ -171,7 +172,7 @@ T = hàng đợi + mạng + prefill(token vào) + decode(token ra) + kiểm + th
 **Đọc bảng:**
 - Nhét thêm tài liệu làm **token đầu** chậm hẳn (prefill). Đó là lý do "ít mà đúng" của keyword 02 còn là chuyện **độ trễ**.
 - Trả lời dài làm **tổng** chậm nhất, vì decode từng token. Bắt model trả lời gọn, hoặc dựng câu bằng **mẫu** (đường số liệu của EAIS), là đòn bẩy độ trễ lớn.
-- Một lần 429 cộng thêm cả thời gian chờ **lẫn** một lượt gọi nữa (keyword 04: thử lại phải có trần tổng). Mô hình trong lab tính lần bị 429 bằng **trọn** một lượt gọi (cả prefill và decode); thực tế 429 thường bị trả **trước** khi model xử lý gì, nên 5,82 s là cận trên. Con số hợp lý hơn khoảng 3,7 s (`THEORY`, chưa đo).
+- Một lần 429 cộng thêm cả thời gian chờ **lẫn** một lượt gọi nữa (keyword 04: thử lại phải có trần tổng). Mô hình trong lab tính lần bị 429 bằng **trọn** một lượt gọi (cả prefill và decode); thực tế 429 thường bị trả **trước** khi model xử lý gì, nên 5,82 s là cận trên. Con số hợp lý hơn khoảng 3,7 s: lần bị 429 chỉ tốn hàng đợi + mạng (0,2 + 0,1 = 0,3 s), cộng 1 s chờ, cộng một lượt gọi trọn 2,42 s, ra 0,3 + 1 + 2,42 = 3,72 s (`THEORY`, chưa đo).
 
 **Stream** (keyword 04, 5.2.5): người dùng thấy chữ đầu sớm, nhưng **tổng** không đổi. Và câu chưa kiểm thì không được stream thẳng cho khách.
 
@@ -202,7 +203,7 @@ T = hàng đợi + mạng + prefill(token vào) + decode(token ra) + kiểm + th
 1. Cache chỉ có lời khi **cùng tiền tố được dùng lại** trong hạn sống.
 2. **Sửa một chữ ở đầu** mỗi lượt (chèn giờ hiện tại, tên người hỏi, số lượt) biến **mọi** lượt thành lượt ghi: **đắt hơn** không cache. Đây là cơ chế đằng sau luật "Prompt đứng yên = tiền" trong `CLAUDE.md` của anh.
 3. Tiền tố dưới ngưỡng thì không có gì xảy ra, và **không ai báo**. Phải **đo** token đọc / ghi cache trong `usage` (EAIS có đếm, 5.2.7).
-4. Cache **câu trả lời** theo độ giống là chuyện khác hẳn, và rủi ro hơn: trúng nhầm năm, nhầm tenant (keyword 09, 5.2.7).
+4. Cache **câu trả lời** theo độ giống (semantic cache) là chuyện khác hẳn, và rủi ro hơn: trúng nhầm câu **phủ định**, nhầm **năm**, nhầm **tenant** (keyword 09, 5.2.7; tệp hiểu 3 §5.8).
 
 **Thứ tự đặt prompt** (keyword 02): chỉ dẫn hệ thống, mô tả tool, tài liệu cố định ở **đầu**; lịch sử mới, câu hỏi ở **cuối**.
 
@@ -211,9 +212,9 @@ T = hàng đợi + mạng + prefill(token vào) + decode(token ra) + kiểm + th
 **Mỗi bước bỏ được lời gọi model là 0 đồng, vài mili giây, và tất định.**
 
 **EAIS làm điều này ở ba chỗ** (`SOURCE_VERIFIED` @`f24c0e9`):
-- **đường số liệu:** S8 dựng câu bằng **mẫu** của tenant, **không** gọi model (`core/pipeline/ask.go:646`). Cả luồng (a) có 0 lời gọi model (README mục 1.2);
-- **vai model mặc định tắt:** lớp viết lại câu hỏi chỉ bật khi pack bật **và** biến môi trường đặt; thiếu một bên thì tắt (`cmd/eais/app.go:136-145`). S8 sinh câu bằng model cũng chỉ khi **cả hai** cùng bật; thiếu một bên thì **trích nguyên văn, 0 lời gọi model** (`:146-150`);
-- **luật trước ở S4:** câu luật nhận ra thì không dò, không gọi model (keyword 06).
+- **đường số liệu:** S8 dựng câu bằng **mẫu** của tenant, **không** gọi model (`core/pipeline/ask.go:647`). Cả luồng (a) có 0 lời gọi model (README mục 1.2);
+- **vai model mặc định tắt:** lớp viết lại câu hỏi chỉ bật khi pack bật **và** biến môi trường đặt; thiếu một bên thì tắt (`cmd/eais/app.go:136-145`). S8 sinh câu bằng model cũng chỉ khi **cả hai** cùng bật; thiếu một bên thì **trích nguyên văn, 0 lời gọi model** (`:148-158`);
+- **luật trước ở S4:** câu luật nhận ra là ý định **số liệu** thì không dò, không gọi model (keyword 06). Ý định **tri thức** mà hội thoại đã có lượt trước thì lớp viết lại câu hỏi (nếu bật) **vẫn được gọi** (`core/pipeline/hoi_thoai.go:64-66`, logic ở `:74-77`, `:85-87`).
 
 **Khi bật vai viết lại câu hỏi, EAIS còn ghi cảnh báo**: câu hỏi và các lượt trước "gửi ra dịch vụ ngoài" (`app.go:144`). Tiền và **dữ liệu rời máy** đi cùng một chỗ (keyword 07, 5.2.6).
 
@@ -237,7 +238,7 @@ T = hàng đợi + mạng + prefill(token vào) + decode(token ra) + kiểm + th
 
 #### 5.2.6 Phân tán và chạy tại máy: chỉ khi nút thắt đã đo
 
-**Tử huyệt compute** (🎬 `qit/15:29`, `:141-144`):
+**Tử huyệt compute** (🎬 `qit/15:29`, `:141-151`; các lý do thất bại ở `:145-148`, kết luận ở `:151`):
 - QIT từng làm **suy luận phân tán**, gom điện thoại rảnh để chạy AI, và kể sản phẩm đó **thất bại**: khó chia việc rồi ráp lại, cấu hình từng máy khác nhau, dữ liệu dư thừa và cũ;
 - kết luận của ông: **tập trung** giải tốt hơn.
 
@@ -256,7 +257,8 @@ Chưa đo những thứ đó thì chưa quyết.
 
 **EAIS đã đếm** (`cmd/eais/app.go:562-572` @`f24c0e9`):
 - mỗi lượt cộng **số lời gọi**, token vào, token ra, token **đọc** cache, token **ghi** cache;
-- và đếm **cả lời gọi lỗi**: "tiền (nếu có) đã tiêu" (`:566`); hai nơi gọi đều đếm **trước** khi xét lỗi (`:555-557`, `:613-615`). Một lời gọi bị 502 sau khi nhà cung cấp đã xử lý vẫn có thể bị tính tiền.
+- và đếm **cả lời gọi lỗi**: "tiền (nếu có) đã tiêu" (`cmd/eais/app.go:566`); hai nơi gọi đều đếm **trước** khi xét lỗi (`:555-557`, `:613-615`). Một lời gọi bị 502 sau khi nhà cung cấp đã xử lý vẫn có thể bị tính tiền.
+- **chỉ hai nơi** được đếm: cổng sinh câu S8 (`cmd/eais/app.go:557`, `:615`) và lớp viết lại câu hỏi S4 (`meteredRewriter`, `cmd/eais/app.go:648-655`; không cộng token cache). Lưu ý `:557` đếm **mọi** cổng không phải `answerFallback`, mà mặc định đó là bản **trích nguyên văn**, không gọi model nào (`cmd/eais/app.go:133`, `:556-557`): một lượt tri thức "0 lời gọi model" vẫn ghi `Calls = 1`, 0 token vào vết. Test của EAIS chốt đúng điều này (`cmd/eais/server_test.go:153-163`; chạy 09/11: `ok`). Khi bật model thật, model bọc trong `answerFallback` và chỉ đếm ở `:615` (`cmd/eais/app.go:158`). Vậy "số lời gọi" trong vết không phải "số lời gọi model trả phí": tính tiền thì lọc theo tên model (`extractive` là 0 đồng). Bên **nhúng** và bên **xếp lại** dựng ở `cmd/eais/app.go:200-210` mà không bọc lớp đếm nào (`git grep -n "countUsage\|acc.calls" f24c0e9 -- cmd/eais` chỉ ra `:557`, `:562`, `:563`, `:566`, `:615`, `:655`). Lời gọi nhúng câu hỏi mỗi lượt (`intelligence/rag/semantic.go:137`) và lời gọi xếp lại **không vào số đếm**, mà đây đúng là loại chi phí đã làm hết số dư (keyword 09).
 
 **EAIS chưa có** (tệp hiểu EAIS §6, `DOC_CLAIM`): **ngân sách hay hạn mức chi phí**.
 
@@ -291,7 +293,7 @@ Chưa đo những thứ đó thì chưa quyết.
 | 4 | "Bot chậm vì hỏi dài." | Thường vì **trả lời dài**: decode từng token. Hỏi dài làm chậm token đầu (TN2). |
 | 5 | "Stream làm bot nhanh hơn." | Chỉ chữ đầu tới sớm; tổng không đổi; và không được stream câu chưa kiểm. |
 | 6 | "Chạy phân tán / tại máy cho rẻ." | Chỉ khi nút thắt đã đo và điểm hoà vốn có lời; mặc định tập trung (5.2.6). |
-| 7 | "Đo tiền là việc sau khi chạy thật." | EAIS đã đếm từ đầu (`countUsage`); thiếu là **dùng** số đó: trần, ngân sách, cột tiền trong A/B. |
+| 7 | "Đo tiền là việc sau khi chạy thật." | EAIS đã đếm từ đầu (`countUsage`) cho model viết câu và lớp viết lại; thiếu là **dùng** số đó (trần, ngân sách, cột tiền trong A/B) và **đếm cả nhúng, xếp lại** (5.2.7). |
 | 8 | "Agent chạy liên tục là tận dụng AI tối đa." | Looping và token maxing là cách dùng có lợi cho bên bán token; đo tiền / câu đúng của chính mình (🎬 QIT). |
 
 ### 5.4 Nối với keyword trước và sau
@@ -308,6 +310,8 @@ Chưa đo những thứ đó thì chưa quyết.
 
 ### 5.5 Thực hành
 
+**Hợp đồng chung:** cách đọc, cố định, dọn (và với thí nghiệm Go: thay đổi, cỡ mẫu, chi phí) theo `README.md` mục 6.1; mỗi thí nghiệm dưới đây ghi phần riêng.
+
 Bốn thí nghiệm. 1–3 chạy bằng Go, tất định, không tốn tiền. Thí nghiệm 4 gọi model.
 
 #### Thí nghiệm 1 (Go): tiền trên mỗi câu đúng đã kiểm
@@ -322,11 +326,10 @@ Bốn thí nghiệm. 1–3 chạy bằng Go, tất định, không tốn tiền.
 - **Lưu:** đầu ra thô vào `lab/runs/kw11-tn1.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
-  cd lab
-  GOTOOLCHAIN=local go run ./kw11/tiencau
-  GOTOOLCHAIN=local go test -count=1 ./kw11/tiencau
+  GOTOOLCHAIN=local go run ./kw11/tiencau | tee runs/kw11-tn1.txt
+  GOTOOLCHAIN=local go test -count=1 ./kw11/tiencau | tee -a runs/kw11-tn1.txt
   ```
-- **Vế đỏ:** bỏ tiền người (tính `0` thay vì `(soCau - dung) * giaNguoi`). Test phải **đỏ**.
+- **Vế đỏ:** bỏ tiền người (tính `0` thay vì `(soCau - dung) * giaNguoi`). Test phải **đỏ**. Cổng đột biến chạy lại mỗi lần (`lab/cong/dotbien`): `dotbien:kw11-tien-nguoi`.
 - **Làm thêm:** đổi `giaNguoi` thành 2.000 (một câu sai dính tiền, khách phàn nàn). Thứ tự A–D đổi thế nào? B còn rẻ hơn A không?
 
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
@@ -359,10 +362,10 @@ Lúc viết, đột biến "quên tiền người" làm `go test` đỏ (`rc=1`)
   - Tốc độ là **minh hoạ**: prefill 5.000 token/s, decode 50 token/s.
   - In thời gian tới **token đầu** và **tổng**.
 - **Đoán trước:** nhét thêm 20.000 token tài liệu, hay trả lời dài 800 token, cái nào làm tổng chậm hơn?
-- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): trả lời dài làm tổng chậm hơn tài liệu dài ⇒ cắt độ dài trả lời trước khi cắt ngữ cảnh.
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): trả lời dài làm tổng chậm hơn tài liệu dài ⇒ cắt độ dài trả lời trước khi cắt ngữ cảnh; tài liệu dài làm chậm hơn ⇒ với tốc độ prefill, decode đang đặt, cắt ngữ cảnh trước.
 - **Lưu:** đầu ra thô vào `lab/runs/kw11-tn2.txt` (đã che khoá và dữ liệu khách).
 - **Vế đỏ:** đặt tốc độ decode bằng tốc độ prefill: kết luận "trả lời dài chậm hơn" phải đổi. Không đổi ⇒ mô hình độ trễ không dùng tham số đó.
-- **Làm:** `GOTOOLCHAIN=local go run ./kw11/tre`
+- **Làm:** `GOTOOLCHAIN=local go run ./kw11/tre | tee runs/kw11-tn2.txt`
 - **Làm thêm:** đổi `decode` thành 150 (một model nhỏ, nhanh hơn). Ca "trả lời dài" còn bao nhiêu giây?
 
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
@@ -392,14 +395,14 @@ câu ngắn, bị 429 một lần              500      100      3.82s      5.82
   - 5 ca: 1 lần, 2 lần, 10 lần, dưới ngưỡng, sửa phần đầu mỗi lượt.
   - Test: dưới ngưỡng thì **không** giảm; sửa phần đầu mỗi lượt thì **đắt hơn** không cache; hai lần cùng tiền tố thì rẻ hơn.
 - **Đoán trước:** ca nào "có cache" đắt hơn "không cache"?
-- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ca "có cache" đắt hơn ⇒ đó là một bẫy (ghi mà không đọc lại, hay dưới ngưỡng tối thiểu): ghi tên bẫy.
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ca "có cache" đắt hơn ⇒ đó là một bẫy (ghi mà không đọc lại, hay dưới ngưỡng tối thiểu): ghi tên bẫy; mọi ca "có cache" rẻ hơn ⇒ chưa gặp bẫy nào trong các ca này, đọc lại ba bẫy ở 5.2.
 - **Lưu:** đầu ra thô vào `lab/runs/kw11-tn3.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
-  GOTOOLCHAIN=local go run ./kw11/cache
-  GOTOOLCHAIN=local go test -count=1 ./kw11/cache
+  GOTOOLCHAIN=local go run ./kw11/cache | tee runs/kw11-tn3.txt
+  GOTOOLCHAIN=local go test -count=1 ./kw11/cache | tee -a runs/kw11-tn3.txt
   ```
-- **Vế đỏ:** bỏ điều kiện ngưỡng (`if tienTo < nguong`). Test phải **đỏ**.
+- **Vế đỏ:** bỏ điều kiện ngưỡng (`if tienTo < nguong`). Test phải **đỏ**. Cổng đột biến chạy lại mỗi lần (`lab/cong/dotbien`): `dotbien:kw11-nguong`.
 
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
 
@@ -426,15 +429,15 @@ Lúc viết, đột biến "bỏ ngưỡng" làm `go test` đỏ (`rc=1`).
 #### Thí nghiệm 4 (subllm): đo token và thời gian thật, prompt ngắn so với prompt dài
 
 - **Mục tiêu:** thấy `usage` và thời gian thật đổi theo độ dài vào.
-- **Nhãn:** **SMOKE** (một lần mỗi ca): một lần đo thời gian dao động theo tải máy chủ. Muốn nói P95 thì ≥ 20 lần mỗi ca.
-- **Chi phí:** ca dài khoảng 300 dòng (kiểu thí nghiệm 3 của keyword 02). Chạy ca ngắn trước, xem `usage`, rồi mới chạy ca dài.
+- **Chi phí:** nền 301 dòng, 30.562 byte (đo 09/11 bằng `go run ./kw02/dongco -n 300 -vitri giua | wc -lc`). Chạy khô trước để đếm thân yêu cầu (README 6.1), rồi mới gọi thật (vòng chạy liền hai ca); Làm 2 lời gọi, Vế đỏ 2: trần **4** lời gọi; chưa có ngân sách được duyệt thì dừng ở chạy khô.
 - **Đoán trước:** ca dài tốn gấp bao nhiêu lần token vào? Thời gian gấp bao nhiêu lần?
-- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ca dài tốn ≥ 5 lần token vào mà thời gian tăng ít hơn ⇒ tiền tăng nhanh hơn thời gian; số cụ thể là SMOKE.
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ca dài tốn ≥ 5 lần token vào mà thời gian tăng ít hơn ⇒ tiền tăng nhanh hơn thời gian; thời gian tăng bằng hay hơn tỉ lệ token ⇒ prefill là nút thắt ở máy chủ này, ghi số; ca dài tốn < 5 lần ⇒ nền ngắn hơn đoán, ghi số token thật; số cụ thể là SMOKE.
+- **Thay đổi:** độ dài prompt (ngắn / thêm 300 dòng nền); câu hỏi giữ nguyên.
+- **Cỡ mẫu:** n = 1 mỗi ca, **SMOKE**: thời gian của một lần đo dao động theo tải máy chủ. Muốn nói P95 thì ≥ 20 lần mỗi ca.
 - **Lưu:** đầu ra thô vào `lab/runs/kw11-tn4.txt` (đã che khoá và dữ liệu khách).
 - **Vế đỏ:** gửi hai lần cùng prompt ngắn: token vào phải bằng nhau. Khác ⇒ đọc sai `usage`.
 - **Làm** (không stream, vì stream của subllm không có `usage`):
   ```bash
-  cd lab
   for loai in ngan dai; do
     if [ "$loai" = dai ]; then NEN=$(GOTOOLCHAIN=local go run ./kw02/dongco -n 300 -vitri giua); else NEN=""; fi
     t0=$(date +%s.%N)
@@ -442,7 +445,11 @@ Lúc viết, đột biến "bỏ ngưỡng" làm `go test` đỏ (`rc=1`).
     curl -s "$LO_SUBLLM_URL/v1/chat/completions" -H 'Content-Type: application/json' -d @- > runs/kw11-$loai.json
     t1=$(date +%s.%N)
     printf '%-5s vào=%s ra=%s giây=%s\n' "$loai" "$(jq .usage.prompt_tokens runs/kw11-$loai.json)" "$(jq .usage.completion_tokens runs/kw11-$loai.json)" "$(LC_NUMERIC=C awk -v a="$t0" -v b="$t1" 'BEGIN{printf "%.2f", b-a}')"
-  done
+  done | tee runs/kw11-tn4.txt
+  # đổi ra tiền: GIA_VAO, GIA_RA = giá trên 1 triệu token vào / ra, anh tự điền từ bảng giá đang dùng (ghi nguồn, ngày vào SO.md)
+  for loai in ngan dai; do
+    jq -r --arg l "$loai" --argjson gv "${GIA_VAO:?}" --argjson gr "${GIA_RA:?}" '"\($l) tiền=\((.usage.prompt_tokens*$gv + .usage.completion_tokens*$gr)/1000000)"' runs/kw11-$loai.json
+  done | tee -a runs/kw11-tn4.txt
   ```
 - **Quan sát:** tỉ lệ token vào giữa hai ca; tỉ lệ thời gian; `usage` có trường token cache không.
 
@@ -462,11 +469,11 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 
 | Ý trong keyword này | EAIS làm gì | Vị trí |
 |---|---|---|
-| đếm tiền mỗi lượt (5.2.7) | `countUsage`: số lời gọi, token vào / ra, token đọc / ghi cache; đếm cả lời gọi lỗi | `cmd/eais/app.go:562-572` (`:566`); nơi gọi `:555-557`, `:613-615` |
-| không gọi model (5.2.4) | S8 đường số liệu dựng câu bằng mẫu, không gọi model | `core/pipeline/ask.go:646` |
+| đếm tiền mỗi lượt (5.2.7) | `countUsage`: số lời gọi, token vào / ra, token đọc / ghi cache; đếm cả lời gọi lỗi; chỉ model viết câu và lớp viết lại (`cmd/eais/app.go:648-655`); nhúng, xếp lại (`cmd/eais/app.go:200-210`) không được đếm | `cmd/eais/app.go:562-572` (`:566`); nơi gọi `:555-557`, `:613-615` |
+| không gọi model (5.2.4) | S8 đường số liệu dựng câu bằng mẫu, không gọi model | `core/pipeline/ask.go:647` |
 | vai model mặc định tắt (5.2.4) | viết lại câu hỏi chỉ khi pack **và** biến môi trường cùng bật; có cảnh báo dữ liệu gửi ra dịch vụ ngoài | `app.go:136-145` (`:144`) |
-| sinh câu bằng model mặc định tắt (5.2.4) | S8 dùng model chỉ khi pack bật `answer_model` **và** biến môi trường đặt; thiếu thì trích nguyên văn, 0 lời gọi | `app.go:146-150` |
-| luật trước (5.2.5) | S4 luật nhận ra thì không dò, không gọi model | `ask.go:144-170` (keyword 06) |
+| sinh câu bằng model mặc định tắt (5.2.4) | S8 dùng model chỉ khi pack bật `answer_model` **và** biến môi trường đặt; thiếu thì trích nguyên văn, 0 lời gọi | `app.go:133`, `:148-158` |
+| luật trước (5.2.4) | S4 luật nhận ra ý định số liệu thì không dò, không gọi model; ý định tri thức có lượt trước thì lớp viết lại vẫn được gọi | `ask.go:144-170` (keyword 06); `core/pipeline/hoi_thoai.go:74-77`, `:85-87` |
 
 **EAIS chưa có** (`DOC_CLAIM`): ngân sách, hạn mức chi phí; cột tiền / câu đúng trong báo cáo A/B.
 
@@ -483,7 +490,7 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 
 - 🎬 QIT (`qit/15:29`, `:141-144`): tử huyệt **compute**; suy luận phân tán là sản phẩm thất bại; tập trung giải tốt hơn.
 - 🎬 QIT (`qit/15:117-124`): hãng lớn có tiền khi người dùng **đốt token** (looping, token maxing); lối của QIT là model nhỏ tại máy viết SQL, "chỉ tốn vài token".
-- 💡 `qit/15:126`: đơn vị đo là **chi phí trên mỗi câu trả lời đã kiểm đúng**, không phải số token đã đốt.
+- 📝 Người ghi learning-with (`qit/15:126`): đơn vị đo là **chi phí trên mỗi câu trả lời đã kiểm đúng**, không phải số token đã đốt.
 - 💡 Tệp hiểu 3 (M5, M6, M8):
   - model nhỏ, một việc, cache, hơn là ném hết vào model lớn;
   - **nghi ngờ động cơ đốt token**;
@@ -544,18 +551,18 @@ Sửa: đưa phần **cố định** (chỉ dẫn, mô tả tool, tài liệu c�
 
 <details><summary>Đáp án</summary>
 
-- Đường số liệu: S8 dựng câu bằng **mẫu** (`ask.go:646`); cả luồng (a) 0 lời gọi model.
-- S4: luật nhận ra thì không dò, không gọi model (keyword 06).
+- Đường số liệu: S8 dựng câu bằng **mẫu** (`ask.go:647`); cả luồng (a) 0 lời gọi model.
+- S4: luật nhận ra ý định **số liệu** thì không dò, không gọi model (keyword 06). Không đúng với ý định tri thức có lượt trước: lớp viết lại vẫn được gọi (`core/pipeline/hoi_thoai.go:74-77`, `:85-87`).
 - Lớp viết lại câu hỏi tắt khi pack không bật đường tri thức, dù biến môi trường có đặt (`app.go:136-137`).
 
-S8 gọi model chỉ khi pack bật `answer_model` **và** biến môi trường của vai đó được đặt. Thiếu một bên thì trích nguyên văn, 0 lời gọi (`app.go:146-150`).
+S8 gọi model chỉ khi pack bật `answer_model` **và** biến môi trường của vai đó được đặt. Thiếu một bên thì trích nguyên văn, 0 lời gọi (`app.go:133`, `:148-158`).
 </details>
 
 **Câu 5.** Đề xuất: "mua một máy GPU để chạy model tại chỗ, hết tiền token". Kể những số anh cần trước khi quyết.
 
 <details><summary>Đáp án</summary>
 
-- Tiền model hiện tại mỗi tháng (từ `countUsage`), và xu hướng tăng.
+- Tiền model hiện tại mỗi tháng (từ `countUsage`, cộng phần nhúng và xếp lại lấy từ hoá đơn của bên nhúng, vì EAIS không đếm hai phần này), và xu hướng tăng.
 - Giá máy, điện, người vận hành; thời gian khấu hao.
 - **Độ đúng** của model chạy tại máy trên **cùng bộ câu** (câu sai cũng là tiền, 5.2.1).
 - Tốc độ decode đo thật (độ trễ trước khách).
@@ -594,10 +601,36 @@ S8 gọi model chỉ khi pack bật `answer_model` **và** biến môi trường
 |---|---|---|
 | tiền và thời gian thật của model anh dùng | `UNKNOWN` (thí nghiệm 4 là SMOKE, mới chạy khô) | chạy thí nghiệm 4 ≥ 20 lần mỗi ca, báo P95 |
 | cache có xảy ra qua subllm không | `UNKNOWN` | đọc trường cache trong `usage` khi gọi hai lần cùng tiền tố dài |
-| `countUsage` đếm đúng như mô tả | `SOURCE_VERIFIED`, chưa chạy test | chạy test của `cmd/eais` liên quan usage |
+| `countUsage` đếm đúng như mô tả | `TEST_VERIFIED` cho đường bộ nhớ (`cmd/eais/server_test.go:153-163` chạy 09/11: `ok`, 5.2.7); đường PG chưa chạy | chạy `TestServer/pg` khi có Postgres dùng một lần |
 | EAIS chưa có ngân sách / hạn mức | `DOC_CLAIM` (tệp hiểu EAIS §6) | grep cấu hình ngân sách trong mã |
 | số của RouteLLM, NVIDIA, Snell, DistServe | `DOC_CLAIM` qua tóm tắt | mở bài gốc |
-| hai chương trình có test (`tiencau`, `cache`) | `TEST_VERIFIED` (`go test`, đột biến đỏ); `tre` đã chạy, không có bộ đọc | — |
+| hai chương trình có test (`tiencau`, `cache`) | `TEST_VERIFIED` cho các luật có đột biến đỏ trong `lab/cong/dotbien`; các luật soát vòng 4 tìm ra (đột biến sống) đã có test và dòng bảng ngày 09/11 (xem cuối mục này); luật chưa có dòng trong bảng vẫn là `UNKNOWN` | người soát tự nghĩ đột biến mới; luật nào còn sống thì thêm test và dòng `dotbien.tsv` |
+
+
+**Lỗi soát vòng 4: đã sửa** (09/11, sau khi chủ dự án bảo làm hết):
+- `kw11`: `TestDuongLuatKhongTonTienModel` (`dotbien:kw11-duong-luat`, `dotbien:kw11-dung-luat`), `TestCongDungTungLuot` (`dotbien:kw11-doc-doi`).
+- 5.2.2 ghi phép tính 0,3 + 1 + 2,42 = 3,72 s; TN4 chạy khô trước.
+
+**Lỗi soát vòng 5: đã sửa** (09/11 đêm, chủ dự án chọn làm cả A, B, C; thước ĐẠT mới là bảng luật đóng, README 6.1):
+- AC3 và bài học 4 ở 5.2.3 nói semantic cache trúng nhầm phủ định, năm, tenant.
+
+**Lỗi soát vòng 6: đã sửa** (09/11 khuya, chủ dự án: "làm chuẩn hết"):
+- câu đếm tiền sửa theo mã: chỉ model viết câu và lớp viết lại được đếm; nhúng, xếp lại không (`cmd/eais/app.go:200-210`, `:648-655`).
+- `qit/15:141-151` dẫn đúng chỗ; câu 4 dẫn mã `hoi_thoai.go:74-77`, `:85-87`; hàng "luật trước" trỏ 5.2.4.
+
+**Lỗi soát vòng 7: đã sửa** (09/11 khuya; vòng 7: KHÔNG ĐẠT):
+- số lời gọi trong vết đếm cả bản trích nguyên văn (`cmd/eais/app.go:133`, `:556-557`; test `cmd/eais/server_test.go:153-163` chạy 09/11: `ok`); kết quả `git grep` ghi đủ dòng.
+
+**Lỗi soát vòng 8: đã sửa** (09/11 khuya; vòng 8: KHÔNG ĐẠT):
+- nên sửa: tiền người gồm cả câu sai của đường luật chưa có test → `TestTienNguoiGomCauSaiCuaLuat` (phương án C tính tay: 874 câu đúng, 25.200 đồng tiền người; `dotbien:kw11-tien-nguoi-luat`).
+- nhỏ: trỏ mã thay chú thích: `ask.go:647`, `app.go:133`, `:148-158`.
+- quét đột biến tự sinh (`log/cong-cu/tusinh.py`, 09/11): tiền tố đúng 1.024 token được cache, 1.023 thì không; lượt đầu là lượt ghi; đúng một câu đúng vẫn tính được (`dotbien:kw11-nguong-bien`, `dotbien:kw11-luot-dau-ghi`, `dotbien:kw11-mot-cau-dung`).
+
+**Lỗi soát vòng 9: đã sửa** (09/11 khuya; vòng 9: ĐẠT):
+- ngoài bảng, không sửa: lượt cuối thành lượt đọc dù có sửa đầu, và cột "không cache" chỉ cộng phần đổi một lần, vẫn qua test (đổi số của TN3; không thuộc bảng).
+
+**Lỗi soát vòng 10: đã sửa** (10/11; vòng 10: ĐẠT):
+- nhỏ: hàng `countUsage` ở 5.10 nâng lên `TEST_VERIFIED` cho đường bộ nhớ, khớp 5.2.7.
 
 ### 5.11 Nhật ký sửa
 
@@ -608,3 +641,16 @@ S8 gọi model chỉ khi pack bật `answer_model` **và** biến môi trường
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): phương án C dùng tỉ lệ đúng 0,80 cho model nhỏ (B dùng 0,70 cho cùng model), không ghi ở đâu → C dùng 0,70; chạy lại: C 874 câu đúng, 31,1 đồng/câu đúng (bản cũ 914, 21,0); D/C ≈ 1,66 (bản cũ ghi 2,5); ghi đủ tham số để tính lại bằng tay | người soát độc lập |
 | 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm | người soát độc lập |
 | 06/11/2026 | soát độc lập vòng 1: ca 429 tính lần bị từ chối bằng trọn một lượt gọi → ghi rõ 5,82 s là cận trên, 429 thường trả trước khi model xử lý (`THEORY`) | người soát độc lập |
+| 09/11/2026 | soát độc lập vòng 2 (KHÔNG ĐẠT) → sửa: lớp viết lại vẫn được gọi với ý định tri thức có lượt trước (`hoi_thoai.go:64-66`); TN4 có bảng tiền từ `usage` (giá do người học điền), trần 4. Cùng lượt: Lưu khớp lệnh `tee`, hợp đồng chung `README.md` 6.1, hai cổng máy `lab/cong/hopdong` + `lab/cong/trichdan` xanh | 3 người soát vòng 2; cổng máy |
+| 09/11/2026 tối | soát độc lập vòng 3 (KHÔNG ĐẠT) → sửa theo khuôn A+: nhãn 📝 cho `qit/15:126`; câu lặp ở Cỡ mẫu; cổng TN4 thêm kết cục. Cùng lượt: cổng `dotbien`, `phieu`, cổng nhãn trong `trichdan`; luật "chuỗi đọc" ở skill `viet-keyword` §3 | 3 người soát vòng 3; cổng máy |
+| 09/11/2026 khuya | soát độc lập vòng 4 (KHÔNG ĐẠT, 0/17) ⇒ khuôn B theo ngưỡng chủ dự án đã chọn: sửa các câu sai cơ chế (đo lại bằng test dò trên bản `git archive f24c0e9` hay test có sẵn của EAIS), hạ nhãn `TEST_VERIFIED` quá mức; phần còn lại ghi ở "Lỗi đã biết" cuối 5.10 | 3 người soát vòng 4 |
+| 09/11/2026 đêm | làm hết lỗi vòng 4 (chủ dự án: "làm hết đi chuẩn đi"), bỏ đóng băng của khuôn B: mỗi luật có đột biến sống ở vòng 4 nay có test và dòng `dotbien`; sửa dẫn chú thích thành dẫn mã. Cùng lượt ở cả lò: bảng đột biến 72 → 110 dòng, mọi đột biến đỏ đúng lý do; lời gọi "chạy trước" thay bằng chạy khô; bỏ `cd lab` khỏi khối Làm | cổng máy; chờ soát vòng 5 |
+| 09/11/2026 đêm | soát độc lập vòng 5: **ĐẠT** (3/17 cả lò, ngưỡng trượt ⇒ khuôn B) | 3 người soát vòng 5 |
+| 09/11/2026 đêm | chủ dự án chọn làm cả A, B, C: thước ĐẠT mới là bảng luật đóng (cột 7 của `lab/cong/dotbien/dotbien.tsv`); sửa hết lỗi vòng 5 ghi cuối 5.10 | chờ soát vòng 6 |
+| 09/11/2026 khuya | soát độc lập vòng 6: KHÔNG ĐẠT (4/17 cả lò, ngưỡng trượt ⇒ dừng vá); lỗi ghi cuối 5.10, chưa sửa | 3 người soát vòng 6 |
+| 09/11/2026 khuya | chủ dự án: "làm chuẩn hết" ⇒ sửa lỗi vòng 6 (cuối 5.10): mỗi luật đột biến còn sống có thêm ca biên và dòng bảng; câu cơ chế sửa theo mã | chờ soát vòng 7 |
+| 09/11/2026 khuya | soát độc lập vòng 7: KHÔNG ĐẠT (4/17 cả lò); sửa lỗi vòng 7 ghi cuối 5.10 | 3 người soát vòng 7 |
+| 09/11/2026 khuya | soát độc lập vòng 8: KHÔNG ĐẠT; sửa lỗi vòng 8 ghi cuối 5.10 | người soát vòng 8 |
+| 09/11/2026 khuya | soát độc lập vòng 9: ĐẠT; sửa lỗi vòng 9 ghi cuối 5.10 | người soát vòng 9 |
+| 10/11/2026 | soát độc lập vòng 10: ĐẠT; sửa lỗi vòng 10 ghi cuối 5.10 | người soát vòng 10 |
+| 10/11/2026 | soát độc lập vòng 11: ĐẠT | người soát vòng 11 |

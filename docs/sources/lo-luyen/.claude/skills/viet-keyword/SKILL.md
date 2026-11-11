@@ -36,6 +36,12 @@ Tệp này chỉ giữ những gì **riêng của lò**.
 - **EAIS:**
   - `git -C ~/application/opensource/enterprise-ai-control-layer show f24c0e9:<tệp> | grep -n '<mẫu>'`, rồi `sed -n 'a,bp'`;
   - ghi `tệp:dòng @f24c0e9` kèm nhãn mức bằng chứng.
+- **Câu về đường đi trong mã** ("câu X dừng ở bước nào", "bộ kiểm nào chặn", "phát lại có gọi model không"): ghi đủ **chuỗi đã đọc**, từng mắt một `tệp:dòng` (hàm gọi → hàm được gọi → điều kiện quyết định). Chuỗi chưa đọc hết, hay có điều kiện phụ thuộc dữ liệu (pack, lexicon), thì:
+  - chạy một test dò trên bản `git archive f24c0e9` ở thư mục nháp (không sửa repo), ghi lệnh và kết quả, mức `TEST_VERIFIED`; hoặc
+  - ghi rõ phần đã đọc là `SOURCE_VERIFIED` và phần còn lại là `UNKNOWN`, không viết thành sự thật.
+  - Chú thích trong mã EAIS là lời khai, không phải bằng chứng: đọc dòng mã ngay dưới nó (ca `ask.go:471` ghi "phát lại không gọi model" mà chỉ tắt lớp viết lại).
+  - **Sửa một câu cơ chế sai thì tìm cả lò câu cùng ý** (`grep` theo ý chính, ví dụ `grep -n 'SKIP' keyword/*.md README.md`) và sửa cùng lượt. *Đã trả giá 09/11:* vòng 8 sửa "CI cấm mọi SKIP" ở tệp 08, vòng 9 bắt lại đúng câu đó ở 14, 15, 17.
+  - *Đã trả giá 09/11:* ba vòng soát đều bắt lỗi lớp này (Subjects tắt, `BindClaims` chỉ ở route số liệu, câu 8a của tệp 03 bị sửa sai một lần vì chưa đọc tới `Dimensions`); cổng máy chỉ bắt được hình thức.
 - **Mindset:**
   - `grep -n` trong `~/application/opensource/learning-with` (commit `873e975`);
   - nhãn rút gọn: `qit/NN:dòng`, `lt/NN:dòng`;
@@ -45,7 +51,10 @@ Tệp này chỉ giữ những gì **riêng của lò**.
 
 ## 4. Mã thí nghiệm của lò
 
-- Đặt ở `lab/kwNN/<ten>/main.go`: module `lo`, Go 1.22, chỉ dùng thư viện chuẩn, khoảng ≤ 120 dòng.
+- Đặt ở `lab/kwNN/<ten>/main.go`: module `lo`, Go 1.22, chỉ dùng thư viện chuẩn, khoảng ≤ 120 dòng mỗi tệp `.go` (dài hơn thì tách tệp thứ hai trong cùng gói theo đường nối tự nhiên: máy chủ giả, ca mẫu, phần gọi mạng).
+- **Bảng luật đóng** (README 6.1, cổng `lab/cong/dotbien`): mỗi luật của bộ kiểm mà tệp keyword khẳng định phải có ít nhất một dòng trong `dotbien.tsv`, cột 7 là tên luật, kèm một test giữ nó. Tệp keyword không khẳng định luật nào ngoài bảng; luật không đáng giữ thì ghi `shortcut:` trong mã và không nói tới trong tệp.
+- **Quét đột biến tự sinh trước khi gửi soát:** `python3 -I log/cong-cu/tusinh.py lab` (từ gốc lò). Công cụ sinh đột biến theo các kiểu người soát hay dùng (bỏ `ToLower` / `TrimSpace`, đếm byte thay ký tự, bỏ neo regex, bớt lựa chọn hay đổi lượng từ trong regex, lệch biên so sánh, lùi biên số, tắt một vế hay cả nhánh của điều kiện, chỉ duyệt phần tử đầu, bớt phần tử của danh sách đóng, bớt ký tự trong tập ký tự, bỏ một câu lệnh), chạy toàn bộ test của gói, in đột biến còn sống. Mỗi đột biến sống: phá luật trong bảng hay điều tệp khẳng định thì thêm ca test và dòng `dotbien.tsv`; còn lại ghi tương đương hay ngoài bảng ở `log/NHAT-KY.md`. Công cụ không thay người soát: đột biến theo nghĩa (đổi công thức, đổi chỗ gọi) vẫn phải tự nghĩ.
+  - *Đã trả giá 09/11:* từ vòng 4, lỗi lặp lại nhiều nhất là đột biến biên do người soát tự nghĩ (vòng 8: 12 trong 16 lỗi "nên sửa"); vá theo từng phát hiện thì vòng sau lại lộ biên khác. Lượt quét đầu ra 146 đột biến sống / 634; xét xong, nhiều lỗ thật nằm ngoài những gì người soát đã chỉ (kw01 câu cụt, kw05 khuôn không neo, kw12 không gửi lại kết quả tool).
 - Chạy bằng `GOTOOLCHAIN=local go run ./kwNN/<ten>`. **Không** đặt `GOFLAGS=-mod=mod`.
 - Ngẫu nhiên thì dùng seed cố định (`rand.NewPCG`). Không lặp map để in.
 - Gỡ đột biến bằng bản sao, không dùng `git checkout`.

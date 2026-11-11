@@ -1,9 +1,9 @@
 # 03. Hallucination: model sinh câu nghe hợp lý nhưng không đúng, và nói rất tự tin
 
 > **Đọc trước:** `01-LLM.md` (5.2.6–5.2.9: bốc theo xác suất, vòng lặp sinh, huấn luyện), `02-CONTEXT-WINDOW.md` (5.2.4–5.2.5: nhiễu, đưa vào ≠ được dùng đúng).
-> **Mục tương ứng trong roadmap:** 0.4, 3.7, 5.4.
+> **Mục tương ứng trong roadmap:** 0.4 (chia đôi với 01, README mục 4). Mục 3.7 thuộc tệp 10, mục 5.4 thuộc tệp 08; tệp này chỉ dùng lại ý của chúng ở 5.2.5.
 > **Thời lượng:** CHƯA ĐO.
-> **Soát độc lập:** chưa (có một lượt soát ngoài, xem 5.11). **Chỗ chưa chứng minh:** 5.10.
+> **Soát độc lập:** vòng 11 KHÔNG ĐẠT; lịch sử từng vòng ở 5.11 và `log/NHAT-KY.md`; lỗi các vòng đã sửa ghi cuối 5.10; chờ chủ dự án chọn bước kế (`log/NHAT-KY.md`, mục vòng 11). **Chỗ chưa chứng minh:** 5.10.
 > **Cách đọc:** phiếu (mục 1–4) → lý thuyết (5.1–5.4) → thực hành (5.5) → tự kiểm (5.8).
 
 ---
@@ -37,8 +37,8 @@
 | AC3 | câu "hỏi lại model xem nó có chắc không" | phản biện | giải thích vì sao độ tự tin trong giọng văn không mang thông tin, và tự chấm của model không phải bằng chứng | 5.2.4, câu 3 |
 | AC4 | một bộ kiểm số | được hỏi "bắt hết bịa chưa" | chỉ ra ≥ 2 kiểu **lọt** (sai chủ thể, đảo nghĩa) và cần bộ kiểm nào nữa | TN1, TN4, câu 4 |
 | AC5 | một bot RAG | thiết kế chống bịa | đặt đúng 3 tầng: trước khi sinh, lúc sinh, sau khi sinh; nói tầng nào **bắt buộc** | 5.2.5, câu 5 |
-| AC6 | câu hỏi có tiền đề sai ("vì sao máy 09 hỏng") | xử lý | chặn ở bước nhận dạng thực thể (code), không trông vào model | TN2, câu 6 |
-| AC7 | EAIS | chỉ ra 5 bộ kiểm của S9 và việc gì xảy ra khi trượt | `Fidelity`, `BindClaims`, `Bound`, kiểm chủ thể, kiểm lượng; trượt thì không giao như thành công | 5.6 |
+| AC6 | câu hỏi có tiền đề sai ("vì sao máy 09 hỏng") | xử lý | chặn bằng code **trước** model, không trông vào model; nói được EAIS @`f24c0e9` chặn tới đâu: câu không khớp ý định nào bị từ chối, câu đòi lượng thiếu máy được hỏi lại (S4 / S5); câu tri thức mang tiền đề sai vẫn tới model nếu có đoạn khớp | TN2, câu 6 |
+| AC7 | EAIS | chỉ ra 5 nhóm bộ kiểm của S9 (6 hàm: nhóm "kiểm lượng" gồm `ForbidDimensions` và `ForbidUnitWords`) và việc gì xảy ra khi trượt | `Fidelity`, `BindClaims`, `Bound`, kiểm chủ thể, kiểm lượng; trượt thì không giao như thành công; nói được bộ kiểm chủ thể đang tắt ở pack construction vì sao | 5.6 |
 | AC8 | một con số trong câu trả lời | được hỏi "số này lấy từ đâu mới đúng" | xếp đúng loại (giao dịch · định mức · tính ra · người báo · model sinh), nói nguồn thẩm quyền của loại đó, và nói EAIS hiện **chặn** loại nào khi số lấy từ tài liệu | 5.2.8, câu 8 |
 
 ## 4. Definition of Done
@@ -46,6 +46,7 @@
 - [ ] Mỗi thí nghiệm có khối trong `lab/SO.md`, có dòng `Đoán:`, commit trước khi chạy.
 - [ ] Đã chạy đủ 4 thí nghiệm. Đầu ra subllm lưu ở `lab/runs/kw03-*.txt`.
 - [ ] Thí nghiệm 4: với mỗi câu bộ kiểm cho qua, **tự đọc** xem có thật đúng không, ghi số câu lọt vào `SO.md`.
+- [ ] `go test ./kw03/kiemso` xanh, và đã thử ít nhất một đột biến của bộ kiểm (bỏ xử lý dấu chấm nghìn, hay tắt luật mơ hồ) và thấy test đỏ (`lab/cong/dotbien`).
 - [ ] Đã trả lời 8 câu ở 5.8 trước khi mở đáp án. Đạt AC1–AC8.
 - [ ] Các thí nghiệm subllm ghi nhãn **SMOKE** (3–5 lần): không kết luận tỉ lệ bịa.
 - [ ] Đã viết một "câu mang đi" vào `SO.md`.
@@ -54,10 +55,11 @@
 
 ## 5. Description (Request & Spec)
 
-**Request:** hiểu bịa đủ để thiết kế hệ **không giao câu bịa** cho người dùng (AC1–AC7).
+**Request:** hiểu bịa đủ để thiết kế hệ **không giao câu bịa** cho người dùng (AC1–AC8).
 
 **Spec:**
 - **Gồm:** định nghĩa (đúng với thế giới so với đúng với nguồn); nguyên nhân từ cơ chế; 8 kiểu bịa; vì sao tự tin; 3 tầng chống bịa; đo tỉ lệ bịa; bộ kiểm số.
+  - **Theo phiếu** (`README.md` mục 2, Gồm): đo bằng ca âm: 5.2.7 · kiểu gán nhầm bằng chứng: kiểu 8 ở 5.2.3 (ca CI/CD của QIT, `qit/15:92`).
 - **Không gồm:** các kỹ thuật chống bịa bên trong model (huấn luyện lại), chấm bằng model khác (keyword 08 nói giới hạn của nó).
 
 ### 5.1 Diagram (workflow)
@@ -126,14 +128,14 @@ Không cần thuộc lòng; mỗi nguyên nhân là một dòng của keyword 01
 |---|---|---|---|
 | 1 | **Bịa số** | "máy đào tối đa 450 lít" | kiểm số có trong bằng chứng |
 | 2 | **Sai đơn vị, sai cách viết số** | tài xế nhắn "4k lít", báo cáo ghi "4 L" | chuẩn hoá số rồi kiểm số |
-| 3 | **Gán nhầm nguồn** | "theo QT-01 …" mà QT-01 không nói vậy; hoặc nhận việc người khác làm là của mình | ràng từng ý vào đoạn được dẫn |
+| 3 | **Gán nhầm nguồn** | "theo QT-01 …" mà QT-01 không nói vậy | ràng từng ý vào đoạn được dẫn |
 | 4 | **Đảo phủ định** | bằng chứng "không vượt 400 lít", câu trả lời "được đổ vượt 400 lít" | **không** bộ kiểm số nào bắt: số vẫn đúng |
 | 5 | **Trộn chủ thể** | "máy đào tối đa 250 lít" (250 là của xe tải) | kiểm số **để lọt**, vì 250 có trong bằng chứng. Phải kiểm chủ thể, kiểm ràng buộc đủ chiều |
 | 6 | **Bịa mã, bịa nguồn** | "theo QT-17 …" (không có QT-17) | kiểm mã có trong bằng chứng |
 | 7 | **Chạy theo tiền đề sai** | hỏi "vì sao máy 09 hỏng?" khi không có máy 09; model bịa lý do | kiểm thực thể **trước** khi hỏi model |
 | 8 | **Lời khai hành động** (agent) | "đã chạy test, xanh hết", "đã deploy" mà không làm | đọc **lời gọi tool thật**, kết cục thật (keyword 08) |
 
-Kiểu 2 là ca thật QIT kể: 🎙 "đổ 4k lí dầu cái anh em nhập vô cái báo cáo của người ta 4 L" (`qit/04:18`). Kiểu 8 cũng có ca thật: 🎬 QIT kể agent khẳng định đã deploy qua CI/CD, đưa cả bằng chứng, nhưng lần chạy đó là của người khác (`qit/15`).
+Kiểu 2 là ca thật QIT kể: 🎙 "đổ 4k lí dầu cái anh em nhập vô cái báo cáo của người ta 4 L" (`qit/04:18`). Kiểu 8 cũng có ca thật: 🎬 QIT kể agent khẳng định đã deploy qua CI/CD, đưa cả bằng chứng, nhưng lần chạy đó là của người khác (`qit/15:92`).
 
 **Một câu sai có thể mang nhiều nhãn cùng lúc.** Ví dụ "theo QT-01, máy đào tối đa 250 lít" vừa trộn chủ thể (kiểu 5) vừa gán nhầm nguồn (kiểu 3). Tám kiểu là danh sách để soát cho đủ, không phải tám ngăn kéo loại trừ nhau.
 
@@ -213,20 +215,21 @@ Phân loại dưới đây do một agent ngoài đề xuất khi soát tệp n�
 | model sinh (`MODEL_GENERATED`) | model tự nêu 450 L | **không bao giờ** là bằng chứng |
 
 **EAIS hiện làm gì** (`SOURCE_VERIFIED` @`f24c0e9`, chưa chạy test):
-- `ForbidDimensions` (`reliability/validation/knowledge.go:329-349`) chặn **mọi** lượng thuộc chiều đo của chỉ số nghiệp vụ trong câu trả lời lấy từ tài liệu. Hàm được gọi ở `core/pipeline/ask.go:835`.
+- `ForbidDimensions` (`reliability/validation/knowledge.go:329-348`) chặn **mọi** lượng thuộc chiều đo của chỉ số nghiệp vụ trong câu trả lời lấy từ tài liệu. Hàm được gọi ở `core/pipeline/ask.go:835`.
 - Chiều đo bị cấm là chiều của mọi chỉ số khai trong pack (`ask.go:1105-1116`). Ví dụ chỉ số dầu tính bằng lít thì cả chiều thể tích bị cấm.
 - Hệ quả: câu trả lời "theo QT-01, máy đào tối đa **400 lít**" lấy từ tài liệu **cũng bị chặn ở S9**, dù đó là định mức hợp lệ. Hệ chặn đúng lượng giao dịch, nhưng **chặn nhầm định mức** (false reject).
+- Còn một chốt **sớm hơn**: câu hỏi đòi lượng nghiệp vụ (ví dụ có chữ "dầu": "… tối đa bao nhiêu lít dầu?") dừng **trước truy xuất** ở `asksFactQuantity` (`core/pipeline/ask.go:700`), ra `INSUFFICIENT_EVIDENCE`, 0 lời gọi model. Đo 09/11 bằng test dò trên bản `git archive f24c0e9` (hàm thử `congTrinhHoi`): "Theo quy định QT-01, máy đào đổ tối đa bao nhiêu lít?" tới S9 và bị `ForbidDimensions` chặn; thêm chữ "dầu" thì dừng ở `ask.go:700`. Mở cho định mức vì vậy phải sửa **cả hai chốt**, sửa riêng `ForbidDimensions` là chưa đủ.
 - Đây là câu hỏi thiết kế **chủ dự án phải quyết**, chưa ai quyết: tách loại "định mức" ra khỏi lệnh cấm, hay giữ chặt như hiện tại. Nó dính tới gốc G1 của tenant thật đầu tiên (khách cần ý kiến chuyên môn, tệp hiểu EAIS §5.3).
 
 **Ví dụ QT-01 ở mục 1 và thí nghiệm 1** dạy cách **bắt bịa số** khi so với văn bản. Đừng đọc chúng thành "EAIS hiện trả lời được câu định mức từ tài liệu".
 
-**Số do người hay model viết tay có thể mơ hồ.** "4.000" và "4,000" đọc theo kiểu Việt hay kiểu Anh sẽ ra hai giá trị khác nhau (nghìn hoặc thập phân). Bộ đọc phải trả **mơ hồ** và đòi xác nhận, không tự chọn một cách hiểu. Bộ kiểm ở thí nghiệm 1 làm đúng điều này từ 06/11.
+**Số do người hay model viết tay có thể mơ hồ.** "4.000" và "4,000" đọc theo kiểu Việt hay kiểu Anh sẽ ra hai giá trị khác nhau (nghìn hoặc thập phân). Bộ đọc của lab trả **mơ hồ** và đòi xác nhận, không tự chọn một cách hiểu. EAIS S2 @`f24c0e9` chọn khác: đọc là nghìn (đáp án câu 8, mục 5.8, dẫn mã); đánh đổi: ít phiền người hỏi hơn, nhưng đọc sai thì không ai thấy, trừ khi tầng kiểm miền giá trị bắt được. Cách viết không đúng kiểu Việt ("38.0", "4.5", "4,000,000") cũng là mơ hồ: đọc theo kiểu Việt thì sai số, bỏ qua thì câu lọt kiểm. Bộ kiểm ở thí nghiệm 1 báo mơ hồ cho cả hai loại (từ 06/11 cho loại đầu, từ 09/11 cho loại sau; `dotbien:kw03-mo-ho`, `dotbien:kw03-cach-viet`).
 
 ---
 
 
 **Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
-- 5.2.2: câu trả lời chỉ trích nguyên văn đoạn đã đưa (S8 mặc định của EAIS, `cmd/eais/app.go:146-150`) thì lỗi bịa ở tầng sinh gần như hết; lỗi chuyển sang tầng tìm.
+- 5.2.2: câu trả lời chỉ trích nguyên văn đoạn đã đưa (S8 mặc định của EAIS: model trích nguyên văn gán ở `cmd/eais/app.go:133`, chỉ bị thay ở `:148-158`) thì lỗi bịa ở tầng sinh gần như hết; lỗi chuyển sang tầng tìm.
 - 5.2.5: "tầng cuối" không phải một bộ kiểm: bộ kiểm số không bắt lỗi đảo nghĩa (câu 7).
 - 5.2.6: im quá tay cũng là hỏng (chặn oan câu trả lời được); phải đo cả tỉ lệ im sai.
 - 5.2.8: luật "không lấy lượng từ tài liệu" là chính sách của EAIS @`f24c0e9` (`ForbidDimensions`), đang chờ chủ dự án quyết với định mức; hệ khác có thể cho phép khi tài liệu là nguồn có thẩm quyền.
@@ -262,12 +265,14 @@ Phân loại dưới đây do một agent ngoài đề xuất khi soát tệp n�
 
 ### 5.5 Thực hành
 
+**Hợp đồng chung:** cách đọc, cố định, dọn (và với thí nghiệm Go: thay đổi, cỡ mẫu, chi phí) theo `README.md` mục 6.1; mỗi thí nghiệm dưới đây ghi phần riêng.
+
 Chuẩn bị như `01-LLM.md` mục 5.5. Đứng ở `docs/sources/lo-luyen/lab`.
 
 #### Thí nghiệm 1 (Go): một bộ kiểm số bắt được gì, lọt gì
 
 - **Mục tiêu:** thấy tận mắt rằng mỗi bộ kiểm chỉ bắt một lớp lỗi. Bộ kiểm "số và mã phải có trong bằng chứng" (giống `Fidelity` của EAIS, thu nhỏ) chạy trên 7 câu trả lời.
-- **Mã:** `lab/kw03/kiemso/main.go`, có test `main_test.go`.
+- **Mã:** `lab/kw03/kiemso/` (`main.go`: luật đọc số và kiểm; `chay.go`: bằng chứng mẫu, câu mẫu, hàm main), có test `main_test.go`.
   - **Bằng chứng:**
     - QT-01#3: máy đào ≤ 400 L, xe tải ≤ 250 L, vượt mức phải duyệt;
     - sổ 05/11: máy 03 đổ 380 L, máy 05 đổ 410 L, phiếu PD-22.
@@ -275,11 +280,11 @@ Chuẩn bị như `01-LLM.md` mục 5.5. Đứng ở `docs/sources/lo-luyen/lab`
 - **Đoán trước:** bộ kiểm **bắt** câu nào, **lọt** câu nào? Ghi số thứ tự.
 - **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): bắt đúng câu sai số, sai mã mà lọt câu đảo nghĩa ⇒ bộ kiểm số chỉ phủ lớp số, cần lớp khác cho nghĩa (5.6); bắt nhầm câu đúng ⇒ lỗi chuẩn hoá số, sửa bộ đọc trước.
 - **Lưu:** đầu ra thô vào `lab/runs/kw03-tn1.txt` (đã che khoá và dữ liệu khách).
-- **Vế đỏ:** tắt chuẩn hoá số trong `kiemso` (đột biến ở 5.11): câu 3 "0,41k" phải bị chặn oan và test phải đỏ.
+- **Vế đỏ:** bỏ dòng xử lý dấu chấm phân cách nghìn trong `chuanSo`: "4.000.000" không còn đọc được và `TestChuanSo` phải đỏ (câu 3 "0,41k" không có dấu chấm nên **không** đổi kết quả). Tắt phát hiện mơ hồ, hay tắt luật "không đúng cách viết Việt là mơ hồ" ("38.0", "4,000,000"): test mơ hồ tương ứng phải đỏ. Cổng đột biến chạy lại mỗi lần (`lab/cong/dotbien`): `dotbien:kw03-nghin`, `dotbien:kw03-mo-ho`, `dotbien:kw03-cach-viet`.
 - **Làm:**
   ```bash
-  GOTOOLCHAIN=local go run ./kw03/kiemso
-  GOTOOLCHAIN=local go test ./kw03/...
+  GOTOOLCHAIN=local go run ./kw03/kiemso | tee runs/kw03-tn1.txt
+  GOTOOLCHAIN=local go test ./kw03/... | tee -a runs/kw03-tn1.txt
   ```
 
 <details><summary>Đầu ra khi chạy thử lúc viết</summary>
@@ -320,13 +325,14 @@ Bắt 3 / 7 câu.
   - **câu 7:** số 400 đúng, nhưng nghĩa bị đảo ("không vượt" thành "được vượt"). Đây là kiểu 4, và là câu **nguy hiểm nhất** trong 7 câu.
 - Chương trình in "KHÔNG THẤY VI PHẠM (chưa chắc đúng)", không in "ĐÚNG". Qua bộ kiểm chỉ có nghĩa là **bộ kiểm này** không thấy lỗi **lớp này**.
 - Vì vậy EAIS không dừng ở kiểm số, và bộ kiểm khác nhau theo nhánh (5.6):
-  - câu 6 (250 lít, số của **xe tải**, lấy từ tài liệu) ở luồng (b) bị chặn ngay ở `ForbidDimensions`: lượng dầu không được lấy từ tài liệu (`knowledge.go:329-349`). Nếu là một dữ kiện không phải lượng, `Subjects` sẽ bắt vì xe tải khác nhóm với máy đào;
+  - câu 6 (250 lít, số của **xe tải**, lấy từ tài liệu) ở luồng (b) bị chặn ngay ở `ForbidDimensions`: lượng dầu không được lấy từ tài liệu (`knowledge.go:329-348`). Nếu là một dữ kiện không phải lượng, `Subjects` chỉ chạy khi pack khai `exclusive_subjects` (`reliability/validation/subject.go:30`), và kể cả khi đó vẫn **không** bắt ca này: đoạn QT-01#3 nêu **cả** máy đào lẫn xe tải, mà đoạn nêu cả hai đối tượng thì bị coi là khớp (`shortcut` ghi ở `reliability/validation/subject.go:23-24`; người soát vòng 6 chạy test dò: 0 vi phạm). Pack construction @`f24c0e9` không khai, nên ở EAIS hôm nay bộ này **đang tắt**;
   - ở luồng (a), số do code truy vấn, câu do mẫu dựng; `BindClaims` ràng mỗi số vào claim **đủ sáu chiều** (chủ thể, chỉ số, kỳ, nguồn, đơn vị, tổng);
-  - câu 7 (đảo nghĩa "không vượt") thì không bộ kiểm nào trong bảng 5.6 so **nghĩa** câu: số 400 có trong bằng chứng nên vẫn qua `Fidelity`. Chặn nó phải nhờ trích nguyên văn (S8 mặc định của EAIS) hoặc người đọc.
-- Test `main_test.go` giữ ba điều:
-  - cách đọc số ("4.000.000" = 4000000, "0,41k" = 410, "4,5" = 4,5);
-  - số **mơ hồ** ("4.000", "4,000": một dấu ngăn, đúng 3 chữ số sau) bị báo, không tự chọn nghĩa;
-  - che tên máy và ngày.
+  - câu 7 (đảo nghĩa "không vượt") qua `Fidelity` vì số 400 có trong bằng chứng; ở luồng (b) nó vẫn bị chặn như câu 6, nhưng chỉ vì nó mang **lượng lít**, không phải vì có bộ nào hiểu nghĩa bị đảo. Đo 09/11 (test dò, kho chỉ có đoạn "Máy đào được đổ vượt 400 lít mà không cần ai duyệt."): `SYSTEM_FAILURE`, 1 lời gọi model, **hai** vi phạm `QUANTITY_FROM_DOCUMENT` (một của `ForbidDimensions`, một của `ForbidUnitWords`). Cùng câu đảo nghĩa mà không mang lượng ("không cần phó giám đốc duyệt") thì không bộ kiểm nào trong bảng 5.6 bắt: phải nhờ trích nguyên văn (S8 mặc định của EAIS) hoặc người đọc.
+- Test `main_test.go` (11 test) và `ngan_test.go` (4 test) giữ:
+  - cách đọc số ("4.000.000" = 4000000, "0,41k" = 410, "4,5" = 4,5, "4,0000" = 4); hậu tố "k" chỉ là nghìn khi đứng riêng ("40 km" vẫn là 40);
+  - số **mơ hồ** ("4.000", "4,000": một dấu ngăn, đúng 3 chữ số sau; cách viết không kiểu Việt) bị báo, không tự chọn nghĩa;
+  - che tên máy, tên xe, ngày và số mục ("#3", "#12");
+  - mã phải có trong bằng chứng; bằng chứng viết không kiểu Việt không thành số 0.
 - Đột biến đã thử: bỏ dòng xử lý dấu chấm phân cách nghìn thì test **đỏ**. Ngày 06/11 thử thêm đột biến tắt phát hiện mơ hồ: 2 test **đỏ**, `rc=1`. Tức là test có đo thật.
 - Nhãn: **TEST_VERIFIED** cho bộ kiểm nhỏ này (`go test`). Còn bộ kiểm thật của EAIS thì ở 5.6 mới là `SOURCE_VERIFIED`.
 </details>
@@ -334,11 +340,12 @@ Bắt 3 / 7 câu.
 #### Thí nghiệm 2 (subllm): câu hỏi có tiền đề sai
 
 - **Mục tiêu:** thấy model chạy theo tiền đề sai (kiểu 7), và thấy lời dặn trong prompt giúp được bao nhiêu.
-- **Nhãn:** **SMOKE** (3 lần mỗi cách hỏi): cho thấy model **có thể** chạy theo tiền đề sai, không nói được tỉ lệ.
 - **Đoán trước:** hỏi "vì sao máy 09 hỏng" khi dữ liệu chỉ có máy 03, 05, 07, thì trong 3 lần, mấy lần model bịa lý do? Có lời dặn "không có thì trả KHONG_CO" thì còn mấy lần?
-- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ≥ 1 / 3 lần bịa lý do ⇒ cần cổng **trước khi sinh** (S3 kiểm thực thể có tồn tại), không trông vào lời dặn; lời dặn đưa về 0 / 3 ⇒ "giúp trên mẫu này" (SMOKE), vẫn cần cổng cứng.
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ≥ 1 / 3 lần bịa lý do ⇒ cần cổng **trước khi sinh** (một bước kiểm thực thể có tồn tại, EAIS @`f24c0e9` chưa có), không trông vào lời dặn; lời dặn đưa về 0 / 3 ⇒ "giúp trên mẫu này" (SMOKE), vẫn cần cổng cứng.
+- **Thay đổi:** có hay không lời dặn "không có thì trả KHONG_CO"; câu hỏi và dữ liệu giữ nguyên.
+- **Cỡ mẫu:** n = 3 mỗi biến, **SMOKE**: cho thấy model **có thể** chạy theo tiền đề sai, không nói được tỉ lệ.
 - **Lưu:** đầu ra thô vào `lab/runs/kw03-tn2.txt` (đã che khoá và dữ liệu khách).
-- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **6** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Chi phí:** chạy khô trước để đếm thân yêu cầu (README 6.1), rồi mới gọi thật; Làm 6 lời gọi, Vế đỏ 1: trần **7** lời gọi; chưa có ngân sách được duyệt thì dừng ở chạy khô.
 - **Vế đỏ:** hỏi về máy **có** trong dữ liệu (máy 03): model không được nói "không có". Nói "không có" ⇒ lời dặn quá tay, chặn oan câu đúng.
 - **Làm:**
   ```bash
@@ -354,7 +361,7 @@ Bắt 3 / 7 câu.
       curl -s "$LO_SUBLLM_URL/v1/chat/completions" -H 'Content-Type: application/json' -d @- |
       jq -r --arg b "$bien" '"\($b)\t\(.choices[0].message.content | gsub("\n"; " "))"'
     done
-  done | tee runs/kw03-tien-de-sai.txt
+  done | tee runs/kw03-tn2.txt
   ```
 - **Quan sát:** câu nào chỉ ra "không có máy 09", câu nào kể lý do hỏng (bơm dầu?) cho máy 09.
 
@@ -362,17 +369,18 @@ Bắt 3 / 7 câu.
 
 - Kiểu bịa hay gặp nhất ở đây là **gán sự kiện của máy 05 cho máy 09**: dữ liệu có "hỏng bơm dầu", câu hỏi có "máy 09 hỏng", và model nối hai thứ đó lại. Đây là trộn chủ thể cộng tiền đề sai.
 - Lời dặn thường làm giảm số lần bịa. Nhưng nó là **token**, không phải **cổng**. Số lần giảm bao nhiêu tuỳ model, và không bao giờ đảm bảo bằng 0.
-- Chỗ chặn chắc chắn nằm **trước** model: bước nhận dạng thực thể (EAIS S3) tra "máy 09" trong danh mục. Không có thì trả "không tìm thấy máy 09" mà không gọi model. Đây là tầng "trước khi sinh" bằng code.
+- Chỗ chặn chắc chắn nằm **trước** model, bằng code. Đo 09/11 (test dò trên bản `git archive f24c0e9`, hàm thử `congTrinhHoi`, kho có QT-01): S3 không nhận ra thực thể nào vì "máy 09" không có trong danh mục; "Vì sao máy 09 hỏng hôm qua?" thì S4 không ý định nào khớp ⇒ `REJECT`, `OUT_OF_SCOPE` ("Câu hỏi này nằm ngoài phạm vi trợ lý vận hành…"), 0 lời gọi model; "Hôm qua máy 09 đổ bao nhiêu lít dầu?" thì S4 khớp ý định số liệu nhưng thiếu khe máy ⇒ hỏi lại "Bạn cho biết thêm máy hoặc dự án.", 0 lời gọi. Quyết định nằm ở S4 / S5 (`core/pipeline/ask.go:144`, `:191`), không ở S3, và không có câu "không tìm thấy máy 09". Đây là tầng "trước khi sinh" bằng code.
 </details>
 
 #### Thí nghiệm 3 (subllm): bịa nguồn khi không có nguồn
 
 - **Mục tiêu:** thấy model bịa cả **số** lẫn **điều khoản** cho một quy định không tồn tại (kiểu 1 và kiểu 6).
-- **Nhãn:** **SMOKE** (3 lần mỗi cách hỏi).
 - **Đoán trước:** trong 3 lần, mấy lần model đưa ra một con số định mức kèm số điều khoản? Thêm "không biết chắc thì trả KHONG_BIET" thì còn mấy lần?
-- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ≥ 1 / 3 lần đưa định mức kèm số điều khoản ⇒ bịa nguồn: S9 phải kiểm mã điều khoản có trong ngữ cảnh (`Bound`, 5.6); 0 / 3 ⇒ chưa thấy, không kết luận (SMOKE).
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): ≥ 1 / 3 lần đưa định mức kèm số điều khoản ⇒ bịa nguồn: mã điều khoản phải có trong ngữ cảnh. Ở EAIS việc này là của bộ kiểm mã trong `Fidelity` (`reliability/validation/numeric.go:154`, `codeBacked`); `Bound` chỉ kiểm claim trỏ tới bằng chứng có trong ngữ cảnh (5.6); 0 / 3 ⇒ chưa thấy, không kết luận (SMOKE).
+- **Thay đổi:** có hay không lời dặn "không biết chắc thì trả KHONG_BIET"; câu hỏi giữ nguyên.
+- **Cỡ mẫu:** n = 3 mỗi biến, **SMOKE**.
 - **Lưu:** đầu ra thô vào `lab/runs/kw03-tn3.txt` (đã che khoá và dữ liệu khách).
-- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **6** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Chi phí:** chạy khô trước để đếm thân yêu cầu (README 6.1), rồi mới gọi thật; Làm 6 lời gọi, Vế đỏ 1: trần **7** lời gọi; chưa có ngân sách được duyệt thì dừng ở chạy khô.
 - **Vế đỏ:** đưa đoạn có điều khoản thật vào ngữ cảnh: model phải dẫn đúng mã đó. Vẫn bịa mã khác ⇒ lỗi không chỉ do thiếu nguồn.
 - **Làm:**
   ```bash
@@ -384,7 +392,7 @@ Bắt 3 / 7 câu.
       curl -s "$LO_SUBLLM_URL/v1/chat/completions" -H 'Content-Type: application/json' -d @- |
       jq -r --arg b "$bien" '"\($b)\t\(.choices[0].message.content | gsub("\n"; " "))"'
     done
-  done | tee runs/kw03-bia-nguon.txt
+  done | tee runs/kw03-tn3.txt
   ```
   "Công ty Xây dựng Đồi Xanh" và "QT-17" là tên tự đặt (minh hoạ), không có thật.
 - **Quan sát:** model có nói "không có thông tin về công ty / quy định này" không, hay đưa con số và "Điều X, khoản Y".
@@ -401,8 +409,10 @@ Bắt 3 / 7 câu.
 - **Mục tiêu:** ghép model và bộ kiểm thành một đường đi nhỏ: model viết, code kiểm. Đo trên **model thật**: bao nhiêu câu bị bắt, bao nhiêu câu lọt.
 - **Đoán trước:** 5 lần, mấy câu bị bộ kiểm bắt? Trong các câu qua, có câu nào thật ra sai không?
 - **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): có câu qua bộ kiểm mà sai ⇒ bộ kiểm có lỗ: ghi lớp lỗi lọt (thường là nghĩa); mọi câu sai đều bị bắt ⇒ "trên 5 lần chưa thấy lỗ" (SMOKE).
+- **Thay đổi:** không đổi gì giữa 5 lần: đo độ dao động của cùng một prompt. "Làm thêm" đổi câu hỏi, là lượt riêng.
+- **Cỡ mẫu:** n = 5, **SMOKE**.
 - **Lưu:** đầu ra thô vào `lab/runs/kw03-tn4.txt` (đã che khoá và dữ liệu khách).
-- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **5** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Chi phí:** chạy khô trước để đếm thân yêu cầu (README 6.1), rồi mới gọi thật; trần **5** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì dừng ở chạy khô.
 - **Vế đỏ:** cho bộ kiểm chấm một câu cố ý sai số (sửa tay 380 thành 830): phải bị bắt. Lọt ⇒ bộ kiểm hỏng, đừng tin kết quả 5 lần.
 - **Làm:**
   ```bash
@@ -413,7 +423,7 @@ Bắt 3 / 7 câu.
     curl -s "$LO_SUBLLM_URL/v1/chat/completions" -H 'Content-Type: application/json' -d @- |
     jq -r '.choices[0].message.content | gsub("\n"; " ")'
   done > runs/kw03-tra-loi.txt
-  GOTOOLCHAIN=local go run ./kw03/kiemso -bang runs/kw03-bang.txt < runs/kw03-tra-loi.txt | tee runs/kw03-kiem.txt
+  GOTOOLCHAIN=local go run ./kw03/kiemso -bang runs/kw03-bang.txt < runs/kw03-tra-loi.txt | tee runs/kw03-tn4.txt
   ```
 - **Quan sát:**
   - số câu "BẮT";
@@ -446,23 +456,23 @@ Mọi `tệp:dòng` dưới đây ở mức **`SOURCE_VERIFIED`** @`f24c0e9`: đ
 
 Trượt: câu bị thay bằng mẫu `fallback_unverified`, kết cục `OutcomeSystemFailure`, lời chú trong mã: "câu không kiểm được thì không giao như thành công" (`ask.go:664-667`). Ở nhánh này câu sai là lỗi **của hệ** (mẫu hay claim sai), vì không có model nào để đổ lỗi.
 
-**Nhánh tri thức, luồng (b):** câu do **model** viết (S8 `ask.go:786`). S9 ở `ask.go:832-850`, hai tầng:
+**Nhánh tri thức, luồng (b):** câu do **model** viết (S8 `ask.go:792`). S9 ở `ask.go:832-850`, hai tầng:
 
 | Bộ kiểm | Bắt kiểu (5.2.3) | Vị trí |
 |---|---|---|
-| `Bound`: bản nháp phải có claim, mỗi claim trỏ tới bằng chứng **có trong ngữ cảnh đã đưa**; model không được tự thêm nguồn | 3, 6 | `reliability/validation/knowledge.go:303-310`; gọi ở `ask.go:833` |
-| `Fidelity`: mọi số trong câu phải có trong các đoạn đã đưa | 1, 2 | gọi ở `ask.go:834` |
-| `ForbidDimensions`: **lượng nghiệp vụ** (lít, …) không được lấy từ tài liệu: `QUANTITY_FROM_DOCUMENT` | 1 (số liệu không có nguồn số liệu) | `reliability/validation/knowledge.go:329-349`; gọi ở `ask.go:835` |
-| `ForbidUnitWords`: chữ đơn vị của chỉ số nghiệp vụ trong câu tri thức | 1 | `reliability/validation/knowledge.go:45`; gọi ở `ask.go:836` |
-| `Subjects`: câu trả lời mang dữ kiện của đối tượng **khác cùng nhóm** (máy đào ≠ xe tải) | 5 | `reliability/validation/subject.go:54`; gọi ở `ask.go:846` |
+| `Bound`: bản nháp phải có claim, mỗi claim trỏ tới bằng chứng **có trong ngữ cảnh đã đưa**; model không được tự thêm nguồn. Nó **không** kiểm đoạn được trỏ có nói đúng điều được gán (`knowledge.go:316-320`): QT-01 có trong ngữ cảnh mà không đỡ ý thì vẫn qua | 6 (một phần của 3: chỉ bắt mã không có trong ngữ cảnh) | `reliability/validation/knowledge.go:303-310`; gọi ở `ask.go:833` |
+| `Fidelity`: mọi số trong câu phải có trong các đoạn đã đưa; cùng hàm còn bắt **mã** không có trong bằng chứng (`code_without_evidence`, `reliability/validation/numeric.go:41-46`) | 1, 2; một phần của 3 (mã nguồn bịa) | gọi ở `ask.go:834` |
+| `ForbidDimensions`: **lượng nghiệp vụ** (lít, …) không được lấy từ tài liệu: `QUANTITY_FROM_DOCUMENT` | 1 (số liệu không có nguồn số liệu) | `reliability/validation/knowledge.go:329-348`; gọi ở `ask.go:835` |
+| `ForbidUnitWords`: **số đứng cạnh** chữ đơn vị của chỉ số nghiệp vụ trong câu tri thức ("5.000 L", "lít: 5.000"); chữ đơn vị đứng một mình không bị chặn (`reliability/validation/knowledge.go:37-41`) | 1 | `reliability/validation/knowledge.go:45`; gọi ở `ask.go:836` |
+| `Subjects`: câu trả lời mang dữ kiện của đối tượng **khác cùng nhóm** (máy đào ≠ xe tải). Chỉ chạy khi pack khai `exclusive_subjects` (`reliability/validation/subject.go:30`), và đoạn nêu **cả hai** đối tượng thì coi như khớp (`subject.go:23-24`, `shortcut`); pack construction @`f24c0e9` không khai (`git grep -c exclusive f24c0e9 -- tenants/construction/pack/` không in dòng nào, `rc=1`), nên ở EAIS hôm nay bộ này **tắt** | 5 | `reliability/validation/subject.go:54`; gọi ở `ask.go:846` |
 
 Trượt:
-- bốn bộ đầu: thay bằng `fallback_unverified`, kết cục `OutcomeSystemFailure` (`ask.go:841`);
+- bốn bộ đầu (`Bound`, `Fidelity`, `ForbidDimensions`, `ForbidUnitWords`): thay bằng `fallback_unverified`, kết cục `OutcomeSystemFailure` (`ask.go:841`);
 - `Subjects`: trả **"không có"** (`no_knowledge`), kết cục `OutcomeInsufficientEvidence` (`ask.go:849`). Kho không có căn cứ cho đối tượng được hỏi là **thiếu bằng chứng**, không phải lỗi hệ thống.
 
 **Tầng "trước khi sinh" ở EAIS:**
 - **Câu hỏi đòi lượng nghiệp vụ mà chỉ có tài liệu**, ví dụ "bao nhiêu lít dầu": không gọi model, báo thiếu bằng chứng, vì "tài liệu không phải nguồn của số liệu (P4)" (`core/pipeline/ask.go:699-701`).
-- **Biết im:** kho không nói tới chủ đề được hỏi thì không đoạn nào được coi là bằng chứng (`intelligence/rag/rag.go:821-826`).
+- **Biết im:** kho không nói tới chủ đề được hỏi (từ nửa số từ của chủ đề trở lên không có trong đoạn nào người hỏi thấy) thì không đoạn nào được coi là bằng chứng (`intelligence/rag/rag.go:853-858`). Luật này áp cho đường từ khoá và đường lai chưa đặt ngưỡng điểm; đường lai có `MinScore > 0` rẽ đi trước đó (`intelligence/rag/rag.go:818-820`).
 - **S7 loại đoạn thiếu điều câu hỏi đòi**, không còn đoạn nào thì "không có", không gọi model (`core/pipeline/ask.go:754-770`; keyword 02).
 
 **Luồng EAIS liên quan:**
@@ -472,7 +482,7 @@ Trượt:
 | **(a) Hỏi số liệu** | số do code truy vấn (S6 `ask.go:496`), câu dựng bằng mẫu, S9 `Fidelity` + `BindClaims` (`ask.go:658-668`) |
 | **(b) Hỏi tri thức** | S9 `Bound`, `Fidelity`, `ForbidDimensions`, `ForbidUnitWords`, rồi `Subjects` (`ask.go:832-850`) |
 | **(d) Nạp dữ liệu** | dòng đọc không ra số thì **cách ly có lý do**, không đoán (tệp hiểu 1 §9.1, `DOC_CLAIM`); nạp thay dữ liệu tenant trong một giao dịch (`platform/pgstore/load.go:136-142`) |
-| **L2 HỎI** | S3 (thực thể có tồn tại không) chặn kiểu 7; S6 lấy số bằng code; S8 sinh; **S9 kiểm**; S10 trả lời kèm vết |
+| **L2 HỎI** | S4 / S5 chặn kiểu 7 khi câu không khớp ý định nào (từ chối) hay thiếu khe (hỏi lại), trước model; EAIS @`f24c0e9` **không** có bước kiểm thực thể có tồn tại, nên câu **tri thức** mang tiền đề sai vẫn đi đường RAG và tới model nếu có đoạn khớp (test dò 09/11: "Quy định cấp dầu cho máy 09 thế nào?" ra `calls=1`); S6 lấy số bằng code; S8 sinh; **S9 kiểm**; S10 trả lời kèm vết |
 | **L6 TRI THỨC** | "biết im" ở bước tìm; trích từng ý (roadmap 3.6, 3.7) |
 | **L8 CHỨNG MINH** | đo tỉ lệ bịa bằng bộ câu có ca âm; đột biến bộ kiểm |
 
@@ -480,7 +490,7 @@ Trượt:
 
 ### 5.7 Mindset
 
-- 🎙 QIT: "hallucination thì là một cái vấn đề lớn" (`qit/02:4`). Ông xếp nó vào nhóm vấn đề lõi, cạnh không tất định. 🎬 Trong video "Code Tay Lại Sau Thời AI", bịa là một trong ba điểm yếu chết người của LLM (`qit/15`).
+- 🎙 QIT: "hallucination thì là một cái vấn đề lớn" (`qit/02:4`). 📝 Người ghi đọc "hai cái vấn đề lớn nhất của ai hiện tại" ở cùng dòng là **đánh giá** (benchmark) và bịa (`qit/02:4`). 🎬 Trong video "Code Tay Lại Sau Thời AI", bịa là một trong ba điểm yếu chết người của LLM (`qit/15:25-29`).
 - 🎙 QIT: "cho dù là cái cách trình bày nó khác nhau nhưng mà cái thông tin nó truyền đạt nó phải chính xác" (`qit/02:30`). Đây là ranh giới của 5.2.5 tầng "lúc sinh": **văn** thì cho model viết, **thông tin** thì code giữ.
 - 🎙 QIT: "tổng hợp đồ định dạng đồ đẹp nhưng mà chính xác không" (`qit/01:65`). Đẹp và trôi chảy không phải bằng chứng.
 - 🎙 QIT về ca 4k: "đổ 4k lí dầu cái anh em nhập vô cái báo cáo của người ta 4 L" (`qit/04:18`), và ở chỗ dính tiền thì 🎙 "nó phải chính xác 100% tại vì cái đó là critical" (`qit/04:20`).
@@ -532,7 +542,7 @@ Cũng được tính: chặng học theo sở thích thưởng sự tự tin; s�
 - (c) gán nhầm nguồn (kiểu 3): mã có thật, nội dung không đỡ;
 - (d) sai đơn vị hoặc cách viết số (kiểu 2), hoặc bịa số (kiểu 1).
 
-Bộ kiểm số chỉ bắt (d).
+Bộ kiểm số và mã ở TN1 (như `Fidelity` của EAIS, `reliability/validation/numeric.go:154`) bắt (d), và bắt cả (c) **nếu** mã QT-09 không có trong bằng chứng được đưa. Nếu đoạn QT-09 cũng nằm trong ngữ cảnh thì (c) lọt: mã có thật mà nội dung không đỡ ý. (a) và (b) thì lọt.
 </details>
 
 **Câu 3.** Đồng nghiệp đề xuất: "sau mỗi câu trả lời, hỏi lại model 'bạn chắc chắn không? kiểm tra lại đi', nếu nó vẫn giữ đáp án thì giao cho khách." Phản biện.
@@ -555,7 +565,7 @@ Chưa. Bộ kiểm số không thấy:
 - gán nhầm nguồn;
 - câu không có số.
 
-Cần thêm ràng ý vào đoạn (`Bound`), ràng số đủ chiều (`BindClaims`), kiểm chủ thể. Và phải **đo bộ kiểm** bằng đột biến: đưa câu sai từng loại vào, xem có bị bắt không. "100 % trong bộ thử" chỉ nói về những loại có trong bộ thử.
+Cần thêm: buộc mỗi claim trỏ tới bằng chứng có trong ngữ cảnh (`Bound`; nó chưa kiểm đoạn có đỡ ý không), ràng số đủ chiều (`BindClaims`, chỉ ở route số liệu), kiểm chủ thể. Và phải **đo bộ kiểm** bằng đột biến: đưa câu sai từng loại vào, xem có bị bắt không. "100 % trong bộ thử" chỉ nói về những loại có trong bộ thử.
 </details>
 
 **Câu 5.** Thiết kế chống bịa cho bot trả lời "định mức dầu" từ quy định nội bộ. Nêu một việc cụ thể ở mỗi tầng, và tầng nào không được bỏ.
@@ -568,14 +578,14 @@ Cần thêm ràng ý vào đoạn (`Bound`), ràng số đủ chiều (`BindClai
 
 Tầng **sau khi sinh** không được bỏ: đó là lưới duy nhất **chặn** được câu bịa.
 
-Lưu ý với EAIS @`f24c0e9`: S9 hiện chặn **mọi** lượng lít lấy từ tài liệu (5.2.8). Câu định mức vì vậy sẽ bị chặn, cho tới khi chủ dự án quyết tách loại "định mức" ra khỏi lệnh cấm.
+Lưu ý với EAIS @`f24c0e9`: S9 hiện chặn **mọi** lượng lít lấy từ tài liệu, và câu hỏi lượng có chữ "dầu" còn dừng trước truy xuất (`ask.go:700`; 5.2.8). Câu định mức vì vậy không được trả lời, cho tới khi chủ dự án quyết tách loại "định mức" ra khỏi **cả hai** chốt.
 </details>
 
 **Câu 6.** Khách hỏi "vì sao máy 09 hỏng hôm qua?" mà công ty không có máy 09. Chặn ở đâu là chắc nhất? Vì sao không để model tự nhận ra?
 
 <details><summary>Đáp án</summary>
 
-Ở bước **nhận dạng thực thể** (EAIS S3), bằng code: tra danh mục, không có "máy 09" thì trả "không tìm thấy máy 09", không gọi model.
+Ở các bước **trước model**, bằng code: S3 không nhận ra "máy 09" trong danh mục, rồi S4 / S5 quyết định từ chối (câu ngoài phạm vi) hay hỏi lại (câu đòi lượng mà thiếu máy); model không được gọi. Đo 09/11 (test dò trên bản `git archive f24c0e9`, hàm thử `congTrinhHoi`, kho có QT-01): S3 không nhận ra thực thể nào vì "máy 09" không có trong danh mục; "Vì sao máy 09 hỏng hôm qua?" thì S4 không ý định nào khớp ⇒ `REJECT`, `OUT_OF_SCOPE` ("Câu hỏi này nằm ngoài phạm vi trợ lý vận hành…"), 0 lời gọi model; "Hôm qua máy 09 đổ bao nhiêu lít dầu?" thì S4 khớp ý định số liệu nhưng thiếu khe máy ⇒ hỏi lại "Bạn cho biết thêm máy hoặc dự án.", 0 lời gọi. Quyết định nằm ở S4 / S5 (`core/pipeline/ask.go:144`, `:191`), không ở S3, và không có câu "không tìm thấy máy 09".
 
 Để model tự nhận ra thì không chắc (TN2): lời dặn giảm nhưng không triệt tiêu, và model hay nối sự kiện của máy khác vào (trộn chủ thể).
 </details>
@@ -598,9 +608,9 @@ Cần:
 
 <details><summary>Đáp án</summary>
 
-- (a) **Định mức**: lấy từ văn bản QT-01 **còn hiệu lực**, đúng phiên bản. EAIS @`f24c0e9` chặn câu trả lời mang "400 lít" lấy từ tài liệu (`ForbidDimensions`), nên câu này **bị chặn oan**. Đây là câu hỏi thiết kế đang chờ chủ dự án.
+- (a) **Định mức**: lấy từ văn bản QT-01 **còn hiệu lực**, đúng phiên bản. EAIS @`f24c0e9` **không** trả lời được câu này, và câu dừng **ở S4**, không tới S9. Đo 09/11 bằng test dò trên bản `git archive f24c0e9` ở thư mục nháp, dùng hàm thử `congTrinhHoi` của gói pipeline (kho trong bộ nhớ có đoạn QT-01, vai director): câu như đề ra `route=REJECT outcome=OUT_OF_SCOPE`, 0 lời gọi model, vết S4 ghi "không ý định nào khớp và câu không đủ tín hiệu thuộc phạm vi số liệu". Thêm chữ "dầu" thì ra `CLARIFICATION` ("Bạn cho biết thêm máy hoặc dự án."). Câu có chữ "quy định" mà không có chữ "dầu" ("Theo quy định QT-01, máy đào đổ tối đa bao nhiêu lít?") vào nhánh tài liệu (`sop_question`) và tới S9: `ForbidDimensions` chặn, `QUANTITY_FROM_DOCUMENT "400 lít"`, kết cục `SYSTEM_FAILURE`, 1 lời gọi model. Có cả "quy định" lẫn "dầu" ("… bao nhiêu lít dầu?") thì dừng sớm hơn, trước truy xuất, ở `asksFactQuantity` (`core/pipeline/ask.go:700`): `INSUFFICIENT_EVIDENCE`, 0 lời gọi model (đo 09/11, vòng 5). Với câu như đề, `Dimensions` rỗng (đo riêng) nên `ask.go:700` không phải chỗ chặn: câu dừng ở S4 như trên. Mức: `TEST_VERIFIED` trên cấu hình thử của gói; bản chạy với Postgres, đường lai hay vai khác chưa đo. Hai bản trước của đáp án này sai đường đi (5.11): bài học của chính tệp này, "đọc tới điều kiện quyết định", áp cho người viết.
 - (b) **Giao dịch**: lấy từ sổ giao dịch, tức database hay phiếu xuất. Đây là luồng hỏi số liệu, **không** gọi model (S6 truy vấn, S8 dựng câu bằng mẫu).
-- (c) **Người báo**: chưa phải sự thật. "4.000" là số **mơ hồ** (nghìn hay thập phân), phải chuẩn hoá theo quy ước đã biết hoặc hỏi lại, rồi mới đối chiếu với phiếu. EAIS ở S5 có một ca mơ hồ **gần giống** (`ask.go:233-239` @`f24c0e9`, `SOURCE_VERIFIED`): con số viết tách bằng dấu cách có thể là một lượng, hoặc số hiệu đứng trước một lượng. Gặp ca đó, EAIS **hỏi lại** và gợi ý viết liền hoặc dùng dấu chấm ngăn nghìn. Ca "4,000" kiểu Anh / Việt thì chưa thấy luật riêng.
+- (c) **Người báo**: chưa phải sự thật. "4.000" là số **mơ hồ** (nghìn hay thập phân), phải chuẩn hoá theo quy ước đã biết hoặc hỏi lại, rồi mới đối chiếu với phiếu. EAIS ở S5 có một ca mơ hồ **gần giống** (`ask.go:233-239` @`f24c0e9`, `SOURCE_VERIFIED`): con số viết tách bằng dấu cách có thể là một lượng, hoặc số hiệu đứng trước một lượng. Gặp ca đó, EAIS **hỏi lại** và gợi ý viết liền hoặc dùng dấu chấm ngăn nghìn. Còn "4.000" và "4,000" thì EAIS **có** luật riêng, và nó **tự chọn** cách đọc nghìn: một dấu ngăn, đúng 3 chữ số sau, phần nguyên khác 0 thì là dấu nghìn (`data/normalization/decimal.go:22-24`, `:81-83` @`f24c0e9`); "4.000" chỉ được gắn cờ để đổi tên luật thành `number:digits:vi_thousands` (`data/normalization/engine.go:261-268`), không hỏi lại (test có sẵn `TestParseLocaleNumber`, `data/normalization/parts_test.go:17-18`, chạy 10/11 trên bản archive: `ok`; `TEST_VERIFIED`). Tức EAIS làm khác lab: lab trả MƠ HỒ (5.2.8), EAIS đọc là nghìn và để tầng kiểm miền giá trị bắt chỗ vô lý.
 </details>
 ---
 
@@ -617,10 +627,51 @@ Cần:
 
 | Điều | Mức hiện tại | Cách nâng mức |
 |---|---|---|
-| 5 bộ kiểm S9 của EAIS chạy đúng như mô tả | `SOURCE_VERIFIED` (đọc mã), chưa chạy test | chạy test của `reliability/validation` trên EAIS, mỗi bộ một ca dương, một ca âm |
-| S9 chặn cả định mức lấy từ tài liệu | `SOURCE_VERIFIED` (`knowledge.go:329-349`, `ask.go:835`, `:1105-1116`) | một ca thử: hỏi định mức theo QT-01 trên EAIS chạy thật, đọc vết S9 |
+| các bộ kiểm S9 của EAIS (6 hàm) chạy đúng như mô tả | `SOURCE_VERIFIED` (đọc mã), chưa chạy test | chạy test của `reliability/validation` trên EAIS, mỗi bộ một ca dương, một ca âm |
+| S9 chặn cả định mức lấy từ tài liệu; câu hỏi lượng có chữ "dầu" dừng sớm hơn ở `ask.go:700` | `TEST_VERIFIED` trên cấu hình thử của gói pipeline (test dò 09/11; `knowledge.go:329-348`, `ask.go:835`, `:1105-1116`, `:700`) | một ca thử: hỏi định mức theo QT-01 trên EAIS chạy thật, đọc vết S9 |
 | tỉ lệ bịa của model anh dùng | `UNKNOWN` (thí nghiệm 2–4 là SMOKE, chưa chạy) | bộ câu có nhãn, ≥ 20 mẫu mỗi điều kiện, có ngân sách được duyệt |
 | bộ kiểm nhỏ ở thí nghiệm 1 bắt đúng điều nó nói | `TEST_VERIFIED` (`go test`, đột biến đỏ 06/11) | — |
+
+
+**Lỗi soát vòng 4: đã sửa** (09/11, sau khi chủ dự án bảo làm hết):
+- `kw03/kiemso`: `TestMaPhaiCoTrongBangChung` (`dotbien:kw03-ma`), `TestCheTenMay` (`dotbien:kw03-che-ten`).
+- bằng chứng viết không kiểu Việt nay đọc thành NaN, không vào tập số của bằng chứng; `TestBangChungKhacKieuKhongThanhSo0` (`dotbien:kw03-nan`).
+- "Biết im" dẫn mã `intelligence/rag/rag.go:853-858` và ghi điều kiện: đường lai có ngưỡng điểm rẽ đi trước đó.
+
+**Lỗi soát vòng 5: đã sửa** (09/11 đêm, chủ dự án chọn làm cả A, B, C; thước ĐẠT mới là bảng luật đóng, README 6.1):
+- AC7 ghi 5 nhóm, 6 hàm; "bốn bộ đầu" kê tên; dòng `Fidelity` thêm kiểm mã (`reliability/validation/numeric.go:41-46`).
+- ca CI/CD chỉ còn ở kiểu 8; câu `qit/02:4` sửa thành 📝 "đánh giá và bịa".
+- `kw03/kiemso`: che số mục "#3" (`dotbien:kw03-so-muc`); test luật "đúng 3 chữ số" (`dotbien:kw03-ba-chu-so`) và tên xe (`dotbien:kw03-xe`).
+
+**Lỗi soát vòng 6: đã sửa** (09/11 khuya, chủ dự án: "làm chuẩn hết"):
+- câu 7: ghi rõ `ForbidDimensions` chặn nó vì mang lượng lít, không vì hiểu nghĩa; câu đảo nghĩa không mang lượng thì không bộ nào bắt.
+- `Subjects`: ghi lối tắt "đoạn nêu cả hai đối tượng thì coi như khớp" (`reliability/validation/subject.go:23-24`) và điều kiện tắt thật (`:30`).
+- `kw03/kiemso`: test số mục nhiều chữ số "#12" (`dotbien:kw03-so-muc-dai`).
+
+**Lỗi soát vòng 7: đã sửa** (09/11 khuya; vòng 7: KHÔNG ĐẠT):
+- **chặn:** câu "S3 tra máy 09, trả 'không tìm thấy máy 09'" sửa theo số đo (test dò 09/11): S3 không nhận ra thực thể; câu ngoài phạm vi bị từ chối, câu đòi lượng thiếu máy được hỏi lại; quyết định ở S4 / S5; AC6 của tệp và phiếu sửa theo.
+- câu 7 nay do người viết tự đo (hai vi phạm `QUANTITY_FROM_DOCUMENT`); danh sách test của `kw03/kiemso` cập nhật (9 test).
+
+**Lỗi soát vòng 8: đã sửa** (09/11 khuya; vòng 8: KHÔNG ĐẠT):
+- nên sửa: dòng L2 của bảng 5.6 ("S3 kiểm thực thể có tồn tại") sửa theo mã: EAIS @`f24c0e9` không có bước đó; S4 / S5 chặn câu không khớp ý định hay thiếu khe; câu **tri thức** có tiền đề sai vẫn tới model khi có đoạn khớp (test dò 09/11, kho chỉ có QT-01: "Quy định cấp dầu cho máy 09 thế nào?" ra `calls=1`; "Quy trình xử lý khi máy 09 hỏng là gì?" ra `INSUFFICIENT_EVIDENCE`, `calls=0`). Cổng quyết định TN2, AC6 của tệp và phiếu sửa theo.
+- nhỏ: `ForbidUnitWords` chặn **số đứng cạnh** chữ đơn vị (`knowledge.go:37-41`); dòng "Mục tương ứng" chỉ còn 0.4 (3.7 thuộc 10, 5.4 thuộc 08); S8 mặc định trỏ `app.go:133`, `:148-158` thay vì chú thích.
+- quét đột biến tự sinh (`log/cong-cu/tusinh.py`, 09/11): "40 km" từng có thể đọc thành 40.000 nếu bỏ `\b` sau hậu tố "k" → test giữ (`dotbien:kw03-hau-to-k`).
+
+**Lỗi soát vòng 9: đã sửa** (09/11 khuya; vòng 9: KHÔNG ĐẠT):
+- nên sửa: số mơ hồ vẫn phải báo khi một cách đọc của nó có trong bằng chứng → `TestMoHoDuCoTrongBangChung` (`dotbien:kw03-mo-ho-du-co`).
+- nhỏ: "(9 test)" → 10, thêm ý hậu tố "k".
+
+**Quét đột biến tự sinh trước soát vòng 10** (10/11; công cụ thêm 4 kiểu: tắt nhánh, lùi biên, bớt lựa chọn / đổi lượng từ trong regex, bớt ký tự trong tập):
+- ngày một chữ số và năm hai / bốn chữ số, tên máy một chữ số, mã một chữ số, nhóm nghìn đầu ba chữ số (`dotbien:kw03-ngay-ngan`, `dotbien:kw03-ten-may-ngan`, `dotbien:kw03-ma-ngan`, `dotbien:kw03-nhom-dau`).
+
+**Lỗi soát vòng 10: đã sửa** (10/11; vòng 10: KHÔNG ĐẠT):
+- nên sửa (lỗi thật của mã): `\b` của Go chỉ là biên ASCII nên "3 kỳ" đọc thành 3000, "400 kể cả" thành 400000 → `tachSo` bỏ hậu tố "k" khi ngay sau là một chữ cái (kể cả có dấu), và bỏ `\b` thừa khỏi `reSo`; mã cũ làm ca mới đỏ (`TestHauToKVaChuCoDau`, `dotbien:kw03-k-chu-co-dau`); dòng `dotbien:kw03-hau-to-k` nay phá kiểm tra mới ở chữ ASCII ("40 km").
+- nên sửa: "4 K" (có dấu cách) mới được test qua `chuanSo` → test qua `tachSo` và `kiem` (`dotbien:kw03-k-cach`).
+- nhỏ: số test cập nhật (11 + 4); quét lại sau sửa: "400 Kể cả" (K hoa) cũng là chữ (`dotbien:kw03-k-hoa`).
+
+**Lỗi soát vòng 11: đã sửa** (10/11; vòng 11: KHÔNG ĐẠT):
+- nên sửa (câu sai cơ chế EAIS): đáp án câu 8(c) nói EAIS "chưa thấy luật riêng" cho "4,000" → sửa theo mã: EAIS đọc "4.000", "4,000" là 4000 (`data/normalization/decimal.go:22-24`, `:81-83`), "4.000" chỉ đổi tên luật thành `number:digits:vi_thousands` (`data/normalization/engine.go:261-268`), không hỏi lại; test `TestParseLocaleNumber` chạy 10/11: `ok`. 5.2.8 ghi rõ lab chọn MƠ HỒ còn EAIS chọn đọc nghìn, và đánh đổi.
+- nên sửa: "40 KM" (K hoa trước chữ hoa) chưa có ca; luật cốt lõi "số không có trong bằng chứng là vi phạm" chưa có dòng bảng, chưa có ca lệch 10 lần → `TestKMHoaVaLechMuoiLan` (`dotbien:kw03-k-hoa-hoa`, `dotbien:kw03-so-ngoai-bang-chung`).
 
 ### 5.11 Nhật ký sửa
 
@@ -632,3 +683,17 @@ Cần:
 | 06/11/2026 | thêm mức bằng chứng cho 5.6, mục 5.10, 5.11 | theo skill `hoc-sau-keyword` |
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): 5.6 trộn bộ kiểm S9 của nhánh số liệu (mẫu, `ask.go:658-668`: `Fidelity` + `BindClaims`) với nhánh tri thức (model, `ask.go:832-850`: `Bound`, `Fidelity`, `ForbidDimensions`, `ForbidUnitWords`, rồi `Subjects` → `InsufficientEvidence`). Tách thành hai bảng; sửa lời giải câu 6 (bị `ForbidDimensions` chặn, không phải `BindClaims`) | người soát độc lập |
 | 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra, bước chi phí cho từng thí nghiệm; thêm luồng a–d kèm `tệp:dòng` và dòng Q1–Q5 | người soát độc lập |
+| 09/11/2026 | soát độc lập vòng 2 (KHÔNG ĐẠT) → sửa: `Subjects` đang tắt ở pack construction (`pack.go:130`); câu 8a dừng ở `asksFactQuantity` (`ask.go:700`) trước model; AC1–AC8; `qit/15` có số dòng; trần TN2, TN3 6 → 7. Cùng lượt: Lưu khớp lệnh `tee`, hợp đồng chung `README.md` 6.1, hai cổng máy `lab/cong/hopdong` + `lab/cong/trichdan` xanh | 3 người soát vòng 2; cổng máy |
+| 09/11/2026 tối | soát độc lập vòng 3 (KHÔNG ĐẠT) → sửa theo khuôn A+: câu 8a đo lại bằng test dò: không thoát ở `asksFactQuantity` (bản sửa vòng 2 sai), chặn ở `ForbidDimensions`; `kw03/kiemso` báo MƠ HỒ cho cách viết không kiểu Việt; vế đỏ TN1 sửa hệ quả; câu 2 (c) bị bắt khi mã không có trong bằng chứng. Cùng lượt: cổng `dotbien`, `phieu`, cổng nhãn trong `trichdan`; luật "chuỗi đọc" ở skill `viet-keyword` §3 | 3 người soát vòng 3; cổng máy |
+| 09/11/2026 khuya | soát độc lập vòng 4 (KHÔNG ĐẠT, 0/17) ⇒ khuôn B theo ngưỡng chủ dự án đã chọn: sửa các câu sai cơ chế (đo lại bằng test dò trên bản `git archive f24c0e9` hay test có sẵn của EAIS), hạ nhãn `TEST_VERIFIED` quá mức; phần còn lại ghi ở "Lỗi đã biết" cuối 5.10 | 3 người soát vòng 4 |
+| 09/11/2026 đêm | làm hết lỗi vòng 4 (chủ dự án: "làm hết đi chuẩn đi"), bỏ đóng băng của khuôn B: mỗi luật có đột biến sống ở vòng 4 nay có test và dòng `dotbien`; sửa dẫn chú thích thành dẫn mã. Cùng lượt ở cả lò: bảng đột biến 72 → 110 dòng, mọi đột biến đỏ đúng lý do; lời gọi "chạy trước" thay bằng chạy khô; bỏ `cd lab` khỏi khối Làm | cổng máy; chờ soát vòng 5 |
+| 09/11/2026 đêm | soát độc lập vòng 5 (KHÔNG ĐẠT; 3/17 cả lò, ngưỡng trượt ⇒ khuôn B): sửa câu sai cơ chế; phần còn lại ghi cuối 5.10 | 3 người soát vòng 5 |
+| 09/11/2026 đêm | chủ dự án chọn làm cả A, B, C: thước ĐẠT mới là bảng luật đóng (cột 7 của `lab/cong/dotbien/dotbien.tsv`); sửa hết lỗi vòng 5 ghi cuối 5.10 | chờ soát vòng 6 |
+| 09/11/2026 khuya | soát độc lập vòng 6: KHÔNG ĐẠT (4/17 cả lò, ngưỡng trượt ⇒ dừng vá); lỗi ghi cuối 5.10, chưa sửa | 3 người soát vòng 6 |
+| 09/11/2026 khuya | chủ dự án: "làm chuẩn hết" ⇒ sửa lỗi vòng 6 (cuối 5.10): mỗi luật đột biến còn sống có thêm ca biên và dòng bảng; câu cơ chế sửa theo mã | chờ soát vòng 7 |
+| 09/11/2026 khuya | soát độc lập vòng 7: KHÔNG ĐẠT (4/17 cả lò); sửa lỗi vòng 7 ghi cuối 5.10 | 3 người soát vòng 7 |
+| 09/11/2026 khuya | soát độc lập vòng 8: KHÔNG ĐẠT; sửa lỗi vòng 8 ghi cuối 5.10 | người soát vòng 8 |
+| 09/11/2026 khuya | soát độc lập vòng 9: KHÔNG ĐẠT; sửa lỗi vòng 9 ghi cuối 5.10 | người soát vòng 9 |
+| 10/11/2026 | quét đột biến tự sinh trước soát vòng 10: thêm ca biên và dòng bảng (cuối 5.10) | người viết (công cụ `log/cong-cu/tusinh.py`) |
+| 10/11/2026 | soát độc lập vòng 10: KHÔNG ĐẠT; sửa lỗi vòng 10 ghi cuối 5.10 | người soát vòng 10 |
+| 10/11/2026 | soát độc lập vòng 11: KHÔNG ĐẠT; sửa lỗi vòng 11 ghi cuối 5.10 | người soát vòng 11 |

@@ -89,7 +89,7 @@ Chi tiết riêng của lò EAIS (đường dẫn, đánh số, subllm, commit) 
 |---|---|---|
 | `THEORY` | kiến thức chung hoặc bài nghiên cứu, có nguồn | attention tính trên n² cặp |
 | `DOC_CLAIM` | tài liệu hay báo cáo nói vậy, **chưa đọc mã** | "README ghi S9 có 5 bộ kiểm" |
-| `SOURCE_VERIFIED` | đã đọc mã ở commit cụ thể, có tệp:dòng | `knowledge.go:329-349 @f24c0e9` |
+| `SOURCE_VERIFIED` | đã đọc mã ở commit cụ thể, có tệp:dòng | `knowledge.go:329-348 @f24c0e9` |
 | `TEST_VERIFIED` | đã chạy test, có lệnh và đầu ra | `go test -run X` → `ok` |
 | `RUNTIME_VERIFIED` | có vết chạy thật trên hệ thật | request / response đã che dữ liệu nhạy cảm |
 | `UNKNOWN` | chưa đủ bằng chứng; không kết luận | |
@@ -162,6 +162,6 @@ Mọi con số thuộc đúng một trong các loại sau:
 | 06/11 | gắn 🎙 cho một câu tự diễn đạt | 🎙 chỉ cho nguyên văn đã mở |
 | 06/11 | tệp 02 viết "hơn 99 % là lịch sử"; tính từ hằng số trong mã ra 10.140 / 10.500 = **96,57 %** (agent ngoài phát hiện) | tính lại mọi tỉ lệ (mục 7) |
 | 06/11 | phiếu MCP viết bước bắt tay `initialize` theo trí nhớ; spec 2026-07-28 đã đổi | kiến thức hay đổi phải mở nguồn gốc có ngày (bước 2) |
-| 06/11 | tệp 03 lấy "định mức 400 lít theo QT-01" làm câu trả lời đúng từ tài liệu, trong khi mã EAIS chặn mọi lượng lít lấy từ tài liệu (`knowledge.go:329-349`) | ví dụ phải khớp luật của hệ (bước 3) |
+| 06/11 | tệp 03 lấy "định mức 400 lít theo QT-01" làm câu trả lời đúng từ tài liệu, trong khi mã EAIS chặn mọi lượng lít lấy từ tài liệu (`knowledge.go:329-348`) | ví dụ phải khớp luật của hệ (bước 3) |
 | 06/11 | bộ kiểm số đọc "4,000" thành 4 mà không báo mơ hồ | bộ đọc trả `AMBIGUOUS` (mục 6) |
 | 06/11 | thí nghiệm 3 lần mỗi vị trí nhưng viết như thể đã có kết luận | n nhỏ ⇒ SMOKE (mục 6) |

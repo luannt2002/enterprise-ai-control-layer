@@ -3,9 +3,9 @@
 > **Đọc trước:** 15 (bức tranh cả hệ). Tệp này không thêm công nghệ; nó là **thứ tự câu hỏi** trước khi chọn công nghệ.
 > **Mục tương ứng trong roadmap:** 7.0–7.8 (`nguon/ROADMAP-HIEU-TU-GOC-DEN-NGON.md`); tệp hiểu 2; bản gộp §2 (`nguon/learning-with/z-luannt-00-muc-luc-va-luong-mindset-hop-nhat-0511.md`).
 > **Thời lượng:** CHƯA ĐO.
-> **Soát độc lập:** chưa. **Chỗ chưa chứng minh:** 5.10.
+> **Soát độc lập:** vòng 11 KHÔNG ĐẠT; lịch sử từng vòng ở 5.11 và `log/NHAT-KY.md`; lỗi các vòng đã sửa ghi cuối 5.10; chờ chủ dự án chọn bước kế (`log/NHAT-KY.md`, mục vòng 11). **Chỗ chưa chứng minh:** 5.10.
 > **Cách đọc:** phiếu (mục 1–4) → lý thuyết (5.1–5.4) → thực hành (5.5, TN3 dùng **việc thật của anh**) → tự kiểm (5.8).
-> **Nhãn nguồn:** 🎙 lời nói đã ghi trong `learning-with` @`873e975` (`qit/NN` = `quan-it/docs/NN-*.md`, `lt/NN` = `lauren-tan/docs/NN-*.md`) · 💬 TD (repo ghi "một anh đi trước") · 💡 người viết suy ra · **khung của anh** = chủ dự án đưa trong chat ngày 06/11/2026, chưa có tệp nguồn.
+> **Nhãn nguồn:** theo bảng chung ở `README.md` mục 6 (🎙 nguyên văn đã mở dòng · 💬 lời TD · 🎬 tóm tắt video của người ghi · 📝 ghi chú người ghi · 💡 người viết lò suy ra) · **khung của anh** = chủ dự án đưa trong chat ngày 06/11/2026, chưa có tệp nguồn.
 
 ---
 
@@ -44,12 +44,13 @@ Không thiếu kỹ năng code. Thiếu **câu hỏi đúng, đúng lúc**: Q1 "
 | AC3 | luồng 8 bước của slide QIT | một lỗi lộ ra ở Review / Test | nói đó là **vòng lặp**: quay về đúng bước sinh lỗi; và phân biệt 8 bước (WHAT) với 8 agent (WHO) | 5.2.5, câu 3 |
 | AC4 | 4 mindset và 5 năng lực | được hỏi "năng lực này học ở đâu" | nói 4 mindset (từ coding-first sang goal-first, problem-first, evidence-driven, AI-native), mỗi năng lực chỉ ra keyword nuôi nó | 5.2.6, câu 4 |
 | AC5 | việc thật ở TN3 | trước khi làm | chia việc vào 4 ô Known / Unknown, và nói ô nào nguy nhất | 5.2.7, TN3, câu 5 |
-| AC6 | QIT, TD, LT | được hỏi "người này nghĩ thế nào" | nói cách mỗi người nghĩ, mỗi ý có nguồn `qit/NN:dòng`, `lt/NN:dòng`; TD chỉ có 3 ý (`lt/07:25-35`), không bịa thêm | 5.2.2, 5.7, câu 6 |
+| AC6 | QIT, TD, LT | được hỏi "người này nghĩ thế nào" | nói cách mỗi người nghĩ, mỗi ý có nguồn `qit/NN:dòng`, `lt/NN:dòng`; TD chỉ có 3 ý (`lt/07:25`, `:30`, `:34`), không bịa thêm | 5.2.2, 5.7, câu 6 |
 
 ---
 
 ## 4. Definition of Done
 
+- [ ] Mỗi thí nghiệm có khối trong `lab/SO.md`, có dòng `Đoán:` kèm giờ, commit trước khi chạy.
 - [ ] Ghi tên việc thật vào `SO.md`, đoán trước "mình sẽ vấp ở câu nào", có giờ, commit.
 - [ ] Đã chạy TN1, TN2 (`go test ./kw16/...` xanh, ba đột biến đỏ).
 - [ ] TN3: việc thật đi hết khung, ghi vào `SO.md`; có ít nhất **một** câu trả lời "chưa biết" kèm cách kiểm.
@@ -123,10 +124,10 @@ LT nói đúng hệ quả đó: 🎙 *"although when I use AI I save some time w
 | Người | Câu gốc | Cách nghĩ | Nguồn |
 |---|---|---|---|
 | **QIT** | đúng bài toán chưa? có cần AI không? "tốt" là gì? | AI chỉ là một công nghệ, model nằm ở giữa; bắt đầu từ việc của khách và chỗ dính tiền; dữ liệu chuẩn trước; con số từ truy vấn; hỏi ai chịu trách nhiệm; thử trước khi tin | `qit/03:8` 🎙 "có khi một số cái chẳng cần ai" · `qit/02:10` 🎙 "garbage in garbage out" · `qit/04:22` 🎙 "ai là người chịu trách nhiệm" · `qit/08:48` 🎙 "anh em phải thử" · `qit/14:26` "What is good?" = phù hợp nhất với ngữ cảnh và chi phí |
-| **TD** 💬 | hai bên đã thấy cùng một bức tranh chưa? | kể đủ 1 → 2 → 3 rồi mới hỏi chặng 2; diễn giải lại để xác nhận đã hiểu trước khi mở nhánh; câu đã trả lời thì khép lại | `lt/07:25-34` (chỉ 3 ý này; câu "thống nhất mô hình tối giản chạy được đầu–cuối" ở `:35` là 📝 bài học do người ghi rút ra, không phải lời TD) |
+| **TD** 💬 | hai bên đã thấy cùng một bức tranh chưa? | kể đủ 1 → 2 → 3 rồi mới hỏi chặng 2 (`lt/07:25`); đối xử với AI như đồng nghiệp, nghe cho ra ý người kia trước (`lt/07:30`); câu đã trả lời thì khép lại (`lt/07:34`) | chỉ 3 ý này là 💬 TD. "Diễn giải lại (restate) để xác nhận trước khi mở nhánh" ở `lt/07:32` và "thống nhất mô hình tối giản chạy được đầu–cuối" ở `lt/07:35` là 📝 người ghi rút ra, không phải lời TD |
 | **LT** | làm sao **chứng minh** nó chạy đúng? | không có kỹ năng kiểm thì mình là nút thắt; ràng buộc phải nhắc trong review thì đẩy xuống cổng máy; skill sinh từ kiểu hỏng đã thấy; brief 5 yếu tố | `lt/02:18` 🎙 "YOU are the verifier" · `lt/03:96` · `lt/04:11` · `lt/04:26-30` |
 
-**Hai câu nữa, không đến từ ba người trên** (bản gộp §2.1):
+**Hai câu nữa, tệp hiểu 3 thêm vào ngoài ba câu gốc trên** (bản gộp §2.1: "Q2 và Q5 là phần tệp 3 thêm vào"; Q2 vẫn lấy từ video của QIT):
 - **Q2** (video QIT "tử huyệt", tệp hiểu 3 §4): phần nào là lõi tất định, phần nào để model ở rìa. EAIS **sinh ra** từ đúng câu này (keyword 15, 5.2.1).
 - **Q5** (case study tự ưu ái, tệp hiểu 3 §14): người chấm có thật độc lập không. Model chấm bài của chính nó thì dễ cho đạt (keyword 08).
 
@@ -136,11 +137,11 @@ LT nói đúng hệ quả đó: 🎙 *"although when I use AI I save some time w
 |---|---|---|
 | **Q1** đúng bài? cần AI? | làm đúng một bài sai | **có**, G1–G2: khách cần trợ lý chuyên gia, mình vá trong khuôn "chỉ trả lời từ tài liệu" 9 ngày |
 | **Q2** lõi tất định / rìa xác suất | để model quyết số, quyền, "xong" | **không**: EAIS sinh ra từ câu này (bài dầu "4k") |
-| **Q3** cùng một bức tranh? | giao việc lệch ý | **có**: chủ dự án phải "nói lại một lần nữa" nhiều lần |
+| **Q3** cùng một bức tranh? | giao việc lệch ý | **có**: chủ dự án phải "nói lại 1 lần nữa" (bản gộp, `nguon/learning-with/z-luannt-00-muc-luc-va-luong-mindset-hop-nhat-0511.md:76`) |
 | **Q4** chứng minh bằng chạy thật? | báo xong bằng lời khai | **có**: 221 test bỏ qua vì không có PG; bot thật chạy mã không có trên `main` |
 | **Q5** người chấm độc lập? | tự chấm bài | **có**: 14/76 lượt chấm có quyền ghi (keyword 08) |
 
-**Cổng 9 câu của QIT** (`qit/08:9-17`; câu 9 là 💡 suy diễn của người ghi, không có lời gốc; `docs/ROADMAP-DAY-DU.md:101-109` của EAIS) là Q1 viết chi tiết, áp cho **từng việc nghiệp vụ**: giá trị thật · có critical không · dữ liệu chuẩn chưa · đã phân loại chưa · phần nào không cần AI · cần gom ngữ cảnh gì · thiếu / mâu thuẫn thì hỏi lại thế nào · ai cam kết độ chính xác · đồ có sẵn giải được chưa.
+**Cổng 9 câu của QIT** (`qit/08:9-17`; câu 9 là 📝 suy diễn của người ghi, không có lời gốc; `docs/ROADMAP-DAY-DU.md:101-109` của EAIS) là Q1 viết chi tiết, áp cho **từng việc nghiệp vụ**: giá trị thật · có critical không · dữ liệu chuẩn chưa · đã phân loại chưa · phần nào không cần AI · cần gom ngữ cảnh gì · thiếu / mâu thuẫn thì hỏi lại thế nào · ai cam kết độ chính xác · đồ có sẵn giải được chưa.
 
 #### 5.2.4 Chuỗi 8 bước của anh: mỗi bước một cổng qua
 
@@ -230,7 +231,7 @@ Ví dụ ngay trong lò hôm nay: cổng tên hãng "chắc chắn quét lab" đ
 
 | # | Luật | Nguồn |
 |---|---|---|
-| L1 | kể đủ 1→2→3, nghe xong nhắc lại rồi mới mở nhánh; câu đã có lời đáp thì khép | TD |
+| L1 | kể đủ 1→2→3, nghe xong nhắc lại rồi mới mở nhánh; câu đã có lời đáp thì khép | 💬 TD (`lt/07:25`, `:34`); "nhắc lại" là 📝 người ghi (`lt/07:32`); bản gộp ghi thêm nguồn "OmniHub luật 3 dòng" (`nguon/learning-with/z-luannt-00-muc-luc-va-luong-mindset-hop-nhat-0511.md:99`) |
 | L2 | sắp đụng code đang có: điều tra chỉ đọc trước, có `file:line` | LT |
 | L3 | ai báo "xong": đòi lệnh + kết cục; `rc=0` chỉ là máy có chạy | LT; luật của anh |
 | L4 | ràng buộc phải nhắc trong review ⇒ xoá cả loại lỗi bằng thiết kế → lint / CI → skill | LT `lt/03:96` |
@@ -244,7 +245,7 @@ Ví dụ ngay trong lò hôm nay: cổng tên hãng "chắc chắn quét lab" đ
 - **Học:** cơ chế mình chưa làm chủ. **Người** soạn trước; AI chỉ hỏi lại, phản biện, chấm theo cơ chế. *Người chỉ duyệt bản AI soạn thì chỉ học được cách duyệt.* Lò đang ở chế độ này (`README.md` mục 1.6).
 - **Thực thi** (ĐỀ XUẤT): chỉ cho cơ chế đã thoát Học, tức teach-back sạch, 2 câu chuyển giao chưa lộ, tự bắt được lỗi cài khi soát mù, ở hai lát liền.
 
-**Bốn bậc leo** (bản gộp §2.4): một AI đúng kỷ luật → **người viết ≠ người kiểm** → rào chắn cứng → nhiều agent (mỗi agent có DB, cổng, hàng đợi riêng). Bậc trước chưa xong thì chưa lên bậc sau. LT gọi đó là **đường cong tin cậy** (`lt/01`): đừng nhảy sang hàng trăm agent khi chưa kiểm được một.
+**Bốn bậc leo** (bản gộp §2.4): một AI đúng kỷ luật → **người viết ≠ người kiểm** → rào chắn cứng → nhiều agent (mỗi agent có DB, cổng, hàng đợi riêng). Bậc trước chưa xong thì chưa lên bậc sau. LT nói về **đường cong tin cậy** (🎙 `lt/01:75`): đừng nhảy sang hàng trăm agent khi chưa kiểm được một. 📝 Việc chia thành 4 nấc là của người ghi (`lt/01:52`), và thứ tự nấc ở `lt/01:59-68` khác bản gộp: đa tác nhân ở nấc 3, rào chắn cứng ở nấc 4 (bản gộp đặt rào chắn cứng trước nhiều agent).
 
 #### 5.2.9 Chỗ các mindset còn căng nhau: đừng ép
 
@@ -272,7 +273,7 @@ Không phải mâu thuẫn nào cũng cần gộp. Ghi lại là **căng**, và 
 |---|---|---|
 | 1 | "Mindset là thái độ, đọc là có." | Mindset là **thứ tự câu hỏi** có cổng qua; đo bằng việc thật đi hết khung (TN3), không bằng việc đã đọc. |
 | 2 | "Goal-first là viết mục tiêu thật hay." | Mục tiêu phải bằng **lời khách** và có **số đo**; không có tên công nghệ (TN1). |
-| 3 | "Có AI rồi thì bỏ được bước Planning." | AI gỡ nút thắt Coding; nút thắt dời sang Review, Test. Planning càng cần, vì "Xong khi" phải trượt được (`qit/14:94`). |
+| 3 | "Có AI rồi thì bỏ được bước Planning." | AI gỡ nút thắt Coding; nút thắt dời sang Review, Test. (`qit/14:92`, `:96`). 💡 Vì thế Planning càng cần: "Xong khi" phải trượt được (người viết suy ra, QIT không nói câu này). |
 | 4 | "8 bước là 8 agent." | 8 bước là **WHAT**; ai làm là **WHO**; cơ chế là **HOW** (`lt/07:39`). |
 | 5 | "Nhánh mới đạt 70 %, nhánh cũ 50 %, vậy mới tốt hơn." | Chỉ so được trên **cùng câu**. Khác câu thì có thể ngược hẳn (TN2: cùng câu thì nền 4/6, mới 3/6). |
 | 6 | "Vá thêm một bước nữa là được." | 2 bước liên tiếp không tăng là tín hiệu **khuôn sai**; vá tiếp là làm hoàn hảo một việc sai (luật của anh câu 5). |
@@ -291,6 +292,8 @@ Không phải mâu thuẫn nào cũng cần gộp. Ghi lại là **căng**, và 
 
 ### 5.5 Thực hành
 
+**Hợp đồng chung:** cách đọc, cố định, dọn (và với thí nghiệm Go: thay đổi, cỡ mẫu, chi phí) theo `README.md` mục 6.1; mỗi thí nghiệm dưới đây ghi phần riêng.
+
 Ba thí nghiệm. TN1 và TN2 biến hai cổng của khung thành máy kiểm. TN3 là việc thật của anh.
 
 #### Thí nghiệm 1 (Go): lint phiếu việc ở bước Problem-first
@@ -305,11 +308,10 @@ Ba thí nghiệm. TN1 và TN2 biến hai cổng của khung thành máy kiểm. 
 - **Lưu:** đầu ra thô vào `lab/runs/kw16-tn1.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
-  cd lab
-  GOTOOLCHAIN=local go run ./kw16/phieu
-  GOTOOLCHAIN=local go test -count=1 ./kw16/phieu
+  GOTOOLCHAIN=local go run ./kw16/phieu | tee runs/kw16-tn1.txt
+  GOTOOLCHAIN=local go test -count=1 ./kw16/phieu | tee -a runs/kw16-tn1.txt
   ```
-- **Vế đỏ:** bỏ dòng bắt tên công nghệ. Test phải đỏ.
+- **Vế đỏ:** bỏ dòng bắt tên công nghệ. Test phải đỏ. Cổng đột biến chạy lại mỗi lần (`lab/cong/dotbien`): `dotbien:kw16-cong-nghe`, `dotbien:kw16-dai`, `dotbien:kw16-chua-ro`.
 - **Làm thêm:** viết phiếu cho việc thật của anh (TN3) và chạy lint trên nó.
 
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
@@ -343,10 +345,10 @@ Lúc viết, đột biến "bỏ bắt tên công nghệ" làm `TestBatTenCongNg
 - **Lưu:** đầu ra thô vào `lab/runs/kw16-tn2.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
-  GOTOOLCHAIN=local go run ./kw16/khuon
-  GOTOOLCHAIN=local go test -count=1 ./kw16/khuon
+  GOTOOLCHAIN=local go run ./kw16/khuon | tee runs/kw16-tn2.txt
+  GOTOOLCHAIN=local go test -count=1 ./kw16/khuon | tee -a runs/kw16-tn2.txt
   ```
-- **Vế đỏ:** (a) cho `cungCau` đếm cả câu không chung; (b) bỏ luật 2 bước không tăng. Mỗi đột biến phải làm test đỏ.
+- **Vế đỏ:** (a) cho `cungCau` đếm cả câu không chung; (b) bỏ luật 2 bước không tăng. Mỗi đột biến phải làm test đỏ. Cổng đột biến chạy lại mỗi lần (`lab/cong/dotbien`): `dotbien:kw16-cung-cau`, `dotbien:kw16-hai-buoc`, `dotbien:kw16-smoke`.
 
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
 
@@ -380,7 +382,7 @@ Lúc viết, cả hai đột biến đều làm test đỏ (`rc=1`), gỡ bằng
 - **Gợi ý việc:** dự án RAG cũ của anh (roadmap cũ 7.9), hoặc bài báo dầu qua chat.
 - **Đoán trước:** anh sẽ kẹt ở câu nào?
 - **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): cổng QIT câu 8 ghi "chưa có" ⇒ chưa đặt ngưỡng ĐẠT cho việc này; chưa có ca âm ⇒ chưa mở Implementation.
-- **Lưu:** đầu ra thô vào `lab/runs/kw16-tn3.txt` (đã che khoá và dữ liệu khách).
+- **Lưu:** ghi thẳng vào khối của thí nghiệm trong `lab/SO.md` (đã che dữ liệu khách).
 - **Vế đỏ:** không áp dụng (giấy bút). Đối chiếu thay thế: chạy lint TN1 trên phiếu của chính việc này; phiếu bị trả là vế đỏ.
 
 <details><summary>Giải thích (mở sau khi làm)</summary>
@@ -397,7 +399,7 @@ Lúc viết, cả hai đột biến đều làm test đỏ (`rc=1`), gỡ bằng
 | nghĩ trước khi code: mục tiêu, phạm vi, tiêu chí xong, bất biến, cách chứng minh | `CLAUDE.md` EAIS §3 | `CLAUDE.md:120` | `SOURCE_VERIFIED` |
 | hỏi cho đáng: có mặc định hợp lý và đảo lại được thì tự quyết | `CLAUDE.md` §4 | `CLAUDE.md:146` | `SOURCE_VERIFIED` |
 | phát triển theo lỗi: ca nghiệp vụ → lỗi → tái hiện → gốc → năng lực nhỏ nhất → test → số đo → cổng | `CLAUDE.md` §24 | `CLAUDE.md:997` | `SOURCE_VERIFIED` |
-| câu hỏi cuối: "Failure cụ thể nào đang buộc EAIS phải có thứ này?" | `CLAUDE.md` §38 | `CLAUDE.md:1300` | `SOURCE_VERIFIED` |
+| câu hỏi cuối: "Failure cụ thể nào đang buộc EAIS phải có thứ này?" | `CLAUDE.md` §38 | `CLAUDE.md:1304` | `SOURCE_VERIFIED` |
 | năng lực mặc định đóng | `CLAUDE.md` §19 | `CLAUDE.md:853` | `SOURCE_VERIFIED` |
 | cổng QuânIT 9 câu | roadmap EAIS | `docs/ROADMAP-DAY-DU.md:101-109` | `SOURCE_VERIFIED` |
 | khuôn bài toán, luật dừng vá | luật của anh | `~/.claude/CLAUDE.md:35`; ca trả giá `:38` | `SOURCE_VERIFIED` (luật); TN2 là `TEST_VERIFIED` cho bản mô phỏng |
@@ -418,7 +420,7 @@ Lúc viết, cả hai đột biến đều làm test đỏ (`rc=1`), gỡ bằng
 - 🎙 QIT: *"anh em phải thử"* (`qit/08:48`).
 - 🎙 LT: *"the best use of AI is really as a pair, like someone you're pair programming with, and not a tool to just replace the act of writing code or worse outsourcing your thinking."* (`lt/01:11`)
 - 🎙 LT: *"when you don't have a verification skill, YOU are the verifier, right? You're the bottleneck…"* (`lt/02:18`)
-- 💬 TD (`lt/07:25-35`): kể đủ 1 → 2 → 3; diễn giải lại trước khi mở nhánh; câu đã trả lời thì khép lại.
+- 💬 TD (`lt/07:25`, `:30`, `:34`): kể đủ 1 → 2 → 3; đối xử với AI như đồng nghiệp, nghe cho ra ý người kia trước; câu đã trả lời thì khép lại. 📝 Người ghi rút ra "diễn giải lại (restate) trước khi mở nhánh" (`lt/07:32`).
 - 💡 Người viết: khung này không làm anh nhanh hơn ở ngày đầu. Nó làm anh **dừng sớm hơn** ở ngày thứ hai, khi đang vá sai khuôn. Trong case thật, dừng sớm 7 ngày đáng giá hơn mọi bản vá.
 
 **Khung của anh, keyword này nằm ở đâu:**
@@ -485,7 +487,7 @@ Ví dụ:
 <details><summary>Đáp án</summary>
 
 - Gần đúng, nhưng phải nói chính xác: ý thứ 3 của TD là **câu đã trả lời thì khép lại**; ghi chú của người ghi learning-with rút ra "thống nhất trên mô hình tối giản chạy được đầu–cuối trước khi mở nhánh" (`lt/07:34-35`).
-- TD trong repo chỉ có **3 ý** (`lt/07:25-35`). Gán thêm cho TD là bịa nguồn. Đúng mức nhãn: 💬 cho 3 ý đó, 💡 cho phần suy ra.
+- TD trong repo chỉ có **3 ý** (`lt/07:25`, `:30`, `:34`). Gán thêm cho TD là bịa nguồn, kể cả câu "diễn giải lại" ở `lt/07:32` (📝 người ghi). Đúng mức nhãn: 💬 cho 3 ý đó; 📝 cho phần người ghi rút ra (`lt/07:32`, `:35`); 💡 chỉ cho phần người viết lò tự suy ra.
 </details>
 
 ### 5.9 Đọc thêm
@@ -506,6 +508,41 @@ Ví dụ:
 | `dungVa` đặt trong script A/B thì chặn được việc vượt luật | `UNKNOWN` (mới có hàm, chưa có script) | thêm vào script A/B của case tiếp theo, phá thử một lần |
 | lint phiếu bắt đủ tên công nghệ | danh sách đóng 12 từ, thô | thu thập phiếu thật bị lọt, thêm từ |
 
+
+**Lỗi soát vòng 4: đã sửa** (09/11, sau khi chủ dự án bảo làm hết):
+- `kw16`: `TestNguongSmoke20` (`dotbien:kw16-nguong-20`), `TestHoaThiDung` (`dotbien:kw16-hoa-dung`), `TestMucChuaRoLaMoHo` có ca "không có" (`dotbien:kw16-khong-co`).
+
+**Lỗi soát vòng 5: đã sửa** (09/11 đêm, chủ dự án chọn làm cả A, B, C; thước ĐẠT mới là bảng luật đóng, README 6.1):
+- `kw16/phieu`: mục ghi hai lần là MƠ HỒ; test biên 10 dòng và mục bỏ trống (`dotbien:kw16-hai-lan`, `dotbien:kw16-bien-10`, `dotbien:kw16-muc-trong`).
+- câu "đường cong tin cậy" dẫn `lt/01:52`, ghi 📝 việc chia nấc và thứ tự khác bản gộp (`lt/01:59-68`).
+
+**Lỗi soát vòng 6: đã sửa** (09/11 khuya, chủ dự án: "làm chuẩn hết"):
+- `kw16/phieu`: test "Chưa rõ" viết hoa và tên công nghệ dính dấu câu (`dotbien:kw16-hoa-chua-ro`, `dotbien:kw16-dau-cau`); `kw16/khuon`: test hai bước không tăng ngay đầu dãy (`dotbien:kw16-hai-buoc-dau`).
+- câu Q2 sửa (Q2 và Q5 do tệp hiểu 3 thêm, Q2 vẫn lấy từ video QIT); DoD có ô "Đoán" kèm giờ.
+- còn lại (nhỏ, giữ): "agent" là từ nghiệp vụ hợp lệ mà lint không có kênh MƠ HỒ.
+
+**Lỗi soát vòng 7: đã sửa** (09/11 khuya; vòng 7: KHÔNG ĐẠT):
+- `kw16/khuon`: test đứng yên 5 → 5 → 5 (`dotbien:kw16-dung-yen`), nền thắng thì DỪNG vào bảng (`dotbien:kw16-nen-thang`); `kw16/phieu`: dòng trống cuối, mục khác ghi hai lần, thiếu mục (`dotbien:kw16-dong-cuoi`, `dotbien:kw16-hai-lan-moi-muc`, `dotbien:kw16-thieu-muc`).
+- nhỏ: chú thích `kw16/khuon` không gán vế "hoặc hoà" cho CLAUDE.md.
+
+**Lỗi soát vòng 8: đã sửa** (09/11 khuya; vòng 8: KHÔNG ĐẠT):
+- nên sửa: nhãn SMOKE theo số câu CHUNG chưa có test → `TestSmokeTheoCauChung` (31 câu mỗi bên, 6 câu chung; `dotbien:kw16-smoke-chung`).
+- nên sửa: danh sách đóng 12 từ mới có test cho "rag", "agent" → `TestMoiTenCongNgheDeuBiBat` đủ 12 từ (`dotbien:kw16-ten-llm`).
+- quét đột biến tự sinh (`log/cong-cu/tusinh.py`, 09/11): bỏ từng mục thì ra đúng một lỗi "thiếu mục"; mục ghi hai lần mà lần đầu bỏ trống chỉ báo "ghi hơn một lần" (`dotbien:kw16-du-4-muc`, `dotbien:kw16-hai-lan-mot-loi`).
+
+**Lỗi soát vòng 9: đã sửa** (09/11 khuya; vòng 9: KHÔNG ĐẠT):
+- nên sửa (lỗi thật của mã): "chưa rõ." / "Chưa rõ!" / "không có." lọt lint vì so nguyên văn → bỏ dấu câu hai đầu trước khi so; test cho cả 4 mục (`TestChuaRoCoDauCauMoiMuc`, `dotbien:kw16-chua-ro-dau`; mã cũ làm 12 / 12 ca đỏ).
+- để lại, ghi rõ: "2 bước liên tiếp không tăng" trong `kw16/khuon` so với **bước liền trước** (theo câu chữ của luật); so với đỉnh trước đó thì chặt hơn ([3, 6, 4, 5] sẽ dừng). Luật gốc không nói rõ; lab theo câu chữ.
+
+**Lỗi soát vòng 10: đã sửa** (10/11; vòng 10: KHÔNG ĐẠT):
+- nên sửa: "câu chung" gồm cả câu nhánh mới làm sai → `TestCauChungGomCauMoiSai` (`dotbien:kw16-chung-sai`); SMOKE xét trước luật dừng → `TestSmokeXetTruocLuatDung` với điểm 3, 5, 5, 4 (`dotbien:kw16-smoke-truoc`).
+- nhỏ: ý "đừng nhảy sang hàng trăm agent" nay trỏ dòng nguyên văn 🎙 `lt/01:75`, thay cho dòng ghi chú của người ghi (📝 `lt/01:52`).
+- để lại: danh sách tên công nghệ so theo từ nguyên nên "agents", "LLMs" lọt (`shortcut` đã ghi).
+
+**Lỗi soát vòng 11: đã sửa** (10/11; vòng 11: KHÔNG ĐẠT):
+- nên sửa: dãy "tăng rồi giảm" (5, 6, 5) là một bước không tăng mà chưa có ca → `TestTangRoiGiamChuaDung` (`dotbien:kw16-tang-roi-giam`).
+- để lại: thứ tự in câu chung phụ thuộc `sort.Strings` mà không test (ngoài bảng); phiếu ghi "Gồm: tệp 2" mà §5–§7 của tệp hiểu 2 chưa mở khi viết (đã bù bằng bản gộp).
+
 ### 5.11 Nhật ký sửa
 
 | Ngày | Sửa | Ai phát hiện |
@@ -514,3 +551,16 @@ Ví dụ:
 | 06/11/2026 | tự soát: cổng 9 câu ở `qit/08:9-17` (câu 9 không có lời gốc); ý 3 của TD ở `lt/07:34-35`; bảng WHAT/WHO/HOW ở `lt/07:39-49` | người viết (SELF REVIEW) |
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): câu "mô hình tối giản" gán nhầm cho TD → tách 📝 người ghi; 🎙 sai nhãn ở "Constraints" (chữ slide); "TN2 biến luật thành máy kiểm" → 2/3 vế; `dungVa` kết luận trên mẫu SMOKE → thêm CẦN NGƯỜI XEM; lint phiếu thêm MƠ HỒ cho mục "chưa rõ"/"không có"; 3 đột biến đỏ | người soát độc lập |
 | 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm ; bảng luồng thêm luồng a–d và bước S / C kèm `tệp:dòng` | người soát độc lập |
+| 09/11/2026 | soát độc lập vòng 2 (KHÔNG ĐẠT) → sửa: nhãn TD: 3 ý ở `lt/07:25`, `:30`, `:34`; "restate" là 📝 người ghi (`lt/07:32`); thêm nguồn OmniHub cho L1; `qit/14:94` thành `:92`, `:96` + 💡; `CLAUDE.md:1304`; bảng nhãn có 📝. Cùng lượt: Lưu khớp lệnh `tee`, hợp đồng chung `README.md` 6.1, hai cổng máy `lab/cong/hopdong` + `lab/cong/trichdan` xanh | 3 người soát vòng 2; cổng máy |
+| 09/11/2026 tối | soát độc lập vòng 3 (KHÔNG ĐẠT) → sửa theo khuôn A+: "nói lại 1 lần nữa" theo bản gộp; bảng nhãn trỏ README; `kw16/phieu` có test luật ≤ 10 dòng. Cùng lượt: cổng `dotbien`, `phieu`, cổng nhãn trong `trichdan`; luật "chuỗi đọc" ở skill `viet-keyword` §3 | 3 người soát vòng 3; cổng máy |
+| 09/11/2026 khuya | soát độc lập vòng 4 (KHÔNG ĐẠT, 0/17) ⇒ khuôn B theo ngưỡng chủ dự án đã chọn: sửa các câu sai cơ chế (đo lại bằng test dò trên bản `git archive f24c0e9` hay test có sẵn của EAIS), hạ nhãn `TEST_VERIFIED` quá mức; phần còn lại ghi ở "Lỗi đã biết" cuối 5.10 | 3 người soát vòng 4 |
+| 09/11/2026 đêm | làm hết lỗi vòng 4 (chủ dự án: "làm hết đi chuẩn đi"), bỏ đóng băng của khuôn B: mỗi luật có đột biến sống ở vòng 4 nay có test và dòng `dotbien`; sửa dẫn chú thích thành dẫn mã. Cùng lượt ở cả lò: bảng đột biến 72 → 110 dòng, mọi đột biến đỏ đúng lý do; lời gọi "chạy trước" thay bằng chạy khô; bỏ `cd lab` khỏi khối Làm | cổng máy; chờ soát vòng 5 |
+| 09/11/2026 đêm | soát độc lập vòng 5 (KHÔNG ĐẠT; 3/17 cả lò, ngưỡng trượt ⇒ khuôn B): sửa câu sai cơ chế; phần còn lại ghi cuối 5.10 | 3 người soát vòng 5 |
+| 09/11/2026 đêm | chủ dự án chọn làm cả A, B, C: thước ĐẠT mới là bảng luật đóng (cột 7 của `lab/cong/dotbien/dotbien.tsv`); sửa hết lỗi vòng 5 ghi cuối 5.10 | chờ soát vòng 6 |
+| 09/11/2026 khuya | soát độc lập vòng 6: KHÔNG ĐẠT (4/17 cả lò, ngưỡng trượt ⇒ dừng vá); lỗi ghi cuối 5.10, chưa sửa | 3 người soát vòng 6 |
+| 09/11/2026 khuya | chủ dự án: "làm chuẩn hết" ⇒ sửa lỗi vòng 6 (cuối 5.10): mỗi luật đột biến còn sống có thêm ca biên và dòng bảng; câu cơ chế sửa theo mã | chờ soát vòng 7 |
+| 09/11/2026 khuya | soát độc lập vòng 7: KHÔNG ĐẠT (4/17 cả lò); sửa lỗi vòng 7 ghi cuối 5.10 | 3 người soát vòng 7 |
+| 09/11/2026 khuya | soát độc lập vòng 8: KHÔNG ĐẠT; sửa lỗi vòng 8 ghi cuối 5.10 | người soát vòng 8 |
+| 09/11/2026 khuya | soát độc lập vòng 9: KHÔNG ĐẠT; sửa lỗi vòng 9 ghi cuối 5.10 | người soát vòng 9 |
+| 10/11/2026 | soát độc lập vòng 10: KHÔNG ĐẠT; sửa lỗi vòng 10 ghi cuối 5.10 | người soát vòng 10 |
+| 10/11/2026 | soát độc lập vòng 11: KHÔNG ĐẠT; sửa lỗi vòng 11 ghi cuối 5.10 | người soát vòng 11 |

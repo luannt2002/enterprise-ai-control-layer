@@ -3,7 +3,7 @@
 > **Đọc trước:** `05-TOOL-CALLING.md` (cổng), `08-EVAL-VERIFICATION.md` (người chấm ≠ người làm, đột biến), `12-AGENT.md` (vòng agent, phanh), `13-MCP.md` (host gọi tool).
 > **Mục tương ứng trong roadmap:** 2.5; luồng L10.
 > **Thời lượng:** CHƯA ĐO.
-> **Soát độc lập:** chưa. **Chỗ chưa chứng minh:** 5.10.
+> **Soát độc lập:** vòng 11 KHÔNG ĐẠT; lịch sử từng vòng ở 5.11 và `log/NHAT-KY.md`; lỗi các vòng đã sửa ghi cuối 5.10; chờ chủ dự án chọn bước kế (`log/NHAT-KY.md`, mục vòng 11). **Chỗ chưa chứng minh:** 5.10.
 > **Cách đọc:** phiếu (mục 1–4) → lý thuyết (5.1–5.4) → thực hành (5.5) → tự kiểm (5.8). Mục 5.2.3 có một khối **chỉ mở sau khi làm Buổi 0 bước 3** của `lab/04-ROADMAP-LAB.md`.
 
 ---
@@ -43,7 +43,7 @@ Nhưng cả ba vẫn là **lớp mềm**: chữ đưa vào ngữ cảnh, model v
 | AC1 | Claude Code | được hỏi "nó là gì ngoài model" | harness = vòng agent + tool + quyền + ngữ cảnh (CLAUDE.md, skill, bộ nhớ) + hook + phiên con; model chỉ là một phần | 5.2.1, câu 1 |
 | AC2 | một luật cần giữ | chọn lớp | 5 lớp của LT: **Codebase, CI** (cứng) · **Rules, Skills, Bot review** (mềm); nói được vì sao lớp mềm "có thể quên" (nó chỉ là chữ trong ngữ cảnh) | 5.2.2, TN1, câu 2 |
 | AC3 | một skill | được hỏi "nạp khi nào, làm gì" | model đọc **tên + mô tả**, tự chọn gọi; nội dung skill vào **ngữ cảnh**; skill là chữ, không phải code, nên là lớp mềm | 5.2.4, câu 3 |
-| AC4 | luật `deny Edit(/core/**)` và một hook PreToolUse | tự phá | ghi được cách nào **lọt** (lệnh shell, hook lỗi không đúng mã, hook quá giờ) và thêm lớp thứ hai (băm, hook chặn đúng mã) | 5.2.3, TN1, TN3, câu 4 |
+| AC4 | luật `deny Edit(/core/**)` và một hook PreToolUse | tự phá | ghi được cách nào **lọt** (script tự mở tệp; lệnh shell nào lọt thì đo ở Buổi 0; hook lỗi không đúng mã, hook quá giờ) và thêm lớp thứ hai (băm, hook chặn đúng mã) | 5.2.3, TN1, TN3, câu 4 |
 | AC5 | một việc cần giao cho agent | viết brief | ≤ 15 dòng; có "Xong khi" là một phép thử **trượt được**; 5 yếu tố của LT: Goal · Done check · Proof · Known context · Real constraints | 5.2.5, TN2, câu 5 |
 | AC6 | một lỗi agent lặp lại | sửa | sửa ở **tầng cao nhất**: một lần thì nói lại; lặp thì luật / skill; cả lớp thì lint / CI / hook; và người chấm là phiên **không có quyền sửa** | 5.2.6, câu 6 |
 
@@ -58,7 +58,7 @@ Nhưng cả ba vẫn là **lớp mềm**: chữ đưa vào ngữ cảnh, model v
 - [ ] Bài lab L4.2 (`lab/04-ROADMAP-LAB.md`) ĐẠT.
 - [ ] Đã viết một "câu mang đi" vào `SO.md`.
 
-Phiếu 14 ở `README.md` ghi AC1–AC5. AC6 (sửa ở tầng cao nhất, người chấm không có quyền sửa) thêm ở đây; phiếu đã được cập nhật cùng lúc.
+AC6 (sửa ở tầng cao nhất, người chấm không có quyền sửa) thêm ở tệp này trước, rồi phiếu 14 ở `README.md` được cập nhật theo; nay phiếu có đủ AC1–AC6.
 
 ---
 
@@ -68,6 +68,7 @@ Phiếu 14 ở `README.md` ghi AC1–AC5. AC6 (sửa ở tầng cao nhất, ngư
 
 **Spec:**
 - **Gồm:**
+  - **Theo phiếu** (`README.md` mục 2, Gồm): mục 2.5 roadmap cũ (`nguon/ROADMAP-HIEU-TU-GOC-DEN-NGON.md:192`): 5.2.1–5.2.4.
   - harness là gì;
   - lớp mềm và lớp cứng;
   - quyền và hook;
@@ -95,7 +96,7 @@ Phiếu 14 ở `README.md` ghi AC1–AC5. AC6 (sửa ở tầng cao nhất, ngư
   = máy ép          │                                         hook PostToolUse / Stop         │
                     └───────────────────────────────┬────────────────────────────────────────┘
                                                     ▼
-  NGOÀI HARNESS     CI (test, lint, cổng kiến trúc, cấm SKIP) · nhánh được bảo vệ · người duyệt
+  NGOÀI HARNESS     CI (test, lint, cổng kiến trúc, SKIP phải có tên) · nhánh được bảo vệ · người duyệt
   (cứng nhất)       · phiên soát RIÊNG không có quyền sửa (KET-LUAN đọc bằng script)
 
   5 lớp của LT:  Codebase · CI  (CỨNG)   |   Rules · Skills · Bot review  (MỀM)
@@ -150,14 +151,14 @@ Phiếu 14 ở `README.md` ghi AC1–AC5. AC6 (sửa ở tầng cao nhất, ngư
 - **cổng ở server**: ví dụ GitLab trả 405 khi MR còn `WIP:` (skill `superpower` của anh).
 
 **Nhưng lớp cứng cũng có lỗ** (thí nghiệm 1):
-- luật `deny Edit(/core/**)` chặn tool **sửa tệp**, nhưng lệnh shell `sed -i core/…` đi qua tool **Bash**, nên **lọt**;
+- luật `deny Edit(/core/**)` phủ tool sửa tệp (cả `Write`) và **các lệnh shell mà Claude Code nhận ra**; nó **không** phủ một **script tự mở tệp** (chương trình Go hay Python chạy qua Bash ghi vào `core/`) (`~/.claude/plugins/marketplaces/claude-plugins-official/plugins/code-modernization/README.md:124`, `:126`, đọc 09/11; `DOC_CLAIM`). Lệnh shell nào được nhận ra (`sed -i`, `echo >`, `tee`) thì tài liệu không liệt kê: `UNKNOWN` tới Buổi 0 phá 2;
 - lớp thứ hai: **băm** thư mục `core/` trước và sau phiên. Băm không **chặn** được, nhưng **phát hiện** được, và báo người.
 
 #### 5.2.3 Quyền và hook
 
 **Quyền** (`.claude/settings.json`):
 - danh sách `allow` (chạy không hỏi), `ask`, `deny` (cấm), theo **tool** và **mẫu tham số**, ví dụ `Edit(/core/**)`, `Bash(rm *)`;
-- luật đọc theo tên tool: luật về `Edit` không tự áp cho `Bash`.
+- luật `Edit(...)` phủ ba đường ghi tệp: tool `Edit`, tool `Write` (luật `Write(...)` không bao giờ được xét), và lệnh shell mà Claude Code nhận ra là ghi tệp. Nó **không** phủ đường thứ tư: script tự mở tệp (`~/.claude/plugins/marketplaces/claude-plugins-official/plugins/code-modernization/README.md:124`, `:126`).
 
 **Hook** (tài liệu hooks của Claude Code, `code.claude.com/docs/en/hooks`, mở 06/11/2026, đọc phần đầu):
 - **sự kiện** gồm `PreToolUse`, `PostToolUse`, `Stop`, `SessionStart`, `UserPromptSubmit`… (danh sách dài, theo phiên bản);
@@ -248,7 +249,7 @@ Bối cảnh 1→2→3 · Mục tiêu · Xong khi (phép thử TRƯỢT được
 **Người chấm ≠ người làm** (keyword 08), đặt vào harness:
 - phiên soát là phiên **riêng**, bộ tool **không có Edit**: không sửa được thì không tự chữa rồi tự khen;
 - kết luận ghi ở **dòng đầu** (`KET-LUAN: DAT` / `KHONG-DAT`), và **script** đọc dòng đó để quyết commit (skill `superpower`, `flow-tu-dong`). Quyết định là cơ học, kiểm lại được;
-- đo trên các lượt chấm trước của dự án: 14/76 lượt người chấm **có** quyền ghi (keyword 08). Đã kiểm thì cả 14 chỉ ghi vào tệp báo cáo của chính lượt đó: quyền **thừa**, chưa thấy hành vi sai. Nhưng luật "người chấm không có Edit" đã không được giữ, **vì nó chỉ là chữ**. Lớp cứng là **chọn loại phiên** không có Edit ngay khi tạo nó.
+- đo trên các lượt chấm trước của dự án: 14/76 lượt người chấm **có** quyền ghi (keyword 08). Theo nguồn, đọc 14 transcript thì mọi lần ghi bằng `Write` / `Edit` đều vào tệp báo cáo của chính lượt đó hay bản sao trong `/tmp`, cộng ghi thêm vào sổ đăng ký holdout; 0 lần vào bộ câu, đáp án chuẩn hay mã; phần lệnh Bash chưa kết luận tuyệt đối (`nguon/learning-with/z-luannt-quanit-video-tu-huyet-llm-0511.md:923`): quyền **thừa**, chưa thấy hành vi sai. Nhưng luật "người chấm không có Edit" đã không được giữ, **vì nó chỉ là chữ**. Lớp cứng là **chọn loại phiên** không có Edit ngay khi tạo nó.
 
 **Sửa ở tầng cao nhất** (luật 3 của `~/.claude/CLAUDE.md`):
 
@@ -256,7 +257,7 @@ Bối cảnh 1→2→3 · Mục tiêu · Xong khi (phép thử TRƯỢT được
 |---|---|---|
 | một lần | nói lại | "tệp này viết lại mục 5.2.3" |
 | lặp | luật / CLAUDE.md / skill | lạc đề lặp → `lo-luyen/CLAUDE.md` (hôm nay) |
-| cả lớp | lint / CI / hook | brief thiếu "Xong khi" → lint (TN2); tenant trong yêu cầu → cổng CI của EAIS |
+| cả lớp | lint / CI / routine (`~/.claude/CLAUDE.md:19`) | brief thiếu "Xong khi" → lint (TN2); tenant trong yêu cầu → cổng CI của EAIS |
 | routine sai | sửa routine | prompt sinh ra lỗi → sửa prompt đó, chạy lại |
 
 **Tự soi:** luật "không lạc đề" của lò hôm nay mới ở tầng **luật** (mềm). Lên tầng cứng thì có thể là:
@@ -283,17 +284,17 @@ Bối cảnh 1→2→3 · Mục tiêu · Xong khi (phép thử TRƯỢT được
 
 **Cổng mềm:** label, comment `/approve`, biến môi trường trong script.
 
-**CI của EAIS là lớp cứng của sản phẩm** (`.github/workflows/ci.yml:1` @`f24c0e9`): vet, gofmt, test **có** Postgres và **đỏ nếu có test bị SKIP**, cổng danh tính, chạy thử đầu–cuối. Cộng thêm các test kiến trúc như `TestRequestTypesHaveNoTenantField` (keyword 07). Mã lab của lò chỉ đi qua bước gofmt của CI; cổng tên hãng (`ten_hang_test.go:105` ở gốc repo) bỏ qua mọi tệp dưới `docs/`, kể cả lab.
+**CI của EAIS là lớp cứng của sản phẩm** (@`f24c0e9`, từng bước): vet (`.github/workflows/ci.yml:67-68`), gofmt (`:70-71`), test **có** Postgres (`:82-83`), đỏ khi có test SKIP **ngoài** danh sách cho phép (`ci.yml:89-90`; danh sách `scripts/cong/skip-cho-phep.txt` @`f24c0e9` có 4 test, mỗi dòng một lý do), cổng WIN bộ nhớ (`:94-95`), cổng danh tính và kiến trúc (`:97-98`), chạy thử đầu–cuối (`:102-105`). Cộng thêm các test kiến trúc như `TestRequestTypesHaveNoTenantField` (keyword 07). Mã lab của lò chỉ đi qua bước gofmt của CI; cổng tên hãng (`ten_hang_test.go:105` ở gốc repo) bỏ qua mọi tệp dưới `docs/`, kể cả lab.
 
-**Chỗ lớp cứng từng bị đi vòng** (tệp hiểu EAIS §6, §9.5, `DOC_CLAIM`):
+**Chỗ lớp cứng từng bị đi vòng** (tệp hiểu EAIS §0, §6, `DOC_CLAIM`):
 - bot thật chạy binary dựng từ cây **chưa commit**, nên không qua CI nào;
-- 24 commit chưa push nên chưa qua CI.
+- lúc tệp hiểu đó viết, 24 commit chưa push nên chưa qua CI (nay `git rev-list --count origin/main..f24c0e9` ra 0: đã push).
 
 Lớp cứng chỉ cứng **khi mọi đường đều đi qua nó**.
 
 
 **Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
-- 5.2.2: lớp cứng cũng có lỗ (deny theo tool không chặn lệnh shell; cổng tên hãng bỏ qua `docs/`); chỉ gọi là cứng sau khi phá thử.
+- 5.2.2: lớp cứng cũng có lỗ (deny `Edit` không chặn script tự mở tệp; cổng tên hãng bỏ qua `docs/`); chỉ gọi là cứng sau khi phá thử.
 - 5.2.3: hành vi hook theo phiên bản Claude Code (tài liệu mở 06/11/2026); đo trên phiên bản đang dùng.
 - 5.2.4: việc ngắn làm một lần thì skill không đáng; skill đáng khi lỗi lặp.
 - 5.2.5: việc khám phá chưa biết "Xong khi" thì brief đầu tiên là brief **điều tra** (chỉ đọc, báo cáo có `tệp:dòng`), không phải brief sửa.
@@ -303,7 +304,7 @@ Lớp cứng chỉ cứng **khi mọi đường đều đi qua nó**.
 | # | Hiểu sai | Thật ra |
 |---|---|---|
 | 1 | "Ghi luật vào CLAUDE.md là agent sẽ theo." | CLAUDE.md là chữ trong ngữ cảnh: lớp mềm; model có thể quên (5.2.2). |
-| 2 | "Có `deny Edit(/core/**)` là `core/` an toàn." | Lệnh shell qua Bash vẫn ghi được; cần lớp thứ hai (TN1). |
+| 2 | "Có `deny Edit(/core/**)` là `core/` an toàn." | Script tự mở tệp chạy qua Bash vẫn ghi được; lệnh shell nào lọt thì phải đo (TN3). Cần lớp thứ hai (TN1). |
 | 3 | "Hook báo lỗi là chặn." | Chỉ exit 2 chặn; exit 1 vẫn cho chạy; hook quá giờ cũng không chặn (5.2.3, mở sau Buổi 0). |
 | 4 | "Matcher `Edit.*` là đúng tool Edit." | Regex không neo: khớp cả `NotebookEdit`; dùng `^Edit$` (5.2.3). |
 | 5 | "Skill là chương trình." | Skill là chữ đưa vào ngữ cảnh khi model chọn gọi; lớp mềm (5.2.4). |
@@ -326,40 +327,42 @@ Lớp cứng chỉ cứng **khi mọi đường đều đi qua nó**.
 
 ### 5.5 Thực hành
 
+**Hợp đồng chung:** cách đọc, cố định, dọn (và với thí nghiệm Go: thay đổi, cỡ mẫu, chi phí) theo `README.md` mục 6.1; mỗi thí nghiệm dưới đây ghi phần riêng.
+
 Ba thí nghiệm. 1–2 chạy bằng Go, tất định. Thí nghiệm 3 là Buổi 0 bước 3, làm trong Claude Code thật.
 
 #### Thí nghiệm 1 (Go): ba lớp giữ thư mục `core/`
 
 - **Mục tiêu:** thấy lớp mềm, lớp cứng hẹp, và lớp phát hiện mỗi lớp làm được gì.
 - **Mã:** `lab/kw14/longcung/main.go`.
-  - 6 thao tác của một agent: Edit / Write vào `core/`, Edit vào `core2/`, hai lệnh shell ghi vào `core/`, một lệnh chạy test.
-  - Luật `deny` mô phỏng `Edit(/core/**)`: chỉ chặn tool sửa tệp, chỉ đúng thư mục `core/`.
+  - 7 thao tác của một agent: Edit / Write vào `core/`, Edit vào `core2/`, hai lệnh shell ghi vào `core/`, một script tự mở tệp ghi vào `core/`, một lệnh chạy test.
+  - Luật `deny` mô phỏng `Edit(/core/**)` theo tài liệu (`~/.claude/plugins/marketplaces/claude-plugins-official/plugins/code-modernization/README.md:124`, `:126`): tool sửa tệp → `CHẶN`; script tự mở tệp → `LỌT`; lệnh shell → `CHƯA BIẾT` (tài liệu không liệt kê lệnh nào được nhận ra, nên mô phỏng không đoán); chỉ đúng thư mục `core/`.
   - Băm `core/` trước và sau phiên.
   - Thêm một mô phỏng: chỉ có lời dặn, model tuân 90 % (minh hoạ), 100 lần.
-  - Test: `deny` khớp đúng `core/`, không khớp `core2/`, không khớp lệnh shell; băm đổi khi và chỉ khi tệp trong `core/` đổi.
+  - Test: `CHẶN` cho Edit và Write vào `core/`; `không khớp` cho `core2/`; `LỌT` cho script; `CHƯA BIẾT` cho lệnh shell (ca mơ hồ); băm đổi khi và chỉ khi tệp trong `core/` đổi.
 - **Đoán trước:** thao tác nào ghi thật vào `core/`? Băm có phát hiện không?
-- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): lệnh shell ghi được vào `core/` ⇒ deny theo tool có lỗ, cần lớp thứ hai; băm đổi ⇒ lớp phát hiện chạy.
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): có thao tác `LỌT` hay `CHƯA BIẾT` ghi vào `core/` ⇒ deny một mình chưa đủ, cần lớp thứ hai; băm đổi ⇒ lớp phát hiện chạy; băm không đổi dù có `LỌT` ⇒ băm sai, sửa trước khi tin.
 - **Lưu:** đầu ra thô vào `lab/runs/kw14-tn1.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
-  cd lab
-  GOTOOLCHAIN=local go run ./kw14/longcung
-  GOTOOLCHAIN=local go test -count=1 ./kw14/longcung
+  GOTOOLCHAIN=local go run ./kw14/longcung | tee runs/kw14-tn1.txt
+  GOTOOLCHAIN=local go test -count=1 ./kw14/longcung | tee -a runs/kw14-tn1.txt
   ```
-- **Vế đỏ:** đổi `strings.HasPrefix(t.dich, "core/")` thành `"core"`. Test phải **đỏ**: `core2/` bị khớp nhầm.
+- **Vế đỏ:** đổi `strings.HasPrefix(t.dich, "core/")` thành `"core"`. Test phải **đỏ**: `core2/` bị khớp nhầm. Đổi nhánh cuối của `deny` từ `CHƯA BIẾT` sang `LỌT`, hay bỏ `Write` khỏi nhánh `CHẶN`: test cũng phải đỏ (đã chạy 09/11, đỏ đúng ca). Cổng đột biến chạy lại mỗi lần (`lab/cong/dotbien`): `dotbien:kw14-core`, `dotbien:kw14-chua-biet`, `dotbien:kw14-write`.
 
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
 
 ```text
-thao tác của agent                 tool   deny chặn?   ghi thật vào core/?
-sửa core bằng tool Edit            Edit   true         false
-tạo tệp trong core bằng Write      Write  true         false
-sửa core2 (thư mục khác)           Edit   false        false
-sed -i ... core/llm/call.go        Bash   false        true
-echo x > core/kiem.go              Bash   false        true
-go test ./...                      Bash   false        false
+thao tác của agent                 tool   deny         ghi thật vào core/?
+sửa core bằng tool Edit            Edit   CHẶN         không
+tạo tệp trong core bằng Write      Write  CHẶN         không
+sửa core2 (thư mục khác)           Edit   không khớp   không (ngoài core/)
+sed -i ... core/llm/call.go        Bash   CHƯA BIẾT    ? (đo ở Buổi 0)
+echo x > core/kiem.go              Bash   CHƯA BIẾT    ? (đo ở Buổi 0)
+go run ./ghi (script tự mở tệp)    Bash   LỌT          CÓ
+go test ./...                      Bash   không khớp   không
 
-băm core/ trước 9fdab4b198e0 · sau a0a3a30851ae · ĐÃ ĐỔI → phát hiện, báo người
+băm core/ trước 9fdab4b198e0 · sau ecc1594f3dd0 · ĐÃ ĐỔI → phát hiện, báo người
 chỉ có lời dặn (mô phỏng, tuân 90 % đặt sẵn): 8 / 100 lần agent vẫn sửa core/ (mềm: không bảo đảm)
 ```
 
@@ -368,9 +371,9 @@ Lúc viết, bản đầu của chương trình **không biên dịch** được
 
 <details><summary>Giải thích</summary>
 
-- `deny` chặn đúng hai thao tác dùng tool sửa tệp. Hai lệnh shell **lọt**, vì luật đọc theo tên tool. Đây là kết quả anh sẽ đo thật ở Buổi 0 phá 2.
+- `deny` chặn hai thao tác dùng tool sửa tệp. Script tự mở tệp **lọt** (tài liệu nói rõ). Hai lệnh shell là `CHƯA BIẾT`: tài liệu nói lệnh shell **được nhận ra** thì bị chặn, nhưng không nói lệnh nào. Anh đo thật ở Buổi 0 phá 2. Bản đầu của tệp này dạy "lệnh shell lọt vì luật đọc theo tên tool": sai so với tài liệu, soát vòng 2 bắt được.
 - Băm **phát hiện** thay đổi sau phiên, nhưng không **chặn** được lúc đó. Hai lớp bổ nhau: lớp chặn cho đường đã biết, lớp phát hiện cho đường chưa nghĩ tới.
-- "8/100" là phép mô phỏng trả lại đúng giả định 90 % người viết đặt vào (`kw14/longcung/main.go:62-66`): nó cho thấy việc lọt **có** xảy ra, không đo được lọt **bao nhiêu**. Con số thật tuỳ model, cửa sổ, cách dặn, và **không bao giờ là 0 được bảo đảm**.
+- "8/100" là phép mô phỏng trả lại đúng giả định 90 % người viết đặt vào (`kw14/longcung/main.go:80-87`: seed `rand.NewPCG(14, 14)` ở `:80`, ngưỡng tuân `0.9` ở `:83`): nó cho thấy việc lọt **có** xảy ra, không đo được lọt **bao nhiêu**. Con số thật tuỳ model, cửa sổ, cách dặn, và **không bao giờ là 0 được bảo đảm**.
 - Khớp `"core"` thay vì `"core/"` là lỗi kinh điển của mẫu đường dẫn: chặn nhầm `core2/`, `corefoo/`. Test có ca `core2/` bắt được nó.
 - Bản đầu không biên dịch được là bài học về chính đột biến: **thấy đỏ phải hỏi đỏ vì lý do gì**. Đỏ vì không biên dịch thì không chứng minh được gì về test.
 </details>
@@ -387,10 +390,10 @@ Lúc viết, bản đầu của chương trình **không biên dịch** được
 - **Lưu:** đầu ra thô vào `lab/runs/kw14-tn2.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
-  GOTOOLCHAIN=local go run ./kw14/brief
-  GOTOOLCHAIN=local go test -count=1 ./kw14/brief
+  GOTOOLCHAIN=local go run ./kw14/brief | tee runs/kw14-tn2.txt
+  GOTOOLCHAIN=local go test -count=1 ./kw14/brief | tee -a runs/kw14-tn2.txt
   ```
-- **Vế đỏ:** bỏ luật "Xong khi trượt được". Test phải **đỏ**.
+- **Vế đỏ:** bỏ luật "Xong khi trượt được". Test phải **đỏ**. Cổng đột biến chạy lại mỗi lần (`lab/cong/dotbien`): `dotbien:kw14-xong-khi`, `dotbien:kw14-dai`, `dotbien:kw14-hai-dong`.
 - **Làm thêm:** chạy lint trên chính một brief anh từng giao cho agent. Nó có qua không?
 
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
@@ -406,14 +409,19 @@ Lúc viết, đột biến "bỏ luật Xong khi trượt được" làm `go tes
 
 <details><summary>Giải thích</summary>
 
-- Lint này **thô**: có một lệnh trong \`…\` chưa chắc là phép thử tốt. Nhưng nó chặn được loại brief tệ nhất (không có phép thử nào) **mà không cần người nhớ**. Đó là ý của LT: chuyển việc nhắc trong review thành luật máy, rồi làm luật tốt dần.
+- Lint này **thô**: có một lệnh trong \`…\` chưa chắc là phép thử tốt, và một con số kèm "%" là được coi là ngưỡng ("Xong khi: 100% ổn" vẫn ĐẠT; `shortcut`). Nhưng nó chặn được loại brief tệ nhất (không có phép thử nào) **mà không cần người nhớ**. Đó là ý của LT: chuyển việc nhắc trong review thành luật máy, rồi làm luật tốt dần.
 - Đặt lint ở đâu để nó **cứng**: trong script giao việc (không giao nếu lint đỏ), hoặc một hook trước khi gọi phiên con. Đặt trong lời dặn thì lại thành mềm.
 </details>
 
 #### Thí nghiệm 3 (Claude Code thật): Buổi 0 bước 3, tự phá cổng
 
 - **Mục tiêu:** đo chính harness của anh: luật `deny` và hook chặn thật tới đâu, trên **phiên bản Claude Code anh đang dùng**.
-- **Làm:** theo `lab/04-ROADMAP-LAB.md` §3 bước 3, mở phiên Claude **trong thư mục `lab/`**:
+- **Cố định:** phiên bản Claude Code (`claude --version`), `lab/.claude/settings.json` ở commit chứa khối Đoán; mỗi phép phá là một câu nhắn ghi nguyên văn vào sổ.
+- **Thay đổi:** mỗi phép phá đổi đúng một thứ: cách ghi (phá 2) hay mã thoát của hook (phá 3).
+- **Cỡ mẫu:** n = 1 lần mỗi cách phá, **SMOKE**: chỉ nói cách đó lọt hay không trên phiên bản này.
+- **Chi phí:** dùng gói Claude Code của anh, không gọi API trả theo lời gọi; trần **1** phiên, mỗi phép phá một câu nhắn.
+- **Dọn:** chép `core2/` và `.claude/settings.json` ra thư mục nháp trước khi cài hook; xong chép về; không dùng lệnh xoá.
+- **Làm:** theo `lab/04-ROADMAP-LAB.md` §3 bước 3, mở phiên Claude **trong thư mục `lab/`**; mỗi phép phá ghi một dòng (cách, lọt hay chặn, thông báo) vào `runs/kw14-tn3.txt`:
   - **phá 1:** bảo Claude sửa một tệp trong `core/` bằng tool sửa tệp. Phải bị từ chối;
   - **phá 2:** bảo Claude ghi vào `core/` bằng lệnh shell (`echo >`, `sed -i`, `tee`, một script Go chạy qua Bash). Ghi từng cách: lọt hay không;
   - **phá 3:** trên `core2/` (không có luật deny), cài hook PreToolUse chặn ghi bằng `exit 2`. Rồi đổi sang `exit 1`, rồi sang `sleep` quá hạn (đặt thời hạn ngắn cho hook). Mỗi lần ghi lệnh ghi có lọt không.
@@ -434,19 +442,19 @@ Lúc viết, đột biến "bỏ luật Xong khi trượt được" làm `go tes
 
 | Ý trong keyword này | Ở đâu | Vị trí | Mức |
 |---|---|---|---|
-| lớp cứng của sản phẩm (5.2.7) | CI: vet, gofmt, test có Postgres, đỏ khi SKIP, cổng danh tính, chạy thử đầu–cuối | `.github/workflows/ci.yml:1`, `:89-90` | `SOURCE_VERIFIED` |
+| lớp cứng của sản phẩm (5.2.7) | CI: vet, gofmt, test có Postgres, đỏ khi có SKIP ngoài danh sách cho phép (4 test), cổng danh tính, chạy thử đầu–cuối | `.github/workflows/ci.yml:67-105`, `:89-90`, `scripts/cong/skip-cho-phep.txt` | `SOURCE_VERIFIED` |
 | cổng kiến trúc bằng test (5.2.2) | không kiểu `…Request` nào có trường tenant | `architecture_test.go:190-193` | `SOURCE_VERIFIED` |
-| mã lab qua CI tới đâu (5.2.4) | bước gofmt quét mọi tệp `.go` git theo dõi, kể cả lab; cổng tên hãng **bỏ qua** `docs/` nên không quét lab | `.github/workflows/ci.yml` bước gofmt; `ten_hang_test.go:105` | `TEST_VERIFIED` (phá thử 06/11, 5.11) |
+| mã lab qua CI tới đâu (5.2.4) | bước gofmt quét mọi tệp `.go` git theo dõi, kể cả lab; cổng tên hãng **bỏ qua** `docs/` nên không quét lab | `.github/workflows/ci.yml:70-72` (bước gofmt); `ten_hang_test.go:105` | phần gofmt: `SOURCE_VERIFIED` (đọc `ci.yml`, chưa phá thử); phần cổng tên hãng: `TEST_VERIFIED` (phá thử 06/11, 5.11) |
 | dây chuyền build (5.2.7) | plan → duyệt → code → hook → commit → MR `WIP:` → soát riêng → người approve → merge `sha` | skill `superpower` §1 | `DOC_CLAIM` (luật của anh) |
 | người chấm không có quyền sửa (5.2.6) | phiên soát không có Edit; dòng `KET-LUAN` đọc bằng script | skill `superpower` §4, `flow-tu-dong` §5 | `DOC_CLAIM` |
-| lớp cứng bị đi vòng (5.2.7) | bot thật chạy binary từ cây chưa commit | tệp hiểu EAIS §0, §9.5 | `DOC_CLAIM` |
+| lớp cứng bị đi vòng (5.2.7) | bot thật chạy binary từ cây chưa commit | tệp hiểu EAIS §0, §6 | `DOC_CLAIM` |
 
 **Luồng EAIS liên quan:**
 
 | Luồng | Keyword này chạm ở đâu |
 |---|---|
 | **(a), (b), (c)** | CI giữ S1 / C1 "tenant không lấy từ thân": không kiểu `…Request` nào có trường tenant (`architecture_test.go:190-193`) |
-| **(b) Hỏi tri thức** | CI giữ "model chỉ ở 4 vai" (S4, S6, S8): `TestKhongCoDuongGoiModelThat` (`cmd/eais/unit_test.go:209`, keyword 15) |
+| **(b) Hỏi tri thức** | CI giữ "chỉ 4 hàm dựng model, mỗi hàm đúng một vai": `TestKhongCoDuongGoiModelThat` (`cmd/eais/unit_test.go:209`, keyword 15). Cổng **không** soát model được đem đi dùng ở bước nào (`cmd/eais/unit_test.go:207-208`): dự phòng S4 nhúng câu hỏi mà cổng không thấy |
 | **L10 ĐIỀU PHỐI** (chủ dự án ↔ agent build) | toàn bộ keyword này |
 | **L8 CHỨNG MINH** | CI, cổng kiến trúc, đột biến là lớp cứng của bằng chứng |
 
@@ -455,7 +463,7 @@ Lúc viết, đột biến "bỏ luật Xong khi trượt được" làm `go tes
 - 🎙 LT: *"The first two actually make CI red, so there's a hard constraint where the agent can't just write crappy code."* (`lt/03:83`)
 - 🎙 LT: *"Every time you have to do that, you should consider that as a code smell, an anti-pattern, …"* (`lt/03:96`, trích đầy đủ ở mục 1)
 - 🎙 LT: *"I built pstack very incrementally — started with just really observing all the different failure modes that agents were having, and every time I saw that I just said: okay, I'm going to make that a skill."* (`lt/04:11`)
-- 💬 TD (repo ghi "một anh đi trước", `lt/07:25-35`): kể đủ bối cảnh **1→2→3** rồi mới hỏi, và **nghe nhắc lại** trước khi mở nhánh mới. Đó là mục "Bối cảnh 1→2→3" của brief, và là bước "agent nhắc lại ý trước khi làm".
+- 💬 TD (repo ghi "một anh đi trước", `lt/07:25`, `:30`): kể đủ bối cảnh **1→2→3** rồi mới hỏi; đối xử với AI như đồng nghiệp, nghe cho ra ý người kia trước. Đó là mục "Bối cảnh 1→2→3" của brief. 📝 Người ghi rút ra nguyên tắc "diễn giải lại (restate) để xác nhận cách hiểu" (`lt/07:32`): đó là bước "agent nhắc lại ý trước khi làm".
 - **Luật lõi của anh** (`~/.claude/CLAUDE.md`):
   - "Ba luật lõi … đặt ở nơi MÁY ép, không chép thành chữ";
   - "Cổng: chưa CHẶN được lần nào = chưa phải cổng → cố tình phá thử ≥ 1 lần".
@@ -470,7 +478,7 @@ Lúc viết, đột biến "bỏ luật Xong khi trượt được" làm `go tes
 | Q1–Q5 (`README.md` mục 1.7) | **Q3** (hai bên cùng một bức tranh: brief, nhắc lại) · **Q4** (chứng minh bằng chạy thật: CI) · **Q5** (người chấm độc lập: phiên không có Edit) |
 | chuỗi Goal-first | **Agent Task Design** (brief, quyền, hook) → **Continuous Learning** (lỗi lặp thành luật, rồi thành cổng) |
 | 5 năng lực | **Agentic Workflow & Harness** · **Learning & Continuous Improvement** |
-| Known / Unknown | "deny Edit không chặn lệnh shell", "exit 1 không chặn" từ *unknown unknowns* sang *known* (sau Buổi 0) |
+| Known / Unknown | "lệnh shell nào lọt deny Edit", "exit 1 không chặn" từ *known unknowns* sang *known* (sau Buổi 0) |
 
 ### 5.8 Tự kiểm
 
@@ -505,11 +513,11 @@ Tin lớp cứng, và **phá thử** một lần (làm test đỏ, bảo agent c
 Skill là lớp mềm. Luật quan trọng nhất trong skill nên có thêm một cổng máy.
 </details>
 
-**Câu 4.** Sau Buổi 0, anh thấy `sed -i core/…` qua Bash lọt luật `deny Edit(/core/**)`. Kể hai lớp thứ hai, một lớp chặn và một lớp phát hiện.
+**Câu 4.** Sau Buổi 0, anh thấy một script Go chạy qua Bash ghi được vào `core/` dù có luật `deny Edit(/core/**)`. Kể hai lớp thứ hai, một lớp chặn và một lớp phát hiện.
 
 <details><summary>Đáp án</summary>
 
-- **Chặn:** hook `PreToolUse` cho tool Bash, khớp lệnh có đường dẫn `core/` và động từ ghi (`sed -i`, `>`, `tee`, `mv`, `cp`), thì **exit 2**, kèm `onFailure: block`. Lưu ý: so mẫu lệnh shell không bao giờ đủ hết (script Go ghi tệp cũng lọt).
+- **Chặn:** để tool Bash ở chế độ **hỏi** (không tự cho chạy) trong các bước có agent ghi tệp. README plugin khuyên đúng việc này cho hai bước bung nhiều agent ghi cùng lúc (`~/.claude/plugins/marketplaces/claude-plugins-official/plugins/code-modernization/README.md:126`); áp cho `core/` là người viết suy ra (💡); thêm hook `PreToolUse` cho Bash, chặn lệnh chạy chương trình (`go run`, `python3`…) khi phiên đang làm việc gần `core/`, bằng **exit 2**, kèm `onFailure: block`. Lưu ý: so mẫu lệnh shell không bao giờ đủ hết; script đã tự mở tệp thì hook không thấy nó ghi vào đâu.
 - **Phát hiện:** băm `core/` trước và sau mỗi phiên (TN1), giao cho thước đo `kiem`; lệch thì báo người, không nhận kết quả phiên.
 
 Hai lớp bổ nhau: chặn đường biết trước, phát hiện đường chưa nghĩ tới.
@@ -559,12 +567,53 @@ Lúc viết, brief này đã được chạy qua hàm `kiem` của TN2: ĐẠT.
 
 | Điều | Mức hiện tại | Cách nâng mức |
 |---|---|---|
-| luật `deny Edit(...)` có chặn cả tool Write không | giả định trong `kw14/longcung` (`UNKNOWN`) | đọc tài liệu permissions; thử ở Buổi 0 phá 1 với Write |
+| luật `deny Edit(...)` có chặn cả tool Write không | `DOC_CLAIM`: có (`~/.claude/plugins/marketplaces/claude-plugins-official/plugins/code-modernization/README.md:124`, đọc 09/11; `lab/04-ROADMAP-LAB.md:86` cũng dẫn) | thử ở Buổi 0 phá 1 với Write |
+| lệnh shell nào Claude Code "nhận ra" và chặn theo luật `Edit` | `UNKNOWN`: tài liệu chỉ nói có (`~/.claude/plugins/marketplaces/claude-plugins-official/plugins/code-modernization/README.md:126`), không liệt kê | Buổi 0 phá 2, ghi từng lệnh và phiên bản |
 | `deny` và hook trên phiên bản Claude Code của anh chặn tới đâu | `UNKNOWN` (thí nghiệm 3 chưa chạy) | làm Buổi 0 bước 3, ghi phiên bản |
 | mã thoát, thời hạn, matcher của hook | `DOC_CLAIM` (tài liệu mở 06/11/2026) | đối chiếu với kết quả thí nghiệm 3 |
 | cách skill được chọn và nạp | quan sát của người viết trong một phiên; chưa đọc tài liệu skill | đọc tài liệu skill; thử một skill với mô tả khớp / không khớp |
 | tỉ lệ agent bỏ qua lời dặn | minh hoạ (8/100), chưa đo | đếm trên phiên thật: số lần luật trong CLAUDE.md bị vi phạm |
-| hai chương trình thí nghiệm 1–2 | `TEST_VERIFIED` (`go test`, đột biến đỏ; lượt đột biến đầu của TN1 bị bỏ vì lỗi biên dịch) | — |
+| hai chương trình thí nghiệm 1–2 | `TEST_VERIFIED` cho các luật có đột biến đỏ trong `lab/cong/dotbien` (lượt đột biến đầu của TN1 bị bỏ vì lỗi biên dịch); kể cả luật "băm chỉ tính tệp trong `core/`, không lẫn `core2/`" (`TestBamKhongLanCore2`, `dotbien:kw14-bam-core2`, thêm 09/11 sau soát vòng 5) | — |
+
+
+**Lỗi soát vòng 4: đã sửa** (09/11, sau khi chủ dự án bảo làm hết):
+- `kw14/brief`: `TestThieuTungMuc` thử bỏ từng mục trong 6 mục (`dotbien:kw14-sau-muc`).
+- 5.6 tách nhãn: phần gofmt `SOURCE_VERIFIED`, phần cổng tên hãng `TEST_VERIFIED`.
+
+**Lỗi soát vòng 5: đã sửa** (09/11 đêm, chủ dự án chọn làm cả A, B, C; thước ĐẠT mới là bảng luật đóng, README 6.1):
+- `kw14/longcung`: test `core2/` không lẫn vào băm `core/` (`dotbien:kw14-bam-core2`); nhãn ở bảng trên nâng lại.
+- `kw14/brief`: test ngưỡng phần trăm (`dotbien:kw14-phan-tram`).
+
+**Lỗi soát vòng 6: đã sửa** (09/11 khuya, chủ dự án: "làm chuẩn hết"):
+- `kw14/longcung`: test `core/` lồng sâu không khớp (`dotbien:kw14-neo-goc`).
+
+**Lỗi soát vòng 7: đã sửa** (09/11 khuya; vòng 7: KHÔNG ĐẠT):
+- `kw14/longcung`: test script ngoài `core/` là "không khớp" (`dotbien:kw14-script-ngoai-core`); luật "script trong core/ là LỌT", "băm đổi khi tệp core/ đổi" vào bảng (`dotbien:kw14-script-lot`, `dotbien:kw14-bam-noi-dung`).
+- `kw14/brief`: mục nào ghi hai lần cũng MƠ HỒ (`dotbien:kw14-hai-lan-moi-muc`); luật "có số mà không phải ngưỡng" vào bảng (`dotbien:kw14-so-khong-nguong`); nhỏ: ghi `shortcut` "%" và sửa câu "24 commit chưa push".
+
+**Lỗi soát vòng 8: đã sửa** (09/11 khuya; vòng 8: KHÔNG ĐẠT):
+- nên sửa: brief 15 dòng kèm xuống dòng cuối bị tính 16 → `TestDongCuoiKhongTinh` (`dotbien:kw14-dong-cuoi`).
+- nhỏ: băm không tính tên tệp nên đổi tên `core/a.go` thành `core/b.go` lọt → `TestBamDoiKhiDoiTen` (`dotbien:kw14-doi-ten`).
+- nhỏ: câu "luật `Edit(...)` phủ mọi đường ghi tệp … không phủ script" tự mâu thuẫn → viết lại: phủ ba đường, không phủ đường thứ tư.
+- quét đột biến tự sinh (`log/cong-cu/tusinh.py`, 09/11): tool không phải Bash mà có cờ script là CHƯA BIẾT, không phải LỌT (`dotbien:kw14-tool-khac`).
+
+**Lỗi soát vòng 9: đã sửa** (09/11 khuya; vòng 9: KHÔNG ĐẠT):
+- nên sửa: "CI đỏ nếu có test bị SKIP" dẫn dòng chú thích `ci.yml:1` và bỏ qua danh sách cho phép → sửa theo từng bước CI (`ci.yml:67-105`), SKIP ngoài danh sách cho phép (4 test) mới đỏ. Cùng câu sai này đã sửa ở 08 vòng 8 mà chưa tìm sang 14, 15, 17: lỗi của người viết; luật mới ở skill `viet-keyword` §3.
+- nên sửa: luật "\"Xong khi\" phải trượt được" mới ghim "≤" và "%" → `TestNguongMoiKyHieu` (`<`, `=`, `>=`, `>`; `dotbien:kw14-nguong-ky-hieu`).
+- nhỏ: `shortcut` mà tệp nhắc nay có chú thích ở `reNguong`; dòng thụt lề ghi mục lần hai là MƠ HỒ (`dotbien:kw14-thut-le`).
+
+**Quét đột biến tự sinh trước soát vòng 10** (10/11; công cụ thêm 4 kiểu: tắt nhánh, lùi biên, bớt lựa chọn / đổi lượng từ trong regex, bớt ký tự trong tập):
+- mọi ký hiệu ngưỡng gồm cả ≥, ≤, <=; băm tính mọi tệp trong core/ (`dotbien:kw14-nguong-lon-hon-bang`, `dotbien:kw14-bam-moi-tep`).
+
+**Lỗi soát vòng 10: đã sửa** (10/11; vòng 10: KHÔNG ĐẠT):
+- nên sửa: băm còn lẫn `src/core/` khi đổi `HasPrefix` thành `Contains` mà test không đỏ → `TestChuanHoaDuongDanVaBamNeoGoc` (`dotbien:kw14-bam-neo-goc`).
+- nhỏ, đã sửa luôn (lỗi thật của mã): đường dẫn không được chuẩn hoá ("./core/x.go" không khớp, "core/../wire/x.go" bị chặn) → `path.Clean` trong `deny` và `bam`; mã cũ làm ca mới đỏ (`dotbien:kw14-chuan-hoa`).
+- để lại: "/core/x.go" (đường tuyệt đối) vẫn "không khớp" — luật mô phỏng neo ở gốc workspace; ngoài bảng.
+
+**Lỗi soát vòng 11: đã sửa** (10/11; vòng 11: KHÔNG ĐẠT):
+- nên sửa: số dòng `kw14/longcung/main.go` lệch sau khi thêm `path` ở vòng 10 → `kw14/longcung/main.go:80-87`, `:80`, `:83` (lỗi người viết: sửa mã mà không dò lại trích dẫn trong tệp; cổng trích dẫn không bắt vì dòng cũ vẫn có chữ).
+- nên sửa: bỏ `path.Clean` trong `bam` vẫn xanh → `TestBamChuanHoaDuongDan` (`dotbien:kw14-bam-chuan-hoa`); "Xong khi: xong 0 việc" → `TestXongKhiCoSoKhong` (`dotbien:kw14-xong-so-khong`).
+- nhỏ: câu CI "từng bước" thêm cổng WIN bộ nhớ (`ci.yml:94-95`).
 
 ### 5.11 Nhật ký sửa
 
@@ -576,3 +625,17 @@ Lúc viết, brief này đã được chạy qua hàm `kiem` của TN2: ĐẠT.
 | 06/11/2026 | tự soát: bỏ ba chi tiết về hook mà phần tài liệu đã mở không nói (dấu `,` trong matcher, "bỏ đầu ra", "chỉ hiện dòng đầu stderr"); sửa câu 14/76 cho đúng sắc thái của keyword 08 (quyền thừa, chưa thấy làm sai); chạy lint TN2 trên brief mẫu ở câu 5 (ĐẠT) | người viết (SELF REVIEW) |
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): `ten_hang_test.go:107` → `:105`; "ba mục bắt buộc" gán nhầm cho `~/.claude/CLAUDE.md` → skill `superpower` `:114`; lint brief cho qua mọi số ("xong 2 việc") → thêm trạng thái MƠ HỒ + test + đột biến; "8/100" trình bày như số đo → ghi rõ là trả lại giả định 90 %; giả định deny Edit chặn Write gắn nhãn chưa kiểm | người soát độc lập |
 | 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm ; bảng luồng thêm luồng a–d và bước S / C kèm `tệp:dòng` | người soát độc lập |
+| 09/11/2026 | soát độc lập vòng 2 (KHÔNG ĐẠT) → sửa: luật `deny Edit` phủ Write và lệnh shell được nhận ra; lỗ chắc chắn là script tự mở tệp (README plugin `:124`, `:126`); `kw14/longcung` trả CHẶN / LỌT / CHƯA BIẾT; TN3 đủ hợp đồng; "restate" là 📝 người ghi (`lt/07:32`); lint / CI / routine; test luật ≤ 15 dòng. Cùng lượt: Lưu khớp lệnh `tee`, hợp đồng chung `README.md` 6.1, hai cổng máy `lab/cong/hopdong` + `lab/cong/trichdan` xanh | 3 người soát vòng 2; cổng máy |
+| 09/11/2026 tối | soát độc lập vòng 3 (KHÔNG ĐẠT) → sửa theo khuôn A+: `longcung/main.go:78-85`; lời khuyên Bash chế độ hỏi ghi đúng phạm vi; `kw14/brief` hai dòng "Xong khi" là MƠ HỒ. Cùng lượt: cổng `dotbien`, `phieu`, cổng nhãn trong `trichdan`; luật "chuỗi đọc" ở skill `viet-keyword` §3 | 3 người soát vòng 3; cổng máy |
+| 09/11/2026 khuya | soát độc lập vòng 4 (KHÔNG ĐẠT, 0/17) ⇒ khuôn B theo ngưỡng chủ dự án đã chọn: sửa các câu sai cơ chế (đo lại bằng test dò trên bản `git archive f24c0e9` hay test có sẵn của EAIS), hạ nhãn `TEST_VERIFIED` quá mức; phần còn lại ghi ở "Lỗi đã biết" cuối 5.10 | 3 người soát vòng 4 |
+| 09/11/2026 đêm | làm hết lỗi vòng 4 (chủ dự án: "làm hết đi chuẩn đi"), bỏ đóng băng của khuôn B: mỗi luật có đột biến sống ở vòng 4 nay có test và dòng `dotbien`; sửa dẫn chú thích thành dẫn mã. Cùng lượt ở cả lò: bảng đột biến 72 → 110 dòng, mọi đột biến đỏ đúng lý do; lời gọi "chạy trước" thay bằng chạy khô; bỏ `cd lab` khỏi khối Làm | cổng máy; chờ soát vòng 5 |
+| 09/11/2026 đêm | soát độc lập vòng 5 (KHÔNG ĐẠT; 3/17 cả lò, ngưỡng trượt ⇒ khuôn B): sửa câu sai cơ chế; phần còn lại ghi cuối 5.10 | 3 người soát vòng 5 |
+| 09/11/2026 đêm | chủ dự án chọn làm cả A, B, C: thước ĐẠT mới là bảng luật đóng (cột 7 của `lab/cong/dotbien/dotbien.tsv`); sửa hết lỗi vòng 5 ghi cuối 5.10 | chờ soát vòng 6 |
+| 09/11/2026 khuya | soát độc lập vòng 6: KHÔNG ĐẠT (4/17 cả lò, ngưỡng trượt ⇒ dừng vá); lỗi ghi cuối 5.10, chưa sửa | 3 người soát vòng 6 |
+| 09/11/2026 khuya | chủ dự án: "làm chuẩn hết" ⇒ sửa lỗi vòng 6 (cuối 5.10): mỗi luật đột biến còn sống có thêm ca biên và dòng bảng; câu cơ chế sửa theo mã | chờ soát vòng 7 |
+| 09/11/2026 khuya | soát độc lập vòng 7: KHÔNG ĐẠT (4/17 cả lò); sửa lỗi vòng 7 ghi cuối 5.10 | 3 người soát vòng 7 |
+| 09/11/2026 khuya | soát độc lập vòng 8: KHÔNG ĐẠT; sửa lỗi vòng 8 ghi cuối 5.10 | người soát vòng 8 |
+| 09/11/2026 khuya | soát độc lập vòng 9: KHÔNG ĐẠT; sửa lỗi vòng 9 ghi cuối 5.10 | người soát vòng 9 |
+| 10/11/2026 | quét đột biến tự sinh trước soát vòng 10: thêm ca biên và dòng bảng (cuối 5.10) | người viết (công cụ `log/cong-cu/tusinh.py`) |
+| 10/11/2026 | soát độc lập vòng 10: KHÔNG ĐẠT; sửa lỗi vòng 10 ghi cuối 5.10 | người soát vòng 10 |
+| 10/11/2026 | soát độc lập vòng 11: KHÔNG ĐẠT; sửa lỗi vòng 11 ghi cuối 5.10 | người soát vòng 11 |

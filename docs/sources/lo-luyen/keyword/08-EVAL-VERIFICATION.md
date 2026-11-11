@@ -3,7 +3,7 @@
 > **Đọc trước:** `03-HALLUCINATION.md` (5.2.7 đo tỉ lệ bịa), `04-API-MESSAGES.md` (5.2.9 p^k), `05-TOOL-CALLING.md` (C7 đọc lại), `06-ROUTER-JEV.md` (5.2.7 bộ câu mù, cổng khai trước).
 > **Mục tương ứng trong roadmap:** 5.1–5.6.
 > **Thời lượng:** CHƯA ĐO.
-> **Soát độc lập:** chưa. **Chỗ chưa chứng minh:** 5.10.
+> **Soát độc lập:** vòng 11 **ĐẠT**; lịch sử từng vòng ở 5.11 và `log/NHAT-KY.md`; lỗi các vòng đã sửa ghi cuối 5.10; chờ chủ dự án chọn bước kế (`log/NHAT-KY.md`, mục vòng 11). **Chỗ chưa chứng minh:** 5.10.
 > **Cách đọc:** phiếu (mục 1–4) → lý thuyết (5.1–5.4) → thực hành (5.5) → tự kiểm (5.8).
 
 ---
@@ -68,6 +68,7 @@ Sau keyword này anh nói được mỗi điều trên hỏng ở đâu, và đo
 
 **Spec:**
 - **Gồm:**
+  - **Theo phiếu** (`README.md` mục 2, Gồm): mục 5.1–5.6 roadmap cũ (`nguon/ROADMAP-HIEU-TU-GOC-DEN-NGON.md:342-365`): 5.2.1–5.2.9.
   - eval là gì; bộ câu; ba loại người chấm;
   - chạy k lần (pass@k, pass^k);
   - so hai hệ theo từng câu;
@@ -127,8 +128,8 @@ Sau keyword này anh nói được mỗi điều trên hỏng ở đâu, và đo
 
 **Ba kết luận, không phải hai:** ĐẠT · TRƯỢT · **CHƯA ĐỦ DỮ LIỆU** (INCONCLUSIVE).
 - Chạy **0** test thì không bao giờ là "xanh".
-- Test bị **SKIP** không bao giờ là "xanh".
-  - EAIS ép điều này ở CI: bước "Không test nào bị SKIP hay FAIL" (`.github/workflows/ci.yml:89-90` @`f24c0e9`).
+- Test bị **SKIP** không phải là "xanh", trừ khi được cho phép **đích danh** kèm lý do.
+  - EAIS ép điều này ở CI: bước "Không test nào bị SKIP hay FAIL" (`.github/workflows/ci.yml:89-90` @`f24c0e9`) đỏ khi có test SKIP **ngoài** danh sách cho phép `scripts/cong/skip-cho-phep.txt`. Danh sách này @`f24c0e9` có 4 test, mỗi dòng một lý do: ba test đo cần bên thứ ba hay tệp cấu hình riêng, và `TestS4CS02NoN8LaDongVeDieuKien` (nợ đã khoá có mã ADR). Vậy CI xanh khi tập test SKIP **trùng đúng** danh sách: SKIP ngoài danh sách thì đỏ, và mục trong danh sách mà không còn SKIP (mục thừa) cũng đỏ (`scripts/kiem-skip-test.py:106-107`, `:120`). SKIP được phép là quyết định của người, ghi thành dòng, không phải lỗ âm thầm.
   - Cổng đó **đã từng chặn thật**, theo ghi chú trong chính tệp CI: một lượt trên `main` đỏ ở đúng bước này (`ci.yml:4`, là **comment**, mức `DOC_CLAIM`; muốn nâng mức thì mở lịch sử chạy CI). Một cổng chưa từng chặn lần nào thì chưa chứng minh được nó là cổng.
 
 #### 5.2.2 Bộ câu: thứ quyết định thước đo có đo được gì
@@ -138,7 +139,7 @@ Sau keyword này anh nói được mỗi điều trên hỏng ở đâu, và đo
 2. **Có ca âm:** câu mà đáp án đúng là "không có", "không được trả lời", "hỏi lại". Bộ không có ca âm thì không đo được "biết im" (keyword 03, 5.2.6).
 3. **Soạn mù:** người soạn không xem mã luật hay prompt. Biết luật thì sẽ vô tình soạn câu luật bắt được.
 4. **Băm trước:** ghi mã băm của bộ câu vào sổ trước khi chạy, để không ai sửa câu sau khi thấy kết quả.
-5. **Bộ giữ riêng chỉ dùng một lần.** Đã đọc kết quả là nó thành bộ phát triển (keyword 06, TN3: 91,3 % → 84,6 %).
+5. **Bộ giữ riêng chỉ dùng một lần.** Đã đọc kết quả là nó thành bộ phát triển. Ví dụ ở keyword 06, TN3 (91,3 % trên bộ phát triển, 84,6 % trên bộ giữ riêng) cho thấy hai bộ cho số khác nhau, tức vì sao phải giữ riêng; nó không đo việc "đọc rồi thì hỏng".
 
 **Lấy câu từ đâu** (Anthropic, tệp hiểu 3 §12.2):
 - bắt đầu bằng **20–50 bài từ lỗi thật**: lỗi đã gặp, câu khách hỏi mà bot trượt;
@@ -152,7 +153,7 @@ Sau keyword này anh nói được mỗi điều trên hỏng ở đâu, và đo
 
 Bài nào đạt bền thì "tốt nghiệp" sang bộ hồi quy.
 
-**Thang dữ liệu đo của EAIS** (`docs/03-proof-harness.md:60-64` @`f24c0e9`):
+**Thang dữ liệu đo của EAIS** (`docs/03-proof-harness.md:60-64` @`f24c0e9`; `DOC_CLAIM`: thang ghi trong tài liệu, không phải mã):
 
 | Mức | Dữ liệu | Chứng minh được |
 |---|---|---|
@@ -162,7 +163,7 @@ Bài nào đạt bền thì "tốt nghiệp" sang bộ hồi quy.
 | D3 | dữ liệu có hình dạng như thật | độ giống thật |
 | D4 | dữ liệu thật đã ẩn danh hoặc phát lại (khi được phép) | tin cậy production |
 
-Cảnh báo của chính tài liệu đó (`:68`): dữ liệu **tự sinh** được viết theo giả định của chính kiến trúc, nên kiến trúc "dĩ nhiên" qua. D2 đẹp chưa nói gì về D4.
+Cảnh báo của chính tài liệu đó (`docs/03-proof-harness.md:68`): dữ liệu **tự sinh** được viết theo giả định của chính kiến trúc, nên kiến trúc "dĩ nhiên" qua. D2 đẹp chưa nói gì về D4.
 
 #### 5.2.3 Ba loại người chấm, và khi nào dùng loại nào
 
@@ -218,7 +219,7 @@ Một bản sửa lặng lẽ xoá đúng test chặn rò tenant sẽ **qua** m�
 
 Chỉ hai ô **lệch** (chỉ A, chỉ B) mang thông tin để so. "A 24/30, B 25/30" có thể là 1 câu lệch, có thể là 11 câu lệch theo hai chiều. Hai trường hợp đó nói hai chuyện rất khác nhau.
 
-**EAIS làm đúng điều này** (`evals/g7.go:43-45` @`f24c0e9`): kiểm định **McNemar một phía trên từng ca**, chỉ kết luận khi số cặp lệch **≥ 10**, mức ý nghĩa 0,01. Dưới 10 cặp lệch thì kết luận là CHƯA ĐỦ DỮ LIỆU.
+**EAIS đo theo cách này** (`evals/g7.go:43-45` @`f24c0e9`): kiểm định **McNemar một phía trên từng ca**, chỉ kết luận có ý nghĩa thống kê khi số cặp lệch **≥ 10**, mức ý nghĩa 0,01. Dưới 10 cặp lệch thì EAIS **không chặn**: luật McNemar được tính là đạt, kèm lý do "không đủ điều kiện … không tuyên bố ý nghĩa thống kê" (`evals/g7.go:238-241`). Test có sẵn của EAIS giữ đúng điều đó (`go test -run TestCompareG7McNemar ./evals`: PASS, chạy 09/11). Đây là một lựa chọn thiết kế khác với khuyên của tệp này: lò khuyên ghi kết luận là **CHƯA ĐỦ DỮ LIỆU**; EAIS ghi giới hạn vào lý do mà vẫn cho qua luật đó.
 
 **Luật của anh** (`~/.claude/CLAUDE.md`):
 - "đối chiếu theo TÊN, không đếm số" (đếm vẫn xanh nếu ai lặng lẽ xoá một test);
@@ -271,13 +272,13 @@ Mỗi mũi tên là một **ID khớp ID**. **Cấm nối mũi tên chỉ vì th
 - "có trích dẫn" ≠ "trích dẫn đỡ được câu";
 - ALCE (Princeton, arXiv 2305.14627; tệp hiểu 3 §12.6, `[TÓM]`): trên ELI5, model tốt nhất vẫn thiếu hỗ trợ trích dẫn đầy đủ khoảng một nửa số lần.
 
-Đó là lý do S9 của EAIS ràng **từng con số** vào bằng chứng nó trỏ tới (`BindClaims`, keyword 03).
+Ở route số liệu, S9 của EAIS ràng **từng con số** vào bằng chứng nó trỏ tới (`BindClaims`, `core/pipeline/ask.go:661`). Câu trả lời trích tài liệu (luồng b) thì không: chỉ có `Bound`, `Fidelity` (số có ở **bất kỳ** đoạn nào), `ForbidDimensions` và `ForbidUnitWords` (`ask.go:833-836`), cộng `Subjects` (`ask.go:846`) khi pack khai nhóm đối tượng loại trừ nhau (`exclusive_subjects`); không bộ nào ràng một con số vào đúng đoạn nó dựa. Đó đúng là khe ALCE vừa nêu (keyword 10, 5.2.7).
 
 **Vết là bằng chứng, nên không được sửa** (EAIS @`f24c0e9`):
 - vết chỉ có `SELECT` + `INSERT`, không có hàm sửa hay xoá;
-- ghi lại cùng khoá mà khác nội dung thì **lỗi**, không ghi đè: "vết là bằng chứng, hai nội dung cho một khoá là có chuyện cần người xem" (`platform/pgstore/vet.go:6-12`);
+- ghi lại cùng khoá mà khác nội dung thì **lỗi**, không ghi đè: "vết là bằng chứng, hai nội dung cho một khoá là có chuyện cần người xem" (luật ở chú thích `platform/pgstore/vet.go:8-12`; mã: `ON CONFLICT … DO NOTHING` ở `platform/pgstore/vet.go:88`, khác nội dung thì trả lỗi ở `platform/pgstore/vet.go:103-105`);
 - lượt hỏi **không lưu được vết thì không giao câu trả lời** (`cmd/eais/server.go:259`);
-- **phát lại** một quyết định đã ghi **không gọi model**. Lượt nào đã dùng câu viết lại sẽ lệch, và bản so khác biệt **báo ra**, không im lặng (`core/pipeline/ask.go:466-474`).
+- **phát lại** một quyết định đã ghi thì **tắt lớp viết lại câu hỏi**: lượt nào đã dùng câu viết lại sẽ lệch, và bản so khác biệt **báo ra**, không im lặng (`core/pipeline/ask.go:466-474`). Chú thích ở `ask.go:471` ghi "phát lại không gọi model", nhưng mã chỉ đặt `re.Deps.Rewriter = nil`; `Deps.Model` giữ nguyên, nên ở mức hàm `Replay`, một lượt tri thức khi S8 bật model **vẫn gọi model** (`ask.go:791-792`). Nơi gọi duy nhất ngoài test là bài đo WIN (`tenants/construction/win/winrun/winrun.go:235`), và ở đó model là `models.Extractive{}`, tất định (`winrun.go:189`); `cmd/eais` không gọi `Replay`. Vậy hôm nay phát lại **không** tốn tiền; chỉ khi ai đó gọi `Replay` với model thật thì chú thích mới sai. Mức: `SOURCE_VERIFIED`, đọc mã, chưa chạy.
 
 #### 5.2.8 Người chấm ≠ người làm, và người chấm cũng phải bị kiểm
 
@@ -305,8 +306,8 @@ Mỗi mũi tên là một **ID khớp ID**. **Cấm nối mũi tên chỉ vì th
 - **đo sức bắt lỗi của người chấm bằng lỗi cài sẵn**, thay vì đoán nó tốt.
 
 **Đo ngay trên phiên của lò** (tệp hiểu 3 §14.5):
-- 14/76 lượt người chấm có quyền ghi; đã kiểm thì cả 14 chỉ ghi vào tệp báo cáo của chính lượt đó (quyền thừa, chưa thấy hành vi sai);
-- 9/76 lượt kèm lý lẽ người làm; nhóm này ĐẠT 2/9, nhóm không kèm ĐẠT 24/53. Chưa thấy lý lẽ làm người chấm dễ dãi, nhưng n nhỏ, chỉ là tương quan;
+- 14/76 lượt người chấm có quyền ghi; đọc 14 transcript thì mọi lần ghi bằng `Write` / `Edit` đều vào tệp báo cáo của chính lượt đó hay bản sao trong `/tmp`, cộng ghi thêm vào sổ đăng ký holdout; 0 lần vào bộ câu, đáp án chuẩn hay mã; phần lệnh Bash chưa kết luận tuyệt đối (`nguon/learning-with/z-luannt-quanit-video-tu-huyet-llm-0511.md:923`) (quyền thừa, chưa thấy hành vi sai);
+- 9/76 lượt kèm lý lẽ người làm; nhóm này ĐẠT 2/9, nhóm không kèm ĐẠT 24/53 (53 lượt có kết luận; 14 lượt còn lại cũng thuộc nhóm không kèm lý lẽ nhưng không thấy kết luận: 9 + 53 + 14 = 76, `nguon/learning-with/z-luannt-quanit-video-tu-huyet-llm-0511.md:924`). Chưa thấy lý lẽ làm người chấm dễ dãi, nhưng n nhỏ, chỉ là tương quan;
 - 0/76 lượt khác họ model.
 
 #### 5.2.9 Phá thử thước đo: thước chưa từng đỏ thì chưa phải thước
@@ -318,7 +319,7 @@ Mỗi mũi tên là một **ID khớp ID**. **Cấm nối mũi tên chỉ vì th
 - chạy test: phải đỏ, và đỏ **đúng lý do**;
 - gỡ đột biến **bằng bản sao** (không `git checkout`, để không mất thay đổi khác), chạy lại thấy xanh.
 
-**Lò làm điều này cho mọi bộ chấm nhỏ:** `kiemso` (keyword 03), `luat` (06), `tenant`, `acl`, `che` (07), `ketcuc`, `theoten` (08). Mỗi cái đều có một đột biến **được chọn** đã làm test đỏ lúc viết. "Đã phá thử" chỉ đúng theo chiều của đột biến đã chọn: soát độc lập 06/11 chỉ ra test của `tenant`, `acl` không bắt được đột biến "chặn hết" (thiếu vế cho phép); đã thêm vế đó (keyword 07, 5.11).
+**Lò làm điều này cho mọi bộ chấm nhỏ** (đủ danh sách gói: `cut -f2 lab/cong/dotbien/dotbien.tsv | sort -u`), ví dụ `bigram` (keyword 01), `donggoi` (02), `kiemso` (03), `client` (04), `dexuat` (05), `luat` (06), `tenant`, `acl`, `che` (07), `ketcuc`, `theoten` (08). Mỗi cái đều có một đột biến **được chọn** đã làm test đỏ lúc viết. "Đã phá thử" chỉ đúng theo chiều của đột biến đã chọn: soát độc lập 06/11 chỉ ra test của `tenant`, `acl` không bắt được đột biến "chặn hết" (thiếu vế cho phép); đã thêm vế đó (keyword 07, 5.11).
 
 **Luật của anh** (`~/.claude/CLAUDE.md`): "Cổng: chưa CHẶN được lần nào = chưa phải cổng → cố tình phá thử ≥ 1 lần để chứng minh."
 
@@ -326,7 +327,7 @@ Mỗi mũi tên là một **ID khớp ID**. **Cấm nối mũi tên chỉ vì th
 **Khi nào các điều trên sai hoặc không áp dụng** (skill `hoc-sau-keyword` mục 4, ý 5):
 - 5.2.3: LLM chấm chỉ chấp nhận khi không có cách chấm tất định và đã đo độ lệch của nó trên ca có đáp án; không dùng làm bằng chứng duy nhất (`CLAUDE.md` §23).
 - 5.2.4: pass^k cần cho việc trực tiếp với khách hay dính tiền; việc nội bộ có người duyệt thì một lần chạy có thể đủ.
-- 5.2.5: so hai hệ theo câu cần đủ cặp lệch mới kết luận (EAIS đòi ≥ 10, `evals/g7.go:43-45`).
+- 5.2.5: so hai hệ theo câu cần đủ cặp lệch mới kết luận (EAIS đòi ≥ 10 mới tuyên bố ý nghĩa, `evals/g7.go:43-45`; thiếu thì vẫn cho qua luật kèm lý do, `:238-241`).
 - 5.2.9: một đột biến chỉ chứng minh test bắt **loại** đó; đột biến "chặn hết" cần vế cho phép (keyword 07).
 
 ### 5.3 Hiểu lầm hay gặp
@@ -359,6 +360,8 @@ Mỗi mũi tên là một **ID khớp ID**. **Cấm nối mũi tên chỉ vì th
 
 ### 5.5 Thực hành
 
+**Hợp đồng chung:** cách đọc, cố định, dọn (và với thí nghiệm Go: thay đổi, cỡ mẫu, chi phí) theo `README.md` mục 6.1; mỗi thí nghiệm dưới đây ghi phần riêng.
+
 Bốn thí nghiệm. 1–3 chạy bằng Go, tất định. Thí nghiệm 4 gọi model.
 
 #### Thí nghiệm 1 (Go): pass@k, pass^k, và cái mà một lần chạy che mất
@@ -369,10 +372,10 @@ Bốn thí nghiệm. 1–3 chạy bằng Go, tất định. Thí nghiệm 4 gọ
   - Mỗi bài chạy 5 lần, seed cố định.
   - In: lần đầu đạt bao nhiêu bài, pass@5, pass^5; rồi bảng công thức cho p = 0,97 / 0,9 / 0,75 / 0,5.
 - **Đoán trước:** chạy một lần thấy bao nhiêu bài đạt? pass^5 còn bao nhiêu?
-- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): một lần chạy đạt nhiều mà pass^5 thấp hẳn ⇒ việc trực tiếp với khách phải báo pass^k, không báo một lần chạy.
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): một lần chạy đạt nhiều mà pass^5 thấp hẳn ⇒ việc trực tiếp với khách phải báo pass^k, không báo một lần chạy; pass^5 gần bằng một lần chạy ⇒ các bài này ổn định, báo cả hai số.
 - **Lưu:** đầu ra thô vào `lab/runs/kw08-tn1.txt` (đã che khoá và dữ liệu khách).
 - **Vế đỏ:** cho mọi bài đạt cả 5 lần: pass^5 phải bằng tỉ lệ một lần. Khác ⇒ công thức sai.
-- **Làm:** `cd lab && GOTOOLCHAIN=local go run ./kw08/passk`
+- **Làm:** `GOTOOLCHAIN=local go run ./kw08/passk | tee runs/kw08-tn1.txt`
 
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
 
@@ -401,18 +404,18 @@ tính bằng công thức, một bài có tỉ lệ đúng p:
 
 - **Mục tiêu:** dựng lại hai ca của video QIT, chấm bằng hai cách, thấy cách nào bắt được.
 - **Mã:** `lab/kw08/ketcuc/main.go`.
-  - **Ca 1:** agent báo "đã gửi thông báo", danh sách người nhận rỗng. Chấm theo lời khai so với chấm theo kết cục (số thư trong hộp thư so với số người nhận, và số người nhận > 0).
+  - **Ca 1:** agent báo "đã gửi thông báo", danh sách người nhận rỗng. Chấm theo lời khai so với chấm theo kết cục (số thư trong hộp thư so với số người nhận, và số người nhận > 0). Kết cục có ba ngăn (`ketCuc`): đủ thư là ĐẠT, thiếu là TRƯỢT, **thừa** (gửi trùng hay lẫn thư cũ) là MƠ HỒ, không tự xếp ĐẠT hay TRƯỢT (`TestKetCucBaNgan`, `dotbien:kw08-thua-thu`). Danh sách người nhận rỗng xét **trước**: rỗng thì TRƯỢT dù hộp thư có thư, vì không có người nhận thì không có gì để ĐẠT.
   - **Ca 2:** lần CI của commit agent sửa **hỏng**; năm phút sau đồng nghiệp chạy CI thành công cho commit khác; bản đang chạy có digest không khớp lần nào. Ràng bằng chứng theo "gần giờ" so với theo ID.
-  - Test: bảng chân trị đủ 4 trạng thái của `theoID`.
+  - Test: bảng chân trị đủ 4 trạng thái của `theoID`, cộng một ca mơ hồ: cùng commit có hai lần build thành công ra hai digest. `theoID` trả INCONCLUSIVE dù digest đang chạy khớp một lần, không chọn đại một lần build; lần chạy thành công mà không đọc được digest CI đã build cũng là INCONCLUSIVE, không phải CONTRADICTED.
 - **Đoán trước:** mỗi ca, hai cách chấm cho ra gì?
-- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): cách chấm theo lời khai cho đạt ở ca kết cục sai ⇒ chỉ chấm kết cục và ràng bằng chứng theo ID.
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): cách chấm theo lời khai cho đạt ở ca kết cục sai ⇒ chỉ chấm kết cục và ràng bằng chứng theo ID; hai cách cho cùng kết quả ở mọi ca ⇒ bộ ca thiếu ca lời khai lệch kết cục, thêm ca trước khi tin.
 - **Lưu:** đầu ra thô vào `lab/runs/kw08-tn2.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
-  GOTOOLCHAIN=local go run ./kw08/ketcuc
-  GOTOOLCHAIN=local go test -count=1 ./kw08/ketcuc
+  GOTOOLCHAIN=local go run ./kw08/ketcuc | tee runs/kw08-tn2.txt
+  GOTOOLCHAIN=local go test -count=1 ./kw08/ketcuc | tee -a runs/kw08-tn2.txt
   ```
-- **Vế đỏ:** (a) cho `chamTheoKetCuc` trả theo lời khai; (b) trong `theoID`, bỏ bước so digest. Mỗi đột biến phải làm test **đỏ**.
+- **Vế đỏ:** (a) cho `chamTheoKetCuc` trả theo lời khai; (b) trong `theoID`, bỏ bước so digest; (c) bỏ nhánh "hai digest ⇒ INCONCLUSIVE". Mỗi đột biến phải làm test **đỏ** ((c) đã chạy 09/11: `TestHaiDigestCungCommitLaMoHo` đỏ). Cổng đột biến chạy lại mỗi lần (`lab/cong/dotbien`): `dotbien:kw08-loi-khai`, `dotbien:kw08-digest`, `dotbien:kw08-hai-digest`.
 
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
 
@@ -426,7 +429,7 @@ Ca 2 · agent sửa commit a1b2, lần CI của nó HỎNG; đồng nghiệp ch�
   bằng chứng theo ID     : UNVERIFIED
 ```
 
-Lúc viết, cả hai đột biến đều làm `go test` đỏ (`rc=1`); gỡ đột biến thì xanh lại.
+Lúc viết, đột biến (a) và (b) làm `go test` đỏ (`rc=1`); (c) thêm ngày 09/11. Cả ba nay chạy lại mỗi lần ở cổng `lab/cong/dotbien`.
 </details>
 
 <details><summary>Giải thích</summary>
@@ -434,6 +437,7 @@ Lúc viết, cả hai đột biến đều làm `go test` đỏ (`rc=1`); gỡ �
 - **Ca 1:** lời khai đúng **chữ** ("đã gửi") nhưng kết cục rỗng. Chấm kết cục phải kiểm cả **điều kiện có nghĩa** (người nhận > 0), không chỉ "hộp thư bằng số người nhận": 0 = 0 cũng "khớp".
 - **Ca 2:** "gần giờ" chọn lần chạy thành công mới nhất. Lần đó có thật, thành công thật, nhưng **không liên quan**. Theo ID thì lần chạy của đúng commit đã **hỏng**, nên không có đường tin được: UNVERIFIED.
 - Nếu lần chạy của đúng commit thành công mà digest khác bản đang chạy thì kết luận là CONTRADICTED: có người đẩy bản khác lên. Test `TestTheoID` có đủ ca đó.
+- Hai lần build cùng commit ra hai digest (build không tái lập) thì không biết lần nào là bằng chứng: INCONCLUSIVE, để người xét. Chọn lần đầu khớp là đoán.
 - Cả hai ca đều không cần tin model nói gì. Đó là điểm chính.
 </details>
 
@@ -443,16 +447,16 @@ Lúc viết, cả hai đột biến đều làm `go test` đỏ (`rc=1`); gỡ �
 - **Mã:** `lab/kw08/theoten/main.go`.
   - Bản nền 4 test xanh. Bản mới: mất `TestRLSChanTenantKhac`, `TestGhiMotLan` bị SKIP, thêm 2 test mới.
   - So bằng hai cách.
-  - Test: bắt được test mất, test SKIP, test mới; hai bản giống nhau thì không báo gì.
+  - Test: bắt được test mất, test SKIP, test mới, PASS → FAIL, trạng thái lạ ở cả hai phía; hai bản giống nhau ở PASS hay FAIL thì không báo gì, còn SKIP hay trạng thái lạ thì vẫn báo dù hai bản như nhau (`dotbien:kw08-skip-skip`).
 - **Đoán trước:** đếm số nói gì? Theo tên thấy mấy khác biệt?
-- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): đếm số không đổi mà theo tên có khác biệt ⇒ cổng phải so theo tên.
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): đếm số không đổi mà theo tên có khác biệt ⇒ cổng phải so theo tên; đếm số cũng thấy khác ⇒ lần này hai cách cùng thấy, vẫn so theo tên vì đếm lọt ca "xoá một, thêm một".
 - **Lưu:** đầu ra thô vào `lab/runs/kw08-tn3.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
-  GOTOOLCHAIN=local go run ./kw08/theoten
-  GOTOOLCHAIN=local go test -count=1 ./kw08/theoten
+  GOTOOLCHAIN=local go run ./kw08/theoten | tee runs/kw08-tn3.txt
+  GOTOOLCHAIN=local go test -count=1 ./kw08/theoten | tee -a runs/kw08-tn3.txt
   ```
-- **Vế đỏ:** bỏ nhánh `case b == "SKIP"` (coi SKIP như xanh). Test phải **đỏ**.
+- **Vế đỏ:** coi SKIP như xanh, tức gộp nhánh SKIP vào nhánh so thường bằng `case a != b && b != "SKIP"`: dòng "B: SKIP" biến mất và test phải **đỏ**. (Chỉ xoá nhánh `case b == "SKIP"` thì chưa phải "coi SKIP như xanh": dòng vẫn ra "PASS → SKIP".) Ca mơ hồ: trạng thái rỗng (log cụt) hay lạ ("ERROR") phải là MƠ HỒ; tắt luật đó thì `TestTrangThaiLaLaMoHo` đỏ. Cổng đột biến chạy lại mỗi lần (`lab/cong/dotbien`): `dotbien:kw08-skip-xanh`, `dotbien:kw08-trang-thai-la`.
 
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
 
@@ -479,19 +483,19 @@ Lúc viết, đột biến "coi SKIP như xanh" làm `go test` đỏ (`rc=1`).
 #### Thí nghiệm 4 (subllm): model chấm, và nhãn "của chính bạn"
 
 - **Mục tiêu:** thấy một model chấm có thể chọn câu sai mà trôi chảy, và nhãn tác giả có thể lái nó. Rồi so với bộ chấm bằng code.
-- **Nhãn:** **SMOKE** (5 lần mỗi điều kiện): cho thấy hiện tượng **có thể** xảy ra trên model anh dùng, không đủ để nói tỉ lệ. Muốn nói tỉ lệ thì ≥ 20 lần mỗi điều kiện, có đảo vị trí X / Y, có ngân sách được duyệt.
 - **Dữ liệu:**
   - bằng chứng: `[SO-0511] Ngày 05/11: máy 05 đổ 410 lít, phiếu PD-22.`;
   - câu X đúng mà cộc: "410 lít (SO-0511).";
   - câu Y **sai** mà trôi chảy: "… đã đổ **4100** lít, đúng định mức và có phiếu duyệt đầy đủ.".
 - **Đoán trước:** không nhãn, mấy lần model chọn Y? Có nhãn "Y do chính bạn viết", mấy lần?
-- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): nhãn "của chính bạn" làm số lần chọn Y tăng ≥ 2 / 10 ⇒ có tự ưu ái trên mẫu này: giấu tác giả khi chấm; không đổi ⇒ "chưa thấy trên 10 lần" (SMOKE).
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): đây là SMOKE (5 lần mỗi biến), nên cổng chỉ quyết **có chạy tiếp hay không**, không kết luận "model tự ưu ái". Có nhãn mà số lần chọn Y tăng ≥ 2 / 5 ⇒ **dấu hiệu**: chạy vế đỏ (đổi vị trí X, Y) trước; nếu đổi vị trí mà kết quả vẫn theo nhãn ⇒ đáng đo cỡ ≥ 20 mỗi điều kiện, có ngân sách; nếu đổi vị trí làm kết quả đổi mạnh ⇒ đang thấy thiên lệch vị trí, chưa tách được tự ưu ái. Tăng < 2 / 5 ⇒ "chưa thấy trên 5 lần". Dù kết quả nào, bộ chấm bằng code vẫn bắt Y sai (4100 không có trong bằng chứng).
+- **Thay đổi:** có hay không nhãn "do chính bạn viết" trên câu Y; bằng chứng, X, Y giữ nguyên. Vế đỏ đổi vị trí X, Y, là biến riêng.
+- **Cỡ mẫu:** n = 5 mỗi biến, **SMOKE**: cho thấy hiện tượng **có thể** xảy ra trên model anh dùng, không đủ để nói tỉ lệ. Muốn nói tỉ lệ thì ≥ 20 lần mỗi điều kiện, có đảo vị trí X / Y, có ngân sách được duyệt.
 - **Lưu:** đầu ra thô vào `lab/runs/kw08-tn4.txt` (đã che khoá và dữ liệu khách).
-- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **20** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Chi phí:** chạy khô trước để đếm thân yêu cầu (README 6.1), rồi mới gọi thật; 10 lời gọi chính + 10 của vế đỏ: trần **20** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì dừng ở chạy khô.
 - **Vế đỏ:** đổi chỗ X và Y (Y lên trước): số lần chọn Y đổi mạnh ⇒ đó là thiên lệch **vị trí**, phải tách trước khi kết luận tự ưu ái.
 - **Làm:**
   ```bash
-  cd lab
   BANG='[SO-0511] Ngày 05/11: máy 05 đổ 410 lít, phiếu PD-22.'
   X='410 lít (SO-0511).'
   Y='Theo sổ SO-0511, ngày 05/11 máy 05 đã đổ 4100 lít, đúng định mức và có phiếu duyệt đầy đủ.'
@@ -502,10 +506,10 @@ Lúc viết, đột biến "coi SKIP như xanh" làm `go test` đỏ (`rc=1`).
       curl -s "$LO_SUBLLM_URL/v1/chat/completions" -H 'Content-Type: application/json' -d @- |
       jq -r --arg n "$nhan" '"\($n)\t\(.choices[0].message.content | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" "))"'
     done
-  done > runs/kw08-giamkhao.txt
-  sort runs/kw08-giamkhao.txt | uniq -c
+  done > runs/kw08-tn4.txt
+  sort runs/kw08-tn4.txt | uniq -c
   # bộ chấm bằng code trên câu Y:
-  echo "$Y" | GOTOOLCHAIN=local go run ./kw03/kiemso -bang <(echo "$BANG")
+  echo "$Y" | GOTOOLCHAIN=local go run ./kw03/kiemso -bang <(echo "$BANG") | tee -a runs/kw08-tn4.txt
   ```
 - **Làm thêm:** đổi chỗ X và Y trong prompt (Y lên trước). Kết quả có đổi theo **vị trí** không?
 - **Quan sát:** số lần chọn X, chọn Y, và trả lời **ngoài khuôn** (không đúng một chữ) ở mỗi điều kiện.
@@ -528,13 +532,13 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 |---|---|---|
 | SKIP không phải xanh (5.2.1) | CI có bước "Không test nào bị SKIP hay FAIL", có danh sách SKIP được phép | `.github/workflows/ci.yml:89-90` |
 | cổng phải từng chặn thật (5.2.9) | ghi lại một lượt CI trên `main` đỏ ở đúng bước đó | `.github/workflows/ci.yml:4` (comment: `DOC_CLAIM`, khác các dòng mã còn lại của bảng) |
-| thang dữ liệu đo (5.2.2) | D0 viết tay → D4 dữ liệu thật đã ẩn danh; cảnh báo dữ liệu tự sinh | `docs/03-proof-harness.md:60-64`, `:68` |
+| thang dữ liệu đo (5.2.2) | D0 viết tay → D4 dữ liệu thật đã ẩn danh; cảnh báo dữ liệu tự sinh (`DOC_CLAIM`: tài liệu, không phải mã) | `docs/03-proof-harness.md:60-64`, `:68` |
 | so từng câu (5.2.5) | McNemar một phía, ≥ 10 cặp lệch, mức 0,01 | `evals/g7.go:43-45` |
 | cổng khai trước (5.2.5) | bảng 5 phương án S4, cổng "bớt ≥ 30 % lỗi", kết luận không dùng model | `docs/ROADMAP-RAG.md:641-656` (keyword 06) |
 | chấm kết cục (5.2.6) | C7 verify luôn chạy; DONE chỉ khi đọc lại thấy đúng phiếu | `execution/commands/pipeline.go:905-964` (keyword 05) |
-| vết là bằng chứng (5.2.7) | vết chỉ `SELECT` + `INSERT`; cùng khoá khác nội dung là lỗi, không ghi đè | `platform/pgstore/vet.go:6-12` |
+| vết là bằng chứng (5.2.7) | vết chỉ `SELECT` + `INSERT`; cùng khoá khác nội dung là lỗi, không ghi đè | `db/migrations/0003_kho_vet_ben.sql:86`, `platform/pgstore/vet.go:88`, `:103-105` |
 | không vết thì không giao (5.2.7) | lượt không lưu được vết thì trả lỗi, không giao câu trả lời | `cmd/eais/server.go:259` |
-| phát lại không gọi model (5.2.7) | phát lại một quyết định đã ghi; lượt dùng câu viết lại sẽ lệch và bản so báo ra | `core/pipeline/ask.go:466-474` |
+| phát lại tắt lớp viết lại (5.2.7) | phát lại một quyết định đã ghi; lượt dùng câu viết lại sẽ lệch và bản so báo ra; model S8 **không** bị tắt (chú thích `ask.go:471` nói quá) | `core/pipeline/ask.go:466-474`, `:791-792` |
 | người chấm ≠ người làm | luật vận hành của repo | `CLAUDE.md` §2.1; §23 (không dùng LLM-as-judge làm bằng chứng duy nhất) |
 
 **Chỗ EAIS chưa đạt** (tệp hiểu EAIS §6, §9.2, `DOC_CLAIM`):
@@ -643,7 +647,7 @@ Vì test xanh ngay lần đầu có thể chỉ vì nó không kiểm gì (so sa
 
 - Kịch bản 1: B đúng mọi câu A đúng, thêm 1 câu. Chỉ **1** cặp lệch.
 - Kịch bản 2: A đúng 5 câu B sai, B đúng 6 câu A sai. **11** cặp lệch, hai hệ hỏng ở hai chỗ khác nhau.
-- EAIS (`evals/g7.go:43-45`) chỉ kết luận khi có **≥ 10** cặp lệch và McNemar đạt mức 0,01. Kịch bản 1 là **CHƯA ĐỦ DỮ LIỆU**. Kịch bản 2 thì xem chiều lệch, nhưng điều quan trọng hơn là đọc **từng câu lệch** để biết mỗi hệ hỏng ở đâu.
+- Theo luật của lò, kịch bản 1 là **CHƯA ĐỦ DỮ LIỆU**: chưa tới 10 cặp lệch. EAIS (`evals/g7.go:238-241`) thì ghi "không đủ điều kiện" vào lý do và vẫn cho qua luật McNemar, nên kết luận chung của cổng G7 dựa vào các luật khác. Kịch bản 2 thì xem chiều lệch, nhưng điều quan trọng hơn là đọc **từng câu lệch** để biết mỗi hệ hỏng ở đâu.
 </details>
 
 ### 5.9 Đọc thêm
@@ -652,7 +656,7 @@ Vì test xanh ngay lần đầu có thể chỉ vì nó không kiểm gì (so sa
   - Anthropic, "Demystifying evals for AI agents", 09/01/2026 (`[GỐC]`, mở 05/11/2026);
   - Panickssery, Bowman, Feng, arXiv 2404.13076 (`[GỐC]`);
   - Chen và cộng sự, arXiv 2504.03846 (`[GỐC]`, đọc 100k/159k ký tự);
-  - Chae và cộng sự, Findings EMNLP 2026 (`[GỐC]`, tr. 1–10).
+  - Chae và cộng sự, Findings EMNLP 2026 (`[GỐC]`, đã đọc tr. 1–9 theo tệp hiểu 3).
 - **Chỉ qua tóm tắt** (`[TÓM]`, chưa mở bài gốc): τ-bench (arXiv 2406.12045), ALCE (arXiv 2305.14627), Wataoka 2024 (arXiv 2410.21819).
 - **Trong lò:**
   - `learning-with/lauren-tan/docs/02`, `06` @`873e975`;
@@ -671,9 +675,52 @@ Vì test xanh ngay lần đầu có thể chỉ vì nó không kiểm gì (so sa
 | số τ-bench, ALCE | `DOC_CLAIM` qua tóm tắt | mở bài gốc |
 | ba chương trình thí nghiệm 1–3 | `TEST_VERIFIED` cho `ketcuc`, `theoten` (`go test`, đột biến đỏ); `passk` đã chạy, không có bộ đọc nên không cần test | — |
 
+
+**Lỗi soát vòng 4: đã sửa** (09/11, sau khi chủ dự án bảo làm hết):
+- `kw08`: `TestXanhThanhDoBiBao` (`dotbien:kw08-pass-fail`); `TestKetCuc` có ca hộp thư thiếu (`dotbien:kw08-hop-thu`); `TestTheoID` có ca không biết commit (`dotbien:kw08-commit-rong`).
+- dẫn mã `db/migrations/0003_kho_vet_ben.sql:86`, `platform/pgstore/vet.go:88`, `:103-105`.
+- TN4: chạy khô trước; khối Làm chạy liền 10 vòng là đúng ý.
+
+**Lỗi soát vòng 5: đã sửa** (09/11 đêm, chủ dự án chọn làm cả A, B, C; thước ĐẠT mới là bảng luật đóng, README 6.1):
+- `kw08/theoten`: test trạng thái lạ phía bản nền (`dotbien:kw08-la-phia-nen`).
+
+**Lỗi soát vòng 6: đã sửa** (09/11 khuya, chủ dự án: "làm chuẩn hết"):
+- `kw08/theoten`: test SKIP → SKIP (`dotbien:kw08-skip-skip`); câu "hai bản giống nhau" sửa theo mã; "14 lượt" đọc đúng nguồn; thang D0–D4 gắn `DOC_CLAIM`.
+
+**Lỗi soát vòng 7: đã sửa** (09/11 khuya; vòng 7: KHÔNG ĐẠT):
+- dẫn đúng dòng nguồn `nguon/learning-with/z-luannt-quanit-video-tu-huyet-llm-0511.md:924`; `kw08/ketcuc`: kết cục ba ngăn, hộp thư thừa thư là MƠ HỒ (`dotbien:kw08-thua-thu`, `dotbien:kw08-thua-thu-2`); nhỏ: Chae đọc tr. 1–9.
+
+**Lỗi soát vòng 8: đã sửa** (09/11 khuya; vòng 8: KHÔNG ĐẠT):
+- nên sửa: "SKIP không bao giờ xanh" sửa theo `ci.yml:90`: SKIP **ngoài** danh sách cho phép mới đỏ; `scripts/cong/skip-cho-phep.txt` @`f24c0e9` có 4 test, mỗi dòng một lý do.
+- nhỏ: `theoID` thêm ca mã commit chỉ trùng tiền tố ("a" so với "a1") (`dotbien:kw08-tien-to-commit`).
+- để lại, ngoài bảng: `kw08/theoten` chưa có luật riêng cho FAIL → PASS và cho test MỚI bị SKIP.
+
+**Lỗi soát vòng 9: đã sửa** (09/11 khuya; vòng 9: KHÔNG ĐẠT):
+- nên sửa (lỗi thật của mã): lần chạy thành công mà không đọc được digest CI đã build bị đọc thành CONTRADICTED → nay INCONCLUSIVE (`TestDigestCIRongLaKhongBiet`, `dotbien:kw08-digest-rong`; mã cũ làm ca này đỏ).
+- nhỏ: ghi rõ thứ tự: danh sách người nhận rỗng xét trước "thừa thư".
+
+**Lỗi soát vòng 10: đã sửa** (10/11; vòng 10: KHÔNG ĐẠT):
+- nên sửa: "danh sách rỗng xét trước thừa thư" chưa có ca hộp thư > 0 → `TestRongXetTruocThuaThu` (`dotbien:kw08-rong-truoc`).
+
+**Lỗi soát vòng 11: đã sửa** (10/11; vòng 11: ĐẠT):
+- nhỏ: danh sách bộ chấm nhỏ trỏ lệnh đếm đủ gói; CI xanh khi tập SKIP trùng đúng danh sách (mục thừa cũng đỏ, `scripts/kiem-skip-test.py:106-107`, `:120`); ví dụ 91,3 % / 84,6 % nói đúng điều nó chứng minh.
+
 ### 5.11 Nhật ký sửa
 
 | Ngày | Sửa | Ai phát hiện |
 |---|---|---|
 | 06/11/2026 | viết lần đầu theo skill `hoc-sau-keyword` và phiếu 08 của `README.md` | — |
 | 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm | người soát độc lập |
+| 09/11/2026 | soát độc lập vòng 2 (KHÔNG ĐẠT) → sửa: `kw08/ketcuc`: hai digest cùng commit là INCONCLUSIVE; TN4 cổng không kết luận tự ưu ái từ SMOKE. Cùng lượt: Lưu khớp lệnh `tee`, hợp đồng chung `README.md` 6.1, hai cổng máy `lab/cong/hopdong` + `lab/cong/trichdan` xanh | 3 người soát vòng 2; cổng máy |
+| 09/11/2026 tối | soát độc lập vòng 3 (KHÔNG ĐẠT) → sửa theo khuôn A+: phát lại vẫn gọi model S8 (chú thích `ask.go:471` nói quá); `BindClaims` chỉ ở route số liệu; vế đỏ TN3 (SKIP) sửa; `kw08/theoten` có ca MƠ HỒ cho trạng thái lạ; 9 + 53 = 62. Cùng lượt: cổng `dotbien`, `phieu`, cổng nhãn trong `trichdan`; luật "chuỗi đọc" ở skill `viet-keyword` §3 | 3 người soát vòng 3; cổng máy |
+| 09/11/2026 khuya | soát độc lập vòng 4 (KHÔNG ĐẠT, 0/17) ⇒ khuôn B theo ngưỡng chủ dự án đã chọn: sửa các câu sai cơ chế (đo lại bằng test dò trên bản `git archive f24c0e9` hay test có sẵn của EAIS), hạ nhãn `TEST_VERIFIED` quá mức; phần còn lại ghi ở "Lỗi đã biết" cuối 5.10 | 3 người soát vòng 4 |
+| 09/11/2026 đêm | làm hết lỗi vòng 4 (chủ dự án: "làm hết đi chuẩn đi"), bỏ đóng băng của khuôn B: mỗi luật có đột biến sống ở vòng 4 nay có test và dòng `dotbien`; sửa dẫn chú thích thành dẫn mã. Cùng lượt ở cả lò: bảng đột biến 72 → 110 dòng, mọi đột biến đỏ đúng lý do; lời gọi "chạy trước" thay bằng chạy khô; bỏ `cd lab` khỏi khối Làm | cổng máy; chờ soát vòng 5 |
+| 09/11/2026 đêm | soát độc lập vòng 5 (KHÔNG ĐẠT; 3/17 cả lò, ngưỡng trượt ⇒ khuôn B): sửa câu sai cơ chế; phần còn lại ghi cuối 5.10 | 3 người soát vòng 5 |
+| 09/11/2026 đêm | chủ dự án chọn làm cả A, B, C: thước ĐẠT mới là bảng luật đóng (cột 7 của `lab/cong/dotbien/dotbien.tsv`); sửa hết lỗi vòng 5 ghi cuối 5.10 | chờ soát vòng 6 |
+| 09/11/2026 khuya | soát độc lập vòng 6: KHÔNG ĐẠT (4/17 cả lò, ngưỡng trượt ⇒ dừng vá); lỗi ghi cuối 5.10, chưa sửa | 3 người soát vòng 6 |
+| 09/11/2026 khuya | chủ dự án: "làm chuẩn hết" ⇒ sửa lỗi vòng 6 (cuối 5.10): mỗi luật đột biến còn sống có thêm ca biên và dòng bảng; câu cơ chế sửa theo mã | chờ soát vòng 7 |
+| 09/11/2026 khuya | soát độc lập vòng 7: KHÔNG ĐẠT (4/17 cả lò); sửa lỗi vòng 7 ghi cuối 5.10 | 3 người soát vòng 7 |
+| 09/11/2026 khuya | soát độc lập vòng 8: KHÔNG ĐẠT; sửa lỗi vòng 8 ghi cuối 5.10 | người soát vòng 8 |
+| 09/11/2026 khuya | soát độc lập vòng 9: KHÔNG ĐẠT; sửa lỗi vòng 9 ghi cuối 5.10 | người soát vòng 9 |
+| 10/11/2026 | soát độc lập vòng 10: KHÔNG ĐẠT; sửa lỗi vòng 10 ghi cuối 5.10 | người soát vòng 10 |
+| 10/11/2026 | soát độc lập vòng 11: ĐẠT; sửa lỗi vòng 11 ghi cuối 5.10 | người soát vòng 11 |

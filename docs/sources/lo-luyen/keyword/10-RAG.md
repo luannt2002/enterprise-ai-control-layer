@@ -3,7 +3,7 @@
 > **Đọc trước:** `02-CONTEXT-WINDOW.md` (cửa sổ, chọn ít mà đúng), `03-HALLUCINATION.md` (S9, biết im), `07-MULTI-TENANT-AN-NINH.md` (lọc trước khi chấm), `08-EVAL-VERIFICATION.md` (đo, bộ câu, ca âm), `09-EMBEDDING.md` (vector, đồng nghĩa).
 > **Mục tương ứng trong roadmap:** 3.0–3.10.
 > **Thời lượng:** CHƯA ĐO.
-> **Soát độc lập:** chưa. **Chỗ chưa chứng minh:** 5.10.
+> **Soát độc lập:** vòng 11 KHÔNG ĐẠT; lịch sử từng vòng ở 5.11 và `log/NHAT-KY.md`; lỗi các vòng đã sửa ghi cuối 5.10; chờ chủ dự án chọn bước kế (`log/NHAT-KY.md`, mục vòng 11). **Chỗ chưa chứng minh:** 5.10.
 > **Cách đọc:** phiếu (mục 1–4) → lý thuyết (5.1–5.4) → thực hành (5.5) → tự kiểm (5.8).
 
 ---
@@ -14,12 +14,12 @@
 > **tôi muốn** hiểu từng khâu của RAG, khâu nào hay hỏng, và đo mỗi khâu bằng chỉ số riêng,
 > **để** khi bot trả lời sai thì sửa **đúng tầng** (dữ liệu, cắt đoạn, truy hồi, quyền, ngưỡng, kiểm), thay vì đổi model.
 
-**Kịch bản thật** (EAIS, `docs/ROADMAP-RAG.md:570-576` @`f24c0e9`). Đo trên bộ 92 câu soạn độc lập:
+**Kịch bản thật** (EAIS, `docs/ROADMAP-RAG.md:571-576` @`f24c0e9`, `DOC_CLAIM`). Đo trên bộ 92 câu soạn độc lập:
 - **truy hồi** (đường lai) đưa đoạn đúng vào top-3 ở **83/92** câu;
 - nhưng đi **đầu–cuối** chỉ **7/92** câu tới được bước sinh câu (S8);
-- phần còn lại bị chặn **trước** RAG: 39 câu bị coi là ngoài phạm vi, 26 câu bị hỏi lại, 19 câu bị từ chối quyền.
+- phần còn lại bị chặn **trước** RAG: 39 câu bị coi là ngoài phạm vi, 26 câu bị hỏi lại, 19 câu bị từ chối quyền. Ba số cộng ra 84, mà 92 − 7 = 85: còn 1 câu bảng nguồn không xếp vào cột nào (có thể đã tới RAG rồi im trước S8; nguồn không nói; `DOC_CLAIM`, chưa chạy lại).
 
-Kết luận ghi ngay trong tài liệu đó: *"Tầng sai đầu tiên của luồng trọn là ROUTER (S4/S5), không phải truy hồi hay model."* Đính chính ngày 24/10 (`:582-585`) còn tách thêm: một phần câu bị chặn chỉ vì **cấu hình vai** của pack thiếu quyền đọc tài liệu.
+Kết luận ghi ngay trong tài liệu đó: *"Tầng sai đầu tiên của luồng trọn là ROUTER (S4/S5), không phải truy hồi hay model."* Đính chính ngày 24/10 (`docs/ROADMAP-RAG.md:582-585`) còn tách thêm: một phần câu bị chặn chỉ vì **cấu hình vai** của pack thiếu quyền đọc tài liệu.
 
 Sau keyword này anh nói được:
 - vì sao chỉ đo câu trả lời cuối thì **không** thấy chuyện này;
@@ -47,7 +47,7 @@ Sau keyword này anh nói được:
 | AC2 | tờ giấy trắng | vẽ đường RAG | đủ: nạp → cắt → chỉ mục → truy hồi → **lọc quyền và phiên bản trước** → chấm, gộp → biết im → gói ngữ cảnh → sinh → **kiểm từng ý** | 5.1, 5.2.1, câu 2 |
 | AC3 | hai danh sách xếp hạng (từ khoá, vector) | gộp | tự tính **RRF**; nói vì sao không cộng thẳng điểm thô | 5.2.5, TN1, câu 3 |
 | AC4 | câu hỏi không có đáp án trong kho | thiết kế | **biết im**: luật chủ đề hoặc ngưỡng điểm, chọn bằng đo; nói cái giá của im sai và của bịa | 5.2.6, TN3, câu 4 |
-| AC5 | câu trả lời có trích dẫn | kiểm | **mỗi ý có đoạn đỡ**; mã đoạn phải có thật **và** số trong ý phải nằm trong **đúng** đoạn được dẫn | 5.2.7, TN4, câu 5 |
+| AC5 | câu trả lời có trích dẫn | kiểm | **mỗi ý có đoạn đỡ**; mã đoạn phải có thật **và** số trong ý phải nằm trong **đúng** đoạn được dẫn; nói được EAIS hôm nay chưa kiểm theo từng ý (5.2.7) | 5.2.7, TN4, câu 5 |
 | AC6 | bot trả lời sai | chẩn đoán | tách **3 tầng lỗi** (không tìm thấy · tìm thấy mà không lọt vào ngữ cảnh · có trong ngữ cảnh mà sai), mỗi tầng một chỉ số (Recall@n, Recall@k…); sửa tầng thấp nhất đang hỏng | 5.2.8, 5.2.9, TN2, TN3, câu 6 |
 | AC7 | đề xuất "làm agentic RAG" | đánh giá | nói agentic RAG là gì, nó khác RAG thuần ở đâu, khi nào đáng (câu nhiều bước, thắng đường đơn giản trên cùng bộ câu), và cổng RAG-8 của EAIS | 5.2.10, câu 7 |
 
@@ -70,6 +70,7 @@ Sau keyword này anh nói được:
 
 **Spec:**
 - **Gồm:**
+  - **Theo phiếu** (`README.md` mục 2, Gồm): mục 3.0–3.10 roadmap cũ (`nguon/ROADMAP-HIEU-TU-GOC-DEN-NGON.md:230-277`): 5.2.2–5.2.10.
   - RAG là gì; khi nào không cần;
   - nạp và cắt đoạn;
   - tìm theo từ khoá; tìm theo vector, gộp RRF, xếp lại;
@@ -91,7 +92,7 @@ Sau keyword này anh nói được:
  tài liệu ─► trích chữ ─► CẮT ĐOẠN ─► nhãn        câu hỏi ─► S0–S5 (luật, quyền: keyword 06, 07)
            (PDF, bảng)   (giữ bảng   (tenant,                       │ đường TRI THỨC
                           cùng tiêu  vai, phiên bản)                 ▼
-                          đề, keyword 09 nhúng)          S6 ┌─ LỌC tenant + vai + phiên bản TRƯỚC ──────────┐
+                          đề, keyword 09 nhúng)          S6 ┌─ LỌC tenant + vai TRƯỚC (phiên bản: 5.2.6) ───┐
                                 │                            │  từ khoá (tổng IDF) ┐                        │
                                 ▼                            │  vector (cosine)    ├─ RRF ─► xếp lại nhóm đầu │
                          chỉ mục từ khoá + vector ──────────►│                     ┘                        │
@@ -101,7 +102,7 @@ Sau keyword này anh nói được:
                                                                             ▼
                                                                   S8 model viết câu = ĐỀ XUẤT, mỗi ý kèm mã đoạn
                                                                             ▼
-                                                                  S9 KIỂM: mã có thật · số nằm trong ĐÚNG đoạn được dẫn
+                                                                  S9 KIỂM: mã có thật · số có trong bằng chứng (EAIS) · đúng đoạn được dẫn (TN4; EAIS chưa)
                                                                          · chủ thể · lượng nghiệp vụ (keyword 03)
                                                                             ▼
                                                                   S10 giao, hoặc "không đủ bằng chứng"
@@ -116,7 +117,7 @@ Sau keyword này anh nói được:
 2. **đặt** chúng vào cửa sổ của model (keyword 02);
 3. bảo model trả lời **dựa trên đúng các đoạn đó**, rồi **kiểm** câu trả lời.
 
-**Phần lớn là phần mềm thường.** `docs/ROADMAP-RAG.md` §5 của EAIS kê các việc của RAG. Bảng đếm ở `docs/ROADMAP-RAG.md:238-246` @`f24c0e9` (`SOURCE_VERIFIED`) có 19 việc: 9 việc là phần mềm thường, 3 việc dùng model nhỏ, chỉ 1 việc **bắt buộc** dùng LLM (viết câu trả lời), 5 việc dùng LLM **tuỳ chọn**, 1 việc là LLM chấm khi đo.
+**Phần lớn là phần mềm thường.** `docs/ROADMAP-RAG.md` §5 của EAIS kê các việc của RAG. Bảng đếm ở `docs/ROADMAP-RAG.md:239-247` @`f24c0e9` (`DOC_CLAIM`: bảng phân vai của một tài liệu) có 19 việc: 9 việc là phần mềm thường, 3 việc dùng model nhỏ, chỉ 1 việc **bắt buộc** dùng LLM (viết câu trả lời), 5 việc dùng LLM **tuỳ chọn**, 1 việc là LLM chấm khi đo.
 
 **Hệ quả.** Bot RAG trả lời sai thì **thường** không phải lỗi của model viết câu. Thử nghĩ bot RAG cũ của anh: trích chữ PDF, cắt đoạn, tìm kiếm, lọc quyền, ngưỡng im, kiểm đầu ra. Đó là mười chỗ để hỏng **trước khi** tới model (`nguon/00-DANH-MUC-HIEU-TU-GOC.md` §E kể mười lỗi thật của một bot RAG cũ).
 
@@ -152,7 +153,7 @@ Số cụ thể phụ thuộc giá và kho của anh: **chưa đo**.
 - **cắt cố định 80 ký tự:** đoạn trúng tìm kiếm có dòng "máy đào | 400" và tiêu đề cột "Lít tối đa mỗi lần đổ", nhưng **mất** "QT-01" và "hiệu lực 2026", vì hai thứ đó nằm ở đoạn trước;
 - **cắt theo mục:** đoạn có đủ cả bốn.
 
-Hậu quả của đoạn thiếu: model trả lời đúng ý mà **không nói được** là theo văn bản nào, bản năm nào. (Riêng ý mang **lượng lít** lấy từ tài liệu thì EAIS còn chặn hẳn ở S9, `ForbidDimensions`, `reliability/validation/knowledge.go:329-349`: keyword 03, 5.2.8. Bài cắt đoạn vẫn đúng cho mọi dữ kiện khác: ai duyệt, hiệu lực từ năm nào.) S9 cũng không ràng được câu trả lời vào một phiên bản.
+Hậu quả của đoạn thiếu: model trả lời đúng ý mà **không nói được** là theo văn bản nào, bản năm nào. (Riêng ý mang **lượng lít** lấy từ tài liệu thì EAIS còn chặn hẳn ở S9, `ForbidDimensions`, `reliability/validation/knowledge.go:329-348`: keyword 03, 5.2.8. Bài cắt đoạn vẫn đúng cho mọi dữ kiện khác: ai duyệt, hiệu lực từ năm nào.) S9 cũng không ràng được câu trả lời vào một phiên bản.
 
 **Luật cắt (`THEORY`):**
 - cắt theo **cấu trúc** (mục, tiêu đề, bảng) trước, theo độ dài sau;
@@ -203,17 +204,17 @@ RRF(đoạn) = Σ  1 / (k + hạng của đoạn trong danh sách i),   k = 60, 
 
 #### 5.2.6 Lọc trước; biết im
 
-**Lọc trước** (keyword 07, 5.2.4): tenant, vai, **phiên bản còn hiệu lực** bị lọc **trước** khi chấm. EAIS làm ở `rag.go:777`, và IDF chỉ tính trên đoạn được thấy (`:787-788`).
+**Lọc trước** (keyword 07, 5.2.4): tenant, vai, **phiên bản còn hiệu lực** nên bị lọc **trước** khi chấm. EAIS lọc **quyền** (tenant, vai, phạm vi) trước khi chấm: `visible` ở `rag.go:777`, và df / IDF chỉ đếm trên đoạn được thấy (`rag.go:789-797`). **Phiên bản** thì khác theo đường: đường từ khoá chấm điểm trước rồi mới xét bản còn làm căn cứ được (`servable`, `rag.go:876-881`), nên df còn đếm cả bản cũ; đường lai lọc **tập ứng viên** theo phiên bản trước khi xếp (`semantic.go:114`), nhưng điểm từ khoá của nó vẫn dùng đúng df đó (`idfScore(c, q, df, seen)` ở `semantic.go:115`), nên IDF ở cả hai đường đều đếm cả bản cũ.
 
 **Biết im.** Câu hỏi không có đáp án trong kho thì truy hồi **vẫn** trả về top-k: luôn có ba đoạn "gần nhất". Phải có một luật để nói "**không có**". EAIS có hai lớp (`SOURCE_VERIFIED` @`f24c0e9`):
 1. **Ngưỡng điểm** `MinScore`: dưới ngưỡng thì coi như không có đoạn nào trả lời được (`rag.go:89-90`; mặc định 2,0 ở `:652`; lọc ở `:877`).
-2. **Luật chủ đề** (`rag.go:821-828`): nếu từ **nửa** số từ nội dung của chủ đề trở lên **không có** trong tài liệu nào người hỏi thấy, thì không đoạn nào là bằng chứng, **dù một chữ trùng hợp vượt ngưỡng**. Ví dụ ghi trong mã: chữ "tục" trong "liên tục". Nếu không có luật này, câu trả lời sẽ chép nguyên văn một đoạn lạc đề và **qua được bước kiểm**.
+2. **Luật chủ đề** (`rag.go:853-858`; áp cho đường từ khoá và đường lai chưa đặt ngưỡng điểm, đường lai có `MinScore > 0` rẽ đi trước đó ở `rag.go:818-820`): nếu từ **nửa** số từ nội dung của chủ đề trở lên **không có** trong tài liệu nào người hỏi thấy, thì không đoạn nào là bằng chứng, **dù một chữ trùng hợp vượt ngưỡng**. Ví dụ ghi trong mã: chữ "tục" trong "liên tục". Nếu không có luật này, câu trả lời sẽ chép nguyên văn một đoạn lạc đề và **qua được bước kiểm**.
 
 **Chi tiết đáng học** trong luật chủ đề:
 - từ **chung** (có ở mọi tài liệu, như "quy trình" trong tiêu đề mọi quy trình) không tính, vì nó không nói kho bàn về chủ đề nào;
-- chọn "mọi" chứ không "quá nửa" tài liệu, vì "quá nửa" làm câu hỏi khẩu ngữ bị **im oan**. Điều này **đo** trên bộ phát triển, không đoán.
+- chọn "mọi" chứ không "quá nửa" tài liệu, vì "quá nửa" làm câu hỏi khẩu ngữ bị **im oan**. Theo chú thích của mã (`intelligence/rag/rag.go:827-828`, `DOC_CLAIM`, lò chưa đo lại), điều này đo trên bộ S7 phát triển.
 
-**Đường lai** thay luật đó bằng **ngưỡng điểm** khi ngưỡng được đặt (`semantic.go:34-37`).
+**Đường lai** thay luật đó bằng **ngưỡng điểm** khi ngưỡng được đặt (`intelligence/rag/rag.go:818-820`, `semantic.go:206-211`).
 
 **Cái giá của hai chiều sai** (thí nghiệm 3):
 - **bịa:** câu không có đáp án mà vẫn trả lời (ca 6, trả "300 lít" cho máy phát điện không có trong kho);
@@ -225,13 +226,13 @@ Ngưỡng ba vùng của keyword 06 áp nguyên ở đây. Ngưỡng **chọn tr
 
 **Gói (S7).** Ít mà đúng (keyword 02):
 - EAIS đưa **tối đa 3 đoạn** (`core/pipeline/ask.go:40-41`, `knowledgeK = 3`);
-- **bỏ** đoạn cùng chủ đề mà **không mang đủ điều câu hỏi đòi**, ví dụ câu đòi kỳ "một năm" mà đoạn không có (`ask.go:754`).
+- **bỏ** đoạn cùng chủ đề mà **không mang đủ điều câu hỏi đòi**, ví dụ câu đòi kỳ "một năm" mà đoạn không có (`ask.go:757-780`).
 
-**Sinh (S8).** Model viết câu trả lời, đó là **đề xuất** (`ask.go:786`). Lời dặn: mỗi ý kèm **mã đoạn** đỡ nó; không có đoạn đỡ thì nói "không đủ bằng chứng".
+**Sinh (S8).** Model viết câu trả lời, đó là **đề xuất** (`ask.go:792`). Lời dặn: mỗi ý kèm **mã đoạn** đỡ nó; không có đoạn đỡ thì nói "không đủ bằng chứng".
 
 **Kiểm (S9), từng ý:**
 1. **mã đoạn có thật** trong ngữ cảnh đã đưa (model không được tự thêm nguồn: `Bound`, keyword 03);
-2. **số trong ý nằm trong đúng đoạn được dẫn**, không chỉ "có ở đâu đó" (`BindClaims`, keyword 03);
+2. **số trong ý nằm trong đúng đoạn được dẫn**, không chỉ "có ở đâu đó". Đây là việc **nên** làm, và TN4 làm được. EAIS @`f24c0e9` **chưa** làm cho câu trả lời tài liệu: `Fidelity` chỉ đòi số có ở **bất kỳ** đoạn nào trong ngữ cảnh (`core/pipeline/ask.go:834`); gateway model trả **một** claim cho cả câu (`intelligence/models/chat.go:98`, `intelligence/models/messages.go:222`); `BindClaims` chỉ chạy ở route số liệu (`ask.go:661`) và bỏ qua claim trích tài liệu (`reliability/validation/binding.go:86`). Ở EAIS, lượng thuộc **chiều đo của chỉ số pack** lấy từ tài liệu bị `ForbidDimensions` chặn (`ask.go:835`, chạy cùng lượt với `Fidelity`; chiều lấy từ đơn vị các chỉ số, `ask.go:1107-1116`; pack construction chỉ có chỉ số đơn vị L nên chỉ thể tích bị chặn). Lượng chiều khác ("24 giờ", "2 ngày") và số không đơn vị thì chỉ được kiểm "có ở đâu đó" (test của EAIS giữ điều này: `TestLuongTaiLieuSoKhongPhaiLuongVanQua`, `reliability/validation/knowledge_dang_viet_test.go:96`);
 3. chủ thể, phủ định, lượng nghiệp vụ (keyword 03).
 
 **Có trích dẫn ≠ trích dẫn đỡ được câu.** Thí nghiệm 4 (chạy khô) tách **riêng lớp kiểm trích dẫn** để thấy nó bắt gì. Trong EAIS, ý nào mang lượng lít lấy từ tài liệu đã bị chặn **trước** lớp này (`ForbidDimensions`); thí nghiệm dùng số lít chỉ vì số dễ thấy:
@@ -254,7 +255,7 @@ Theo ALCE (tệp hiểu 3 §12.6, `[TÓM]`), model tốt nhất trên một bộ
 
 **Recall@k** = số câu có đoạn đúng trong top-k / số câu **có** đáp án. **MRR** (mean reciprocal rank) = trung bình 1 / hạng của đoạn đúng đầu tiên: phạt đoạn đúng nằm thấp.
 
-Thí nghiệm 3 xếp 8 lượt vào đúng 7 ô trên: Recall@5 = 5/6, Recall@2 = 4/6.
+Thí nghiệm 3 xếp 8 lượt, mỗi lượt vào đúng một trong 7 ô của `phanLoai` (bảng trên gom thành 5 tầng): Recall@5 = 5/6, Recall@2 = 4/6.
 
 **Đo đầu–cuối riêng với đo tầng.** Kịch bản ở mục 1 là ví dụ đắt nhất:
 - truy hồi đo riêng: 83/92 (tốt);
@@ -311,10 +312,11 @@ Chỉ đo đầu–cuối thì tưởng RAG hỏng. Chỉ đo truy hồi thì t�
 - tốn khoảng **2,7–3,9×** token vào, trễ khoảng 1,5×;
 - model chỉ dùng prompt, tự quyết "có cần tìm không", **có thể thua** RAG thường ở miền rộng;
 - nặng thêm rủi ro: chữ trong đoạn tìm được có thể **điều khiển vòng** (keyword 07, 5.2.7).
+- một harness đặt **trên** search doanh nghiệp sẵn có cho model ba tool, trong đó `find` là **tìm tất định trong tài liệu đã mở**: vòng agentic tốt vẫn đứng trên công cụ tất định, model chỉ quyết mở gì, tìm gì (`nguon/learning-with/z-luannt-quanit-video-tu-huyet-llm-0511.md:479-480`, tệp hiểu 3 §12.1; `DOC_CLAIM`, bản tóm, chưa mở bài gốc).
 
 **EAIS** (`SOURCE_VERIFIED` @`f24c0e9`):
 - agentic nằm ở nấc **RAG-8**. Cổng vào: "có ca nghiệp vụ mà RAG-0…RAG-6 không giải được, kèm số đo" (`docs/ROADMAP-RAG.md:534-540`). **Chưa mở**.
-- Route `AGENT` có khai nhưng **chưa nối** vào luồng hỏi (`ask.go:319`).
+- Route `AGENT` có khai nhưng **chưa nối** vào luồng hỏi (`ask.go:321`).
 
 **Đề xuất tích hợp theo nấc** (bản tổng hợp C §4, `ĐỀ XUẤT`, chưa đo). RAG thuần vẫn là đường mặc định và đường lùi:
 1. nấc 0: dùng đồ có sẵn (tách câu nhiều ý, giữ bảng) và **sửa S4/S5**, tầng sai đầu tiên đã đo;
@@ -342,7 +344,7 @@ Chỉ đo đầu–cuối thì tưởng RAG hỏng. Chỉ đo truy hồi thì t�
 | 4 | "Cắt đoạn 500 ký tự là xong." | Cắt mất tiêu đề bảng, mã văn bản, năm hiệu lực thì không bước nào cứu được (TN2). |
 | 5 | "Lai = cộng điểm từ khoá với cosine." | Hai thang khác nhau; cộng thô thì thang lớn lấn át. Gộp theo hạng (RRF) (TN1). |
 | 6 | "Luôn có top-3 thì luôn có câu trả lời." | Phải biết im: ngưỡng điểm, luật chủ đề, chọn bằng đo cả hai chiều bịa và im sai (5.2.6). |
-| 7 | "Có trích dẫn là có căn cứ." | Mã có thật chưa đủ; số phải nằm trong đúng đoạn được dẫn (TN4). |
+| 7 | "Có trích dẫn là có căn cứ." | Mã có thật chưa đủ; số phải nằm trong đúng đoạn được dẫn (TN4). EAIS hôm nay chưa kiểm điều này cho câu trả lời tài liệu (5.2.7). |
 | 8 | "Agentic RAG tốt hơn RAG." | Chỉ thắng ở câu nhiều bước, đắt gấp mấy lần, có thể thua ở câu đơn; EAIS chưa đủ điều kiện mở (5.2.10). |
 | 9 | "Đo bằng cách đưa đoạn đúng cho model rồi chấm." | Đó là đo một hệ không tồn tại; bỏ qua khâu tìm (5.2.8). |
 
@@ -362,6 +364,8 @@ Chỉ đo đầu–cuối thì tưởng RAG hỏng. Chỉ đo truy hồi thì t�
 
 ### 5.5 Thực hành
 
+**Hợp đồng chung:** cách đọc, cố định, dọn (và với thí nghiệm Go: thay đổi, cỡ mẫu, chi phí) theo `README.md` mục 6.1; mỗi thí nghiệm dưới đây ghi phần riêng.
+
 Bốn thí nghiệm. 1–3 chạy bằng Go, tất định. Thí nghiệm 4 gọi model.
 
 #### Thí nghiệm 1 (Go): gộp từ khoá và vector bằng RRF
@@ -372,15 +376,14 @@ Bốn thí nghiệm. 1–3 chạy bằng Go, tất định. Thí nghiệm 4 gọ
   - Gộp bằng RRF (k = 60, hạng từ 1) và bằng cộng thô.
   - Test: hạng 1 được đúng 1/61; QT-02 (có ở cả hai danh sách) phải đứng trên đoạn chỉ có ở một danh sách; và một ca **dựng riêng** để cộng thô thua: đoạn A có điểm từ khoá 9,0 nhưng chỉ ở một danh sách, cộng thô xếp A đầu, RRF xếp B (có ở cả hai) đầu. Ca thứ hai mới thật sự đo "không bị thang điểm lấn": với dữ liệu chính, cộng thô cũng xếp QT-02 trên SO-11.
 - **Đoán trước:** QT-02 đứng thứ mấy ở mỗi cách?
-- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): QT-02 lên hạng khi gộp RRF so với từng danh sách ⇒ gộp theo hạng thắng gộp theo điểm thô ở đây.
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): QT-02 đứng cao hơn khi gộp RRF so với khi cộng thẳng điểm thô ⇒ gộp theo hạng thắng gộp theo điểm thô ở đây (điểm thô của hai danh sách khác thang); đứng bằng hay thấp hơn ⇒ ghi hạng của nó ở cả hai cách và ở từng danh sách, đọc lại công thức RRF.
 - **Lưu:** đầu ra thô vào `lab/runs/kw10-tn1.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
-  cd lab
-  GOTOOLCHAIN=local go run ./kw10/rrf
-  GOTOOLCHAIN=local go test -count=1 ./kw10/rrf
+  GOTOOLCHAIN=local go run ./kw10/rrf | tee runs/kw10-tn1.txt
+  GOTOOLCHAIN=local go test -count=1 ./kw10/rrf | tee -a runs/kw10-tn1.txt
   ```
-- **Vế đỏ:** trong `rrf`, đổi `1 / float64(rrfK+r+1)` thành `x.diem` (cộng thô). Test phải **đỏ**.
+- **Vế đỏ:** trong `rrf`, đổi `1 / float64(rrfK+r+1)` thành `x.diem` (cộng thô). Test phải **đỏ**. Cổng đột biến chạy lại mỗi lần (`lab/cong/dotbien`): `dotbien:kw10-rrf`.
 
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
 
@@ -413,14 +416,14 @@ Lúc viết, đột biến "cộng điểm thô" làm `go test` đỏ (`rc=1`).
   - Chấm đoạn bằng số từ của câu hỏi có trong đoạn; xem đoạn điểm cao nhất có đủ 4 thứ: "máy đào | 400", "lít tối đa mỗi lần", "2026", "qt-01".
   - Test: cắt theo mục giữ dòng bảng, tiêu đề cột và năm trong cùng đoạn.
 - **Đoán trước:** cắt cố định thì đoạn điểm cao nhất thiếu thứ gì?
-- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): đoạn cắt cố định thiếu mã văn bản hay năm hiệu lực ⇒ cắt theo mục.
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): đoạn cắt cố định thiếu mã văn bản hay năm hiệu lực ⇒ cắt theo mục; đoạn cắt cố định vẫn đủ mã và năm ⇒ tài liệu này ngắn hơn cỡ cắt, thử tài liệu dài hơn.
 - **Lưu:** đầu ra thô vào `lab/runs/kw10-tn2.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
-  GOTOOLCHAIN=local go run ./kw10/catdoan
-  GOTOOLCHAIN=local go test -count=1 ./kw10/catdoan
+  GOTOOLCHAIN=local go run ./kw10/catdoan | tee runs/kw10-tn2.txt
+  GOTOOLCHAIN=local go test -count=1 ./kw10/catdoan | tee -a runs/kw10-tn2.txt
   ```
-- **Vế đỏ:** cho `catTheoMuc` cắt ở **mọi** dòng. Test phải **đỏ**.
+- **Vế đỏ:** cho `catTheoMuc` cắt ở **mọi** dòng. Test phải **đỏ**. Cổng đột biến chạy lại mỗi lần (`lab/cong/dotbien`): `dotbien:kw10-cat-moi-dong`, `dotbien:kw10-cat-mo-ho`.
 - **Làm thêm:** đổi 80 thành 120, rồi 40. Đoạn trúng thiếu gì ở mỗi mức? Có độ dài nào luôn an toàn không?
 
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
@@ -452,16 +455,16 @@ Lúc viết, đột biến "cắt mỗi dòng" làm `go test` đỏ (`rc=1`).
   - 8 lượt đã ghi lại (minh hoạ): câu hỏi, đoạn đúng (hoặc không có), danh sách ứng viên theo hạng, câu trả lời của hệ (hoặc im).
   - n = 5 ứng viên, k = 2 đoạn vào ngữ cảnh.
   - Hàm `phanLoai` đặt mỗi lượt vào một ô: ĐÚNG · tầng 1 · tầng 2 · tầng 3 · biết im · bịa · im sai.
-  - Test: bảng chân trị, mỗi ô một ca.
+  - Test: bảng chân trị, mỗi ô một ca, cộng một ca mơ hồ: câu trả lời "4000" chứa đáp án "400" mà không trùng. So chuỗi con sẽ chấm nhầm là ĐÚNG, so bằng nhau thì xếp TẦNG 3 mà không báo gì; `phanLoai` trả `MƠ HỒ` để người chấm.
 - **Đoán trước:** 8 lượt rơi vào những ô nào? Recall@5 và Recall@2 bao nhiêu?
-- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): Recall@5 cao mà Recall@2 thấp ⇒ lỗi nằm ở xếp hạng / đưa vào ngữ cảnh, không ở bước tìm.
+- **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): Recall@5 cao mà Recall@2 thấp ⇒ lỗi nằm ở xếp hạng / đưa vào ngữ cảnh, không ở bước tìm; Recall@5 thấp ⇒ lỗi ở bước tìm, sửa tìm trước khi đụng xếp hạng.
 - **Lưu:** đầu ra thô vào `lab/runs/kw10-tn3.txt` (đã che khoá và dữ liệu khách).
 - **Làm:**
   ```bash
-  GOTOOLCHAIN=local go run ./kw10/tangloi
-  GOTOOLCHAIN=local go test -count=1 ./kw10/tangloi
+  GOTOOLCHAIN=local go run ./kw10/tangloi | tee runs/kw10-tn3.txt
+  GOTOOLCHAIN=local go test -count=1 ./kw10/tangloi | tee -a runs/kw10-tn3.txt
   ```
-- **Vế đỏ:** bỏ nhánh "tầng 2" (`case p >= k`). Test phải **đỏ**: lượt có đoạn đúng ở hạng 3 bị xếp nhầm sang tầng 3.
+- **Vế đỏ:** bỏ nhánh "tầng 2" (`case p >= k`). Test phải **đỏ**: lượt có đoạn đúng ở hạng 3 bị xếp nhầm sang tầng 3. Bỏ nhánh `MƠ HỒ`: ca "4000" thành TẦNG 3, test cũng phải đỏ (đã chạy 09/11). Cổng đột biến chạy lại mỗi lần (`lab/cong/dotbien`): `dotbien:kw10-tang2`, `dotbien:kw10-mo-ho`.
 
 <details><summary>Đầu ra lúc viết (mở sau khi tự chạy)</summary>
 
@@ -486,7 +489,7 @@ Lúc viết, đột biến "bỏ tầng 2" làm `go test` đỏ (`rc=1`).
 
 - **Ca 2** ("nhiên liệu" so với tài liệu ghi "dầu"): tầng 1. Sửa ở chỉ mục: vector cho đồng nghĩa (keyword 09), hoặc bảng từ đồng nghĩa của pack. Đổi lời dặn model **không** cứu được.
 - **Ca 3:** đoạn đúng ở hạng 3, ngữ cảnh chỉ nhận 2. Tầng 2: sửa xếp hạng (RRF, rerank) hoặc tăng k (đổi lại là thêm mồi nhử, keyword 02).
-- **Ca 4:** đoạn đúng **đã** trong ngữ cảnh mà trả lời 400 (số của dòng bên cạnh). Tầng 3: mồi nhử; S9 phải bắt (`BindClaims` ràng số vào đúng chủ thể).
+- **Ca 4:** đoạn đúng **đã** trong ngữ cảnh mà trả lời 400 (số của dòng bên cạnh). Tầng 3: mồi nhử; S9 phải bắt. Ở route số liệu, EAIS bắt bằng `BindClaims` (`ask.go:661`). Ở route tài liệu, lượng thuộc chiều đo của chỉ số pack (ở đây: lít) bị `ForbidDimensions` chặn; lượng chiều khác và số không đơn vị thì EAIS chưa ràng theo đoạn (5.2.7).
 - **Ca 6:** bịa ở câu không có đáp án; **ca 7:** im ở câu có đáp án. Hai chiều sai của ngưỡng im, phải đo cùng lúc.
 - Recall@5 = 5/6 trông tốt, Recall@2 = 4/6 kém hơn. Chênh nhau ở ca 3: chỉ số ở hai mức chỉ ra **đúng tầng** hỏng.
 </details>
@@ -494,10 +497,8 @@ Lúc viết, đột biến "bỏ tầng 2" làm `go test` đỏ (`rc=1`).
 #### Thí nghiệm 4 (subllm): mỗi ý có đoạn đỡ, và code kiểm từng ý
 
 - **Mục tiêu:** cho model trả lời kèm mã đoạn cho từng ý, rồi dùng code kiểm hai điều: mã có thật không, và số có nằm trong **đúng** đoạn được dẫn không.
-- **Nhãn:** **SMOKE** (một câu hỏi, chạy vài lần): cho thấy model **có thể** dẫn sai đoạn, không nói được tỉ lệ.
 - **Làm:**
   ```bash
-  cd lab
   cat > runs/kw10-doan.txt <<'DOAN'
   [QT-01#2] Máy đào đổ tối đa 400 lít mỗi lần; xe tải tối đa 250 lít.
   [QT-02#1] Vượt định mức phải có phó giám đốc duyệt bằng văn bản trong 24 giờ.
@@ -515,12 +516,14 @@ Lúc viết, đột biến "bỏ tầng 2" làm `go test` đỏ (`rc=1`).
     doan=$(grep -F "$ma" runs/kw10-doan.txt) || { echo "MÃ BỊA $ma : $y"; continue; }
     ket=$(echo "$y" | GOTOOLCHAIN=local go run ./kw03/kiemso -bang <(echo "$doan") | grep '^     - ' | sed 's/^ *- //' | tr '\n' ' ')
     echo "DẪN $ma : $y  → ${ket:-số và mã khớp đoạn được dẫn}"
-  done < runs/kw10-traloi.txt
+  done < runs/kw10-traloi.txt | tee runs/kw10-tn4.txt
   ```
 - **Đoán trước:** model có dẫn đúng đoạn cho ý "410 lít" không? Có ý nào không dẫn, hay dẫn mã không có?
 - **Cổng quyết định** (ghi vào `SO.md` cùng lúc với Đoán, trước khi chạy): có ý dẫn mã có thật mà số không ở đoạn đó ⇒ kiểm trích dẫn phải theo đúng đoạn được dẫn; mọi ý dẫn đúng ⇒ kết quả hợp lệ, bài học vẫn đứng (SMOKE).
+- **Thay đổi:** không đổi gì (1 lần); Vế đỏ sửa tay một số trong câu trả lời đã lưu, không gọi lại model.
+- **Cỡ mẫu:** n = 1, **SMOKE**: cho thấy model **có thể** dẫn sai đoạn, không nói được tỉ lệ.
 - **Lưu:** đầu ra thô vào `lab/runs/kw10-tn4.txt` (đã che khoá và dữ liệu khách).
-- **Chi phí:** chạy **1** lời gọi trước, xem `usage`, rồi mới chạy đủ; trần **1** lời gọi cho cả thí nghiệm; chưa có ngân sách được duyệt thì chạy khô bằng model giả.
+- **Chi phí:** thí nghiệm chỉ có **1** lời gọi (vế đỏ sửa tay trên câu trả lời đã lưu): trần **1** lời gọi; chưa có ngân sách được duyệt thì dừng ở chạy khô.
 - **Vế đỏ:** sửa tay số trong một ý dẫn [QT-01#2] từ 400 thành 4000: vòng kiểm phải bắt. Lọt ⇒ vòng kiểm không so đúng đoạn được dẫn.
 
 <details><summary>Giải thích</summary>
@@ -534,27 +537,27 @@ Lúc viết, đột biến "bỏ tầng 2" làm `go test` đỏ (`rc=1`).
   MÃ BỊA [QT-09#1] : Định mức mới là 350 lít [QT-09#1]
   ```
 - **Đọc kết quả theo luật EAIS:** "khớp đoạn được dẫn" chỉ là kết luận của **lớp kiểm trích dẫn**. Dòng 2 (400 lít lấy từ QT-01) và dòng 5 (350 lít) mang lượng lít từ tài liệu: EAIS chặn cả hai ở `ForbidDimensions` trước khi tới lớp này. Dòng 1 (410 lít từ sổ SO-0511) cũng vậy nếu sổ đó được nạp như tài liệu; số liệu thật phải đi đường số liệu (luồng a), không đi RAG.
-- Dòng 3 là điểm chính: mã [QT-01#2] **có thật**, nhưng 410 không nằm trong đoạn đó. Kiểm "số có trong ngữ cảnh" thì **lọt** (410 có trong SO-0511). Kiểm "số có trong **đúng đoạn được dẫn**" thì **bắt**. Đây là khác biệt giữa `Fidelity` và `BindClaims` ở keyword 03.
+- Dòng 3 là điểm chính: mã [QT-01#2] **có thật**, nhưng 410 không nằm trong đoạn đó. Kiểm "số có trong ngữ cảnh" thì **lọt** (410 có trong SO-0511). Kiểm "số có trong **đúng đoạn được dẫn**" thì **bắt**. Đây là khác biệt giữa kiểm kiểu `Fidelity` (số có trong ngữ cảnh) và kiểm theo từng ý. EAIS @`f24c0e9` chỉ có kiểu thứ nhất cho câu trả lời tài liệu (5.2.7).
 - Với đoạn ngắn, rõ như thế này, model đời mới **thường** dẫn đúng. Nếu anh không thấy ý nào bị bắt, đó là kết quả **hợp lệ**. Bài học vẫn đứng: kiểm từng ý là **code**, không phải lời dặn.
 - Câu hỏi có ý "có vượt định mức không": câu trả lời đúng cần **so** 410 với 400. Phép so là việc của code (keyword 05), không phải của câu chữ model viết.
 </details>
 
 ### 5.6 Trong EAIS (commit `f24c0e9`)
 
-Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`: đã đọc mã hay tài liệu, **chưa** chạy test.
+Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`: đã đọc mã hay tài liệu, **chưa** chạy test. Hàng nào dẫn tài liệu (không phải mã) thì ghi `DOC_CLAIM` ngay trong hàng.
 
 | Ý trong keyword này | EAIS làm gì | Vị trí |
 |---|---|---|
 | RAG là capability (5.2.1) | không sở hữu định tuyến, quyền, sự thật, giao dịch | `CLAUDE.md` §12 |
-| tìm từ khoá (5.2.4) | điểm = tổng IDF (không BM25); IDF chỉ trên đoạn được thấy | `intelligence/rag/rag.go:1083-1091`, `:787-788` |
-| lọc trước (5.2.6) | bỏ tài liệu không `visible` trước khi chấm | `rag.go:777` |
-| biết im (5.2.6) | `MinScore` (mặc định 2,0); luật chủ đề: ≥ nửa từ chủ đề không có trong tài liệu được thấy thì im | `rag.go:89-90`, `:652`, `:821-828`, `:877` |
-| RRF, rerank (5.2.5) | `rrfK = 60`; cộng `1/(rrfK + r + 1)`; interface `Reranker` | `semantic.go:51-52`, `:174`, `:179`, `:29-32` |
-| đường lai (5.2.5, 5.2.6) | lọc trước → RRF → rerank → biết im theo ngưỡng điểm | `semantic.go:34-37` |
-| gói ngữ cảnh (5.2.7) | tối đa 3 đoạn; bỏ đoạn thiếu điều câu hỏi đòi | `core/pipeline/ask.go:40-41`, `:754` |
-| sinh câu là đề xuất (5.2.7) | S8 model diễn đạt, chưa phải câu trả lời | `ask.go:786` |
-| đo theo tầng (5.2.8) | bảng "tầng sai đầu tiên là ROUTER": truy hồi 83/92, tới S8 7/92 | `docs/ROADMAP-RAG.md:570-576`; đính chính `:582-585` |
-| agentic RAG (5.2.10) | nấc RAG-8, cổng "có ca mà RAG-0…6 không giải được, kèm số đo"; route `AGENT` chưa nối | `ROADMAP-RAG.md:534-540`; `ask.go:319` |
+| tìm từ khoá (5.2.4) | điểm = tổng IDF (không BM25); IDF chỉ trên đoạn được thấy | `intelligence/rag/rag.go:1083-1091`, `:789-797` |
+| lọc trước (5.2.6) | bỏ tài liệu không `visible` (quyền) trước khi chấm; phiên bản: đường từ khoá xét sau khi chấm, đường lai xét trước | `rag.go:777`, `:876-881`; `semantic.go:114` |
+| biết im (5.2.6) | `MinScore` (mặc định 2,0); luật chủ đề: ≥ nửa từ chủ đề không có trong tài liệu được thấy thì im | `rag.go:89-90`, `:652`, `:853-858`, `:877` |
+| RRF, rerank (5.2.5) | `rrfK = 60`; cộng `1/(rrfK + r + 1)`; chỉ đoạn đạt `MinScore` của đường từ khoá mới góp hạng từ khoá (`semantic.go:171`); interface `Reranker` | `semantic.go:51-52`, `:174`, `:179`, `:29-32` |
+| đường lai (5.2.5, 5.2.6) | lọc trước → RRF → rerank → biết im theo ngưỡng điểm | `semantic.go:114` (lọc), `:171-174` (hạng từ khoá vào RRF), `:193` (xếp lại), `:206-211` (ngưỡng điểm) |
+| gói ngữ cảnh (5.2.7) | tối đa 3 đoạn; bỏ đoạn thiếu điều câu hỏi đòi | `core/pipeline/ask.go:40-41`, `:757-780` |
+| sinh câu là đề xuất (5.2.7) | S8 model diễn đạt, chưa phải câu trả lời | `ask.go:792` |
+| đo theo tầng (5.2.8) | bảng "tầng sai đầu tiên là ROUTER": truy hồi 83/92, tới S8 7/92 (`DOC_CLAIM`) | `docs/ROADMAP-RAG.md:571-576`; đính chính `:582-585` |
+| agentic RAG (5.2.10) | nấc RAG-8, cổng "có ca mà RAG-0…6 không giải được, kèm số đo"; route `AGENT` chưa nối | `ROADMAP-RAG.md:534-540`; `ask.go:321` |
 
 **Luồng EAIS liên quan:**
 
@@ -600,7 +603,7 @@ Mọi `tệp:dòng` trong mục này ở mức **`SOURCE_VERIFIED`** @`f24c0e9`:
 
 Nạp: trích chữ → cắt (giữ bảng, gắn tenant / vai / phiên bản) → chỉ mục từ khoá + vector.
 
-Hỏi: S0–S5 → S6 **lọc tenant, vai, phiên bản** → chấm từ khoá + vector → RRF → rerank → **biết im** (ngưỡng, luật chủ đề) → S7 gói ≤ 3 đoạn đủ ý → S8 model viết, mỗi ý kèm mã → S9 **kiểm** (mã có thật, số trong đúng đoạn, chủ thể, lượng) → S10 giao, hoặc "không đủ bằng chứng".
+Hỏi: S0–S5 → S6 **lọc tenant, vai** (phiên bản: đường lai lọc trước, đường từ khoá xét sau khi chấm) → chấm từ khoá + vector → RRF → rerank → **biết im** (ngưỡng, luật chủ đề) → S7 gói ≤ 3 đoạn đủ ý → S8 model viết, mỗi ý kèm mã → S9 **kiểm** (mã có thật, số trong đúng đoạn, chủ thể, lượng) → S10 giao, hoặc "không đủ bằng chứng".
 
 So với mục 5.1.
 </details>
@@ -617,12 +620,13 @@ So với mục 5.1.
 Xếp hạng: A > C > B > D (tính bằng công thức). C đứng đầu bên vector nên vượt B, đoạn chỉ có ở một danh sách.
 </details>
 
-**Câu 4.** Bot luôn trả về 3 đoạn, nên câu "định mức dầu máy bay" cũng được trả lời bằng đoạn định mức máy đào. Kể hai cách EAIS chặn, và cách chọn ngưỡng.
+**Câu 4.** Bot luôn trả về 3 đoạn, nên câu "định mức dầu máy bay" cũng được trả lời bằng đoạn định mức máy đào. Kể hai cách EAIS "biết im" ở bước tìm, chúng có chặn được chính câu này không, chỗ nào trong luồng chặn thật, và cách chọn ngưỡng.
 
 <details><summary>Đáp án</summary>
 
 - **Ngưỡng điểm** `MinScore`: dưới ngưỡng thì không có đoạn nào là bằng chứng.
-- **Luật chủ đề**: từ nửa số từ của chủ đề ("máy bay") trở lên không có trong tài liệu nào người hỏi thấy thì im, dù "định mức dầu" khớp (`rag.go:821-828`).
+- **Luật chủ đề**: chủ đề là cả câu bỏ các span số, mã, ngày (`core/pipeline/chu_de.go:48-51`); từ nửa số từ của chủ đề trở lên (không tính từ chung) không có trong đoạn nào người hỏi thấy thì im (`intelligence/rag/rag.go:853-858`).
+- **Nhưng hai luật đó không chặn đúng ví dụ này.** Đo 10/11 (test dò trên bản `git archive f24c0e9`, hàm thử `congTrinhHoi`, kho chỉ có QT-01 định mức máy đào; `TEST_VERIFIED`): "Quy định cấp dầu cho máy bay thế nào?" đi RAG, S6 trả 2 đoạn QT-01 (chủ đề tách theo âm tiết, chỉ "bay" vắng, chưa tới một nửa), model được gọi 1 lần, rồi **S9** chặn vì câu trả lời mang lượng lít (`QUANTITY_FROM_DOCUMENT`) → `SYSTEM_FAILURE`, không giao. Câu "Định mức dầu máy bay là bao nhiêu?" dừng sớm hơn: S4 nhận ý định số liệu mà thiếu khe máy → hỏi lại, 0 lời gọi. Bài học: "biết im" ở bước tìm không bắt được câu chỉ lệch một âm tiết; chỗ chặn thật ở đây là S4 / S5 và S9. Câu tri thức không mang lượng (ví dụ "máy bay cần ai duyệt?") thì không bộ nào trong số này chặn.
 - Chọn ngưỡng trên bộ phát triển có **cả** câu có đáp án lẫn câu không có; đo hai chiều (bịa và im sai); kiểm trên bộ giữ riêng (keyword 06, 5.2.5).
 </details>
 
@@ -630,7 +634,7 @@ Xếp hạng: A > C > B > D (tính bằng công thức). C đứng đầu bên v
 
 <details><summary>Đáp án</summary>
 
-- Ý "410 lít" dẫn QT-01#2, nhưng 410 không có trong QT-01#2 (nó nằm ở sổ SO-0511): **trích dẫn có thật mà không đỡ ý**. Kiểm "số có trong đúng đoạn được dẫn" bắt được (TN4; `BindClaims`). Kiểm "số có trong ngữ cảnh" thì lọt.
+- Ý "410 lít" dẫn QT-01#2, nhưng 410 không có trong QT-01#2 (nó nằm ở sổ SO-0511): **trích dẫn có thật mà không đỡ ý**. Kiểm "số có trong đúng đoạn được dẫn" bắt được (TN4 làm được; EAIS chưa: `BindClaims` chỉ ở route số liệu, `ask.go:661`). Kiểm "số có trong ngữ cảnh" (`Fidelity`) thì lọt.
 - Còn một lỗi nữa: "vượt định mức" so 410 (máy 05) với định mức **máy đào**. Nếu máy 05 không phải máy đào thì đó là **trộn chủ thể** (keyword 03).
 - Và ở EAIS hiện tại, câu trả lời mang lượng lít lấy từ tài liệu bị chặn (keyword 03, 5.2.8).
 </details>
@@ -678,9 +682,41 @@ Sửa tầng thấp nhất đang hỏng, đo lại trên cùng bộ câu.
 | bảng "7/92 tới S8", "83/92 truy hồi" | `DOC_CLAIM` (tài liệu EAIS ghi số đo 23–24/10), chưa chạy lại | chạy lại `evals/rag/dong_co_that_test.go` (cần động cơ thật, Postgres) |
 | luật chủ đề và `MinScore` của EAIS hoạt động như mô tả | `SOURCE_VERIFIED`, chưa chạy test | chạy test của `intelligence/rag` |
 | số của agentic RAG (2,7–3,9× token, thua ở miền rộng) | `DOC_CLAIM` (bản tổng hợp C, từ 59 nguồn agent ghi đã mở) | mở các bài gốc mà bản A dẫn |
-| 19 việc của RAG (9 phần mềm / 3 model nhỏ / 1 LLM bắt buộc / 5 LLM tuỳ chọn / 1 LLM chấm) | `SOURCE_VERIFIED` (`ROADMAP-RAG.md:238-246`) | — |
+| 19 việc của RAG (9 phần mềm / 3 model nhỏ / 1 LLM bắt buộc / 5 LLM tuỳ chọn / 1 LLM chấm) | `DOC_CLAIM` (`ROADMAP-RAG.md:239-247`, bảng phân vai của tài liệu) | đối chiếu từng việc với mã |
 | model anh dùng dẫn sai đoạn | `UNKNOWN` (thí nghiệm 4 là SMOKE, mới chạy khô) | chạy thí nghiệm 4 nhiều câu, nhiều lần |
-| ba chương trình thí nghiệm 1–3 | `TEST_VERIFIED` (`go test`, đột biến đỏ) | — |
+| ba chương trình thí nghiệm 1–3 | `TEST_VERIFIED` cho các luật có đột biến đỏ trong `lab/cong/dotbien`; phép tính Recall@n, Recall@k ở `main` của `kw10/tangloi` chưa có test, là `UNKNOWN` | thêm test cho hai con số Recall, rồi thêm dòng `dotbien.tsv` |
+
+
+**Lỗi soát vòng 4: đã sửa** (09/11, sau khi chủ dự án bảo làm hết):
+- `kw10`: `TestMucMoHo` có ca "#QT-02" xen tiêu đề chuẩn (`dotbien:kw10-thieu-cach`); `TestPhanLoai` có ca im với đoạn đúng ở hạng k+1 và ca hạng n+1 (`dotbien:kw10-im-sai-k`, `dotbien:kw10-tang1-n`).
+- dẫn mã `rag.go:853-858`, `semantic.go:171`.
+- tệp hiểu 3 §12.1 nay được dùng ở 5.2.10.
+
+**Lỗi soát vòng 5: đã sửa** (09/11 đêm, chủ dự án chọn làm cả A, B, C; thước ĐẠT mới là bảng luật đóng, README 6.1):
+- dẫn mã thay chú thích: `rag.go:853-858` ở bảng 5.6, `ask.go:321`.
+
+**Lỗi soát vòng 6: đã sửa** (09/11 khuya, chủ dự án: "làm chuẩn hết"):
+- `kw10/tangloi`: test đáp án nằm giữa chuỗi ("1400"; `dotbien:kw10-giua-chuoi`); bảng 5.6 dẫn mã (`rag.go:789-797`, `semantic.go:114`, `:171-174`, `:193`, `:206-211`); "19 việc", bảng tầng sai và câu "đo trên bộ phát triển" gắn `DOC_CLAIM`.
+
+**Lỗi soát vòng 7: đã sửa** (09/11 khuya; vòng 7: ĐẠT):
+- nhỏ: IDF ở đường lai vẫn đếm bản cũ (`semantic.go:115`); câu "thiếu 1 câu" nói rõ là nguồn không xếp; nhãn ba chương trình hẹp lại (Recall chưa có test là `UNKNOWN`).
+
+**Lỗi soát vòng 8: đã sửa** (09/11 khuya; vòng 8: ĐẠT):
+- nhỏ: trỏ mã thay chú thích: lọc S7 `ask.go:757-780`, gọi model `:792`.
+- quét đột biến tự sinh (`log/cong-cu/tusinh.py`, 09/11): mục chỉ có dòng tiêu đề vẫn được cắt riêng; im vì không tìm thấy là TẦNG 1, không phải IM SAI (`dotbien:kw10-muc-chi-tieu-de`, `dotbien:kw10-im-khong-thay`).
+
+**Lỗi soát vòng 9: đã sửa** (09/11 khuya; vòng 9: KHÔNG ĐẠT):
+- nên sửa: đoạn đúng ở đúng hạng n (còn trong ứng viên, ngoài k) chưa có ca → thêm vào `TestPhanLoai` (`dotbien:kw10-bien-n`).
+
+**Quét đột biến tự sinh trước soát vòng 10** (10/11; công cụ thêm 4 kiểu: tắt nhánh, lùi biên, bớt lựa chọn / đổi lượng từ trong regex, bớt ký tự trong tập):
+- đoạn đúng ở hạng k: im là IM SAI, trả sai là TẦNG 3 (`dotbien:kw10-hang-k`).
+
+**Lỗi soát vòng 10: đã sửa** (10/11; vòng 10: ĐẠT):
+- nhỏ: câu "7 ô" nói rõ 7 ô của `phanLoai`, bảng gom thành 5 tầng.
+- để lại, ngoài bảng: dòng `## mục` bị báo "thiếu dấu cách" (tên lý do chưa đúng; vẫn là MƠ HỒ).
+
+**Lỗi soát vòng 11: đã sửa** (10/11; vòng 11: KHÔNG ĐẠT):
+- nên sửa (câu sai cơ chế EAIS): đáp án câu 4 nói luật chủ đề làm EAIS im với "định mức dầu máy bay" → đo 10/11 bằng test dò trên archive: luật chủ đề và `MinScore` không chặn (chỉ "bay" vắng, chưa tới một nửa); câu tri thức đi RAG, gọi model 1 lần, S9 chặn vì lượng lít (`SYSTEM_FAILURE`); câu số liệu hỏi lại ở S4 / S5. Câu hỏi và đáp án viết lại theo số đo.
 
 ### 5.11 Nhật ký sửa
 
@@ -690,3 +726,17 @@ Sửa tầng thấp nhất đang hỏng, đo lại trên cùng bộ câu.
 | 06/11/2026 | soát độc lập vòng 1 (KHÔNG ĐẠT): TN2, TN4 trình bày ý mang lượng lít lấy từ tài liệu như câu trả lời hợp lệ, trái `ForbidDimensions` của EAIS → ghi rõ thí nghiệm chỉ tách lớp kiểm trích dẫn, ý mang lít từ tài liệu bị chặn ở lớp trước | người soát độc lập |
 | 06/11/2026 | soát độc lập vòng 1 (nhóm khuôn): thêm cổng quyết định, chỗ lưu đầu ra thô, bước chi phí (nếu gọi model trả phí) cho từng thí nghiệm | người soát độc lập |
 | 06/11/2026 | soát độc lập vòng 1: test RRF "không bị thang điểm lấn" vẫn xanh khi đổi RRF thành cộng thô → thêm ca A/B/C mà cộng thô thua; đột biến "cộng thô" làm ca đó đỏ. Con số 19 việc nâng lên `SOURCE_VERIFIED` (`ROADMAP-RAG.md:238-246`) | người soát độc lập |
+| 09/11/2026 | soát độc lập vòng 2 (KHÔNG ĐẠT) → sửa: `kw10/tangloi` thêm ca MƠ HỒ ("4000" chứa "400"); 39 + 26 + 19 = 84 khác 85, ghi rõ; cổng TN1 so RRF với cộng thô; TN4 bỏ "chạy vài lần". Cùng lượt: Lưu khớp lệnh `tee`, hợp đồng chung `README.md` 6.1, hai cổng máy `lab/cong/hopdong` + `lab/cong/trichdan` xanh | 3 người soát vòng 2; cổng máy |
+| 09/11/2026 tối | soát độc lập vòng 3 (KHÔNG ĐẠT) → sửa theo khuôn A+: **chặn**: S9 tài liệu của EAIS không kiểm số theo đúng đoạn được dẫn (`BindClaims` chỉ ở route số liệu) → sửa 7 chỗ; `kw10/catdoan` có ca âm và ca MƠ HỒ; `MinScore` trước RRF. Cùng lượt: cổng `dotbien`, `phieu`, cổng nhãn trong `trichdan`; luật "chuỗi đọc" ở skill `viet-keyword` §3 | 3 người soát vòng 3; cổng máy |
+| 09/11/2026 khuya | soát độc lập vòng 4 (KHÔNG ĐẠT, 0/17) ⇒ khuôn B theo ngưỡng chủ dự án đã chọn: sửa các câu sai cơ chế (đo lại bằng test dò trên bản `git archive f24c0e9` hay test có sẵn của EAIS), hạ nhãn `TEST_VERIFIED` quá mức; phần còn lại ghi ở "Lỗi đã biết" cuối 5.10 | 3 người soát vòng 4 |
+| 09/11/2026 đêm | làm hết lỗi vòng 4 (chủ dự án: "làm hết đi chuẩn đi"), bỏ đóng băng của khuôn B: mỗi luật có đột biến sống ở vòng 4 nay có test và dòng `dotbien`; sửa dẫn chú thích thành dẫn mã. Cùng lượt ở cả lò: bảng đột biến 72 → 110 dòng, mọi đột biến đỏ đúng lý do; lời gọi "chạy trước" thay bằng chạy khô; bỏ `cd lab` khỏi khối Làm | cổng máy; chờ soát vòng 5 |
+| 09/11/2026 đêm | soát độc lập vòng 5 (KHÔNG ĐẠT; 3/17 cả lò, ngưỡng trượt ⇒ khuôn B): sửa câu sai cơ chế; phần còn lại ghi cuối 5.10 | 3 người soát vòng 5 |
+| 09/11/2026 đêm | chủ dự án chọn làm cả A, B, C: thước ĐẠT mới là bảng luật đóng (cột 7 của `lab/cong/dotbien/dotbien.tsv`); sửa hết lỗi vòng 5 ghi cuối 5.10 | chờ soát vòng 6 |
+| 09/11/2026 khuya | soát độc lập vòng 6: KHÔNG ĐẠT (4/17 cả lò, ngưỡng trượt ⇒ dừng vá); lỗi ghi cuối 5.10, chưa sửa | 3 người soát vòng 6 |
+| 09/11/2026 khuya | chủ dự án: "làm chuẩn hết" ⇒ sửa lỗi vòng 6 (cuối 5.10): mỗi luật đột biến còn sống có thêm ca biên và dòng bảng; câu cơ chế sửa theo mã | chờ soát vòng 7 |
+| 09/11/2026 khuya | soát độc lập vòng 7: **ĐẠT** (4/17 cả lò); sửa lỗi vòng 7 ghi cuối 5.10 | 3 người soát vòng 7 |
+| 09/11/2026 khuya | soát độc lập vòng 8: ĐẠT; sửa lỗi vòng 8 ghi cuối 5.10 | người soát vòng 8 |
+| 09/11/2026 khuya | soát độc lập vòng 9: KHÔNG ĐẠT; sửa lỗi vòng 9 ghi cuối 5.10 | người soát vòng 9 |
+| 10/11/2026 | quét đột biến tự sinh trước soát vòng 10: thêm ca biên và dòng bảng (cuối 5.10) | người viết (công cụ `log/cong-cu/tusinh.py`) |
+| 10/11/2026 | soát độc lập vòng 10: ĐẠT; sửa lỗi vòng 10 ghi cuối 5.10 | người soát vòng 10 |
+| 10/11/2026 | soát độc lập vòng 11: KHÔNG ĐẠT; sửa lỗi vòng 11 ghi cuối 5.10 | người soát vòng 11 |

@@ -269,7 +269,7 @@ func (e *Engine) matchQuantity(s string, toks []token, i int, layout bool) (cont
 		}
 	case tokWord:
 		v, n, hasScale, ok, _, u := readNumberPhrase(toks, i)
-		if !ok {
+		if !ok || percentWord(toks, i) {
 			return contracts.Span{}, i, false
 		}
 		val, end, rule = v, toks[n-1].end, "number:words"

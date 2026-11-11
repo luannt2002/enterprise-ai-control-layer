@@ -90,12 +90,21 @@ func lookupNumberWord(word string) (viNumWord, bool) {
 	return viNumWord{}, false
 }
 
+// percentWord: token i là "trăm" của "phần trăm" (gõ không dấu "phan tram") — đơn vị %, không phải số 100 ("trăm" một mình = một trăm). cs100 CS022 đo
+// 02/11: câu trả lời "… 100 phần trăm" bị S9 chặn vì số "trăm" không có trong bằng chứng.
+func percentWord(toks []token, i int) bool {
+	if w, _ := lookupNumberWord(toks[i].text); w.kind != vwHundred || i < 2 || toks[i-1].kind != tokSpace || toks[i-2].kind != tokWord {
+		return false
+	}
+	return Fold(strings.ToLower(toks[i-2].text)) == "phan"
+}
+
 // readNumberPhrase đọc CỤM số bằng chữ bắt đầu ở token i theo ngữ pháp cụm số:
 //   - dãy từ chỉ số liền nhau được cắt thành cụm bằng chính bộ đọc, và i phải đứng ĐẦU một cụm: cụm chứa i đã bị loại thì phần đuôi không được
 //     đọc lại thành một số khác ("cấp ba nghin tam tram" bị loại thì "nghin tam tram" không thành 1.800);
 //   - cụm có LÕI: chữ số, "mười" hay "rưỡi" ("nghìn rưỡi", "triệu hai" của D-OP-14; "hai tỷ"). Cụm không lõi chỉ là số khi là bare: chỉ gồm
-//     hàng ("trăm", "tỷ", "trăm triệu", "nghìn tỷ") — giá trị 1 × hàng là cách nói tắt ("trăm đồng", "tỷ đồng"). "phần trăm khối lượng" vì thế
-//     vẫn là 100 m3 như luật cũ ("khối" là đơn vị): tách "phần trăm" cần từ điển;
+//     hàng ("trăm", "tỷ", "trăm triệu", "nghìn tỷ") — giá trị 1 × hàng là cách nói tắt ("trăm đồng", "tỷ đồng"). "trăm" của "phần trăm" thì
+//     không: matchQuantity bỏ nó (percentWord), "phần trăm khối lượng" không thành 100 m3;
 //   - cụm gõ không nhất quán dấu (typedConsistently) mà có từ chỉ hàng ("ba tram nghin đồng", "năm trăm nghin đồng", "ty đồng") vẫn đọc trên cả
 //     cụm như bare; chỉ có chữ số lẻ ("sau giờ", "Sau công") thì không phải số — đó là chữ khác.
 //

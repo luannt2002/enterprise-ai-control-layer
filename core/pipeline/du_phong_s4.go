@@ -86,10 +86,21 @@ func (p KnowledgeProbe) Fallback(ctx context.Context, pr contracts.Principal, in
 }
 
 // uncovered trả lý do khi MinCover > 0 và không đoạn nào của ev chứa đủ tỉ lệ từ nội dung words cộng mã codes; "" = đủ (hay không xét). Mã (không có
-// dấu cách, dạng chuẩn "U-6299") so bỏ dấu nối: khớp "U6299"; số hiệu ("bang 3.9", có dấu cách) so theo cụm của normalization.ContainsPhrase.
+// dấu cách, dạng chuẩn "U-6299") khớp khi đứng trọn, bỏ dấu nối (codeIn: "U6299" khớp, "U-62991" không); số hiệu ("bang 3.9", có dấu cách) khớp khi
+// đứng trọn (refIn).
 func (p KnowledgeProbe) uncovered(ev []contracts.Evidence, words []string, codes ...string) string {
 	why, _ := p.cover(ev, words, codes...)
 	return why
+}
+
+// uncoveredText như uncovered nhưng chỉ đo trên CHỮ đoạn, không tính tên nguồn — cổng độ phủ của câu VIẾT LẠI (hoi_thoai.go, soát 26/10): model chèn
+// chữ tiêu đề tài liệu vào câu viết lại thì không được tăng độ phủ. Bước dò S4 (Fallback) vẫn tính tên nguồn như chỉ mục chấm.
+func (p KnowledgeProbe) uncoveredText(ev []contracts.Evidence, words []string) string {
+	bare := slices.Clone(ev)
+	for i := range bare {
+		bare[i].Source.Name = ""
+	}
+	return p.uncovered(bare, words)
 }
 
 // cover như uncovered, cộng via khi đủ: qua luật nào, ở đoạn nào ("; qua mã «MT-024» + 2 từ nội dung ở TDS-MT-024#3") — vết S4 phải nói vì sao một
@@ -102,10 +113,10 @@ func (p KnowledgeProbe) cover(ev []contracts.Evidence, words []string, codes ...
 	best, bestID := 0, ""
 	for _, e := range ev { // tên tài liệu cùng chữ của đoạn, như chỉ mục chấm: hàng "Bảng 3.4" không lặp lại chữ của tiêu đề (cs100 CS022: 0 / 7)
 		text := e.Source.Name + "\n" + e.Text
-		w, flat, c := normalization.CoveredBy(words, text), alnumUpper(text), 0
+		w, c := normalization.CoveredBy(words, text), 0
 		var hit []string
 		for _, code := range codes {
-			if strings.Contains(code, " ") && refIn(text, code) || !strings.Contains(code, " ") && strings.Contains(flat, alnumUpper(code)) {
+			if strings.Contains(code, " ") && refIn(text, code) || !strings.Contains(code, " ") && codeIn(text, code) {
 				c, hit = c+1, append(hit, code)
 			}
 		}
@@ -141,6 +152,25 @@ func refIn(text, key string) bool {
 			break
 		}
 		i += 1 + j
+	}
+	return false
+}
+
+// codeIn: text chứa mã code đứng trọn — so bỏ dấu nối, khoảng trắng, chữ hoa / thường ("MT- 024" = "MT-024" = "mt024"), nhưng mã phải bắt đầu và kết thúc
+// ở biên của các cụm chữ / số của text: "MT-0241", "SMT-024", "MT 0245" không chứa "MT-024".
+func codeIn(text, code string) bool {
+	want := alnumUpper(code)
+	runs := strings.FieldsFunc(text, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	for i := range runs {
+		got := ""
+		for _, r := range runs[i:] {
+			if got += alnumUpper(r); !strings.HasPrefix(want, got) {
+				break
+			}
+			if got == want {
+				return true
+			}
+		}
 	}
 	return false
 }

@@ -41,8 +41,16 @@ func TestKnowledgeSoTinhRa(t *testing.T) {
 			if r := out.Response; r.Outcome != c.want {
 				t.Errorf("muốn %s, được %s %+v", c.want, r.Outcome, r.Verdict.Violations)
 			}
-			if c.want == contracts.OutcomeResolved && strings.Contains(c.dap, "435") &&
-				!strings.Contains(strings.Join(out.Decision.Why.Validate.Reasons, "\n"), "«435» = 500 g × 87 % / 100 (a = 500 g người hỏi gõ; b = 87 % ở BANG-2-5#1)") {
+			// phép tính viết ra: TypedFidelity (một cài đặt duy nhất cho ô phần trăm, sửa sau soát gộp 11/11) nhận và ghi vết "số tính ra";
+			// phép phần trăm không viết ra: chỉ đường lenient đỡ, vết kể phép tính, toán hạng và đoạn chứa b.
+			vet := strings.Join(out.Decision.Why.Validate.Reasons, "\n")
+			switch {
+			case c.want != contracts.OutcomeResolved || !strings.Contains(c.dap, "435"):
+			case strings.Contains(c.dap, "="):
+				if !strings.Contains(vet, "“435” là số tính ra (phép tính “500 g × 87 % = 435”") {
+					t.Errorf("vết S9 phải ghi 435 là số tính ra của phép tính viết ra: %q", out.Decision.Why.Validate.Reasons)
+				}
+			case !strings.Contains(vet, "«435» = 500 g × 87 % / 100 (a = 500 g người hỏi gõ; b = 87 % ở BANG-2-5#1)"):
 				t.Errorf("vết S9 phải kể số được miễn, phép tính, toán hạng và đoạn chứa b: %q", out.Decision.Why.Validate.Reasons)
 			}
 		})
@@ -108,7 +116,9 @@ func TestLenientSoNguoiHoiKhongLaKetQua(t *testing.T) {
 func TestPercentsOf(t *testing.T) {
 	for _, c := range []struct{ text, want string }{
 		{"| Độ nhớt (KU) | 95 |\n| Hàm rắn (%) | 12 |", "12"},
-		{"| STT | Thành phần | Mã | % |\n| 1 | Nhựa | PA-4855 | 87 |\n| 12 | Tạo đặc | U-6920 (50%) | 0,4 |", "50 87 0.4"},
+		// bảng không dòng kẻ: dòng đầu không phải tiêu đề (luật S9 của main, TestLoaiSoCaAm vòng 3) — chỉ còn "50%" trong ô
+		{"| STT | Thành phần | Mã | % |\n| 1 | Nhựa | PA-4855 | 87 |\n| 12 | Tạo đặc | U-6920 (50%) | 0,4 |", "50"},
+		{"| STT | Thành phần | Mã | % |\n|---|---|---|---|\n| 1 | Nhựa | PA-4855 | 87 |\n| 12 | Tạo đặc | U-6920 (50%) | 0,4 |", "50 87 0.4"},
 		{"Building 17, 5th Floor, No 3399 [tr. 4], năm 2019.", ""},
 		{"Hàm rắn 35,7 % theo khối lượng.", "35.7"},
 		{"| Chỉ tiêu | Mẫu |\n| Độ bóng | 80 |", ""},

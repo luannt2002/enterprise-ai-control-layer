@@ -145,7 +145,7 @@ func (a *Ask) rewrite(ctx context.Context, now time.Time, pr contracts.Principal
 				return out, err
 			}
 			if err == nil {
-				if why := kp.uncovered(ev, minusWords(normalization.ContentWords(q), vocab)); len(ev) == 0 || why != "" {
+				if why := kp.uncoveredText(ev, minusWords(normalization.ContentWords(q), vocab)); len(ev) == 0 || why != "" {
 					line += " → bỏ " + contracts.Quote(q) + ": " + cmp.Or(why, "không đoạn nào qua ngưỡng")
 					dropped = append(dropped, q)
 					continue

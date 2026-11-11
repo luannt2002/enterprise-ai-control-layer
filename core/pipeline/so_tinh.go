@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"fmt"
+	"math/big"
 	"regexp"
 	"slices"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/decimal"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
+	"github.com/luannt2002/enterprise-ai-control-layer/reliability/validation"
 )
 
 // knowledgeValues là giá trị có kiểu của một đoạn tri thức cho S9: số / lượng / tiền trong CHỮ của đoạn (như trước), cộng MÃ đã chuẩn hoá (S2, mẫu mã
@@ -39,7 +41,7 @@ func (a *Ask) knowledgeValues(e contracts.Evidence, now time.Time) []contracts.V
 //   - số người hỏi gõ CHỈ được miễn khi nó là toán hạng a của một số tính ra như trên ("500" của "500 g … 435 g"). Bản nháp lặp lại số của người hỏi để
 //     xác nhận ("Đúng, báo trước 30 ngày") vẫn bị chặn như cũ, kể cả khi câu có số khác của tài liệu (TestKnowledgeSoCauHoiChiSoHieu).
 //
-// So bằng giá trị thập phân, làm tròn theo số chữ số thập phân của số trong bản nháp (người viết làm tròn kết quả phần trăm: "≈ 3 g").
+// So bằng giá trị thập phân theo luật "≈" của S9 (validation.RoundsTo — người viết làm tròn kết quả phần trăm: "≈ 3 g").
 // shortcut: đơn vị so theo chữ (bỏ dấu, chữ thường) — "lít" ở câu hỏi và "L" chuẩn của pack ở bản nháp không khớp (chặn oan, không lọt); cần thì so
 // qua bảng đơn vị của pack.
 func lenientNumbers(draft, asked contracts.NormalizedInput, ev []contracts.Evidence) ([]string, []string) {
@@ -110,20 +112,20 @@ type draftNum struct{ raw, n, unit string }
 // evPercent: một giá trị phần trăm của bằng chứng và mã đoạn chứa nó (cho vết).
 type evPercent struct{ n, id string }
 
-// derived: số x (vị trí skip trong nums) = a × b / 100 với a là số khác trong nums mà isAmount nhận (lượng người hỏi gõ, cùng đơn vị) và cùng đơn vị với
-// x, b một phần trăm của bằng chứng. Trả vị trí của a và b.
+// derived: số x (vị trí skip trong nums) ≈ a × b / 100 (validation.RoundsTo) với a là số khác trong nums mà isAmount nhận (lượng người hỏi gõ, cùng
+// đơn vị) và cùng đơn vị với x, b một phần trăm của bằng chứng. Trả vị trí của a và b.
 func derived(x draftNum, nums []draftNum, skip int, isAmount func(draftNum) bool, pct []evPercent) (int, evPercent, bool) {
-	scale := decimals(x.n)
 	for i, a := range nums {
-		if i == skip || a.unit != x.unit || !isAmount(a) {
+		av, ok := decimal.Parse(a.n)
+		if i == skip || !ok || a.unit != x.unit || !isAmount(a) {
 			continue
 		}
 		for _, b := range pct {
-			m, err := decimal.Mul(a.n, b.n)
-			if err != nil {
+			bv, ok := decimal.Parse(b.n)
+			if !ok {
 				continue
 			}
-			if r, err := decimal.Quo(m, "100"); err == nil && roundEqual(r, x.n, scale) {
+			if r := new(big.Rat).Mul(av, bv); validation.RoundsTo(r.Quo(r, big.NewRat(100, 1)), x.n) {
 				return i, b, true
 			}
 		}
@@ -134,33 +136,28 @@ func derived(x draftNum, nums []draftNum, skip int, isAmount func(draftNum) bool
 // pctRe: "<số> %" trong văn xuôi; pctCellRe: ô bảng chỉ là một số.
 var pctRe, pctCellRe = regexp.MustCompile(`(\d+(?:[.,]\d+)?)\s?%`), regexp.MustCompile(`^\d+(?:[.,]\d+)?$`)
 
-// percentsOf: các giá trị PHẦN TRĂM trong chữ một đoạn — số viết liền "%" ("12 %", "U-6920 (50%)"), và ô số của bảng Markdown mà ô đầu của hàng
-// ("Hàm rắn (%)") hay ô cùng cột ở dòng đầu khối bảng (header "| … | % |") ghi "%". Số khác (KU, năm, số nhà, STT) không phải phần trăm.
+// percentsOf: các giá trị PHẦN TRĂM trong chữ một đoạn — số viết liền "%" ("12 %", "U-6920 (50%)"), và ô số của bảng Markdown mà
+// validation.PercentCell đọc là phần trăm (tiêu đề cột hay ô đầu hàng ghi "%", cùng cách đọc với S9). Số khác (KU, năm, số nhà, STT) không phải phần trăm.
 func percentsOf(text string) []string {
 	var out []string
 	for _, m := range pctRe.FindAllStringSubmatch(text, -1) {
 		out = append(out, strings.Replace(m[1], ",", ".", 1))
 	}
-	var head []string
-	for _, line := range strings.Split(text, "\n") {
-		l := strings.TrimSpace(line)
-		if !strings.HasPrefix(l, "|") {
-			head = nil
-			continue
-		}
-		cs := strings.Split(strings.Trim(l, "|"), "|")
-		for i := range cs {
-			cs[i] = strings.TrimSpace(cs[i])
-		}
-		first := head == nil
-		if first {
-			head = cs // dòng đầu khối: header nếu bảng có header; bảng không header thì vẫn xét như hàng theo ô đầu
-		}
-		for i := 1; i < len(cs); i++ {
-			if pctCellRe.MatchString(cs[i]) && (strings.Contains(cs[0], "%") || !first && i < len(head) && strings.Contains(head[i], "%")) {
-				out = append(out, strings.Replace(cs[i], ",", ".", 1))
+	for off := 0; off < len(text); {
+		line, _, _ := strings.Cut(text[off:], "\n")
+		for j := strings.IndexByte(line, '|'); j >= 0; { // mỗi ô "| … |" của dòng
+			k := strings.IndexByte(line[j+1:], '|')
+			if k < 0 {
+				break
 			}
+			if c := strings.TrimSpace(line[j+1 : j+1+k]); pctCellRe.MatchString(c) {
+				if _, pct := validation.PercentCell(text, off+j+1); pct {
+					out = append(out, strings.Replace(c, ",", ".", 1))
+				}
+			}
+			j += 1 + k
 		}
+		off += len(line) + 1
 	}
 	return out
 }
@@ -217,29 +214,3 @@ func wordAfter(raw string, i int) string {
 
 // askedNumRe: một số viết bằng chữ số, có phần thập phân (có thể dính chữ đơn vị theo sau: "500g" — S2 không đọc thành số).
 var askedNumRe = regexp.MustCompile(`\d+(?:[.,]\d+)?`)
-
-// decimals: số chữ số sau dấu thập phân của chuỗi số chuẩn ("435" → 0, "0.25" → 2).
-func decimals(n string) int {
-	for i := len(n) - 1; i >= 0; i-- {
-		if n[i] == '.' {
-			return len(n) - 1 - i
-		}
-	}
-	return 0
-}
-
-// roundEqual: r làm tròn tới scale chữ số thập phân bằng x — |r − x| ≤ nửa đơn vị của chữ số cuối VÀ ≤ 1 % của r, như luật "≈" của S9 có loại số
-// (validation compute): "2 kg × 3 % = 0 kg" không khớp.
-func roundEqual(r, x string, scale int) bool {
-	tol := "0.5"
-	for range scale {
-		tol = "0.0" + tol[2:]
-	}
-	rel, err := decimal.Quo(strings.TrimPrefix(r, "-"), "100")
-	if err != nil {
-		return false
-	}
-	ok, err := decimal.Within(r, x, tol)
-	near, err2 := decimal.Within(r, x, rel)
-	return err == nil && err2 == nil && ok && near
-}

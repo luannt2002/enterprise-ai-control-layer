@@ -907,13 +907,7 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 			}
 		}
 	}
-	// Số TÍNH RA theo phần trăm của tài liệu × lượng người hỏi gõ, kể cả khi bản nháp không viết phép tính (lenientNumbers, so_tinh.go) — cùng cờ
-	// number_kinds, chỉ khi TypedFidelity (phép tính viết tường minh, số người hỏi đưa) còn chặn: phép phần trăm ngầm ("Với 500 g sơn: cân 435 g") và ô
-	// bảng có "%" ở ô đầu hàng ("| Nhựa (%) | 87 |").
 	var lenient, calc []string
-	if byKind && !typedDraft {
-		lenient, calc = lenientNumbers(a.RT.Normalizer.Normalize(numbers.Text, opts), question, ev)
-	}
 	var kinds []validation.NumberKind
 	violations, _ := traces.Measure(tr, "validate", func() ([]contracts.Violation, error) {
 		v := validation.Bound(draft, ev)
@@ -926,10 +920,13 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 			}
 			asked := validation.AskedNumbers(question, skip)
 			fv, k := validation.TypedFidelity(a.RT.Normalizer, numbers, contracts.ContextPackage{Evidence: ev}, asked, now)
-			if len(fv) == 0 {
-				lenient = nil
-			} else if len(lenient) > 0 {
-				fv, k = validation.TypedFidelity(a.RT.Normalizer, numbers, contracts.ContextPackage{Evidence: ev}, asked, now, lenient...)
+			// Số TÍNH RA theo phần trăm của tài liệu × lượng người hỏi gõ, kể cả khi bản nháp không viết phép tính (lenientNumbers, so_tinh.go): chỉ chạy
+			// khi TypedFidelity (phép tính viết tường minh, số người hỏi đưa) còn chặn — phép phần trăm ngầm ("Với 500 g sơn: cân 435 g") và ô bảng có "%"
+			// ở ô đầu hàng ("| Nhựa (%) | 87 |").
+			if len(fv) > 0 {
+				if lenient, calc = lenientNumbers(a.RT.Normalizer.Normalize(numbers.Text, opts), question, ev); len(lenient) > 0 {
+					fv, k = validation.TypedFidelity(a.RT.Normalizer, numbers, contracts.ContextPackage{Evidence: ev}, asked, now, lenient...)
+				}
 			}
 			kinds = k
 			v = append(v, fv...)

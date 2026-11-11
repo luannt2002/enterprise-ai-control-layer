@@ -43,7 +43,7 @@ type NumberKind struct {
 type AskedNumber struct {
 	Raw, Number, Unit string
 	Before, After     []string
-	PercentColumn     bool // số của bằng chứng là ô bảng không chữ đơn vị dưới cột tiêu đề "%" (columnHeader)
+	PercentColumn     bool // số của bằng chứng là ô bảng không chữ đơn vị mà PercentCell đọc là phần trăm
 }
 
 // numberAt dựng AskedNumber của span sp trong raw.
@@ -323,7 +323,7 @@ func after(raw string, i int) []string {
 // columnHeader: byte i của raw có nằm trong một dòng bảng markdown ("| … |") không (cell), và chữ ô tiêu đề cùng cột khi bảng có dòng tiêu đề (dòng
 // đầu khối bảng, dòng kế là dòng kẻ "|---|"; không có → ""). Bảng ghi đơn vị ở tiêu đề cột, ô chỉ có số: "| STT | … | % |" … "| 2 | … | 87 |" — 87
 // là %, số 2 của cột STT là số thứ tự.
-// shortcut: prepare chỉ đọc "%" ở tiêu đề; cột mang đơn vị khác ("Khối lượng (kg)") bị coi như cột không đơn vị — ô của nó không là nguồn của toán
+// shortcut: prepare chỉ đọc "%" (ở tiêu đề hay ô đầu hàng, PercentCell); cột mang đơn vị khác ("Khối lượng (kg)") bị coi như cột không đơn vị — ô của nó không là nguồn của toán
 // hạng (đóng khi lỗi); nâng khi có ca.
 func columnHeader(raw string, i int) (head string, cell bool) {
 	start := strings.LastIndexByte(raw[:i], '\n') + 1
@@ -346,6 +346,20 @@ func columnHeader(raw string, i int) (head string, cell bool) {
 	return cells[col], true
 }
 
+// PercentCell: byte i của raw có nằm trong một ô bảng markdown không (cell), và ô đó có là PHẦN TRĂM không: tiêu đề cùng cột (columnHeader) hay ô ĐẦU
+// của hàng ghi "%" ("| … | % |" … "| 87 |"; "| Nhựa (%) | 87 |"). MỘT cách đọc cho S9 có loại số (prepare) và số tính ra ngầm của core/pipeline
+// (percentsOf): cùng câu "500 g × 87 % = 435 g" cho cùng kết quả dù bảng ghi "%" ở tiêu đề cột hay ở ô đầu hàng.
+func PercentCell(raw string, i int) (cell, percent bool) {
+	head, cell := columnHeader(raw, i)
+	if !cell {
+		return false, false
+	}
+	start := strings.LastIndexByte(raw[:i], '\n') + 1
+	row, _, _ := strings.Cut(raw[start:], "\n")
+	cells := strings.Split(row, "|") // cells[1] là ô đầu của hàng
+	return true, strings.Contains(head, "%") || strings.Count(raw[start:i], "|") > 1 && strings.Contains(cells[1], "%")
+}
+
 // foldedContent: từ nội dung (normalization.ContentWords) của words, dạng bỏ dấu.
 func foldedContent(words []string) []string {
 	var out []string
@@ -357,8 +371,8 @@ func foldedContent(words []string) []string {
 
 // prepare tìm các phép tính viết tường minh trong bản nháp đã chuẩn hoá got — "a op b … = c" (ít nhất một op: × x * · / ÷ + − -; "=" hay "≈"; mọi op
 // cùng nhóm nhân / chia hay cùng nhóm cộng / trừ) — và giữ các kết quả S9 TỰ TÍNH LẠI khớp. Mỗi toán hạng phải có nguồn CÙNG giá trị và CÙNG khoá đơn
-// vị (unitKey): một số người hỏi đưa, hay một số của bằng chứng; riêng "%" còn lấy nguồn từ ô bảng không chữ đơn vị dưới cột tiêu đề "%"
-// (columnHeader: "| … | % |" … "| 87 |"); ô bảng trần khác (cột STT, mã…; bảng không dòng tiêu đề) không là nguồn nào. "12 kg" không lấy nguồn từ
+// vị (unitKey): một số người hỏi đưa, hay một số của bằng chứng; riêng "%" còn lấy nguồn từ ô bảng không chữ đơn vị là phần trăm
+// (PercentCell: dưới cột tiêu đề "%" — "| … | % |" … "| 87 |" — hay cùng hàng với ô đầu ghi "%"); ô bảng trần khác (cột STT, mã…; bảng không dòng tiêu đề) không là nguồn nào. "12 kg" không lấy nguồn từ
 // "12 tháng" hay "| 12 |", "2 %" hay "× 2" không lấy nguồn từ ô cột STT, "10" không lấy nguồn từ "10 phần". Phép tính trộn hai nhóm dấu, không trọn (dấu phép tính đứng trước toán hạng đầu), đơn vị không khớp, toán hạng không nguồn, kết quả
 // trùng một toán hạng (không suy ra gì: "30 độ × 1 = 30 độ"), kết quả lệch (compute), hay chỉ là "a = b": kết quả không được nhận — bị kiểm như số
 // khẳng định. Kết quả không làm nguồn cho phép tính sau và không được nhắc lại ở chỗ khác.
@@ -373,10 +387,9 @@ func (k *numberKinds) prepare(norm *normalization.Engine, got contracts.Normaliz
 			switch sp.Kind {
 			case contracts.ValueQuantity, contracts.ValueMoney, contracts.ValueNumber:
 				key, _ := unitKey(ev.Raw, sp) // số bằng chứng không cần After: không dựng (đo vòng 3: after chiếm ~1/5 thời gian prepare)
-				head, cell := columnHeader(ev.Raw, sp.Start)
-				percent := strings.Contains(head, "%")
+				cell, percent := PercentCell(ev.Raw, sp.Start)
 				if key == "" && cell && !percent {
-					continue // ô bảng trần mà tiêu đề cột không có "%" (cột STT, mã…; bảng không dòng tiêu đề): không là nguồn của toán hạng
+					continue // ô bảng trần không phải phần trăm (cột STT, mã…; bảng không dòng tiêu đề): không là nguồn của toán hạng
 				}
 				k.evidence = append(k.evidence, AskedNumber{Raw: sp.Raw, Number: sp.Value.Number, Unit: key, Before: before(ev.Raw, sp.Start),
 					PercentColumn: key == "" && percent})
@@ -601,13 +614,23 @@ func compute(norm *normalization.Engine, terms []calcTerm, ops []byte, r calcTer
 		}
 	}
 	acc.Quo(acc, unitOf(res.dim))
-	want, _ := decimal.Parse(r.sp.Value.Number)
-	d := new(big.Rat).Sub(acc, want)
-	d.Abs(d)
-	if !approx {
-		return acc, d.Sign() == 0
+	if approx {
+		return acc, RoundsTo(acc, r.sp.Value.Number)
 	}
-	return acc, d.Cmp(halfULP(r.sp.Value.Number)) <= 0 && new(big.Rat).Mul(d, big.NewRat(100, 1)).Cmp(new(big.Rat).Abs(acc)) <= 0
+	want, _ := decimal.Parse(r.sp.Value.Number)
+	return acc, acc.Cmp(want) == 0
+}
+
+// RoundsTo: luật "≈" của S9 — v (giá trị tính lại) làm tròn ra số viết s: lệch không quá nửa đơn vị ở chữ số cuối của s VÀ không quá 1 % của v
+// ("10 / 3 ≈ 3,33" khớp; "2 kg × 2 % ≈ 0 kg" không). MỘT cài đặt cho phép tính viết ra (compute) và số tính ra ngầm của core/pipeline (derived).
+func RoundsTo(v *big.Rat, s string) bool {
+	want, ok := decimal.Parse(s)
+	if !ok {
+		return false
+	}
+	d := new(big.Rat).Sub(v, want)
+	d.Abs(d)
+	return d.Cmp(halfULP(s)) <= 0 && new(big.Rat).Mul(d, big.NewRat(100, 1)).Cmp(new(big.Rat).Abs(v)) <= 0
 }
 
 // halfULP là nửa đơn vị ở chữ số cuối của số chuẩn s: "40" → 0,5; "0.33" → 0,005.

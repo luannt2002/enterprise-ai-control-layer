@@ -226,8 +226,8 @@ var accentedOnly = []string{"mấy", "gì", "nào"}
 // minAskTokens: vế hỏi ngắn hơn số token này thường đã lược chủ ngữ ("ai duyệt?", "cần những gì?") — đứng riêng thì truy xuất không biết hỏi về gì.
 const minAskTokens = 4
 
-// minTopicWords: vế hỏi SAU vế đầu phải tự nêu đối tượng — ít nhất chừng này từ nội dung ngoài lượng đang hỏi (topicWords). Ít hơn ("liều bao nhiêu
-// phần trăm", "liều dùng là bao nhiêu") là lược chủ ngữ của vế trước: tách riêng thì truy xuất trả số của đối tượng khác (audit KO 02/11, A02).
+// minTopicWords: vế hỏi đứng sau một vế hỏi MỘT THỨ tự nêu đối tượng khi có ít nhất chừng này từ nội dung ngoài lượng đang hỏi (topicWords) — xem
+// lacksSubject.
 const minTopicWords = 3
 
 // maxQuestions là trần số ý của một câu hỏi.
@@ -245,6 +245,29 @@ func topicWords(seg string) []string {
 		}
 	}
 	return ContentWords(seg[:end])
+}
+
+// lacksSubject: vế hỏi seg lược chủ ngữ — chủ ngữ của nó là ĐÁP ÁN của vế hỏi trước prev: prev hỏi một thứ (asksWhich: "dùng chất thấm ướt nào"), seg
+// hỏi điều khác về thứ đó (không hỏi "nào" / "gì") mà không tự nêu đối tượng (dưới minTopicWords từ: "liều bao nhiêu phần trăm" — liều của chất nào?).
+// Tách riêng thì truy xuất trả số của đối tượng khác (audit KO 02/11, A02). Vế song song với vế trước có chủ ngữ riêng dù ngắn ("Nghỉ phép năm được
+// mấy ngày và nghỉ ốm được mấy ngày?", "Định mức xi măng là bao nhiêu, cát là bao nhiêu?"): vế trước không hỏi một thứ thì không có đáp án nào để lược.
+func lacksSubject(prev, seg string) bool {
+	return asksWhich(prev) && !asksWhich(seg) && len(topicWords(seg)) < minTopicWords
+}
+
+// asksWhich báo vế hỏi MỘT THỨ — "nào" / "gì" viết có dấu ("chất nào", "công thức gì"); "khi nào", "lúc nào", "thế nào" hỏi thời điểm / cách thức.
+// shortcut: vế ngắn lược chủ ngữ sau "khi nào" ("… bắt đầu khi nào, kéo dài mấy ngày?") vẫn tách như 7d45aa6 — không phân biệt được với "nghỉ ốm mấy
+// ngày" nếu không có từ điển; nâng khi gặp ca thật.
+func asksWhich(seg string) bool {
+	for _, w := range []string{"nào", "gì"} {
+		for _, sp := range PhraseSpans(seg, w) {
+			ws, we := wordBefore(seg, sp[0])
+			if hasDiacritic(seg[sp[0]:sp[1]]) && !slices.Contains([]string{"khi", "lúc", "thế"}, strings.ToLower(seg[ws:we])) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // askingClause báo vế câu có chữ hỏi.
@@ -269,8 +292,8 @@ func askingClause(seg string) bool {
 
 // SplitQuestions tách câu hỏi NHIỀU Ý thành các ý (2–3), nil khi không tách. Vế nối bằng "và", ",", ";" hay "?"; các vế đầu câu không có chữ hỏi là
 // ngữ cảnh chung ("Theo quy trình mua sắm, …") và được ghép vào đầu từng ý. Chỉ tách khi MỌI vế sau phần ngữ cảnh đều có chữ hỏi và đủ dài
-// (minAskTokens), và mọi ý sau ý đầu tự nêu đối tượng (minTopicWords): vế không có chữ hỏi đứng sau ("…, theo quy định mới") hay vế lược chủ ngữ thì giữ
-// nguyên câu — thà bỏ sót còn hơn tách sai.
+// (minAskTokens), và không ý nào lược chủ ngữ là đáp án của ý trước (lacksSubject): vế không có chữ hỏi đứng sau ("…, theo quy định mới") hay vế lược
+// chủ ngữ thì giữ nguyên câu — thà bỏ sót còn hơn tách sai.
 func SplitQuestions(text string) []string {
 	s := NFC(text)
 	var segs []string
@@ -298,7 +321,7 @@ func SplitQuestions(text string) []string {
 	for _, seg := range segs {
 		switch {
 		case askingClause(seg):
-			if len(wordToks(strings.TrimRightFunc(seg, unicode.IsPunct))) < minAskTokens || (len(asks) > 0 && len(topicWords(seg)) < minTopicWords) {
+			if len(wordToks(strings.TrimRightFunc(seg, unicode.IsPunct))) < minAskTokens || len(asks) > 0 && lacksSubject(asks[len(asks)-1], seg) {
 				return nil
 			}
 			asks = append(asks, seg)
@@ -326,9 +349,10 @@ var functionWords, functionFolded = map[string]bool{}, map[string]bool{}
 func init() {
 	for _, w := range strings.Fields("là gì nào bao nhiêu mấy thế sao có không được của cho các những và với thì theo về trong khi nếu ai ở đâu này đó " +
 		"phải cần làm như một để từ đến tôi em anh chị ạ vậy nhé hay hoặc bị đã sẽ đang rồi ra lại muốn hỏi xin biết tại hiện " +
-		// gõ tắt của tin chat ("mn" mọi người, "bn" bao nhiêu, "z" vậy, "ko"/"hok" không, "bt" biết, "e" em): không mang chủ đề — để lại thì câu chat
-		// như "mt024 lieu dung bn z a" thiếu độ phủ ở dự phòng S4 (cs100 CS092, CS093, CS095, CS097)
-		"mn bn ko hok huhu bt z vs ok e") {
+		// gõ tắt của tin chat ("mn" mọi người, "bn" bao nhiêu, "z" vậy, "ko"/"hok" không, "e" em): không mang chủ đề — để lại thì câu chat
+		// như "mt024 lieu dung bn z a" thiếu độ phủ ở dự phòng S4 (cs100 CS092, CS093, CS095, CS097). Không thêm gõ tắt trùng thuật ngữ miền:
+		// "bt" (biết) cũng là "bê tông" ("đổ bt mác 300").
+		"mn bn ko hok huhu z vs ok e") {
 		functionWords[w], functionFolded[Fold(w)] = true, true
 	}
 	// Chữ đệm chat CÓ DẤU chỉ là hư từ khi gõ đúng dấu: dạng bỏ dấu của chúng là từ nội dung ("son ban mo" = sơn bán mờ, "bi hong" = bị hỏng) —

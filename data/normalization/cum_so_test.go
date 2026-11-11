@@ -42,7 +42,8 @@ var cumSoLabels = []struct {
 	{"sai-da-biet", "phiếu của công ty (cột A) là công thức cuối", nil, false, "", nil},
 	{"sai-da-biet", "so phiếu của công ty giúp em", nil, false, "", nil},
 	{"cung-lop", "Triệu chứng là sốt nhẹ.", nil, false, "", nil},
-	{"cung-lop", "Tính theo phần trăm khối lượng.", nil, false, "lỗi có sẵn từ HEAD: \"trăm\" + đơn vị \"khối\" (của \"khối lượng\") thành 100 m3; tách \"phần trăm\" cần từ điển", []numSpan{{"100", "m3"}}},
+	// lỗi "trăm" + "khối" thành 100 m3 đã sửa khi đưa percentWord của wp-b vào (sửa gộp lượt 2, 11/11): ca dưới từ GHIM lỗi thành kiểm theo nhãn.
+	{"cung-lop", "Tính theo phần trăm khối lượng.", nil, false, "", nil},
 	{"cung-lop", "Hàng nghìn mẫu đã thử.", nil, false, "", nil},
 	{"cung-lop", "Doanh thu hàng tỷ.", nil, false, "", nil},
 	{"cung-lop", "nguyên tố Ti trong mẫu", nil, false, "", nil},

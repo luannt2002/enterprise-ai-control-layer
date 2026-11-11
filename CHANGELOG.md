@@ -46,9 +46,20 @@ Mục 25/10 là mục cuối trước đợt này, nên các luồng 26/10 → 1
     `TestCumSoBoNhan` (4 ca từ ghim lỗi thành kiểm theo nhãn, nhãn không đổi).
   - `wp-b` → `1dd6ff2`: chuẩn hoá mã trước khi tra, độ phủ dò S4 theo tên nguồn và mã, mã trong tên nguồn là bằng chứng, chữ đệm chat, số tính
     ra theo phần trăm (dưới cờ `number_kinds`), `/v1/ask` gắn nhãn tài liệu tham khảo. Không vào vì đụng test ghim của main: `own_markers`,
-    "mình" là hư từ, `percentWord` — bản gốc còn trong patch.
+    "mình" là hư từ (`percentWord` sau đó vào ở `21e28b4`). Cũng không vào: `refLabels` + "bảng / hình / câu" mặc định, số hiệu nhiều cấp cho
+    mọi nhãn, khoá `derived_percent` (main chỉ coi số hiệu bảng là tên khi bật `number_kinds`). Bản gốc còn trong patch.
   - Kiểm (không PG) trên `1dd6ff2`: `go test ./...` rc=0, so tên với main trước đó mất 0, fail 0, mới 31; cổng WIN 30 ca đỏ đúng mốc 30.
     **CHƯA qua soát độc lập.**
+- **Soát độc lập gộp logic** (người soát chỉ đọc, chạy đột biến và probe thật):
+  - Lượt 1 (`fb1ac53`, `1dd6ff2`): KHONG-DAT, 3 chặn — tách câu hồi quy ở mọi pack ("Nghỉ phép năm được mấy ngày và nghỉ ốm được mấy
+    ngày?" từ 2 ý thành không tách), hai cài đặt luật "≈", hai cách đọc ô phần trăm.
+  - Sửa `21e28b4`: hết hai câu hồi quy đã nêu; `validation.RoundsTo`, `validation.PercentCell` là cài đặt duy nhất; mã khớp trọn có xét biên;
+    `percentWord` của `wp-b` vào (gỡ ghim "phần trăm khối lượng"); cổng độ phủ câu viết lại không tính tên nguồn; "bt" ra khỏi chữ đệm.
+    So tên với `6366538`: mất 0, đổi 0, fail 0, mới 7.
+  - Lượt 2 (`21e28b4`): KHONG-DAT, 1 chặn — CÙNG LỚP lượt 1: 5 câu tự soạn (vế trước hỏi "gì / nào", vế sau có chủ ngữ riêng ngắn) ở
+    `7d45aa6` tách 2 ý, nay không tách (bộ ca repo: 0/338 câu đổi); `percentWord` mở lỗ S9 mặc định ("Mỗi phần trăm nghìn đồng tiền công." không
+    còn đọc ra 100000 VND). Theo luật "2 vòng KHONG-DAT cùng lớp ⇒ dừng vá": **DỪNG, chờ chủ dự án chọn khuôn.** ĐỀ XUẤT: logic gộp nào làm đổi
+    hành vi mặc định thì đặt sau cờ pack, mặc định như `7d45aa6`; chỉ giữ mặc định các sửa lỗi đã đo đúng.
 - Trước đợt này, cả 16 nhánh trên GitHub đều nằm trong main. 18 nhánh `vnext/*` chỉ có ở máy: 0 commit mang nội dung chưa có trong main
   (`git cherry`).
 

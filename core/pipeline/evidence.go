@@ -10,7 +10,7 @@ import (
 // Evidence trả đoạn tài liệu người hỏi được đọc cho MỘT câu — chặng S2 (chuẩn hoá, mở viết tắt) + S6 (truy xuất) của câu tri thức, KHÔNG
 // S4 / S8 / S9: không phân loại, không sinh câu, không kiểm. Dành cho bên gọi tự dựng ngữ cảnh (cầu chat, lượt có tệp người hỏi gửi). Quyền đọc
 // như lượt tri thức: chỉ các vai có capability của ý định tri thức knowledgeIntent (Policy.Holding, Q11), ACL / phạm vi tài liệu do chỉ mục kiểm.
-// rep là vết của chặng truy xuất (đường, đoạn thêm, im vì sao) cho log của bên gọi; nhãn tài liệu tham khảo (reference_prefixes) gắn ở đây (lượt /v1/ask chưa gắn).
+// rep là vết của chặng truy xuất (đường, đoạn thêm, im vì sao) cho log của bên gọi; nhãn tài liệu tham khảo (reference_prefixes) gắn như lượt hỏi.
 func (a *Ask) Evidence(ctx context.Context, pr contracts.Principal, knowledgeIntent, text string, k int) ([]contracts.Evidence, contracts.RetrievalReport, error) {
 	var rep contracts.RetrievalReport
 	if string(pr.TenantID) != a.RT.Meta.Tenant { // S1 như Handle

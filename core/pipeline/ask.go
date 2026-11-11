@@ -753,8 +753,9 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 	ev, err := traces.Measure(tr, "retrieve", func() ([]contracts.Evidence, error) {
 		// WholeTables (theo pack): hàng bảng trong ngữ cảnh trả lời thành cả bảng — câu liệt kê / cộng / so cột cần đủ hàng (bước dò không đặt cờ)
 		kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: asOf, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(qin), Report: &rep, WholeTables: a.RT.Meta.WholeTables,
-			Answer: true})
-		return a.Deps.Knowledge.Retrieve(kctx, pr, qin.Raw, a.contextK())
+			TableSlots: a.RT.Meta.TableSlots, AdjacentChunks: a.RT.Meta.AdjacentChunks, Answer: true})
+		ev, err := a.Deps.Knowledge.Retrieve(kctx, pr, qin.Raw, a.contextK())
+		return a.labelReferences(ev), err
 	})
 	prefix := part
 	if hybrid {
@@ -822,7 +823,7 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 	}
 	// S7 — giá trị có kiểu trong từng đoạn, để kiểm số của bản nháp
 	for i := range ev {
-		ev[i].Values = a.valuesOf(ev[i].Text, now)
+		ev[i].Values = a.knowledgeValues(ev[i], now)
 	}
 	// S8 — model diễn đạt (đề xuất, chưa phải câu trả lời). Phần tri thức của HYBRID mang cờ Hybrid: model sinh câu của ứng dụng không nhận câu có vế
 	// số liệu nghiệp vụ (D-RAG-08) — nó trích nguyên văn. Cờ Secret xét CẢ câu người gõ lẫn in.Raw, như lớp viết lại và vết (Handle): mẫu che neo `\b`,
@@ -906,6 +907,13 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 			}
 		}
 	}
+	// Số TÍNH RA theo phần trăm của tài liệu × lượng người hỏi gõ, kể cả khi bản nháp không viết phép tính (lenientNumbers, so_tinh.go) — cùng cờ
+	// number_kinds, chỉ khi TypedFidelity (phép tính viết tường minh, số người hỏi đưa) còn chặn: phép phần trăm ngầm ("Với 500 g sơn: cân 435 g") và ô
+	// bảng có "%" ở ô đầu hàng ("| Nhựa (%) | 87 |").
+	var lenient, calc []string
+	if byKind && !typedDraft {
+		lenient, calc = lenientNumbers(a.RT.Normalizer.Normalize(numbers.Text, opts), question, ev)
+	}
 	var kinds []validation.NumberKind
 	violations, _ := traces.Measure(tr, "validate", func() ([]contracts.Violation, error) {
 		v := validation.Bound(draft, ev)
@@ -916,8 +924,14 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 			for i, r := range qrefs {
 				skip[i] = r.num
 			}
-			var fv []contracts.Violation
-			fv, kinds = validation.TypedFidelity(a.RT.Normalizer, numbers, contracts.ContextPackage{Evidence: ev}, validation.AskedNumbers(question, skip), now)
+			asked := validation.AskedNumbers(question, skip)
+			fv, k := validation.TypedFidelity(a.RT.Normalizer, numbers, contracts.ContextPackage{Evidence: ev}, asked, now)
+			if len(fv) == 0 {
+				lenient = nil
+			} else if len(lenient) > 0 {
+				fv, k = validation.TypedFidelity(a.RT.Normalizer, numbers, contracts.ContextPackage{Evidence: ev}, asked, now, lenient...)
+			}
+			kinds = k
 			v = append(v, fv...)
 		} else {
 			v = append(v, validation.Fidelity(a.RT.Normalizer, numbers, contracts.ContextPackage{Evidence: ev}, nil, now)...)
@@ -927,6 +941,10 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 	})
 	if byKind {
 		a.noteNumberKinds(why, prefix, masked, kinds)
+	}
+	if len(lenient) > 0 { // kèm phép tính + toán hạng + đoạn chứa b: số bịa lọt nhờ trùng ngẫu nhiên thì người vận hành lần được vì sao
+		why.Validate.Reason("%sS9 số: không đòi đoạn chứa %s — số tính ra = phần trăm của tài liệu × lượng người hỏi gõ, hoặc lượng người hỏi gõ làm toán hạng: %s",
+			prefix, contracts.Quote(strings.Join(lenient, ", ")), strings.Join(calc, "; "))
 	}
 	if len(violations) > 0 {
 		why.Context.Reject("%sbản nháp bị loại ở S9 nên không đoạn nào được trích dẫn", prefix)

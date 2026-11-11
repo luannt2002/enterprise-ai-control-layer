@@ -54,10 +54,11 @@ func numberAt(raw string, sp contracts.Span) AskedNumber {
 
 // TypedFidelity là Fidelity của S9 có loại số: số không có trong bằng chứng được nhận khi là số người hỏi đưa (asked) hay số tính ra, và trả về kèm
 // loại. Số khác — kể cả số người hỏi đưa nhưng khác giá trị / đơn vị, kết quả phép tính sai, toán hạng không nguồn — vẫn vi phạm như Fidelity.
+// ignore: chữ của bản nháp bên gọi đã tự kiểm, bỏ qua như tham số cùng tên của Fidelity (số tính ra theo phần trăm của core/pipeline lenientNumbers).
 func TypedFidelity(norm *normalization.Engine, draft contracts.Draft, pkg contracts.ContextPackage, asked []AskedNumber,
-	now time.Time) ([]contracts.Violation, []NumberKind) {
+	now time.Time, ignore ...string) ([]contracts.Violation, []NumberKind) {
 
-	return fidelity(norm, draft, pkg, nil, &numberKinds{asked: asked}, now)
+	return fidelity(norm, draft, pkg, ignore, &numberKinds{asked: asked}, now)
 }
 
 // numberKinds giữ đầu vào và kết quả phân loại của một lần TypedFidelity. Con trỏ nil (Fidelity) = không phân loại.

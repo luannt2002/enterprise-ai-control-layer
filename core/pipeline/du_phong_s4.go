@@ -6,7 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
@@ -62,25 +65,94 @@ func (p KnowledgeProbe) Fallback(ctx context.Context, pr contracts.Principal, in
 	if err != nil || len(ev) == 0 {
 		return false, 0, "", err
 	}
-	if why := p.uncovered(ev, normalization.ContentWords(KnowledgeTopic(in))); why != "" {
+	// mã S2 nhận ra và số hiệu "bảng 3.9" / "mục 2.4" (KnowledgeTopic bỏ số khỏi chủ đề) vẫn là điều được hỏi: đoạn mang đúng mã / số hiệu là đoạn đúng
+	// chủ đề (cs100 CS013, CS026, CS100)
+	var codes []string
+	for _, sp := range in.Spans {
+		if sp.Kind == contracts.ValueCode && sp.Value.Text != "" && !slices.Contains(codes, sp.Value.Text) {
+			codes = append(codes, sp.Value.Text)
+		}
+	}
+	for _, r := range sectionRefs(in, true) { // nhãn bảng / hình (docLabels) cũng tính: đây là độ phủ của bước dò, không phải S9
+		if !slices.Contains(codes, r.key) {
+			codes = append(codes, r.key)
+		}
+	}
+	why, via := p.cover(ev, normalization.ContentWords(KnowledgeTopic(in)), codes...)
+	if why != "" {
 		return false, 0, why, nil
 	}
-	return true, 1, fmt.Sprintf("luật không nhận ra ý định; chỉ mục tri thức có %d đoạn người hỏi được đọc qua ngưỡng", len(ev)), nil
+	return true, 1, fmt.Sprintf("luật không nhận ra ý định; chỉ mục tri thức có %d đoạn người hỏi được đọc qua ngưỡng%s", len(ev), via), nil
 }
 
-// uncovered trả lý do khi MinCover > 0 và không đoạn nào của ev chứa đủ tỉ lệ từ nội dung words; "" = đủ (hay không xét).
-func (p KnowledgeProbe) uncovered(ev []contracts.Evidence, words []string) string {
-	if p.MinCover <= 0 || len(words) == 0 {
-		return ""
+// uncovered trả lý do khi MinCover > 0 và không đoạn nào của ev chứa đủ tỉ lệ từ nội dung words cộng mã codes; "" = đủ (hay không xét). Mã (không có
+// dấu cách, dạng chuẩn "U-6299") so bỏ dấu nối: khớp "U6299"; số hiệu ("bang 3.9", có dấu cách) so theo cụm của normalization.ContainsPhrase.
+func (p KnowledgeProbe) uncovered(ev []contracts.Evidence, words []string, codes ...string) string {
+	why, _ := p.cover(ev, words, codes...)
+	return why
+}
+
+// cover như uncovered, cộng via khi đủ: qua luật nào, ở đoạn nào ("; qua mã «MT-024» + 2 từ nội dung ở TDS-MT-024#3") — vết S4 phải nói vì sao một
+// câu dính mã được trả lời (soát 02/11), không chỉ "luật không nhận ra ý định".
+func (p KnowledgeProbe) cover(ev []contracts.Evidence, words []string, codes ...string) (why, via string) {
+	n := len(words) + len(codes)
+	if p.MinCover <= 0 || n == 0 {
+		return "", ""
 	}
-	best := 0
-	for _, e := range ev {
-		best = max(best, normalization.CoveredBy(words, e.Text))
+	best, bestID := 0, ""
+	for _, e := range ev { // tên tài liệu cùng chữ của đoạn, như chỉ mục chấm: hàng "Bảng 3.4" không lặp lại chữ của tiêu đề (cs100 CS022: 0 / 7)
+		text := e.Source.Name + "\n" + e.Text
+		w, flat, c := normalization.CoveredBy(words, text), alnumUpper(text), 0
+		var hit []string
+		for _, code := range codes {
+			if strings.Contains(code, " ") && refIn(text, code) || !strings.Contains(code, " ") && strings.Contains(flat, alnumUpper(code)) {
+				c, hit = c+1, append(hit, code)
+			}
+		}
+		// đoạn mang ĐÚNG mã câu hỏi nêu và ít nhất một từ nội dung: đủ — câu nêu hai mã ("so liều U-6299 với U-6920") mà mỗi TDS chỉ mang một mã,
+		// cộng chữ đệm khẩu ngữ, không bao giờ đạt nửa số từ (cs100 CS013, CS098, CS100). Mã không có trong kho (U-7777) không khớp đoạn nào.
+		if c > 0 && (w > 0 || len(words) == 0) {
+			return "", fmt.Sprintf("; qua mã / số hiệu %s + %d từ nội dung ở %s", contracts.Quote(strings.Join(hit, ", ")), w, e.ID)
+		}
+		if w+c > best {
+			best, bestID = w+c, e.ID
+		}
 	}
-	if float64(best) < p.MinCover*float64(len(words)) {
-		return fmt.Sprintf("đoạn dò tốt nhất chỉ chứa %d / %d từ nội dung của câu hỏi (cần ≥ %.0f%%)", best, len(words), p.MinCover*100)
+	if float64(best) < p.MinCover*float64(n) {
+		return fmt.Sprintf("đoạn dò tốt nhất chỉ chứa %d / %d từ nội dung của câu hỏi (cần ≥ %.0f%%)", best, n, p.MinCover*100), ""
 	}
-	return ""
+	return "", fmt.Sprintf("; độ phủ %d / %d ở %s", best, n, bestID)
+}
+
+// refIn: text chứa số hiệu key ("bang 3.9", đã bỏ dấu) đứng trọn — so bỏ dấu, chữ thường; không khớp "bảng 3.91" hay "bảng 3.9.1".
+func refIn(text, key string) bool {
+	t := normalization.Fold(strings.ToLower(text))
+	for i := strings.Index(t, key); i >= 0; {
+		before, _ := utf8.DecodeLastRuneInString(t[:i])
+		rest := t[i+len(key):]
+		after, w := utf8.DecodeRuneInString(rest)
+		next, _ := utf8.DecodeRuneInString(rest[min(w, len(rest)):])
+		if (i == 0 || !unicode.IsLetter(before) && !unicode.IsDigit(before)) &&
+			(rest == "" || !unicode.IsLetter(after) && !unicode.IsDigit(after) && !(after == '.' && unicode.IsDigit(next))) {
+			return true
+		}
+		j := strings.Index(t[i+1:], key)
+		if j < 0 {
+			break
+		}
+		i += 1 + j
+	}
+	return false
+}
+
+// alnumUpper: chỉ giữ chữ / số, viết hoa — so mã không phụ thuộc dấu nối, khoảng trắng ("MT- 024" = "MT-024" = "mt024").
+func alnumUpper(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return unicode.ToUpper(r)
+		}
+		return -1
+	}, s)
 }
 
 // asksQuantity: câu hỏi lượng — mang chữ hỏi lượng của pack ("bao nhiêu", "định mức", "mấy"; gõ không dấu vẫn khớp), hoặc nêu một con số
@@ -133,6 +205,7 @@ func (a *Ask) fallbackIntent(ctx context.Context, now time.Time, pr contracts.Pr
 	}
 	// Report nhận lý do "im" mà chặng truy xuất đã tính (semantic.go, rag.go) — trước đây bị vứt vì KnowledgeQuery không mang Report.
 	var rep contracts.RetrievalReport
+	in = a.canonCodes(in, now) // dò bằng mã dạng chuẩn ("mt024" → "MT-024"), như câu truy xuất của route tri thức
 	kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: now, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(in), Report: &rep})
 	use, conf, why, err := f.Fallback(kctx, pr, in, cls)
 	switch {

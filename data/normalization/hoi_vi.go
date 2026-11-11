@@ -325,8 +325,17 @@ var functionWords, functionFolded = map[string]bool{}, map[string]bool{}
 
 func init() {
 	for _, w := range strings.Fields("là gì nào bao nhiêu mấy thế sao có không được của cho các những và với thì theo về trong khi nếu ai ở đâu này đó " +
-		"phải cần làm như một để từ đến tôi em anh chị ạ vậy nhé hay hoặc bị đã sẽ đang rồi ra lại muốn hỏi xin biết tại hiện") {
+		"phải cần làm như một để từ đến tôi em anh chị ạ vậy nhé hay hoặc bị đã sẽ đang rồi ra lại muốn hỏi xin biết tại hiện " +
+		// gõ tắt của tin chat ("mn" mọi người, "bn" bao nhiêu, "z" vậy, "ko"/"hok" không, "bt" biết, "e" em): không mang chủ đề — để lại thì câu chat
+		// như "mt024 lieu dung bn z a" thiếu độ phủ ở dự phòng S4 (cs100 CS092, CS093, CS095, CS097)
+		"mn bn ko hok huhu bt z vs ok e") {
 		functionWords[w], functionFolded[Fold(w)] = true, true
+	}
+	// Chữ đệm chat CÓ DẤU chỉ là hư từ khi gõ đúng dấu: dạng bỏ dấu của chúng là từ nội dung ("son ban mo" = sơn bán mờ, "bi hong" = bị hỏng) —
+	// không vào functionFolded. "nha" không dấu cũng là "nhà" nên không thêm. "mình" không thêm: S9 loại số coi nó là từ của cụm quanh số
+	// ("phòng mình tầm 30 độ" — validation TestAskedNumbers, gộp wp-b 11/11).
+	for _, w := range strings.Fields("ơi nhỉ bạn hông") {
+		functionWords[w] = true
 	}
 }
 

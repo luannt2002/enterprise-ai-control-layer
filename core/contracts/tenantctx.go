@@ -65,7 +65,7 @@ type RetrievalReport struct {
 	Added string
 	// Floored (KnowledgeQuery.Answer + sàn từng đoạn): số đoạn lẽ ra vào top-k mà sàn loại, kèm mã và điểm từng đoạn; rỗng = không đoạn nào bị loại.
 	Floored string
-	// Query: câu THẬT đưa vào chỉ mục sau mở viết tắt của pack — bên gọi ghi log để biết vì sao trúng / trượt. Chỉ
+	// Query: câu THẬT đưa vào chỉ mục sau viết lại mã + mở viết tắt ("mt024" → "MT-024") — bên gọi ghi log để biết vì sao trúng / trượt. Chỉ
 	// pipeline.Evidence đặt; chỉ mục không đọc.
 	Query string
 }

@@ -43,7 +43,7 @@ type Meta struct {
 	// AdjacentChunks: đoạn văn trúng thì thêm n đoạn liền trước / sau cùng mục (quy trình, kiến nghị viết thành nhiều dòng). 0..3, 0 = tắt.
 	AdjacentChunks int `yaml:"adjacent_chunks"`
 	// ReferencePrefixes: tiền tố mã tài liệu THAM KHẢO (không phải của người hỏi, vd đồ án nhóm khác). Đoạn của chúng mang nhãn ở tên nguồn của
-	// /v1/evidence (pipeline.Evidence). Lượt /v1/ask CHƯA gắn nhãn, S9 chưa chặn theo nhãn (phần đó chưa qua soát). Rỗng = tắt.
+	// /v1/evidence (pipeline.Evidence) và trong ngữ cảnh S8 của lượt /v1/ask. S9 chưa chặn theo nhãn (own_markers chưa qua soát). Rỗng = tắt.
 	ReferencePrefixes []string `yaml:"reference_prefixes"`
 	// RerankThresholds: ngưỡng của đường lai là DỮ LIỆU pack, chọn cho đúng một model xếp lại. nil (không khai) = như cũ: cổng "biết im" lấy
 	// EAIS_RAG_MIN_SCORE, không sàn từng đoạn.

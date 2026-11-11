@@ -67,6 +67,7 @@ func KnowledgeTopic(in contracts.NormalizedInput) string {
 // Giới hạn đã biết: mở viết tắt KHÔNG chọn được điều / khoản — số hiệu điều, khoản không tham gia xếp hạng của chỉ mục (việc của capability tri thức),
 // nên "Điều 5 khoản 1 quy định gì?" có thể trích điều khác nhiều chữ "quy định" hơn, viết đủ hay viết tắt như nhau.
 func (a *Ask) expandAbbr(in contracts.NormalizedInput, now time.Time) contracts.NormalizedInput {
+	in = a.canonCodes(in, now)
 	var b strings.Builder
 	last := 0
 	for _, sp := range in.Spans {
@@ -75,6 +76,26 @@ func (a *Ask) expandAbbr(in contracts.NormalizedInput, now time.Time) contracts.
 			continue
 		}
 		b.WriteString(in.Raw[last:sp.Start] + def.Label)
+		last = sp.End
+	}
+	if last == 0 {
+		return in
+	}
+	return a.RT.Normalizer.Normalize(b.String()+in.Raw[last:], normalization.Options{Now: now})
+}
+
+// canonCodes trả câu hỏi với mỗi mã S2 nhận ra (mẫu mã của pack, span luật "code:…") viết lại ở DẠNG CHUẨN, đã chuẩn hoá lại; không mã nào đổi thì trả
+// nguyên in. Tài liệu viết "MT-024" (chỉ mục tách "mt" + "024") còn người hỏi gõ "mt024" (một từ): không viết lại thì từ khoá không khớp, câu bị
+// coi là ngoài kho (cs100 CS092, CS094).
+func (a *Ask) canonCodes(in contracts.NormalizedInput, now time.Time) contracts.NormalizedInput {
+	var b strings.Builder
+	last := 0
+	for _, sp := range in.Spans {
+		if sp.Kind != contracts.ValueCode || !strings.HasPrefix(sp.Rule, "code:") || sp.Value.Text == "" || sp.Value.Text == sp.Raw ||
+			sp.Start < last || sp.End > len(in.Raw) {
+			continue
+		}
+		b.WriteString(in.Raw[last:sp.Start] + sp.Value.Text)
 		last = sp.End
 	}
 	if last == 0 {

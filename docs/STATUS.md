@@ -3,7 +3,7 @@
 > **Cập nhật 11/11/2026 — main là dòng duy nhất** (lệnh chủ dự án 11/11 "merge hết sang main"). Đã gộp:
 > - cây làm việc chính `w-prov` (`b44ff5d`: chế độ trả lời có kiểu, ngưỡng theo pack, S9 kiểm số theo loại, cầu chat), **CHƯA qua soát độc lập + đột biến**;
 > - lò luyện `docs/sources/lo-luyen/`;
-> - năm bản chưa chọn dạng patch.
+> - năm bản còn lại: gộp LOGIC sau đó — `w-s2` (`fb1ac53`), `wp-b` (`1dd6ff2`); `wp-a`, `wp-s1`, `w-i` không còn dòng nào main thiếu.
 >
 > Báo cáo: `docs/bao-cao/2026-11-11-gop-main.md`; changelog mục 11/11. Từ khối "vNext" trở xuống là chữ của 24–25/10, giữ làm lịch sử.
 > Các luồng 26/10 → 11/11 không có khối riêng ở tệp này: xem báo cáo và changelog. **MVP CHƯA RA.**

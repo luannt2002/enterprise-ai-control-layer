@@ -32,7 +32,7 @@ Mục 25/10 là mục cuối trước đợt này, nên các luồng 26/10 → 1
   - audit 30/10 + D-MVP-01 (`b0f7190`).
 - **11/11, lò sửa theo soát độc lập vòng 3–11:**
   - lab `0b0c83a`, keyword / README / skill `1236918`, nhật ký `49b9c32`;
-  - cấu hình lab `1c7d6fa`: giá trị `lab/.env` nằm trong lịch sử commit này, xem báo cáo mục 5;
+  - cấu hình lab `1c7d6fa`: giá trị `lab/.env` nằm trong lịch sử commit này; chủ dự án 11/11 chọn GIỮ lịch sử (không force-push);
   - tên biến `.env` lên `.env.example`, giá trị không lên (`e1ac1b6`).
 - **11/11, gộp đợt này:**
   - cây làm việc chính `w-prov` (`b44ff5d`): `answer_mode`, `rerank_thresholds`, `number_kinds`, `answer_prompt` của pack.yaml; cầu chat; D-RAG-10;
@@ -40,6 +40,15 @@ Mục 25/10 là mục cuối trước đợt này, nên các luồng 26/10 → 1
   - `.gitignore` bỏ qua tệp chạy `eais` (`d478cf1`).
   - Năm cây sửa cùng tệp theo kiểu khác (`wp-a`, `wp-b`, `wp-s1`, `w-s2`, `w-i`) giữ nguyên vẹn dạng patch, chờ chủ dự án chọn
     (`582f515`, `docs/bao-cao/2026-11-11-ban-chua-chon/`).
+- **11/11, gộp LOGIC năm bản còn lại** (lệnh chủ dự án "merge hết logic về main"; đo bằng gộp thử ba chiều lên main):
+  - `wp-a`, `wp-s1`, `w-i`: 0 dòng logic main chưa có — mọi chỗ khác là dòng `w-prov` đã viết lại sau; không cần gộp.
+  - `w-s2` → `fb1ac53`: "tỷ lệ" không còn đọc thành tỷ, tỉ lệ a:b không phải ngày giờ, tách ý sau chủ ngữ lược; trả nợ P7 đang ghim ở
+    `TestCumSoBoNhan` (4 ca từ ghim lỗi thành kiểm theo nhãn, nhãn không đổi).
+  - `wp-b` → `1dd6ff2`: chuẩn hoá mã trước khi tra, độ phủ dò S4 theo tên nguồn và mã, mã trong tên nguồn là bằng chứng, chữ đệm chat, số tính
+    ra theo phần trăm (dưới cờ `number_kinds`), `/v1/ask` gắn nhãn tài liệu tham khảo. Không vào vì đụng test ghim của main: `own_markers`,
+    "mình" là hư từ, `percentWord` — bản gốc còn trong patch.
+  - Kiểm (không PG) trên `1dd6ff2`: `go test ./...` rc=0, so tên với main trước đó mất 0, fail 0, mới 31; cổng WIN 30 ca đỏ đúng mốc 30.
+    **CHƯA qua soát độc lập.**
 - Trước đợt này, cả 16 nhánh trên GitHub đều nằm trong main. 18 nhánh `vnext/*` chỉ có ở máy: 0 commit mang nội dung chưa có trong main
   (`git cherry`).
 

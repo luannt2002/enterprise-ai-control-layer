@@ -6,6 +6,43 @@ Trạng thái chi tiết và bằng chứng nằm ở `docs/STATUS.md`.
 
 ## [Chưa phát hành]
 
+### 11/11/2026 — main là dòng duy nhất: gộp cây làm việc case, lò luyện, cấu hình
+
+Lệnh chủ dự án 11/11: "merge hết sang main", không đi nhánh khác. Báo cáo đầy đủ (luồng → commit, kiểm đã chạy, chỗ chưa kiểm):
+`docs/bao-cao/2026-11-11-gop-main.md`. **MVP CHƯA RA.**
+
+**Mục đích mới của main** (ĐỀ XUẤT câu chữ, chờ chủ dự án sửa): main chứa MỌI luồng đang sống, không nhánh hay cây làm việc nào giữ việc
+riêng. Repo phục vụ hai việc:
+1. **EAIS** (kiến trúc tham chiếu, ADR-0013), nay thêm đường cho tenant chỉ-tài-liệu đầu tiên (chế độ B): trả lời bằng chứng + kiến thức nghề
+   có nhãn, ngưỡng xếp lại theo pack, S9 kiểm số theo loại, cầu chat `cmd/chatbridge`.
+2. **Lò luyện** `docs/sources/lo-luyen/`: chủ dự án học EAIS từ gốc tới ngọn: 17 keyword, lab Go, 4 cổng máy. Mã EAIS dẫn theo `f24c0e9`.
+
+Mục 25/10 là mục cuối trước đợt này, nên các luồng 26/10 → 11/11 ghi gộp ở đây:
+
+- **26–30/10, mã EAIS:**
+  - RAG v5 (`71d0207`);
+  - gói P / R / E / I (`96aee35`, `fa84fa3`, `b7e97a7`, `df37f46`, khai đổi thân `af09705`);
+  - S8 sinh câu bằng model theo pack, S8 xét bí mật, S9 kiểm đối tượng (`52882fe`, `9720b78`, `952041e`, `f0dc22b`, `ad2773b`);
+  - cầu chat `cmd/chatbridge` (`31c17b0`, `bb38590`, `2cfde57`, `8f86f8b`, `76d00c8`, `2724b2a`, `f83b25a`, `ed3f14a`);
+  - truy hồi lai theo pack D-RAG-09 (`b8777bf`, `e209c32`, `0684a2f`, `f24c0e9`);
+  - quyết định chờ (`873d60a`).
+- **06/11, lò luyện + tài liệu:**
+  - lò luyện: `15950e1` rồi 41 commit `lò:` (từ `f0a2835` tới `fe5d89e`);
+  - cổng kiến trúc bỏ qua `docs/sources` (`d0d9554`);
+  - audit 30/10 + D-MVP-01 (`b0f7190`).
+- **11/11, lò sửa theo soát độc lập vòng 3–11:**
+  - lab `0b0c83a`, keyword / README / skill `1236918`, nhật ký `49b9c32`;
+  - cấu hình lab `1c7d6fa`: giá trị `lab/.env` nằm trong lịch sử commit này, xem báo cáo mục 5;
+  - tên biến `.env` lên `.env.example`, giá trị không lên (`e1ac1b6`).
+- **11/11, gộp đợt này:**
+  - cây làm việc chính `w-prov` (`b44ff5d`): `answer_mode`, `rerank_thresholds`, `number_kinds`, `answer_prompt` của pack.yaml; cầu chat; D-RAG-10;
+    `docs/ops/QUY-TRINH-TENANT-MOI.md`. **CHƯA qua soát độc lập + đột biến** theo quy ước dự án.
+  - `.gitignore` bỏ qua tệp chạy `eais` (`d478cf1`).
+  - Năm cây sửa cùng tệp theo kiểu khác (`wp-a`, `wp-b`, `wp-s1`, `w-s2`, `w-i`) giữ nguyên vẹn dạng patch, chờ chủ dự án chọn
+    (`582f515`, `docs/bao-cao/2026-11-11-ban-chua-chon/`).
+- Trước đợt này, cả 16 nhánh trên GitHub đều nằm trong main. 18 nhánh `vnext/*` chỉ có ở máy: 0 commit mang nội dung chưa có trong main
+  (`git cherry`).
+
 ### 25/10/2026 — vNext gộp vào main
 
 - Gộp `vnext/tach-2410` vào main (`b1d160c`, `--no-ff`), theo lời chủ dự án 25/10 (CHO dòng "vNext → main").

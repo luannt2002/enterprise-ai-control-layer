@@ -1,5 +1,12 @@
 # STATUS — trạng thái EAIS
 
+> **Cập nhật 11/11/2026 — main là dòng duy nhất** (lệnh chủ dự án 11/11 "merge hết sang main"). Đã gộp:
+> - cây làm việc chính `w-prov` (`b44ff5d`: chế độ trả lời có kiểu, ngưỡng theo pack, S9 kiểm số theo loại, cầu chat), **CHƯA qua soát độc lập + đột biến**;
+> - lò luyện `docs/sources/lo-luyen/`;
+> - năm bản chưa chọn dạng patch.
+>
+> Báo cáo: `docs/bao-cao/2026-11-11-gop-main.md`; changelog mục 11/11. Từ khối "vNext" trở xuống là chữ của 24–25/10, giữ làm lịch sử.
+> Các luồng 26/10 → 11/11 không có khối riêng ở tệp này: xem báo cáo và changelog. **MVP CHƯA RA.**
 > **Cập nhật 25/10/2026 — vNext ĐÃ GỘP vào main** (merge `b1d160c`, lời chủ dự án 25/10 ở `docs/CHO-QUYET-DINH.md` dòng "vNext → main").
 > Dòng dưới là chữ của 24/10 khuya, giữ làm lịch sử: **Cập nhật 24/10/2026 khuya — vNext: nhánh `vnext/tach-2410` (CHƯA gộp main)**, báo cáo `docs/bao-cao/2026-10-24-vnext-thi-cong.md`.
 > Khối "vNext" ngay dưới mô tả nhánh đó; main vẫn là `3f1bf7e`. Mọi chữ từ dòng "Cập nhật: 24/10/2026 tối — TÍCH HỢP" trở xuống giữ nguyên làm lịch sử,

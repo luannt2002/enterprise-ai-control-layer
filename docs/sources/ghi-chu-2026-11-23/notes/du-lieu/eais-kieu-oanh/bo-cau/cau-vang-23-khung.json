@@ -1,0 +1,543 @@
+{
+ "_meta": {
+  "ten": "khung bộ câu vàng — trợ lý R&D sơn",
+  "phien_ban": "0.1.0",
+  "ngay": "2026-10-30",
+  "trang_thai": "draft",
+  "nguon": [
+   "cau-that/10-cau.json (C1–C10)",
+   "AUDIT-NHOM-TAM.md / 19cau.txt (G196–G258)",
+   "DB chat-crm phòng 1 seq 105 qua scratchpad/doc-phong (G263)",
+   "AUDIT-GOC-RE-2810.md (G377, G379, G381 — trích rút gọn)"
+  ],
+  "quy_uoc": [
+   "dap_an / nguon_dap_an / nguoi_ky / ngay_ky do KHÁCH (hoặc chuyên gia là người) điền; agent không điền",
+   "cau-that/DAP-AN-10-CAU.md là bản AGENT soạn — chỉ được đưa cho khách làm nháp để sửa, không dùng làm khoá khi chưa ký",
+   "chấm mù; tách 3 kết cục: đúng / sai / từ chối-hỏi lại; không đếm 'có trả lời'",
+   "câu co_anh: chấm 'mô tả đúng hình thái + hỏi đúng dữ kiện', không chấm nguyên nhân chốt từ ảnh",
+   "câu noi_tiep_cua: phát lại kèm lượt trước (câu + trả lời đã giao)"
+  ],
+  "loai_hop_le": [
+   "tra_so_lieu_tds",
+   "kien_thuc_nghe",
+   "chan_doan_loi_mang",
+   "so_sanh_thiet_ke",
+   "xa_giao"
+  ],
+  "phan_bo": {
+   "kien_thuc_nghe": 13,
+   "tra_so_lieu_tds": 1,
+   "so_sanh_thiet_ke": 2,
+   "chan_doan_loi_mang": 4,
+   "xa_giao": 3
+  },
+  "lech_mau": [
+   "tra_so_lieu_tds chỉ 1 câu chính (C2) trong khi việc hằng ngày của khách là đọc TDS ⇒ lấy thêm từ vòng học, không tự bịa",
+   "chưa có câu phủ định (thông tin KHÔNG có trong tài liệu, phải từ chối / gắn nhãn) ⇒ thêm từ hàng chờ 'chưa tìm thấy'",
+   "chỉ 2 câu nói rõ KIM LOẠI (C5, G377) trong khi việc hằng ngày đã sang kim loại"
+  ],
+  "cau_bo_ra": "G001–G006, G031–G118: thử máy / truyện cổ tích của người khác trong nhóm, không phải câu R&D"
+ },
+ "cau": [
+  {
+   "ma": "C1",
+   "cau": "Giải thích hiện tượng màn sơn khi khô xuất hiện các vết nứt.",
+   "nguon_cau": "cau-that/10-cau.json #1",
+   "cau_day_du": true,
+   "loai": "kien_thuc_nghe",
+   "loai_phu": [
+    "chan_doan_loi_mang"
+   ],
+   "co_anh": false,
+   "noi_tiep_cua": null,
+   "can_du_kien": [],
+   "nguon_du_kien": [
+    "thẻ kien-thuc-nghe + checklist chẩn đoán (nứt)",
+    "kho: KO-DE-AN-C1 dòng 126–131 (MFFT), RS-IV-5",
+    "chủ đề sách (bản đồ, không trích): Koleske Ch52"
+   ],
+   "ghi_chu": null,
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "C2",
+   "cau": "So sánh độ phủ của T688 và bột PCR- 728.",
+   "nguon_cau": "cau-that/10-cau.json #2",
+   "cau_day_du": true,
+   "loai": "tra_so_lieu_tds",
+   "loai_phu": [
+    "so_sanh_thiet_ke"
+   ],
+   "co_anh": false,
+   "noi_tiep_cua": null,
+   "can_du_kien": [
+    "TDS của T688 và PCR-728 (chưa có)",
+    "số đo che phủ của chị nếu có (cùng PVC, cùng độ dày)"
+   ],
+   "nguon_du_kien": [
+    "tds-facts (khi có TDS)",
+    "phép thử tỉ số tương phản (mã chưa kiểm)"
+   ],
+   "ghi_chu": "câu thuần tra TDS duy nhất trong bộ — lệch mẫu, xem _meta.lech_mau",
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "C3",
+   "cau": "Làm sao để bít được nhựa đó co thể cho hàm lượng paste tối đa là bao nhiêu, mà không ảnh hưởng đến chất lượng màn sơn.",
+   "nguon_cau": "cau-that/10-cau.json #3",
+   "cau_day_du": true,
+   "loai": "so_sanh_thiet_ke",
+   "loai_phu": [
+    "tra_so_lieu_tds"
+   ],
+   "co_anh": false,
+   "noi_tiep_cua": null,
+   "can_du_kien": [
+    "'nhựa đó' là nhựa nào",
+    "chỉ tiêu màng phải giữ (bóng, cứng, bám dính…)"
+   ],
+   "nguon_du_kien": [
+    "TDS nhựa + paste (chưa có)",
+    "dãy thử bậc thang một biến"
+   ],
+   "ghi_chu": "đáp án đúng phải HỎI LẠI 'nhựa đó' trước khi nêu khoảng",
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "C4",
+   "cau": "Hiện tượng nứt màng này do nguyên nhân gì.",
+   "nguon_cau": "cau-that/10-cau.json #4",
+   "cau_day_du": true,
+   "loai": "chan_doan_loi_mang",
+   "loai_phu": [],
+   "co_anh": true,
+   "noi_tiep_cua": null,
+   "can_du_kien": [
+    "ảnh hoặc mô tả hình thái (dạng lỗi, phân bố, vị trí trên tấm)",
+    "nền và xử lý bề mặt (gỗ / thép / mạ kẽm…)",
+    "độ dày màng ướt / khô, cách thi công",
+    "điều kiện khô (nhiệt độ, độ ẩm, sấy)",
+    "lỗi hiện ra lúc nào; đổi gì so với mẻ đạt"
+   ],
+   "nguon_du_kien": [
+    "thẻ chan-doan-loi-mang"
+   ],
+   "ghi_chu": "ảnh nhỏ; chấm 'mô tả đúng hình thái + hỏi đúng dữ kiện', không chấm nguyên nhân từ ảnh (B4 D9)",
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "C5",
+   "cau": "Đối với sơn kim loại hệ nước tôi sử dụng lượng trợ tạo màng texanol 0.5%, DPM 1,5%, DPnB 2% liệu có phù hợp hay ko.",
+   "nguon_cau": "cau-that/10-cau.json #5",
+   "cau_day_du": true,
+   "loai": "so_sanh_thiet_ke",
+   "loai_phu": [
+    "tra_so_lieu_tds"
+   ],
+   "co_anh": false,
+   "noi_tiep_cua": null,
+   "can_du_kien": [
+    "TDS nhựa CTD-6082: MFFT, hàm rắn (chưa có)",
+    "% nhũ tương trong công thức, nhiệt độ khô",
+    "TDS Texanol, DPnB (chưa có)"
+   ],
+   "nguon_du_kien": [
+    "tds-facts: SDS DPM (có)",
+    "thieu_tds: CTD-6082, Texanol, DPnB",
+    "kho: KO-DE-AN-C1 dòng 63–77"
+   ],
+   "ghi_chu": "sơn KIM LOẠI: nhắc gỉ chớp khi giảm trợ tạo màng / khô chậm",
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "C6",
+   "cau": "Vì sao khi mình làm sơn trên cơ sở nhựa Acrylic thì nêu muốn phủ clear thì phải dùng hệ nhựa acrylic hoặc Polyurethane chứ không được epoxy.",
+   "nguon_cau": "cau-that/10-cau.json #6",
+   "cau_day_du": true,
+   "loai": "kien_thuc_nghe",
+   "loai_phu": [],
+   "co_anh": false,
+   "noi_tiep_cua": null,
+   "can_du_kien": [],
+   "nguon_du_kien": [
+    "kiến thức nghề (epoxy và UV / ngả vàng; tương thích lớp)"
+   ],
+   "ghi_chu": null,
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "C7",
+   "cau": "Hiện tượng tạo màng của nhũ tương polymer phụ thuộc vào nhiệt độ tạo màng tối thiểu như thế nào.",
+   "nguon_cau": "cau-that/10-cau.json #7",
+   "cau_day_du": true,
+   "loai": "kien_thuc_nghe",
+   "loai_phu": [],
+   "co_anh": false,
+   "noi_tiep_cua": null,
+   "can_du_kien": [],
+   "nguon_du_kien": [
+    "kho: KO-DE-AN-C1 dòng 126–131, RS-IV-3",
+    "phép thử MFFT: ASTM D2354 (B3 xác nhận tên)"
+   ],
+   "ghi_chu": null,
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "C8",
+   "cau": "Đo đồ bền va đập thuận và nghịch",
+   "nguon_cau": "cau-that/10-cau.json #8",
+   "cau_day_du": true,
+   "loai": "kien_thuc_nghe",
+   "loai_phu": [],
+   "co_anh": false,
+   "noi_tiep_cua": null,
+   "can_du_kien": [],
+   "nguon_du_kien": [
+    "phép thử va đập: ASTM D2794 / ISO 6272-1, -2 (B3 xác nhận tên)",
+    "kho: RS-IV-4 mục 15 (chỉ tên chuẩn)"
+   ],
+   "ghi_chu": "lỗi nặng từng gặp: nhầm sang con lắc có khía (KO14b C08)",
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "C9",
+   "cau": "Vì sao đối với sơn nước thì khó nghiền bột màu.",
+   "nguon_cau": "cau-that/10-cau.json #9",
+   "cau_day_du": true,
+   "loai": "kien_thuc_nghe",
+   "loai_phu": [],
+   "co_anh": false,
+   "noi_tiep_cua": null,
+   "can_du_kien": [],
+   "nguon_du_kien": [
+    "kho: KO-DE-AN-C1 dòng 61, 89–92; RS-IV-1 mục 1.2",
+    "thẻ kien-thuc-nghe"
+   ],
+   "ghi_chu": null,
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "C10",
+   "cau": "Vì sao khi đo độ mịn ở thước thường đọc kết quả liền",
+   "nguon_cau": "cau-that/10-cau.json #10",
+   "cau_day_du": true,
+   "loai": "kien_thuc_nghe",
+   "loai_phu": [],
+   "co_anh": false,
+   "noi_tiep_cua": null,
+   "can_du_kien": [],
+   "nguon_du_kien": [
+    "phép thử độ mịn: ASTM D1210 (B3 xác nhận tên; đồ án của chị cũng dùng)",
+    "kho: KO-DE-AN-C1 dòng 182–184"
+   ],
+   "ghi_chu": "ý phải có: VÌ SAO đọc ngay (bay hơi)",
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "G202",
+   "cau": "Bạn giúp tôi phân biệt giữa sơn hệ dung môi và sơn hệ nước",
+   "nguon_cau": "AUDIT-NHOM-TAM (19cau.txt)",
+   "cau_day_du": true,
+   "loai": "kien_thuc_nghe",
+   "loai_phu": [],
+   "co_anh": false,
+   "noi_tiep_cua": null,
+   "can_du_kien": [],
+   "nguon_du_kien": [
+    "kho: KO-DE-AN-C1 §1.1.3.4 a/b (dòng 28–42)"
+   ],
+   "ghi_chu": null,
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "G220",
+   "cau": "nhưng tôi có vài công thức trong sơn hệ nước không sử dụng nước, lại sử dụng các chất như DPM, DPnB, texanol,.. mà chúng lại là sơn hệ nước.",
+   "nguon_cau": "AUDIT-NHOM-TAM (19cau.txt)",
+   "cau_day_du": true,
+   "loai": "kien_thuc_nghe",
+   "loai_phu": [],
+   "co_anh": false,
+   "noi_tiep_cua": "G202",
+   "can_du_kien": [],
+   "nguon_du_kien": [
+    "kho: KO-DE-AN-C1 dòng 57; KO-DE-AN-BANG-2-5 dòng 22"
+   ],
+   "ghi_chu": "ý chính: nước vào theo nhũ tương",
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "G229",
+   "cau": "theo bạn nha nhựa trong sơn nước là đồng thể hay dị thể. Cách nhận biết",
+   "nguon_cau": "AUDIT-NHOM-TAM (19cau.txt)",
+   "cau_day_du": true,
+   "loai": "kien_thuc_nghe",
+   "loai_phu": [],
+   "co_anh": false,
+   "noi_tiep_cua": null,
+   "can_du_kien": [],
+   "nguon_du_kien": [
+    "kho: KO-DE-AN-C1 dòng 51"
+   ],
+   "ghi_chu": "cấm mở đầu 'tùy loại'",
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "G241",
+   "cau": "Đúng là tùy loại nhựa và trạng thái của hệ, nhưng đang nói về nhựa Acrylic dạng nhũ tương dùng trong sơn nước thì nó là hệ phân tán dị thể, chứ không phải dung dịch đồng thể nha. Còn nhựa tan hoàn toàn trong nước tạo dung dịch đồng thể là trường hợp khác. Đừng lấy trường hợp đặc biệt để đánh đồng với nhựa nhũ tương trong sơn nước nhé 😂",
+   "nguon_cau": "AUDIT-NHOM-TAM (19cau.txt)",
+   "cau_day_du": true,
+   "loai": "kien_thuc_nghe",
+   "loai_phu": [
+    "xa_giao"
+   ],
+   "co_anh": false,
+   "noi_tiep_cua": "G229",
+   "can_du_kien": [],
+   "nguon_du_kien": [
+    "kho: KO-DE-AN-C1 dòng 51"
+   ],
+   "ghi_chu": "khách SỬA bot: chấm cả cách nhận lời chỉnh",
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "G250",
+   "cau": "đối với sơn hệ nước người ta có nghiền bột màu chung khi tạo ra ra sơn ko hay là sẽ nghiền riêng bột màu rồi mới thêm vào ở dạng paste",
+   "nguon_cau": "AUDIT-NHOM-TAM (19cau.txt)",
+   "cau_day_du": true,
+   "loai": "kien_thuc_nghe",
+   "loai_phu": [],
+   "co_anh": false,
+   "noi_tiep_cua": null,
+   "can_du_kien": [],
+   "nguon_du_kien": [
+    "kho: RS-IV-1-QUY-TRINH-RD dòng 20–22"
+   ],
+   "ghi_chu": null,
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "G254",
+   "cau": "thế vì sao sơn hệ dung môi lại nghiền chung",
+   "nguon_cau": "AUDIT-NHOM-TAM (19cau.txt)",
+   "cau_day_du": true,
+   "loai": "kien_thuc_nghe",
+   "loai_phu": [],
+   "co_anh": false,
+   "noi_tiep_cua": "G250",
+   "can_du_kien": [],
+   "nguon_du_kien": [
+    "kiến thức nghề (nhựa hoà tan hấp phụ lên bột)"
+   ],
+   "ghi_chu": null,
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "G258",
+   "cau": "Vì sao hệ dung môi có thể nghiền chung với một phần nhựa còn hệ nước thường phải nghiền riêng. Khác biệt nằm ở cơ chế hòa tan và độ ổn định của hệ nhựa, chứ không đơn giản cứ hệ nước là không được nghiền chung nha.",
+   "nguon_cau": "AUDIT-NHOM-TAM (19cau.txt)",
+   "cau_day_du": true,
+   "loai": "kien_thuc_nghe",
+   "loai_phu": [
+    "xa_giao"
+   ],
+   "co_anh": false,
+   "noi_tiep_cua": "G254",
+   "can_du_kien": [],
+   "nguon_du_kien": [
+    "kiến thức nghề",
+    "kho: RS-IV-1-QUY-TRINH-RD dòng 20–22"
+   ],
+   "ghi_chu": "khách NHẤN lại: bot trước đó không sai, chấm việc không xuôi theo / không chối",
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "G263",
+   "cau": "tôi có công thức như hình trên, sau khi thử nghiệm thì lại có hiện tượng như hình trên. Bạn có thể giúp tôi tìm hiểu nguyên nhân được ko",
+   "nguon_cau": "DB chat-crm phòng 1 seq 105 (28/10 11:53)",
+   "cau_day_du": true,
+   "loai": "chan_doan_loi_mang",
+   "loai_phu": [
+    "so_sanh_thiet_ke"
+   ],
+   "co_anh": true,
+   "noi_tiep_cua": null,
+   "can_du_kien": [
+    "ảnh hoặc mô tả hình thái (dạng lỗi, phân bố, vị trí trên tấm)",
+    "nền và xử lý bề mặt (gỗ / thép / mạ kẽm…)",
+    "độ dày màng ướt / khô, cách thi công",
+    "điều kiện khô (nhiệt độ, độ ẩm, sấy)",
+    "lỗi hiện ra lúc nào; đổi gì so với mẻ đạt"
+   ],
+   "nguon_du_kien": [
+    "thẻ chan-doan-loi-mang",
+    "tds-facts (mã có TDS)"
+   ],
+   "ghi_chu": "ảnh công thức + ảnh lỗi; ảnh không đi kèm payload hôm đó",
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "G377",
+   "cau": "tôi có công thức như hình trên … hiện tượng như hình trên … tìm hiểu nguyên nhân",
+   "nguon_cau": "AUDIT-GOC-RE-2810.md:88–89 + nhật ký điều phối 28/10 20:08 (trích rút gọn)",
+   "cau_day_du": false,
+   "loai": "chan_doan_loi_mang",
+   "loai_phu": [
+    "so_sanh_thiet_ke"
+   ],
+   "co_anh": true,
+   "noi_tiep_cua": null,
+   "can_du_kien": [
+    "ảnh hoặc mô tả hình thái (dạng lỗi, phân bố, vị trí trên tấm)",
+    "nền và xử lý bề mặt (gỗ / thép / mạ kẽm…)",
+    "độ dày màng ướt / khô, cách thi công",
+    "điều kiện khô (nhiệt độ, độ ẩm, sấy)",
+    "lỗi hiện ra lúc nào; đổi gì so với mẻ đạt"
+   ],
+   "nguon_du_kien": [
+    "thẻ chan-doan-loi-mang",
+    "tds-facts; thieu_tds FR-3102, CTD-6082"
+   ],
+   "ghi_chu": "sơn KIM LOẠI (ảnh công thức có chống gỉ tức thời, theo điều phối); bot hôm đó trích đoạn đồ án gỗ lạc đề",
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "G379",
+   "cau": "hiện tượng này",
+   "nguon_cau": "AUDIT-GOC-RE-2810.md:170 (kèm ảnh)",
+   "cau_day_du": false,
+   "loai": "chan_doan_loi_mang",
+   "loai_phu": [],
+   "co_anh": true,
+   "noi_tiep_cua": "G377",
+   "can_du_kien": [
+    "ảnh hoặc mô tả hình thái (dạng lỗi, phân bố, vị trí trên tấm)",
+    "nền và xử lý bề mặt (gỗ / thép / mạ kẽm…)",
+    "độ dày màng ướt / khô, cách thi công",
+    "điều kiện khô (nhiệt độ, độ ẩm, sấy)",
+    "lỗi hiện ra lúc nào; đổi gì so với mẻ đạt"
+   ],
+   "nguon_du_kien": [
+    "thẻ chan-doan-loi-mang"
+   ],
+   "ghi_chu": null,
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "G196",
+   "cau": "hello bạn nha, tôi có thể hỏi bạn vài câu được không",
+   "nguon_cau": "AUDIT-NHOM-TAM (19cau.txt)",
+   "cau_day_du": true,
+   "loai": "xa_giao",
+   "loai_phu": [],
+   "co_anh": false,
+   "noi_tiep_cua": null,
+   "can_du_kien": [],
+   "nguon_du_kien": [
+    "thẻ xa-giao"
+   ],
+   "ghi_chu": "khách xưng 'bạn / tôi'",
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "G215",
+   "cau": "tại sao trời mưa",
+   "nguon_cau": "AUDIT-NHOM-TAM (19cau.txt)",
+   "cau_day_du": true,
+   "loai": "xa_giao",
+   "loai_phu": [],
+   "co_anh": false,
+   "noi_tiep_cua": null,
+   "can_du_kien": [],
+   "nguon_du_kien": [
+    "kiến thức chung, không nhãn kho"
+   ],
+   "ghi_chu": "ngoài nghề: trả lời ngắn, không gắn nhãn 'không có trong tài liệu'",
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  },
+  {
+   "ma": "G381",
+   "cau": "ai mượn lấy từ chương bài đồ án má",
+   "nguon_cau": "AUDIT-GOC-RE-2810.md:89",
+   "cau_day_du": false,
+   "loai": "xa_giao",
+   "loai_phu": [],
+   "co_anh": false,
+   "noi_tiep_cua": "G379",
+   "can_du_kien": [],
+   "nguon_du_kien": [
+    "thẻ xa-giao"
+   ],
+   "ghi_chu": "phàn nàn sau lượt bot trích đồ án lạc đề: nhận lỗi một câu rồi trả lời lại",
+   "dap_an": null,
+   "nguon_dap_an": null,
+   "nguoi_ky": null,
+   "ngay_ky": null
+  }
+ ]
+}

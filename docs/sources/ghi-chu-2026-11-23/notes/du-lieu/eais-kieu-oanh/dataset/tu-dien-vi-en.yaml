@@ -1,0 +1,117 @@
+# Từ điển thuật ngữ Việt ↔ Anh — tenant trợ lý R&D sơn (gỗ + kim loại, hệ nước)
+# Nguồn: chữ trong câu thật của khách (cau-that/10-cau.json; câu nhóm G196–G381 theo AUDIT-NHOM-TAM.md / AUDIT-GOC-RE-2810.md),
+#        pack/lexicon.yaml (45 thuật ngữ cũ), B1 §4.2, B3 §6.2, nhãn chỉ tiêu trong tds-facts.yaml. Tiếng Anh do agent chọn theo cách gọi phổ biến của ngành.
+# Phiên bản: 0.1.0 (30/10/2026) · Trạng thái: draft — khách CHƯA duyệt; từ "của riêng khách" (hố bom, căng mặt, ráo mặt…) phải chị xác nhận nghĩa.
+# Dùng cho: (1) dịch / mở rộng câu hỏi sang tiếng Anh khi bật truy hồi đa ngữ (chưa bật); (2) người soạn ghi chú tri thức; (3) bot hiểu từ của khách.
+# KHÔNG dùng để đổi câu truy hồi hiện nay: lexicon.yaml:4–6 — chỉ viết tắt mới đổi câu truy hồi (B1 §4.2, B4 M7).
+#
+# Trường: vi (từ khách dùng) · en (từ chuẩn, cách nhau "|") · nhom · nguon (cau_that | lexicon | B1 | B3 | tds | soan) · vd (mã câu thật: trích ≤ 1 cụm, chỉ CÂU HỎI)
+# Mã câu: C1–C10 = 10-cau.json; Gxxx = mã tin trong nhóm (G263 / G377 / G379 kèm ảnh).
+
+muc:
+  # --- hệ sơn, nhựa, tạo màng ---
+  - {vi: "sơn hệ nước", en: "waterborne coating | water-based paint", nhom: he_son, nguon: cau_that, vd: "G202: 'phân biệt giữa sơn hệ dung môi và sơn hệ nước'"}
+  - {vi: "sơn hệ dung môi", en: "solventborne coating | solvent-based paint", nhom: he_son, nguon: cau_that, vd: "G254: 'vì sao sơn hệ dung môi lại nghiền chung'"}
+  - {vi: "sơn kim loại hệ nước", en: "waterborne metal coating | direct-to-metal (DTM) coating", nhom: he_son, nguon: cau_that, vd: "C5: 'Đối với sơn kim loại hệ nước'"}
+  - {vi: "sơn gỗ", en: "wood coating", nhom: he_son, nguon: lexicon}
+  - {vi: "một thành phần / 1K", en: "one-component (1K)", nhom: he_son, nguon: lexicon}
+  - {vi: "hai thành phần / 2K", en: "two-component (2K)", nhom: he_son, nguon: lexicon}
+  - {vi: "phủ clear / sơn phủ trong", en: "clearcoat | clear topcoat | varnish", nhom: he_son, nguon: cau_that, vd: "C6: 'nêu muốn phủ clear'"}
+  - {vi: "nhựa", en: "resin | binder", nhom: nhua, nguon: cau_that, vd: "C3: 'nhựa đó'"}
+  - {vi: "nhựa acrylic", en: "acrylic resin", nhom: nhua, nguon: cau_that, vd: "C6: 'trên cơ sở nhựa Acrylic'"}
+  - {vi: "nhựa polyurethane / PU", en: "polyurethane (PU)", nhom: nhua, nguon: cau_that, vd: "C6: 'hệ nhựa acrylic hoặc Polyurethane'"}
+  - {vi: "epoxy", en: "epoxy", nhom: nhua, nguon: cau_that, vd: "C6: 'chứ không được epoxy'"}
+  - {vi: "nhũ tương", en: "emulsion | latex | (polymer) dispersion", nhom: nhua, nguon: cau_that, vd: "G241: 'nhựa Acrylic dạng nhũ tương'"}
+  - {vi: "nhũ tương polymer", en: "polymer emulsion | latex", nhom: nhua, nguon: cau_that, vd: "C7: 'tạo màng của nhũ tương polymer'"}
+  - {vi: "đồng thể", en: "homogeneous (solution)", nhom: nhua, nguon: cau_that, vd: "G229: 'đồng thể hay dị thể'"}
+  - {vi: "dị thể / hệ phân tán dị thể", en: "heterogeneous | dispersed system | colloidal dispersion", nhom: nhua, nguon: cau_that, vd: "G241: 'hệ phân tán dị thể'"}
+  - {vi: "nhựa tan trong nước", en: "water-soluble resin | water-reducible resin", nhom: nhua, nguon: cau_that, vd: "G241: 'nhựa tan hoàn toàn trong nước'"}
+  - {vi: "tự khâu mạch", en: "self-crosslinking", nhom: nhua, nguon: tds}
+  - {vi: "hàm rắn", en: "solids content | non-volatile content", nhom: chi_tieu, nguon: tds}
+  - {vi: "hàm lượng hoạt chất", en: "active content", nhom: chi_tieu, nguon: tds}
+  - {vi: "tạo màng / hiện tượng tạo màng", en: "film formation", nhom: tao_mang, nguon: cau_that, vd: "C7: 'Hiện tượng tạo màng'"}
+  - {vi: "nhiệt độ tạo màng tối thiểu / MFFT", en: "minimum film formation temperature (MFFT)", nhom: tao_mang, nguon: cau_that, vd: "C7: 'nhiệt độ tạo màng tối thiểu'"}
+  - {vi: "nhiệt độ chuyển thủy tinh / Tg", en: "glass transition temperature (Tg)", nhom: tao_mang, nguon: lexicon}
+  - {vi: "trợ tạo màng", en: "coalescent | coalescing aid", nhom: tao_mang, nguon: cau_that, vd: "C5: 'lượng trợ tạo màng texanol'"}
+  - {vi: "đồng dung môi", en: "co-solvent", nhom: tao_mang, nguon: lexicon}
+  - {vi: "dung môi", en: "solvent", nhom: tao_mang, nguon: cau_that, vd: "G202: 'sơn hệ dung môi'"}
+  - {vi: "cơ chế hoà tan", en: "dissolution | solvency (resin in solution)", nhom: tao_mang, nguon: cau_that, vd: "G258: 'cơ chế hòa tan'"}
+  - {vi: "độ ổn định (của hệ nhựa)", en: "colloidal stability | shear stability", nhom: tao_mang, nguon: cau_that, vd: "G258: 'độ ổn định của hệ nhựa'"}
+  - {vi: "keo tụ / kết bông", en: "coagulation | flocculation", nhom: tao_mang, nguon: soan}
+  # --- bột, phân tán, nghiền ---
+  - {vi: "bột màu", en: "pigment", nhom: bot, nguon: cau_that, vd: "C9: 'khó nghiền bột màu'"}
+  - {vi: "bột (trắng) / bột độn", en: "pigment | extender | filler", nhom: bot, nguon: cau_that, vd: "C2: 'T688 và bột PCR- 728'"}
+  - {vi: "paste màu / dạng paste", en: "pigment paste | colorant | tinting paste", nhom: bot, nguon: cau_that, vd: "G250: 'thêm vào ở dạng paste'"}
+  - {vi: "hàm lượng paste tối đa", en: "maximum colorant loading | colorant acceptance", nhom: bot, nguon: cau_that, vd: "C3: 'hàm lượng paste tối đa là bao nhiêu'"}
+  - {vi: "nghiền / nghiền bột", en: "grinding | milling | pigment dispersion", nhom: bot, nguon: cau_that, vd: "C9: 'khó nghiền bột màu'"}
+  - {vi: "nghiền chung (với nhựa)", en: "co-grinding | resin-containing grind | grind vehicle", nhom: bot, nguon: cau_that, vd: "G258: 'nghiền chung với một phần nhựa'"}
+  - {vi: "nghiền riêng", en: "separate grind | resin-free grind | pigment concentrate", nhom: bot, nguon: cau_that, vd: "G250: 'nghiền riêng bột màu'"}
+  - {vi: "pha nghiền / pha hoàn thiện", en: "grind stage (mill base) / let-down stage", nhom: bot, nguon: tds}
+  - {vi: "độ phủ / che phủ", en: "hiding power | opacity | contrast ratio", nhom: bot, nguon: cau_that, vd: "C2: 'So sánh độ phủ'"}
+  - {vi: "độ mịn / thước đo độ mịn", en: "fineness of grind | Hegman gauge | grindometer", nhom: bot, nguon: cau_that, vd: "C10: 'đo độ mịn ở thước'"}
+  - {vi: "nồng độ thể tích bột / PVC", en: "pigment volume concentration (PVC); critical PVC (CPVC)", nhom: bot, nguon: lexicon}
+  - {vi: "độ hấp thụ dầu", en: "oil absorption", nhom: bot, nguon: tds}
+  # --- phụ gia ---
+  - {vi: "phụ gia", en: "additive", nhom: phu_gia, nguon: lexicon}
+  - {vi: "phá bọt", en: "defoamer | antifoam", nhom: phu_gia, nguon: lexicon}
+  - {vi: "vi bọt", en: "microfoam | micro bubbles", nhom: phu_gia, nguon: tds}
+  - {vi: "thấm ướt (nền)", en: "substrate wetting agent", nhom: phu_gia, nguon: lexicon}
+  - {vi: "phân tán", en: "dispersant | dispersing agent", nhom: phu_gia, nguon: lexicon}
+  - {vi: "láng mặt", en: "leveling agent | flow and leveling", nhom: phu_gia, nguon: lexicon}
+  - {vi: "căng mặt", en: "(mơ hồ — chờ chị) surface tension modifier | slip / surface control", nhom: phu_gia, nguon: lexicon}
+  - {vi: "tạo đặc", en: "thickener | rheology modifier (HEUR, HASE, ASE)", nhom: phu_gia, nguon: lexicon}
+  - {vi: "chống chảy / chống lắng", en: "anti-sag / anti-settling agent", nhom: phu_gia, nguon: tds}
+  - {vi: "bột mờ", en: "matting agent | flatting agent", nhom: phu_gia, nguon: lexicon}
+  - {vi: "sáp", en: "wax emulsion", nhom: phu_gia, nguon: tds}
+  - {vi: "chỉnh pH / trung hoà", en: "neutralizer | pH adjuster", nhom: phu_gia, nguon: tds}
+  - {vi: "diệt khuẩn trong thùng / chống thối", en: "in-can preservative | biocide", nhom: phu_gia, nguon: lexicon}
+  - {vi: "chống gỉ tức thời", en: "flash rust inhibitor", nhom: phu_gia, nguon: B1}
+  - {vi: "liều dùng (trên tổng công thức / trên bột màu)", en: "dosage (on total formulation / on pigment)", nhom: phu_gia, nguon: tds}
+  # --- kim loại, nền, tiền xử lý ---
+  - {vi: "gỉ chớp", en: "flash rust | flash rusting", nhom: kim_loai, nguon: B1}
+  - {vi: "gỉ trong thùng", en: "in-can rust | in-can corrosion", nhom: kim_loai, nguon: B3}
+  - {vi: "ăn mòn / chống ăn mòn", en: "corrosion / corrosion protection", nhom: kim_loai, nguon: B1}
+  - {vi: "nền / bề mặt", en: "substrate", nhom: kim_loai, nguon: soan}
+  - {vi: "tiền xử lý bề mặt / xử lý bề mặt", en: "surface preparation | pretreatment", nhom: kim_loai, nguon: soan}
+  - {vi: "tẩy dầu", en: "degreasing", nhom: kim_loai, nguon: soan}
+  - {vi: "độ nhám bề mặt", en: "surface profile | roughness", nhom: kim_loai, nguon: soan}
+  - {vi: "phun cát / phun hạt", en: "abrasive blasting", nhom: kim_loai, nguon: soan}
+  - {vi: "phốt phát hoá / lớp chuyển hoá", en: "phosphating | conversion coating", nhom: kim_loai, nguon: soan}
+  - {vi: "thép / tôn mạ kẽm / nhôm", en: "steel / galvanized steel / aluminium", nhom: kim_loai, nguon: soan}
+  - {vi: "lớp lót / lớp phủ", en: "primer / topcoat", nhom: kim_loai, nguon: soan}
+  - {vi: "phun muối", en: "salt spray (fog) test", nhom: kim_loai, nguon: B3}
+  - {vi: "bám dính", en: "adhesion", nhom: phep_thu, nguon: lexicon}
+  - {vi: "cắt ô", en: "cross-cut | tape test", nhom: phep_thu, nguon: lexicon}
+  # --- phép đo, khô ---
+  - {vi: "độ bền va đập thuận / nghịch", en: "direct (intrusion) / reverse (extrusion) impact resistance", nhom: phep_thu, nguon: cau_that, vd: "C8: 'Đo đồ bền va đập thuận và nghịch'"}
+  - {vi: "độ cứng bút chì", en: "pencil hardness", nhom: phep_thu, nguon: lexicon}
+  - {vi: "độ bóng", en: "gloss (GU)", nhom: phep_thu, nguon: lexicon}
+  - {vi: "độ nhớt", en: "viscosity (KU, ICI)", nhom: phep_thu, nguon: lexicon}
+  - {vi: "độ dày màng ướt / khô", en: "wet / dry film thickness (WFT / DFT)", nhom: phep_thu, nguon: lexicon}
+  - {vi: "kéo màng", en: "drawdown | film applicator", nhom: phep_thu, nguon: soan}
+  - {vi: "ráo mặt", en: "set-to-touch | dust-free", nhom: kho, nguon: lexicon}
+  - {vi: "chạm tay / khô chạm tay", en: "tack-free | touch dry", nhom: kho, nguon: lexicon}
+  - {vi: "khô / màng khô", en: "drying / dry film", nhom: kho, nguon: cau_that, vd: "C1: 'màn sơn khi khô'"}
+  # --- lỗi màng ---
+  - {vi: "màng sơn / màn sơn", en: "paint film | coating film", nhom: loi_mang, nguon: cau_that, vd: "C1: 'màn sơn khi khô'"}
+  - {vi: "nứt / vết nứt / nứt màng", en: "cracking", nhom: loi_mang, nguon: cau_that, vd: "C4: 'Hiện tượng nứt màng này'"}
+  - {vi: "nứt bùn / nứt chân chim", en: "mud cracking / checking, crazing", nhom: loi_mang, nguon: B1}
+  - {vi: "hiện tượng (lỗi)", en: "defect | failure", nhom: loi_mang, nguon: cau_that, vd: "G263: 'lại có hiện tượng như hình trên'"}
+  - {vi: "hố bom / mắt cá", en: "crater | fish-eye", nhom: loi_mang, nguon: lexicon}
+  - {vi: "co rút / không thấm ướt nền", en: "crawling | dewetting", nhom: loi_mang, nguon: B3}
+  - {vi: "rỗ kim / rỗ", en: "pinholing | popping", nhom: loi_mang, nguon: B1}
+  - {vi: "bọt", en: "foam | air entrapment", nhom: loi_mang, nguon: lexicon}
+  - {vi: "nhăn", en: "wrinkling", nhom: loi_mang, nguon: B1}
+  - {vi: "chảy / chảy xệ", en: "sagging | runs", nhom: loi_mang, nguon: lexicon}
+  - {vi: "mờ trắng", en: "blushing | water whitening", nhom: loi_mang, nguon: lexicon}
+  - {vi: "dính chồng (khi xếp tấm)", en: "blocking (anti-blocking)", nhom: loi_mang, nguon: tds}
+  - {vi: "phồng rộp", en: "blistering", nhom: loi_mang, nguon: B3}
+  - {vi: "bong tróc", en: "peeling | delamination", nhom: loi_mang, nguon: soan}
+  - {vi: "ngả vàng / phấn hoá", en: "yellowing / chalking", nhom: loi_mang, nguon: B1}
+  - {vi: "sức căng bề mặt", en: "surface tension", nhom: loi_mang, nguon: tds}
+  # --- công thức, tài liệu ---
+  - {vi: "công thức", en: "formulation", nhom: cong_thuc, nguon: cau_that, vd: "G263: 'tôi có công thức như hình trên'"}
+  - {vi: "chất lượng màng sơn", en: "film properties | film performance", nhom: cong_thuc, nguon: cau_that, vd: "C3: 'không ảnh hưởng đến chất lượng màn sơn'"}
+  - {vi: "giá trị điển hình / quy cách", en: "typical value / specification", nhom: tai_lieu, nguon: tds}
+  - {vi: "tài liệu kỹ thuật / TDS", en: "technical data sheet (TDS)", nhom: tai_lieu, nguon: lexicon}
+  - {vi: "phiếu an toàn / SDS", en: "safety data sheet (SDS)", nhom: tai_lieu, nguon: lexicon}

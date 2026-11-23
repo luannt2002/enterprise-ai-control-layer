@@ -5,6 +5,8 @@
 docs/sources/*
 # lò học (06/11): chỉ mở thư mục này; *.files là danh sách đường dẫn máy (có tên thư mục case khách)
 !docs/sources/lo-luyen/
+# 23/11/2026 (repo private, đổi máy): ghi chú mang theo, đã loại bí mật và tài liệu của dự án khác
+!docs/sources/ghi-chu-2026-11-23/
 docs/sources/lo-luyen/log/phu/*.files
 
 # Dữ liệu THẬT của tenant (giá, link tài liệu nội bộ, thông tin khách hàng).

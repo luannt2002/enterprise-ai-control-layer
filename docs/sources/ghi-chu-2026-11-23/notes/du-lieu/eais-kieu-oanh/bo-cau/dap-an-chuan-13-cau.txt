@@ -1,0 +1,111 @@
+
+ĐÁP ÁN CỦA BẠN
+Dựa trên công thức và các TDS có trong tệp, một số câu trả lời dưới đây chỉ có thể giải thích theo nguyên lý chung: tệp không cung cấp TDS của các mã wax, nhựa, chất tạo đặc và một số phụ gia, cũng không có kết quả đo độ nhớt, hàm lượng rắn hay pH thực tế.
+1. MT-902 và MT-024 đều là chất phá bọt nhưng có thể xử lý các dạng bọt khác nhau hoặc hoạt động ở các giai đoạn khác nhau. TDS MT-024 khuyến nghị chia lượng dùng giữa giai đoạn nghiền và giai đoạn let-down; TDS MT-902 không có trong tệp nên chưa thể xác định chính xác vai trò riêng của từng loại. Dùng đồng thời cần thử nghiệm để tránh giảm độ trong, lỗi bề mặt hoặc mất ổn định.
+2. W-6169 có tác dụng thấm ướt nền, hỗ trợ dàn trải, tăng độ bóng và chống miệng cá; MT-245 hỗ trợ thấm ướt, khuếch tán và giảm tạo miệng cá, đồng thời được mô tả là tương thích tốt với nhựa gốc nước. Kết hợp có thể nhằm bổ sung hiệu quả, nhưng chưa thể khẳng định cần dùng cả hai nếu chưa so sánh thử nghiệm với chỉ W-6169.
+3. Khoảng pH 8–9 không được nêu trong các TDS có trong tệp; đây là khoảng thường dùng với một số hệ sơn acrylic gốc nước. pH quá thấp có thể làm hệ nhựa/chất tạo đặc mất ổn định, tăng độ nhớt bất thường hoặc keo tụ; pH quá cao có thể ảnh hưởng độ ổn định, độ khô và tương thích phụ gia. Cần đo pH, điều chỉnh từ từ bằng chất điều chỉnh phù hợp rồi kiểm tra lại độ nhớt, độ ổn định và màng sơn; nguyên nhân cụ thể phải xác nhận theo TDS của nhựa và chất tạo đặc.
+4. DPM, DPnB và PG có độ bay hơi, khả năng hòa tan và tương tác với nhựa khác nhau; phối hợp có thể giúp cân bằng thời gian khô, tạo màng và độ chảy. Tệp không có TDS của các chất này nên chưa thể xác định chính xác vai trò của từng chất trong công thức. Sơn mờ dùng DPM, DPnB và hỗn hợp nước/BCS thay PG; có thể là lựa chọn nhằm điều chỉnh quá trình tạo màng và tương thích với bột mờ, nhưng lý do chính xác cần TDS và thử nghiệm công thức.
+5. Thay wax có thể nhằm cải thiện độ cứng bề mặt, chống trầy, chống dính hoặc cảm giác khi chạm. Tệp không có TDS các wax nên không xác định được thành phần hóa học của chúng; wax thường là vật liệu hữu cơ dạng sáp/polymer, nhưng cần kiểm tra mã sản phẩm. Hiệu quả thường là cải thiện tính chất bề mặt màng, không đồng nghĩa làm nhựa nền cứng lên vĩnh viễn; mức độ bền cần đánh giá sau đóng rắn và thử nghiệm.
+6. Công thức mờ ghi wax 2546 rồi thay bằng 2515, còn công thức bóng dùng 2516, nhưng tệp không có TDS hoặc giải thích lựa chọn các mã này. Khác biệt có thể nhằm đạt độ trượt, chống trầy, độ mờ hoặc độ bóng phù hợp từng hệ; không thể kết luận công dụng riêng của từng mã khi thiếu dữ liệu nhà sản xuất.
+7. Theo TDS, F-45 là chất silicone làm láng, cải thiện độ phẳng, cảm giác bề mặt và độ bóng; FL-6772 là phụ gia làm phẳng bề mặt, giảm sức căng bề mặt. Phối hợp có thể nhằm kiểm soát cả độ láng và độ dàn trải, nhưng liều dùng phải tối ưu bằng thử nghiệm vì quá liều hoặc không tương thích có thể gây lỗi bề mặt, giảm bám dính giữa lớp.
+
+8. Tệp ghi MT-Cide 320 là chất chống thối và MT-Cide 3035 là chất chống nấm mốc. Chỉ dùng MT-Cide 320 chưa thể kết luận là đủ bảo vệ khỏi nấm mốc; cần xem phổ bảo vệ, liều khuyến nghị và quy định sử dụng trong TDS của cả hai sản phẩm.
+9. Sơn bóng dùng U-6299 và U-6920; sơn mờ dùng U-6299, đồng thời có SG-120W ghi là chống lắng. Phối hợp chất tạo đặc thường nhằm cân bằng độ nhớt, khả năng thi công, chống chảy và chống lắng; từng loại có thể tác động khác nhau lên độ nhớt ở tốc độ khuấy thấp/cao. TDS các mã này không có trong tệp nên chưa xác định được cơ chế và lý do chọn chính xác; cần kiểm tra tương thích và độ nhớt thực tế.
+10. Ngoài chất phá bọt, hố bom có thể do nhiễm dầu, silicone hoặc chất bẩn; nền gỗ nhiễm dầu/sáp; độ thấm ướt kém; chênh lệch sức căng bề mặt; phun không đều hoặc lớp sơn quá dày; dụng cụ, khí nén hay môi trường bị nhiễm bẩn. Nên kiểm tra nền, vệ sinh thiết bị, điều kiện phun và độ tương thích của phụ gia.
+
+11. Tệp không có TDS nhựa PA-4855/PA-4853 nên không thể xác nhận tính phù hợp cụ thể. Theo kiến thức chung, acrylic gốc nước thường được chọn cho gỗ vì có thể cho màng trong, giữ màu tương đối tốt, ít mùi dung môi và phù hợp hệ sơn gốc nước; cần chọn đúng loại nhựa theo độ cứng, độ bám dính, khả năng chịu nước và yêu cầu sử dụng.
+12. Tệp không ghi kết quả đo độ nhớt của hai mẫu nên chưa thể kết luận mẫu nào cao hơn hoặc định lượng ưu, nhược điểm. Nói chung, độ nhớt cao có thể giúp chống chảy và chống lắng nhưng làm sơn khó thi công, khó phun hoặc khó tự san phẳng; độ nhớt thấp giúp dễ thi công nhưng có thể chảy, lắng hoặc tạo màng không đủ dày. Cần so sánh cùng phương pháp đo, nhiệt độ và tốc độ quay.
+
+13. Tệp không ghi hàm lượng rắn đo được của mẫu. Nói chung, hàm lượng rắn cao có thể tạo màng dày hơn với cùng lượng sơn ướt, tăng độ phủ và giảm co ngót do nước bay hơi; nhưng nếu quá cao có thể làm sơn khó thi công, khó san phẳng hoặc khô không đồng đều. Hàm lượng rắn thấp thường cần nhiều lớp hơn và có thể làm màng khô mỏng.
+
+
+
+
+
+
+
+ĐÁP ÁN CHUẨN
+Câu 1: Vì sao trong công thức sơn vừa sử dụng phá bọt MT-902 và còn sử dụng thêm MT - 024
+Vì Phá bọt MT- 902: là một chất nhũ tương polyether siloxane cải tiến, có khả năng loại bỏ bọt khí nhỏ. Nhờ kích thước hạt phân tán nhỏ và linh động, chúng dễ dàng tiếp cận, thâm nhập vào vách của các bọt khí siêu nhỏ. Tại đây, chúng làm mất cân bằng lực căng bề mặt của vách bọt, khiến các bọt nhỏ dễ dàng xung kích, tự dồn lại thành bọt lớn và vỡ ra
+Phá bọt MT- 024: hỗn hợp polysiloxane và chất rắn kỵ nước trong polyglycol. Các hạt chất rắn kỵ nước đóng vai trò như các mũi kim chọc thủng vách bọt khí thô ngay khi tiếp xúc, trong khi gốc Polysiloxane làm mất độ bền màng bọt.
+Câu 2: Vì sao lại sử dụng kết hợp 2 chất thấm ướt, mà không sử dụng 1 chất.
+Vì: Thấm ướt W 6169: là chất thấm ướt gốc organosilicon. Sản phẩm giúp giảm hiệu quả sức căng bề mặt, đảm bảo khả năng dàn trải và thẩm thấu vượt trội trên bề mặt nền. Nhờ đặc tính ít tạo bọt và chống tạo bọt ổn định.
+Ở W 6169 Người ta thường giảm bớt tỷ lệ đoạn mạch ưa nước và tăng đoạn mạch kỵ nước hơn hoặc thay đổi chiều dài mạch polyether. Điều này làm thay đổi cân bằng ưa-kỵ nước.
+Khi bọt khí sinh ra, W6169 di chuyển đến bề mặt màng bọt nó tạo ra sự mất cân bằng bề mặt tại vách bọt. Phân tử của nó xen dăm vào giữa, làm màng bao quanh bong bóng khí trở nên giòn, mỏng và mất độ đàn hồi. Khi vách bọt không còn co giãn được nữa, bong bóng khí sẽ tự động vỡ ra ngay lập tức khi vừa mới chớm hình thành.
+Thấm ướt MT -245: là polysiloxane, giúp ngăn ngừa hiệu quả hiện tượng tạo hố lõm, mắt cá trên màng sơn. Có thể phá sinh bọt.
+Modified polysiloxane các nhóm này thường  được gán thêm 1 đầu ưa nước để làm nhiệm vụ thấm ướt . Khi khuấy hoặc trộn thì không khí sẽ bị cuộn vào tạo thành bọt khí. Do MT-245 có sức căng bề mặt siêu thấp và mạch phân tử dài, các phân tử này sẽ ngay lập tức bao bọc lấy bong bóng khí mới sinh ra. Nó giữ không cho bọt khí thoát ra hoặc tự vỡ, khiến bọt bị kẹt lại bên trong màng sơn ướt, dẫn đến hiện tượng dễ sinh bọt và giữ bọt lâu.
+Câu 3: Vì sao pH của sơn lại phải điều chỉnh trong khoảng 8-9. Nếu thấp hơn hoặc cao hơn thì gây ra hiện tượng gì. Cách khắc phục.
+OS 196 (Amino Methyl Propanol): thường được điều chỉnh pH nằm trong khoảng 8.0 – 9.0 vì để ổn định hệ nhũ tương 
+Vì nhựa trong sơn nước thường tồn tại ở dạng nhũ tương, chúng sẽ lơ lửng nhờ lực đẩy tĩnh điện (nhựa đó là nhóm COO- các điện tích âm sẽ đẩy nhau)
+Nếu pH < 7 thì nhựa chứa nhóm chức COO- sẽ trung hoà vs H+ gây mất tĩnh điện và dẫn đến keo tụ.
+ Nếu pH> 9 thì nhựa COO- sẽ kết hợp vs OH- có môi trường điện tích âm làm thủy phân các nhóm chức của ester của nhựa, có thể gây ảnh hưởng đến vai trò các phụ gia.
+Câu 4: Vì sao phải kết hợp 3 chất tạo màng này lại với nhau. Và tại sao đối với sơn phủ mờ thì 3 chất này lại sử dụng khác. 
+DPM ( Dipropylene Glycol Methyl Ether)
+Có khả năng hòa tan nhựa tốt, tốc độ bay hơi trung bình. 
+Đóng vai trò làm chất trung gian giúp tăng độ tương hợp giữa nhựa polymer và pha nước. Nó giữ cho hệ sơn luôn ở trạng thái nhũ tương ổn định, ngăn ngừa hiện tượng tách pha, đồng thời giúp các phụ gia khó tan khác (như chất thấm ướt, chất phá bọt) phân tán đều hơn vào hệ sơn.
+Giảm sức căng bề mặt sau khi phun, giúp màng sơn dàn trải phẳng mịn
+DPnB ( Dipropylene Glycol n-Butyl Ether)
+Có tính kị nước , tốc độ bay hơi chậm hơn DPM
+Do nó có tính kị nước nên sẽ ở lại trong các hạt nhựa lâu, nên dóng vai trò như chất hoá dẻo tạm thời, giảm MFFT. 
+PG (Propylene Glycol)
+Là một chất có tính ưa nước, giữ nước tốt và có tốc độ bay hơi rất chậm. ( chậm hơn DPnB)
+Nó làm chậm quá trình bay hơi của nước ở giai đoạn đầu, găn chặn hiện tượng màng sơn bị khô bề mặt quá nhanh khi bên trong còn ướt. Điều này có thể giúp cho bọt khí có thời gian nổi lên bề mặt màng sơn và vỡ ra trước khi màng đóng rắn.
+=> Có thể thay DPnB (tốc độ bay hơi 0.006) thành Butyl Carbitol ( tốc độ bay hơi là 0.004). Hạn chế dùng vì Butyl Carbitol gốc Ethylene Glycol hì khi bay hơi gây độc.
+Nước BCS 
+Vì sơn phủ mờ có các hạt bột mờ silica. Các chất làm mờ này rất dễ bị tập trung lại, gây vón cục hoặc tạo hiện tượng lốm đốm trên màng sơn khi khô nếu hệ trợ tạo màng không đủ lực phân tán. BCS với khả năng hòa tan và tính phân cực dung hòa rất tốt sẽ làm ướt bề mặt bột mờ, giữ cho chúng phân tán đều trong suốt pha nhựa mà không bị lắng ha kết tụ.
+Khi màng sơn khô, BCS giúp các hạt nhựa co rút và kết khối một cách từ từ. Điều này cho phép các hạt bột mờ (silica) có đủ thời gian định hình và sắp xếp đều đặn trên bề mặt màng sơn, tạo ra độ mờ đồng nhất
+Không dùng PG vì PG có thể làm chậm quá trình đạt độ mờ, vì nó bay hơi chậm nên có tính hút ẩm, nếu màng sơn mờ giữ nước quá lâu các hạt silica sẽ bị chìm xuống thay vì nổi lên bề mặt để tán xạ ánh sáng.
+Câu 5: Vì sao khi nghĩ đến việc cải thiện độ cứng lại thay đổi wax. và chúng là thành phần vô cơ hay hữu cơ. và nó cải thiện độ cứng tạm thời hay là cố định.
+Wax 2516: High gloss hardening wax emulsion ( Nhũ tương sáp tăng cứng cho màng sơn bóng). Có hàm lượng hoạt chất là 33% ( là 100g có 33g là sáp nguyên chất)  ở nhiệt độ phòng là chất rắn dạng cục hoặc vảy, không tan trong nước và rất khó nóng chảy để trộn vào sơn nước.
+Wax 2515: Significantly improves the hardness of coated pencils ( Cải thiện đáng kể độ cứng bút chì của lớp phủ). Kích thước hạt rất mịn, chỉ từ 1–3 μm
+Hạt sáp mịn (1-3μm) dễ dàng len lỏi, phân bố dày đặc và đồng đều hơn trên bề mặt màng sơn. Nó tạo ra mật độ che phủ cao, giúp trượt mũi bút chì cực tốt
+Wax 2546: good scratch resistance ( chống trầy xước tốt), improves the scrub resistance (cải thiện khả năng chống mài mòn). Kích thước hạt thô hơn, < 7 μm
+Câu 6: Vì sao đối với sơn phủ mờ lại sử dụng wax 2546 rồi sau đó thay thế thành Wax 2515, Còn sơn phủ bóng thì wax 2516.
+Wax 2546: good scratch resistance ( chống trầy xước tốt), improves the scrub resistance (cải thiện khả năng chống mài mòn). Kích thước hạt thô hơn, < 7 μm
+Wax 2515: Significantly improves the hardness of coated pencils ( Cải thiện đáng kể độ cứng bút chì của lớp phủ). Kích thước hạt rất mịn, chỉ từ 1–3 μm
+Hạt sáp mịn (1-3μm) của mã 2515 dễ dàng len lỏi, phân bố dày đặc và đồng đều hơn trên bề mặt màng sơn. Nó tạo ra mật độ che phủ cao, giúp trượt mũi bút chì cực tốt
+Đối với sơn phủ bóng
+Wax 2516: High gloss hardening wax emulsion ( Nhũ tương sáp tăng cứng cho màng sơn bóng). Mã 2516: Có hàm lượng hoạt chất là 33%.
+
+Câu 7: Vì sao phải sử dụng kết hợp 2 loại căng mặt và láng mặt lại với nhau.
+Láng mặt  F45: là một loại phụ gia bề mặt  gốc silicone,  Làm giảm sức căng bề mặt của màng sơn khi còn ướt, giúp màng sơn phân bố đều, phẳng mịn và loại bỏ các khuyết tật bề mặt như vết cọ, vết sần vỏ cam, hay bong bóng khí.
+Căng mặt 6772: là chất làm phẳng bề mặt polyme polyacrylate biến tính flo hữu cơ. Làm giảm mạnh sức căng bề mặt, giúp màng sơn đạt được độ phẳng mịn đồng đều trên diện tích bề mặt. Giảm hiên tượng da cam
+Câu 8: Nếu chỉ sử dụng 1 loại chống thối là MT CIDE 320 thì có cung cấp đầy đủ tính năng ko.
+ MTCIDE-320 là phụ gia diệt khuẩn, chống thối và bảo quản hiệu quả cao có chứa Benzisothiazolinone (BIT), giúp chống thối, ngăn ngừa vi khuẩn, nấm và tảo phát triển trong quá trình lưu trữ và sử dụng.
+MT cide 3035: phụ gia diệt khuẩn – chống nấm mốc – chống rêu tảo thế hệ mới. Hỗn hợp của OIT (2-n-Octyl-4-Isothiazolin-3-one), BIT (Benzisothiazolinone), Diuron, Titanium Dioxide (TiO₂), Xanthan Gum.
+=> Các hoạt chất diệt khuẩn dòng Isothiazolinone (như MIT, BIT, CMIT) rất mạnh trong việc diệt vi khuẩn.
+Ngược lại, các hoạt chất như IPBC hay OIT lại là "khắc tinh" chuyên trị nấm mốc và nấm men.
+320 bảo quản trong thùng (cần diệt khuẩn) và 3035 bảo vệ màng khô trên gỗ (cần kháng nấm mốc)
+Câu 9: Vì sao lại sử dụng kết hợp 2 loại tạo đặc. ở công thức sơn bóng 1 loại và ở công thức sơn phủ mờ lại sử dụng loại khác như ở công thức
+U 6299 (20%): 
+Low shear ( U6299):  
+Thường có mạch polymer dài hơn, cấu trúc nhiều nhánh, tạo mạng lưới dày đặc ngay cả khi ở trạng thái tĩnh. 
+Kiểm soát độ nhớt 
+Ngăn hiện tượng sơn bị chảy nhỏ giọt khi lăn, chống chảy xệ trên các bề mặt thẳng đứng ngay khi thi công. 
+U6920 (50%): 
+Nhờ gốc kị nước nhỏ và mạch kéo dài, chúng ít liên kết khi ở trạng thái tĩnh nhưng chống đứt gãy cấu trúc cực tốt dưới lực cắt mạnh.
+Có hiệu suất san phẳng tốt, tạo ra lớp phủ mịn, đều 
+=> Thường sẽ kết hợp tốc độ trượt cao và tốc độ trượt thấp tạo ra hệ thống cân bằng tốt giữa khả năng san phẳng và khả năng chống chảy. 
+=> Công thức sơn mờ không dùng chất tạo đặc high-shear vì hệ hạt bột mờ đã tự tăng độ nhớt cơ học, đồng thời bản thân sơn mờ không đòi hỏi độ san phẳng tuyệt đối ( sơn mờ có chứa các hạt chất làm mờ (silica). Khi màng sơn khô đi, các hạt silica này sẽ nổi lên và tạo ra một bề mặt nhám vi mô ở cấp độ nano mà mắt thường không nhìn thấy cấu trúc hạt như sơn bóng. Thay vào đó tập trung toàn bộ vào SG120W + U6299 để tối ưu hóa khả năng chống lắng cho bột mờ và chống chảy xệ khi thi công.
+Câu 10 : Các nguyên nhân có thể gây hiện tượng hố bom ( loại trừ chất phá bọt)
+ Ngoài chất phá bọt kỵ nước, hiện tượng này trên nền gỗ thường do các nguyên nhân như:
+- Chất bẩn hoặc dầu mỡ tự nhiên trên bề mặt thớ gỗ (Substrate Contamination)
+Bản chất: Gỗ tự nhiên (hoặc gỗ công nghiệp dính bụi sáp, dầu máy chà nhám) thường chứa các vùng có sức căng bề mặt cực thấp (< 25mN/m).
+Cơ chế: Khi sơn hệ nước (sức căng bề mặt cao, khoảng 35 - 45 mN/m tùy công thức) được kéo màng lên, tại những điểm dính dầu mỡ này, chất lỏng sơn sẽ có xu hướng rút chạy từ vùng có sức căng bề mặt thấp sang vùng có sức căng bề mặt cao hơn xung quanh. Quá trình di dịch này để lại một vết lõm tròn có tâm chính là điểm bẩn, tạo thành hố bom.
+- Hiện tượng nhiễm bẩn từ không khí khi kéo màng (Over-spray / Airborne Contamination)
+Bản chất: Trong phòng thí nghiệm các bụi mịn lơ lửng trong không khí rơi vào màng sơn còn ướt.
+Cơ chế: Các giọt ô nhiễm này ngay lập tức làm hạ sức căng bề mặt tại điểm tiếp xúc, kích hoạt dòng Marangoni đẩy nhựa ra xung quanh, tạo thành hố bom dạng "mắt cá" (fisheye).
+- Sự bay hơi không đều của dung môi/nước (Solvent/Water Evaporation Gradient)
+Bản chất: Trong công thức của bạn có hệ chất trợ tạo màng rất phức tạp (DPM, DPnB, PG) và nước.
+Cơ chế: Trong quá trình sấy hoặc khô tự nhiên, nếu nước bay hơi quá nhanh ở một vùng cục bộ (do luồng gió hoặc nhiệt độ không đều), nồng độ dung môi hữu cơ tại đó sẽ tăng lên, làm thay đổi sức căng bề mặt của vùng đó so với xung quanh. Sự mất cân bằng này tạo ra các dòng đối lưu xoáy nội tại, nếu màng sơn tăng độ nhớt quá nhanh trước khi kịp tự dàn phẳng, các đỉnh xoáy sẽ biến thành hố bom vĩnh viễn trên màng sơn khô.
+Câu 11 : Vì sao lại chọn sơn trên cơ sở Acrylic trên nền gỗ.
+Việc lựa chọn nhựa acrylic hệ nước cho bề mặt gỗ xuất phát từ khả năng tạo màng tốt, độ trong suốt cao giúp làm nổi bật vân gỗ, cùng khả năng chống tia UV, kháng nước, kháng kiềm và hóa chất vượt trội. 
+Câu 12: Kết quả đo độ nhớt của 2 mẫu, Có sự chênh lệch, điều này cho thấy ưu điểm và nhược điểm nào.
+Sự chênh lệch đáng kể về độ nhớt giữa mẫu sơn hệ nước thí nghiệm và mẫu sơn Nitrocellulose truyền thống mang lại cả ưu điểm lẫn nhược điểm trong quá trình thi công và bảo quản. Về ưu điểm, độ nhớt thấp giúp hệ sơn có khả năng dàn trải mượt mà, dễ phun, tự làm phẳng các gợn sóng hiệu quả và tạo điều kiện cho bọt khí dễ dàng thoát ra ngoài trước khi màng sơn đóng rắn. Tuy nhiên, nhược điểm của độ nhớt thấp là nguy cơ chảy xệ cao nếu thi công lớp quá dày trên bề mặt thẳng đứng, đồng thời làm giảm khả năng giữ các hạt bột mờ silica, đòi hỏi phải phối hợp chặt chẽ với hệ phụ gia chống lắng như SG-120W và chất tạo đặc để tránh hiện tượng lắng cặn trong thùng.
+Câu 13 : Hàm lượng rắn của mẫu sơn có ảnh hưởng như nào đến màng sơn.
+Hàm lượng rắn ảnh hưởng trực tiếp đến màng sơn qua các điểm sau:
+Tạo độ dày và lấp đầy: Giúp màng sơn giữ lại lượng vật liệu lớn hơn sau khi khô, tạo độ dày tốt để lấp đầy các mao quản và khuyết tật gỗ.
+Hạn chế co ngót: Giảm thất thoát thể tích từ trạng thái ướt sang khô, giúp bề mặt màng sơn phẳng mịn hơn.
+Tối ưu hiệu quả: Nâng cao khả năng che phủ và độ bền cơ học của lớp phủ so với hệ sơn dung môi truyền thống.
+
+

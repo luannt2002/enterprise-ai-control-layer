@@ -1,0 +1,27 @@
+# PostgreSQL cho DB lab của tenant app chat (CHT): schema chat lấy từ tenants/chat-commerce/lab/schema/.
+# Khác deploy/docker-compose.yml (tmpfs, cho test, dừng là mất): DB lab phải BỀN qua khởi động lại nên dùng volume tên.
+# - ảnh ghim theo digest, cùng ảnh với PG test của EAIS (không dùng tag trôi);
+# - chỉ nghe ở 127.0.0.1, xác thực "trust" ⇒ KHÔNG có mật khẩu nào phải ghi vào repo;
+# - dữ liệu thật KHÔNG nằm trong repo: dựng lại hoặc khôi phục bằng bản dump ở tenants/chat-commerce/real/ (gitignored).
+# Dùng: docker compose -f deploy/lab-chat-db.yml up -d --wait
+#       psql postgres://postgres@127.0.0.1:25434/lab_chat
+# Đổi tên container / cổng bằng biến môi trường (mặc định eais-lab-pg, 25434).
+name: eais-lab
+services:
+  pg:
+    image: postgres:17@sha256:f4c66b820c6f974249089d3d16d86a3698eae11e8746eb6644b2271031e91232
+    container_name: ${EAIS_LAB_PG_CONTAINER:-eais-lab-pg}
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:${EAIS_LAB_PG_PORT:-25434}:5432"
+    volumes:
+      - lab-chat-data:/var/lib/postgresql/data
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  lab-chat-data:

@@ -125,6 +125,9 @@ var legacyAllowed = map[string]allowance{
 	// Báo cáo audit vNext chép vào repo (24/10): khối riêng vì khoá dài.
 	"docs/bao-cao/2026-10-24-vnext-audit/BAO-CAO.md":                      {22, "HISTORICAL_EVIDENCE: báo cáo audit vNext, kiểm kê đổi tên (§07) và dòng thời gian tên"},
 	"docs/bao-cao/2026-10-24-vnext-audit/artifacts/commit-categories.tsv": {11, "HISTORICAL_EVIDENCE: phân loại commit của báo cáo audit vNext, chép chủ đề commit lúc đó"},
+
+	// Tài liệu agent khác viết ngày 23/11, chủ dự án dời nguyên văn vào docs/audit/2026-11-23 (lưu trữ, không sửa): khối riêng vì khoá dài.
+	"docs/audit/2026-11-23/04-thuc-hanh-step1-eais/EAIS_STANDALONE_MASTER_WORKFLOW.md": {1, "HISTORICAL_EVIDENCE: tài liệu lưu trữ nguyên văn (23/11), nhắc tên cũ khi trích lịch sử"},
 }
 
 // skipped: thư mục / tệp không thuộc nội dung repo. Git không bao giờ theo dõi mục tên .git (thư mục hay tệp); nguồn riêng của chủ
@@ -164,6 +167,11 @@ func legacyHits(t *testing.T, root string, allowed map[string]allowance) []strin
 			return nil
 		}
 		if d.IsDir() {
+			return nil
+		}
+		// symlink (bố cục skill .claude/skills/<tên> → .agents/skills/<tên>): không đọc qua đường dẫn symlink — đích nằm trong
+		// cây thì đã được quét ở đường dẫn thật; đọc qua symlink trỏ thư mục làm cổng vỡ "is a directory".
+		if d.Type()&fs.ModeSymlink != 0 {
 			return nil
 		}
 		b, err := os.ReadFile(p)
@@ -267,8 +275,24 @@ func TestDanhTinhBatDuocTenCu(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// symlink trỏ tới thư mục (bố cục skill: .claude/skills/<tên> → .agents/skills/<tên>): không làm cổng vỡ; nội dung đích vẫn
+	// được quét ở đường dẫn thật, và không bị đếm lần hai qua đường dẫn symlink.
+	skill := filepath.Join(root, ".agents", "skills", "x")
+	if err := os.MkdirAll(skill, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(skill, "SKILL.md"), []byte("EACL trong skill\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, ".claude", "skills"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("..", "..", ".agents", "skills", "x"), filepath.Join(root, ".claude", "skills", "x")); err != nil {
+		t.Fatal(err)
+	}
 	got := strings.Join(legacyHits(t, root, map[string]allowance{"CHANGELOG.md": {2, "thử"}, "docs/bao-cao/": {0, "thử"}, "docs/thua.md": {3, "thử"}, "docs/da-sua.md": {2, "thử"}, "docs/lich-su/": {4, "thử"}}), "\n")
 	for _, want := range []string{"README.md: 2 lần", "CHANGELOG.md: 3 lần, cho phép 2", "cmd/x/main.go: 1 lần", ".claude/ghi-chu.md: 1 lần", "stale/f.md: 1 lần",
+		".agents/skills/x/SKILL.md: 1 lần",
 		"docs/ten-dai.md: 2 lần", "core/z/z.go: 1 lần", "docs/noi-tu.md: 7 lần", "core/he/he.go: 3 lần", "docs/thua.md: 1 lần, hạn mức 3 thừa: hạ xuống 1",
 		"docs/da-sua.md: 0 lần, hạn mức 2 thừa: bỏ mục", "docs/noi-tu-2.md: 8 lần", "docs/ghi-chu-eacl.md: 1 lần",
 		"docs/lich-su/: mục thư mục có hạn mức 4"} {
@@ -277,7 +301,7 @@ func TestDanhTinhBatDuocTenCu(t *testing.T) {
 		}
 	}
 	for _, not := range []string{"docs/sources", "docs/bao-cao", "pack/x.yaml", ".local.md", "bin/cong-cu", ".claude/worktrees", "stale/.git",
-		"core/y/y.go", "docs/clone.md", "docs/ghep.md", "core/acl/acl.go", "docs/ghep-dai.md"} {
+		"core/y/y.go", "docs/clone.md", "docs/ghep.md", "core/acl/acl.go", "docs/ghep-dai.md", ".claude/skills/x"} {
 		if strings.Contains(got, not) {
 			t.Errorf("báo oan %q:\n%s", not, got)
 		}

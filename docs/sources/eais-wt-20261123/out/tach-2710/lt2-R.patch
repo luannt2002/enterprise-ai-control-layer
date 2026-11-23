@@ -1,0 +1,130 @@
+diff --git a/intelligence/models/models.go b/intelligence/models/models.go
+index ef3da90..a7642f6 100644
+--- a/intelligence/models/models.go
++++ b/intelligence/models/models.go
+@@ -39,7 +39,8 @@ type Extractive struct {
+ // đoạn). Phần tiếp = cùng tài liệu@bản, cùng các dòng đầu tới hết câu dẫn; đoạn nối bỏ các dòng đầu chung, phần còn lại nguyên văn. Không nối:
+ //   - hai khoản cùng điều — chung đường dẫn mục mà không chung câu dẫn: mỗi khoản là một ý riêng, hạng 2 không phải phần còn lại của hạng 1;
+ //   - phần tiếp mang lượng / tiền (Values do S7 điền): model này không biết chiều đo nào pack cấm lấy từ tài liệu, nối vào thì câu trả lời
+-//     đang đúng bị S9 chặn cả câu (QUANTITY_FROM_DOCUMENT).
++//     đang đúng bị S9 chặn cả câu (QUANTITY_FROM_DOCUMENT). Bỏ phần tiếp thì câu trả lời NÓI RA (skippedNote): danh sách chỉ trích một phần
++//     mà im lặng là để người đọc hiểu danh sách chỉ có các mục đã trích (P5).
+ //
+ // shortcut: lượng mà bộ chuẩn hoá không đọc ra (bộ đếm độc lập của S9 vẫn bắt) thì không thấy ở Values — nối vẫn có thể làm câu bị chặn;
+ // chặn hẳn cần S9 thử lại với đoạn đầu khi bản nháp nhiều claim bị loại (pipeline).
+@@ -52,7 +53,7 @@ func (m *Extractive) Generate(_ context.Context, req Request) (contracts.Draft,
+ 	}
+ 	e := req.Evidence[0]
+ 	d := contracts.Draft{Text: e.Text, Model: "extractive", Claims: []contracts.Claim{{Text: e.Text, EvidenceIDs: []string{e.ID}}}}
+-	head := strings.Split(e.Text, "\n")
++	head, skipped := strings.Split(e.Text, "\n"), false
+ 	for _, x := range req.Evidence[1:] {
+ 		lines, n := strings.Split(x.Text, "\n"), 0
+ 		for n < len(head) && n < len(lines)-1 && lines[n] == head[n] {
+@@ -60,17 +61,27 @@ func (m *Extractive) Generate(_ context.Context, req Request) (contracts.Draft,
+ 		}
+ 		rest := strings.Join(lines[n:], "\n")
+ 		if n == 0 || !lead(lines[n-1]) || strings.TrimSpace(rest) == "" || x.Source.DocumentID != e.Source.DocumentID ||
+-			x.Source.DocumentVersion != e.Source.DocumentVersion || slices.ContainsFunc(x.Values, func(v contracts.Value) bool {
++			x.Source.DocumentVersion != e.Source.DocumentVersion {
++			continue
++		}
++		if slices.ContainsFunc(x.Values, func(v contracts.Value) bool {
+ 			return v.Kind == contracts.ValueQuantity || v.Kind == contracts.ValueMoney
+ 		}) {
++			skipped = true
+ 			continue
+ 		}
+ 		d.Text += "\n" + rest
+ 		d.Claims = append(d.Claims, contracts.Claim{Text: rest, EvidenceIDs: []string{x.ID}})
+ 	}
++	if skipped {
++		d.Text += "\n" + skippedNote
++	}
+ 	return d, nil
+ }
+ 
++// skippedNote: câu báo danh sách còn mục không trích. Không mang số (S9 kiểm mọi số của câu trả lời) và không phải claim — không trỏ bằng chứng nào.
++const skippedNote = "(Còn mục khác của danh sách này bị bỏ qua vì mang số liệu không trích từ tài liệu được — xem nguyên văn tài liệu.)"
++
+ // lead: dòng là câu dẫn của một danh sách — kết thúc bằng dấu hai chấm.
+ func lead(l string) bool {
+ 	l = strings.TrimSpace(l)
+diff --git a/intelligence/models/models_test.go b/intelligence/models/models_test.go
+index d0b80a7..6a00698 100644
+--- a/intelligence/models/models_test.go
++++ b/intelligence/models/models_test.go
+@@ -4,6 +4,7 @@ import (
+ 	"context"
+ 	"strings"
+ 	"testing"
++	"unicode"
+ 
+ 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
+ )
+@@ -69,9 +70,6 @@ func TestExtractiveNoiDoanCungMuc(t *testing.T) {
+ 		"khác tài liệu": {e1, khac(func(x *contracts.Evidence) { x.Source.DocumentID = "TT18" })},
+ 		"khác bản":      {e1, khac(func(x *contracts.Evidence) { x.Source.DocumentVersion = 2 })},
+ 		"trùng cả đoạn": {e1, khac(func(x *contracts.Evidence) { x.Text = dan })},
+-		"phần tiếp mang lượng": {e1, khac(func(x *contracts.Evidence) {
+-			x.Values = []contracts.Value{{Kind: contracts.ValueQuantity, Number: "500", Unit: "L"}}
+-		})},
+ 		"hai khoản chung đường dẫn, không chung câu dẫn": {k1, {ID: "SOP@v1#2", Source: src, Confidence: 9,
+ 			Text: sop + "2. Tổ trưởng kho kiểm kê kho nhiên liệu khi tồn kho dưới 500 lít và lập biên bản kiểm kê kho."}},
+ 	} {
+@@ -79,4 +77,12 @@ func TestExtractiveNoiDoanCungMuc(t *testing.T) {
+ 			t.Errorf("%s: không được nối, được %q", name, d.Text)
+ 		}
+ 	}
++	// Phần tiếp mang lượng / tiền: không nối, nhưng câu trả lời NÓI còn mục bị bỏ — câu báo không mang số, không là claim.
++	for _, v := range []contracts.Value{{Kind: contracts.ValueQuantity, Number: "500", Unit: "L"}, {Kind: contracts.ValueMoney, Number: "5000000", Unit: "VND"}} {
++		x := khac(func(x *contracts.Evidence) { x.Values = []contracts.Value{v} })
++		d, _ := (&Extractive{}).Generate(context.Background(), Request{Evidence: []contracts.Evidence{e1, x}})
++		if d.Text != e1.Text+"\n"+skippedNote || len(d.Claims) != 1 || strings.ContainsFunc(skippedNote, unicode.IsDigit) {
++			t.Errorf("phần tiếp mang %s: muốn đoạn đầu + câu báo còn mục bị bỏ (không số), được %q %d claim", v.Kind, d.Text, len(d.Claims))
++		}
++	}
+ }
+diff --git a/intelligence/rag/chu_pdf_test.go b/intelligence/rag/chu_pdf_test.go
+index 5d73f88..b236253 100644
+--- a/intelligence/rag/chu_pdf_test.go
++++ b/intelligence/rag/chu_pdf_test.go
+@@ -179,8 +179,8 @@ func TestChuPDFSoTrangPhaiThanhDay(t *testing.T) {
+ 	text := "Bảng 2. Định mức nhiên liệu\nMáy xúc EX-03, định mức lít mỗi ca:\n                         150\n" +
+ 		"\fGhi chú: định mức trên áp dụng từ quý 3.\nMáy ủi DZ-01, định mức lít mỗi ca:\n                         95\n"
+ 	out, bo := pdfClean(text, nil)
+-	if !strings.Contains(out, "150") || !strings.Contains(out, "95") || len(bo) != 0 {
+-		t.Errorf("số dữ liệu ở mép trang không thành dãy phải giữ: ra %q, bỏ %q", out, bo)
++	if !strings.Contains(out, "\n                         150\n") || !strings.Contains(out, "\n                         95\n") || len(bo) != 0 {
++		t.Errorf("số dữ liệu ở mép trang không thành dãy phải giữ, đứng riêng một dòng (không nối sang trang sau): ra %q, bỏ %q", out, bo)
+ 	}
+ 	// cùng hai trang, số ở cuối trang đi thành dãy 7, 8 ⇒ số trang
+ 	text = "Máy xúc EX-03, định mức lít mỗi ca 150 lít.\n                         7\n\fMáy ủi DZ-01, định mức lít mỗi ca 95 lít.\n                         8\n"
+diff --git a/intelligence/rag/pdf.go b/intelligence/rag/pdf.go
+index 14e5b51..ef5d069 100644
+--- a/intelligence/rag/pdf.go
++++ b/intelligence/rag/pdf.go
+@@ -177,6 +177,7 @@ func continues(prev, next string, full bool, headings []*regexp.Regexp) bool {
+ 		strings.HasPrefix(prev, "|") || strings.HasPrefix(next, "|"),
+ 		layoutGap.MatchString(prev) || layoutGap.MatchString(next),
+ 		markerRank(next) > 0 || numberedHd.MatchString(next) || pdfBullet.MatchString(next),
++		pageNumber.MatchString(prev) || pageNumber.MatchString(next), // dòng chỉ có một số (ô bảng tách dòng, số trang giữ lại) đứng riêng
+ 		upperLine(prev):
+ 		return false
+ 	}
+diff --git a/intelligence/rag/rag.go b/intelligence/rag/rag.go
+index daeefef..381d554 100644
+--- a/intelligence/rag/rag.go
++++ b/intelligence/rag/rag.go
+@@ -52,8 +52,9 @@ type Document struct {
+ 	Hold string
+ 	// RemovedColumns: cột bảng chủ tài liệu bỏ CÓ CHỦ ĐÍCH so với bản trước — cổng không coi là mất cột.
+ 	RemovedColumns []string
+-	// Dropped: dòng bị bỏ lúc nạp, mỗi dòng kèm trang + lý do (chữ PDF: số trang, đầu / chân trang lặp — pdfClean) — nơi gọi báo ra như Hold,
+-	// không chữ nào mất âm thầm. Chỉ có ở lần nạp, không lưu vào kho.
++	// Dropped: dòng bị bỏ lúc nạp, mỗi dòng kèm trang + lý do (chữ PDF: số trang, đầu / chân trang lặp — pdfClean); Collect trả cho nơi gọi, không
++	// chữ nào mất mà không đếm được. Chỉ nguồn files (.pdf) đặt trường này; cmd/eais nạp tài liệu bằng LoadMarkdown (không có PDF) nên chưa có gì
++	// để báo — nơi gọi nạp PDF (hiện là bộ đo case study) phải báo số dòng bỏ theo lý do, không in nội dung dòng. Chỉ có ở lần nạp, không lưu vào kho.
+ 	Dropped []string
+ }
+ 

@@ -1,0 +1,57 @@
+EX-03 năm ngoái, chỉ tính quý 3, được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/01/2025 đến 31/12/2025: 3.000 L.
+EX-03 năm ngoái được cấp bao nhiêu lít dầu, chỉ tính quý cuối thôi?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/01/2025 đến 31/12/2025: 3.000 L.
+EX-03 tháng 9 được cấp bao nhiêu lít dầu, nửa cuối tháng thôi nhé?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/09/2026 đến 30/09/2026: 3.500 L.
+EX-03 tháng 9, tuần đầu thôi, được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/09/2026 đến 30/09/2026: 3.500 L.
+EX-03 năm ngoái được cấp bao nhiêu lít dầu, tính từ tháng 8 ấy?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/01/2025 đến 31/12/2025: 3.000 L.
+EX-03 năm ngoái được cấp bao nhiêu lít dầu, riêng tháng 8 thôi?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Câu hỏi nêu nhiều mốc thời gian: năm ngoái (từ 01/01/2025 đến 31/12/2025), tháng 8 (từ 01/08/2026 đến 31/08/2026).
+EX-03 được cấp bao nhiêu lít dầu kể từ khi về công trường hồi tháng 5?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/05/2026 đến 31/05/2026: 1.500 L.
+Từ khi nhận máy vào tháng 5, EX-03 được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/05/2026 đến 31/05/2026: 1.500 L.
+Trước khi chuyển công trường tháng 9, EX-03 được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/09/2026 đến 30/09/2026: 3.500 L.
+EX-03 được cấp bao nhiêu lít dầu sau khi sửa máy hồi tháng 5?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/05/2026 đến 31/05/2026: 1.500 L.
+Cho em quý 3 EX-03 được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất.
+Cho anh tuần 41 EX-03 được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất.
+RL-02 ngày 15 ca 2 được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Lu rung RL-02 ngày 19/10/2026: 1.200 L.
+RL-02 ngày 20 ca sáng được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Lu rung RL-02 ngày 19/10/2026: 1.200 L.
+EX-03 tuần 41 ca đêm được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất.
+EX-03 quý 3 giờ cao điểm được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất.
+EX-03 8-12/2025 được cấp bao nhiêu lít dầu?	SQL_QUERY/INSUFFICIENT_EVIDENCE miss=[] model=0	Chưa có dữ liệu Dầu kho xuất của Máy xúc EX-03 ngày 08/12/2025.
+EX-03 T8-T12/2025 được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: T8. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 tháng 9-2025 được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/09/2026 đến 30/09/2026: 3.500 L.
+EX-03 tháng 9.2025 được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: tháng. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 từ 8/2025 được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: từ 8/2025. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 8/2025 đến nay được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: đến nay. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 tháng 8/2025 trở đi được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: tháng 8/2025 trở đi. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 năm 2025 trở lại đây được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: năm 2025 trở lại đây. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 nay được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: nay. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 15/9 năm 2025 được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: năm 2025. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 tháng 9 năm 25 được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: năm 25. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 Q3 năm nay được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/07/2026 đến 30/09/2026: 3.500 L.
+EX-03 năm nay Q3 được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: Q3. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 quý III/2025 được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/07/2025 đến 30/09/2025: 1.000 L.
+EX-03 quý 3/2025 được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/07/2025 đến 30/09/2025: 1.000 L.
+EX-03 qúy 3 năm ngoái được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/01/2025 đến 31/12/2025: 3.000 L.
+EX-03 QUÝ 3 NĂM NGOÁI được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/07/2025 đến 30/09/2025: 1.000 L.
+EX-03 tháng 08 năm ngoái được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/08/2025 đến 31/08/2025: 1.000 L.
+EX-03 năm ngoái tháng 8 được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Câu hỏi nêu nhiều mốc thời gian: năm ngoái (từ 01/01/2025 đến 31/12/2025), tháng 8 (từ 01/08/2026 đến 31/08/2026).
+EX-03 tháng 8 của năm ngoái được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Câu hỏi nêu nhiều mốc thời gian: tháng 8 (từ 01/08/2026 đến 31/08/2026), năm ngoái (từ 01/01/2025 đến 31/12/2025).
+EX-03 hồi năm ngoái được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/01/2025 đến 31/12/2025: 3.000 L.
+EX-03 vào khoảng tháng 5 được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: khoảng tháng 5. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 tầm tháng 5 được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: tầm tháng 5. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 độ tháng 5 được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/05/2026 đến 31/05/2026: 1.500 L.
+EX-03 chừng tháng 5 được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/05/2026 đến 31/05/2026: 1.500 L.
+EX-03 cỡ tháng 5 được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/05/2026 đến 31/05/2026: 1.500 L.
+EX-03 gần tháng 5 được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/05/2026 đến 31/05/2026: 1.500 L.
+EX-03 quanh tháng 5 được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/05/2026 đến 31/05/2026: 1.500 L.
+EX-03 trước tháng 5 được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: trước tháng 5. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 sau tháng 5 được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: sau tháng 5. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 ngoài tháng 5 được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/05/2026 đến 31/05/2026: 1.500 L.
+EX-03 trừ tháng 5 được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/05/2026 đến 31/05/2026: 1.500 L.
+EX-03 không tính tháng 5 thì năm nay được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Câu hỏi nêu nhiều mốc thời gian: tháng 5 (từ 01/05/2026 đến 31/05/2026), năm nay (từ 01/01/2026 đến 31/12/2026).
+EX-03 tháng 5 trở về sau được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/05/2026 đến 31/05/2026: 1.500 L.
+EX-03 tháng 5 về sau được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/05/2026 đến 31/05/2026: 1.500 L.
+EX-03 từ sau tháng 5 được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: từ sau tháng 5. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 mãi tới tháng 5 được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: tới tháng 5. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 tháng 5 tới giờ được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: tới giờ. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
+EX-03 năm ngoái với năm nay được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Câu hỏi nêu nhiều mốc thời gian: năm ngoái (từ 01/01/2025 đến 31/12/2025), năm nay (từ 01/01/2026 đến 31/12/2026).
+EX-03 năm ngoái so năm nay được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Câu hỏi nêu nhiều mốc thời gian: năm ngoái (từ 01/01/2025 đến 31/12/2025), năm nay (từ 01/01/2026 đến 31/12/2026).
+EX-03 năm ngoái hơn năm nay bao nhiêu lít dầu cấp?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Câu hỏi nêu nhiều mốc thời gian: năm ngoái (từ 01/01/2025 đến 31/12/2025), năm nay (từ 01/01/2026 đến 31/12/2026).

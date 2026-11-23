@@ -1,0 +1,435 @@
+diff --git a/cmd/chatbridge/README.md b/cmd/chatbridge/README.md
+index e986d6b..16d1573 100644
+--- a/cmd/chatbridge/README.md
++++ b/cmd/chatbridge/README.md
+@@ -52,6 +52,13 @@ Mọi tên trường và giới hạn nằm ở MỘT chỗ: `contract.go`. Hợ
+ | `415` | Content-Type không phải `application/json`. |
+ | `503` | hàng đợi đầy (`QUEUE_SIZE`), bộ nhớ chống trùng đầy (10 000 `request_id` còn hạn), hoặc cầu đang tắt. `request_id` không bị ghi nhớ, nên gửi lại sau vẫn được xử lý. |
+ 
++**Dấu gọi `@bot` trong `question`.** Ứng dụng chat thay mỗi chỗ thành viên tag bot bằng đúng chữ `@bot` (`@bot tại sao…`, `Cho hỏi @bot giá bao nhiêu`, ảnh hay tin chỉ có tag thì `question` là `@bot`). `@bot` là dấu GỌI, không phải nội dung: cầu bỏ nó trước MỌI nơi dùng câu hỏi — EAIS, model (mọi phòng, mọi chế độ), lượt dự phòng của cầu lai, lịch sử — nên câu trả lời không lặp lại nó.
++
++- Chỉ bỏ `@bot` đứng thành token riêng (trước và sau không dính chữ, số hay `_`; `@bot@bot` bỏ cả hai): `@bota`, `@botanic`, `a@bot.vn` và tag người khác (`@An`) giữ nguyên. Bỏ kèm khoảng trắng ngay sau nó, gộp khoảng trắng thừa trong từng dòng, rồi cắt khoảng trắng, dấu ngắt câu và cặp ngoặc rỗng còn lại ở đầu câu (`@bot, cho hỏi…` thành `cho hỏi…`, `(@bot) hỏi` thành `hỏi`; không cắt `-` hay ngoặc có nội dung). Câu không có `@bot` giữ nguyên văn.
++- **Câu chỉ là lời gọi**: sau khi bỏ `@bot`, câu rỗng khi bỏ dấu câu / emoji, hoặc chỉ còn một thán từ gọi (`ơi`, `ơi ơi`, `alo` kể cả kéo dài `aloo`, `alooo`…, `a lô`, `ê`, `nè` — danh sách ngắn, cố ý). Cầu KHÔNG hỏi EAIS, KHÔNG hỏi model (kể cả khi cầu lai bật), trả câu `CALL_ONLY_REPLY` và không ghi lịch sử. Câu đó có thể đến từ một ảnh mà payload chưa mang ảnh, nên câu mặc định nói rõ là chưa xem được tệp kèm. Lời chào có nội dung (`@bot chào bạn`, `@bot hello`) vẫn là câu hỏi thường.
++- Áp cho mọi `question`, kể cả khi không có `@bot` (câu chỉ gồm dấu câu hay chỉ `ơi` cũng nhận câu hỏi lại).
++- **Câu trỏ tới ảnh kèm theo**: phần chữ (đã bỏ `@bot`; chữ thường, NFC) có "hình" / "ảnh" CÓ DẤU mà ĐỦ HAI phía: từ ngay trước thuộc {như, trong, xem, ở, theo, cái, tấm, bức} hoặc nó đứng đầu câu (sau dấu câu / xuống dòng cũng tính), VÀ từ ngay sau thuộc {trên, này, dưới, đó, kèm, bên, vừa, có, thì, em, anh, chị, mình, nha, nhé, ạ, gửi, giúp} hoặc hết câu / dấu câu. Tiếng Việt ghép theo âm tiết, nên quy tắc hai phía loại được từ ghép (`tình hình này`, `mô hình này`, `ảnh hưởng`, `trong hình thành`, `hình như` = có vẻ) mà không cần danh sách đen; từ sau là số (`trong ảnh 05` — tên tài liệu trong kho) cũng không tính; `anh` không dấu (đại từ) không bao giờ khớp. Payload chưa mang ảnh, nên hỏi kho hay model thì câu trả lời đoán nội dung ảnh. Cầu KHÔNG hỏi EAIS, KHÔNG hỏi model, trả câu `IMAGE_REF_REPLY` và không ghi lịch sử. Câu mặc định chỉ xin mô tả hiện tượng và lúc xuất hiện, không xin công thức / tỉ lệ / số liệu nội bộ. Giới hạn đã biết: nhận diện bằng tách từ và hai tập từ ngắn, nên lọt cách viết khác (`em gửi ảnh`). Nâng lên khi payload có `attachments[]`.
++
+ Chế độ `eais`: EAIS nhận câu hỏi tối đa 2000 ký tự. Câu dài hơn vẫn được `202`, cầu không gọi EAIS mà gửi qua callback câu cố định báo câu hỏi dài quá — trả `400` thì người hỏi không biết gì.
+ 
+ `message_id` chỉ vào log SAU khi thân qua bước kiểm (giá trị chưa kiểm có thể là chữ tuỳ ý, kể cả xuống dòng giả dòng log).
+@@ -89,7 +96,7 @@ Hết lượt thử mà vẫn lỗi, cầu gửi câu cố định `Hệ thống
+ - **Callback.** Chỉ `https`, hoặc `http` tới IP loopback viết bằng số (`127.0.0.0/8`, `::1`; tên `localhost` bị từ chối vì phải qua phân giải). `host:port` phải khớp đúng một mục của `CALLBACK_HOSTS`. URL có userinfo bị từ chối. Cầu không theo chuyển hướng.
+ - **Khoá vào.** So bằng hằng thời gian, trên băm sha256 của khoá.
+ - **Chống trùng.** Theo `request_id`, lưu trong bộ nhớ tới `expires_at`, trần 10 000 mục (đầy thì dọn mục hết hạn trước, vẫn đầy thì `503`).
+-- **Log.** Chỉ ghi mã trạng thái, thời gian, `message_id` đã kiểm, lý do từ chối và `trace_id` của EAIS. Không ghi câu hỏi, câu trả lời, `request_id`, `callback_url` hay token. Mỗi việc được nhận lần đầu (`202` với `"status":"accepted"`) có đúng một dòng `việc xong` cùng `kết cục`: `answered`, `busy`, `empty`, `expired`, hoặc `dropped_shutdown` (bị huỷ lúc tắt, dù còn trong hàng đợi, đang hỏi hay đang gửi callback). `request_id` trùng (`202` với `"status":"duplicate"`) chỉ có dòng `webhook`, không có dòng `việc xong`. Trường `tin_bị_cắt` đếm số tin bị trần byte cắt bớt hoặc bỏ (trần mỗi tin, trần cả thân). Cầu lai thêm dòng `dự phòng` (mục Cầu lai).
++- **Log.** Chỉ ghi mã trạng thái, thời gian, `message_id` đã kiểm, lý do từ chối và `trace_id` của EAIS. Không ghi câu hỏi, câu trả lời, `request_id`, `callback_url` hay token. Mỗi việc được nhận lần đầu (`202` với `"status":"accepted"`) có đúng một dòng `việc xong` cùng `kết cục`: `answered`, `busy`, `empty`, `expired`, hoặc `dropped_shutdown` (bị huỷ lúc tắt, dù còn trong hàng đợi, đang hỏi hay đang gửi callback). `request_id` trùng (`202` với `"status":"duplicate"`) chỉ có dòng `webhook`, không có dòng `việc xong`. Trường `tin_bị_cắt` đếm số tin bị trần byte cắt bớt hoặc bỏ (trần mỗi tin, trần cả thân). Cầu lai thêm dòng `dự phòng` (mục Cầu lai). Trường `câu_cố_định` của dòng `việc xong` là `call_only` / `image_ref` khi cầu tự trả câu cố định (kết cục vẫn `answered`), rỗng với câu trả lời thường.
+ - **Tắt cầu** (`SIGINT` / `SIGTERM`). Theo thứ tự: (1) ngừng nhận và chờ các yêu cầu HTTP đang xử lý xong, tối đa 10 giây; (2) đóng cửa nhận việc (`503`) rồi cho việc đã nhận chạy nốt, tối đa 10 giây; (3) hết hạn thì huỷ lời gọi model / EAIS, vòng gửi lại callback và việc còn trong hàng đợi (mỗi việc bị huỷ một dòng `dropped_shutdown`), rồi ghi `"câu trả lời bị bỏ lúc tắt"=<số>` vào log. Tổng thời gian dừng tối đa khoảng 20 giây. Chống trùng, hàng đợi và lịch sử nằm trong bộ nhớ, nên mất khi khởi động lại.
+ - **Giới hạn đã biết: trần gửi của bên chat.** Bên chat kiểm trần gửi tin của tài khoản TRƯỚC khi nhận ra tin trùng, nên mỗi lần cầu gửi lại cả lô sau `429` vẫn tốn lượt cho các tin đã nhận; nhiều câu trả lời của cùng tài khoản cũng tranh nhau cùng xô lượt. Cầu chỉ giảm được bằng nhịp lùi; câu trả lời nhiều tin lúc tài khoản bận vẫn có thể tới muộn hoặc không tới trước `expires_at`. Sửa gốc nằm ở bên chat: kiểm trùng trước trần, hoặc chỉ tính lượt cho tin mới.
+ - **Quyền.** Mọi thành viên chat dùng chung MỘT danh tính phía sau (token EAIS hoặc khoá model). Cầu không chuyển `sender_contact_id` thành quyền riêng.
+@@ -116,6 +123,8 @@ Mọi biến có tiền tố `EAIS_CHATBRIDGE_`.
+ | `EAIS_FALLBACK_LLM` | | `0` | `1`: cầu lai — phòng EAIS hỏi tiếp model khi EAIS trả lời "không có tài liệu / ngoài phạm vi"; cần `EAIS_ROOMS`. Giá trị khác `0` / `1` là lỗi khởi động |
+ | `FALLBACK_SYSTEM_PROMPT` | | câu viết chung | lời dặn nối sau `LLM_SYSTEM_PROMPT` ở lượt dự phòng |
+ | `FALLBACK_LABEL` | | `Kiến thức chung (không có trong tài liệu đã nạp) — cần kiểm chứng:` | nhãn đứng đầu câu dự phòng |
++| `CALL_ONLY_REPLY` | | câu hỏi lại ngắn, nói chưa xem được ảnh / tệp kèm | câu cầu tự trả khi `question` chỉ là lời gọi bot (không hỏi EAIS hay model) |
++| `IMAGE_REF_REPLY` | | câu hỏi lại ngắn, nói chưa xem được ảnh và nhờ mô tả hiện tượng nhìn thấy, lúc xuất hiện | câu cầu tự trả khi `question` trỏ tới ảnh kèm theo (không hỏi EAIS hay model) |
+ | `EAIS_URL` | khi `eais` hoặc có `EAIS_ROOMS` | | URL gốc của EAIS; cầu tự nối `/v1/ask` |
+ | `EAIS_TOKEN` | khi `eais` hoặc có `EAIS_ROOMS` | | token Bearer gọi EAIS |
+ | `CONVERSATION_PREFIX` | | `chat` | tiền tố của `conversation_id` khi gửi sang EAIS |
+diff --git a/cmd/chatbridge/bridge.go b/cmd/chatbridge/bridge.go
+index 0f2725e..d69f1ae 100644
+--- a/cmd/chatbridge/bridge.go
++++ b/cmd/chatbridge/bridge.go
+@@ -44,6 +44,13 @@ type answerer interface {
+ 	delivered(in inbound, answer string)
+ }
+ 
++// fixedAnswer trả một câu cố định của cầu: không hỏi EAIS hay model, không ghi lịch sử. kind ("call_only" | "image_ref") vào trường câu_cố_định của
++// dòng "việc xong" để đếm tỉ lệ khi chạy thật.
++type fixedAnswer struct{ text, kind string }
++
++func (f fixedAnswer) ask(context.Context, inbound) (string, string, error) { return f.text, "", nil }
++func (fixedAnswer) delivered(inbound, string)                              {}
++
+ type bridge struct {
+ 	cfg     config
+ 	log     *slog.Logger
+@@ -97,6 +104,12 @@ func newBridge(cfg config, log *slog.Logger) *bridge {
+ // lịch sử llm vì vậy có lượt của phòng EAIS, nhưng CHỈ lượt dự phòng. Phòng khác dùng bộ của MODE. Mỗi việc một eaisAnswerer (giữ trạng thái
+ // dự phòng của việc đó). Tra theo id đã bỏ số 0 đứng đầu: bên chat dùng id số (int64), "02" là phòng 2 — tra nguyên văn thì câu đó đi model.
+ func (b *bridge) answererFor(in inbound) answerer {
++	if callOnly(in.Question) { // chỉ là lời gọi bot (mọi phòng, mọi chế độ): không hỏi EAIS hay model
++		return fixedAnswer{b.cfg.CallOnlyReply, "call_only"}
++	}
++	if refersToImage(in.Question) { // trỏ tới ảnh kèm theo mà payload không mang ảnh: không hỏi EAIS hay model
++		return fixedAnswer{b.cfg.ImageRefReply, "image_ref"}
++	}
+ 	if b.cfg.EAISRooms[strings.TrimLeft(in.ConversationID, "0")] {
+ 		e := &eaisAnswerer{b: b}
+ 		if b.cfg.EAISFallbackLLM {
+@@ -292,6 +305,7 @@ func (b *bridge) process(in inbound) {
+ 		b.wg.Done()
+ 		return
+ 	}
++	in.Question = dropCallTag(in.Question) // trước MỌI nơi dùng câu hỏi: EAIS, model, lượt dự phòng, lịch sử
+ 	ctx, cancel := context.WithDeadline(b.base, in.ExpiresAt.Add(-b.reserve))
+ 	a := b.answererFor(in)
+ 	answer, traceID, err := a.ask(ctx, in)
+@@ -330,7 +344,10 @@ func (b *bridge) deliver(in inbound, a answerer, body []byte, parts []string, cu
+ 	if cbErr == nil && outcome == "answered" {
+ 		a.delivered(in, strings.Join(parts, "\n\n"))
+ 	}
+-	lv, cbCause := slog.LevelInfo, ""
++	lv, cbCause, fixed := slog.LevelInfo, "", ""
++	if f, ok := a.(fixedAnswer); ok {
++		fixed = f.kind
++	}
+ 	if cbErr != nil || outcome != "answered" {
+ 		lv = slog.LevelWarn
+ 	}
+@@ -342,7 +359,7 @@ func (b *bridge) deliver(in inbound, a answerer, body []byte, parts []string, cu
+ 		outcome = "dropped_shutdown"
+ 	}
+ 	b.log.Log(context.Background(), lv, "việc xong", "message_id", in.MessageID, "kết cục", outcome, "số tin", len(parts), "tin_bị_cắt", cut, "lỗi trả lời", cause,
+-		"callback_status", status, "callback_lần", attempts, "lỗi callback", cbCause, "ms", time.Since(start).Milliseconds(), "trace_id", traceID)
++		"callback_status", status, "callback_lần", attempts, "lỗi callback", cbCause, "ms", time.Since(start).Milliseconds(), "trace_id", traceID, "câu_cố_định", fixed)
+ }
+ 
+ var (
+diff --git a/cmd/chatbridge/contract.go b/cmd/chatbridge/contract.go
+index cb059ae..863f7c9 100644
+--- a/cmd/chatbridge/contract.go
++++ b/cmd/chatbridge/contract.go
+@@ -5,7 +5,7 @@ package main
+ //
+ //   Vào:  POST /v1/hooks/chat-question, Authorization: Bearer <khoá chung>, Content-Type: application/json
+ //         {"request_id","callback_url","question","conversation_id","message_id","sender_contact_id","sent_at"?,"expires_at"}
+-//         cầu trả 202 khi ĐÃ NHẬN (chưa có câu trả lời).
++//         cầu trả 202 khi ĐÃ NHẬN (chưa có câu trả lời). Mỗi chỗ thành viên tag bot trong question là đúng chữ callTag ("@bot").
+ //   Ra:   POST callback_url {"request_id": <nguyên văn>, "answers": [1..maxAnswerParts tin, mỗi tin 1..maxAnswerBytes byte]}, cả thân
+ //         ≤ maxCallbackBody byte, trước expires_at; 429 thì chờ max(Retry-After, nhịp lùi), 5xx / lỗi mạng thì nghỉ lùi, rồi gửi lại ĐÚNG
+ //         thân đó tới expires_at; 4xx khác thì thôi.
+@@ -20,7 +20,10 @@ import (
+ 	"slices"
+ 	"strings"
+ 	"time"
++	"unicode"
+ 	"unicode/utf8"
++
++	"golang.org/x/text/unicode/norm"
+ )
+ 
+ const (
+@@ -271,3 +274,96 @@ func isHeading(p string) bool {
+ 	last, _ := utf8.DecodeLastRuneInString(p)
+ 	return !strings.Contains(p, "\n") && utf8.RuneCountInString(p) <= headingRunes && !strings.ContainsRune(".!…", last)
+ }
++
++// callTag: ứng dụng chat thay mỗi chỗ tag bot trong question bằng đúng chữ này. Đó là dấu GỌI, không phải nội dung: để nguyên thì chữ "bot" làm lệch
++// truy hồi của EAIS ("@bot <câu>" ra đoạn lạc đề) và câu chỉ có tag rơi xuống model.
++const callTag = "@bot"
++
++// dropCallTag bỏ mọi callTag đứng thành token riêng — trước (xét chữ ĐÃ GIỮ, nên "@bot@bot" bỏ cả hai) và sau không dính chữ, số, dấu kết hợp hay "_":
++// "@bota", "@botanic", "a@bot.vn" giữ nguyên — cùng khoảng trắng ngang ngay sau nó; rồi gộp khoảng trắng thừa trong từng dòng và cắt phần thừa ở đầu câu
++// (leadingJunk: ", cho hỏi…" thành "cho hỏi…", "(@bot) hỏi" thành "hỏi"). Câu không có dấu gọi trả nguyên văn.
++func dropCallTag(q string) string {
++	var b strings.Builder
++	dropped := false
++	for i := 0; i < len(q); {
++		before, _ := utf8.DecodeLastRuneInString(b.String())
++		after, _ := utf8.DecodeRuneInString(q[min(i+len(callTag), len(q)):])
++		if strings.HasPrefix(q[i:], callTag) && !wordRune(before) && !wordRune(after) {
++			for i += len(callTag); i < len(q) && (q[i] == ' ' || q[i] == '\t'); i++ {
++			}
++			dropped = true
++			continue
++		}
++		b.WriteByte(q[i])
++		i++
++	}
++	if !dropped {
++		return q
++	}
++	lines := strings.Split(b.String(), "\n")
++	for i, l := range lines {
++		lines[i] = strings.Join(strings.Fields(l), " ")
++	}
++	return leadingJunk.ReplaceAllString(strings.TrimSpace(strings.Join(lines, "\n")), "")
++}
++
++// leadingJunk: khoảng trắng, dấu ngắt câu và cặp ngoặc RỖNG còn lại ở đầu câu sau khi bỏ dấu gọi. Không cắt "-" (số âm) hay ngoặc có nội dung.
++var leadingJunk = regexp.MustCompile(`^(?:[\s,;:.!?…]|\(\)|\[\]|\{\})+`)
++
++func wordRune(r rune) bool {
++	return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) || r == '_'
++}
++
++// callWords: thán từ gọi. Câu (đã bỏ dấu gọi) chỉ còn MỘT trong các cụm này — sau khi bỏ dấu câu, emoji, khoảng trắng — là chỉ gọi bot, không có gì
++// để hỏi: ơi, ơi ơi, alo (cả alo kéo dài: aloo, alooo…), a lô, ê, nè. Giữ NGẮN: lời chào có nội dung ("chào bạn", "hello") vẫn là câu hỏi thường.
++var callWords = regexp.MustCompile(`^(?:ơi(?: ơi)?|alo+|a lô|ê|nè)$`)
++
++// callOnly: q (đã bỏ dấu gọi) rỗng sau khi bỏ mọi thứ không phải chữ / số, hoặc chỉ còn một thán từ gọi (callWords).
++func callOnly(q string) bool {
++	w := strings.Join(strings.FieldsFunc(norm.NFC.String(strings.ToLower(q)), func(r rune) bool { return !wordRune(r) || r == '_' }), " ")
++	return w == "" || callWords.MatchString(w)
++}
++
++// imagePrev / imageNext: từ NGAY TRƯỚC / NGAY SAU "hình" / "ảnh" khiến nó là chữ trỏ tới ảnh kèm theo (refersToImage). Hai tập NGẮN, cố ý.
++var (
++	imagePrev = map[string]bool{"như": true, "trong": true, "xem": true, "ở": true, "theo": true, "cái": true, "tấm": true, "bức": true}
++	imageNext = map[string]bool{"trên": true, "này": true, "dưới": true, "đó": true, "kèm": true, "bên": true, "vừa": true, "có": true, "thì": true,
++		"em": true, "anh": true, "chị": true, "mình": true, "nha": true, "nhé": true, "ạ": true, "gửi": true, "giúp": true}
++)
++
++// refersToImage: phần chữ (đã bỏ dấu gọi) trỏ tới ảnh / hình kèm theo ("như hình trên", "trong ảnh có gì", "Ảnh này bị gì"). Payload chưa mang ảnh:
++// hỏi kho hay model thì câu trả lời đoán nội dung ảnh (ca thật: trả lời bằng một công thức khác hẳn công thức trong ảnh). Tiếng Việt ghép theo âm tiết
++// ("tình hình", "mô hình", "ảnh hưởng", "hình thành", "hình như" = có vẻ), nên "hình" / "ảnh" — CÓ DẤU, "anh" là đại từ — chỉ tính khi ĐỦ HAI phía: từ
++// ngay trước thuộc imagePrev hoặc nó đứng đầu câu (không có từ trước, hay ngăn với từ trước bằng dấu câu / xuống dòng), VÀ từ ngay sau thuộc imageNext
++// hoặc hết câu / dấu câu. Từ sau là số ("Ảnh 05" — tên tài liệu trong kho) hay từ khác thì không tính.
++// shortcut: nhận diện bằng tách từ + hai tập từ ngắn, lọt cách viết khác ("em gửi ảnh") — nâng lên khi payload có attachments[].
++func refersToImage(q string) bool {
++	q = norm.NFC.String(strings.ToLower(q))
++	type word struct {
++		s          string
++		start, end int
++	}
++	var ws []word
++	start := -1
++	for i, r := range q + " " {
++		if wordRune(r) {
++			if start < 0 {
++				start = i
++			}
++		} else if start >= 0 {
++			ws, start = append(ws, word{q[start:i], start, i}), -1
++		}
++	}
++	apart := func(a, b int) bool { return strings.Trim(q[a:b], " \t") != "" } // giữa hai từ có dấu câu / xuống dòng
++	for i, w := range ws {
++		if w.s != "hình" && w.s != "ảnh" {
++			continue
++		}
++		prevOK := i == 0 || apart(ws[i-1].end, w.start) || imagePrev[ws[i-1].s]
++		nextOK := i == len(ws)-1 || apart(w.end, ws[i+1].start) || imageNext[ws[i+1].s]
++		if prevOK && nextOK {
++			return true
++		}
++	}
++	return false
++}
+diff --git a/cmd/chatbridge/goi_bot_test.go b/cmd/chatbridge/goi_bot_test.go
+new file mode 100644
+index 0000000..d097dc1
+--- /dev/null
++++ b/cmd/chatbridge/goi_bot_test.go
+@@ -0,0 +1,175 @@
++package main
++
++import (
++	"encoding/json"
++	"slices"
++	"strings"
++	"testing"
++	"time"
++)
++
++// Dấu gọi bot (KO-15): ứng dụng chat thay mỗi chỗ tag bot trong question bằng đúng "@bot". Cầu bỏ dấu gọi trước khi hỏi EAIS / model.
++
++// eaisText đọc text của yêu cầu thứ i mà EAIS giả nhận.
++func eaisText(t *testing.T, ea *recorder, i int) string {
++	t.Helper()
++	var sent struct {
++		Text string `json:"text"`
++	}
++	if err := json.Unmarshal(ea.bodyN(t, i), &sent); err != nil {
++		t.Fatal(err)
++	}
++	return sent.Text
++}
++
++// EAIS nhận ĐÚNG câu không có "@bot" (so với chính câu đó viết không có dấu gọi); "@botanic", "@bota", "a@bot.vn", "@An" giữ nguyên.
++func TestGoiBotBoTruocKhiHoiEAIS(t *testing.T) {
++	for q, want := range map[string]string{
++		"@bot tại sao bề mặt bị rỗ?":               "tại sao bề mặt bị rỗ?",
++		"Cho hỏi @bot giá bao nhiêu":               "Cho hỏi giá bao nhiêu",
++		"@bot hỏi @An giúp":                        "hỏi @An giúp",
++		"hỏi giúp @bot":                            "hỏi giúp",
++		"hỏi @bot\ngiúp":                           "hỏi\ngiúp",
++		"@bot, cho hỏi lịch họp":                   "cho hỏi lịch họp", // dấu câu thừa ở đầu sau khi bỏ dấu gọi bị cắt (KO-15 lượt 2)
++		"(@bot) hỏi giờ họp":                       "hỏi giờ họp",
++		"@bot@bot hỏi giờ họp":                     "hỏi giờ họp",
++		"@bot (gấp) hỏi giờ họp":                   "(gấp) hỏi giờ họp",
++		"@bot -5 độ thì sao":                       "-5 độ thì sao",
++		"@bot  @bot   hai lần\n@bot dòng hai":      "hai lần\ndòng hai",
++		"@botanic là gì":                           "@botanic là gì",
++		"@bota ơi":                                 "@bota ơi",
++		"gửi về a@bot.vn được không":               "gửi về a@bot.vn được không",
++		"câu không gọi   giữ nguyên  khoảng trắng": "câu không gọi   giữ nguyên  khoảng trắng",
++	} {
++		e, ea := cauLai(t, eaisWith("đáp kho", "RESOLVED", "RAG", true), chatOK("đáp chung"), nil)
++		cbs := e.hoi("2", "r-1", q)
++		if ea.hits() != 1 || e.up.hits() != 0 || len(cbs) != 1 {
++			t.Fatalf("%q: EAIS %d, model %d, callback %d", q, ea.hits(), e.up.hits(), len(cbs))
++		}
++		if got := eaisText(t, ea, 0); got != want {
++			t.Errorf("%q: EAIS nhận %q, muốn %q", q, got, want)
++		}
++	}
++}
++
++// Câu chỉ là lời gọi (rỗng sau khi bỏ dấu gọi, dấu câu, emoji; hoặc chỉ một thán từ gọi): KHÔNG hỏi EAIS, KHÔNG hỏi model — kể cả phòng EAIS có cầu
++// lai bật và phòng llm —, trả đúng CALL_ONLY_REPLY, không ghi lịch sử. Lời chào có nội dung ("chào bạn", "hello") vẫn đi đường thường.
++func TestGoiBotChiLoiGoiKhongHoiAi(t *testing.T) {
++	for _, room := range []string{"2", "5"} {
++		for _, q := range []string{"@bot", "@bot ơi", "@bot alo", "@bot a lô!", "@bot Ê", "@bot nè 🙏", "@bot ???", "  @bot  ", "@bot\n@bot ơi",
++			"@bot alooo", "@bot aloo", "@bot ơi ơi", "@bot@bot"} {
++			e, ea := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK("đáp chung"), map[string]string{"EAIS_FALLBACK_LLM": "1"})
++			cbs := e.hoi(room, "r-1", q)
++			if ea.hits() != 0 || e.up.hits() != 0 || len(cbs) != 1 || !slices.Equal(cbs[0].Answers, []string{defaultCallOnlyReply}) {
++				t.Errorf("phòng %s, %q: EAIS %d, model %d, callback %+v; muốn 0, 0 và câu hỏi lại", room, q, ea.hits(), e.up.hits(), cbs)
++			}
++			if h := e.b.ans.(*llmAnswerer).hist.get(room, time.Now()); len(h) != 0 {
++				t.Errorf("phòng %s, %q: câu chỉ lời gọi mà lịch sử có %+v", room, q, h)
++			}
++			if !strings.Contains(e.logs.String(), `"kết cục"=answered`) || !strings.Contains(e.logs.String(), "câu_cố_định=call_only") {
++				t.Errorf("phòng %s, %q: dòng việc xong thiếu câu_cố_định=call_only (kết cục vẫn answered):\n%s", room, q, e.logs)
++			}
++		}
++		for _, q := range []string{"@bot chào bạn", "@bot hello", "@bot ơi cho hỏi giờ họp", "@bot aloe là gì"} {
++			e, ea := cauLai(t, eaisWith("đáp kho", "RESOLVED", "RAG", true), chatOK("đáp chung"), nil)
++			if cbs := e.hoi(room, "r-1", q); ea.hits()+e.up.hits() != 1 || len(cbs) != 1 || cbs[0].text() == defaultCallOnlyReply {
++				t.Errorf("phòng %s, %q: lời chào có nội dung phải đi đường thường; EAIS %d, model %d, callback %+v", room, q, ea.hits(), e.up.hits(), cbs)
++			}
++			if !strings.Contains(e.logs.String(), `câu_cố_định=""`) {
++				t.Errorf("phòng %s, %q: câu thường phải có câu_cố_định rỗng:\n%s", room, q, e.logs)
++			}
++		}
++	}
++	e, _ := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK("đáp chung"), map[string]string{"CALL_ONLY_REPLY": "Hỏi gì ạ?"})
++	if cbs := e.hoi("2", "r-1", "@bot"); len(cbs) != 1 || cbs[0].text() != "Hỏi gì ạ?" {
++		t.Errorf("CALL_ONLY_REPLY tự đặt: callback %+v", cbs)
++	}
++}
++
++// Phòng llm, và lượt dự phòng của phòng EAIS: model nhận câu không có "@bot"; lịch sử (cả lượt sau gửi lại cho model) không chứa "@bot".
++func TestGoiBotBoTruocKhiHoiModel(t *testing.T) {
++	for _, room := range []string{"5", "2"} {
++		e, ea := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK("đáp chung"), map[string]string{"EAIS_FALLBACK_LLM": "1"})
++		e.hoi(room, "r-1", "@bot tại sao bề mặt bị rỗ?")
++		e.hoi(room, "r-2", "Cho hỏi @bot giá bao nhiêu")
++		if e.up.hits() != 2 {
++			t.Fatalf("phòng %s: model %d lần, muốn 2", room, e.up.hits())
++		}
++		if room == "2" && (eaisText(t, ea, 0) != "tại sao bề mặt bị rỗ?" || eaisText(t, ea, 1) != "Cho hỏi giá bao nhiêu") {
++			t.Errorf("phòng 2: EAIS nhận %q, %q", eaisText(t, ea, 0), eaisText(t, ea, 1))
++		}
++		_, msgs := chatReq(t, e.up.bodyN(t, 1))
++		if last := msgs[len(msgs)-1].Content; last != "[người 300] Cho hỏi giá bao nhiêu" {
++			t.Errorf("phòng %s: model nhận %q", room, last)
++		}
++		for _, m := range msgs {
++			if strings.Contains(m.Content, "@bot") {
++				t.Errorf("phòng %s: lời gửi model còn @bot: %q", room, m.Content)
++			}
++		}
++		for _, m := range e.b.ans.(*llmAnswerer).hist.get(room, time.Now()) {
++			if strings.Contains(m.Content, "@bot") {
++				t.Errorf("phòng %s: lịch sử còn @bot: %q", room, m.Content)
++			}
++		}
++	}
++}
++
++// MODE=eais (mọi phòng hỏi EAIS): cũng bỏ dấu gọi, câu chỉ lời gọi cũng không hỏi EAIS.
++func TestGoiBotCheDoEAIS(t *testing.T) {
++	ea := newRecorder(t, eaisWith("đáp kho", "RESOLVED", "RAG", true))
++	e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"MODE": "eais", "EAIS_URL": ea.srv.URL})
++	e.hoi("9", "r-1", "@bot tại sao bề mặt bị rỗ?")
++	if ea.hits() != 1 || eaisText(t, ea, 0) != "tại sao bề mặt bị rỗ?" {
++		t.Errorf("MODE=eais: EAIS %d lần, nhận %q", ea.hits(), eaisText(t, ea, 0))
++	}
++	if cbs := e.hoi("9", "r-2", "@bot ơi"); ea.hits() != 1 || len(cbs) != 1 || cbs[0].text() != defaultCallOnlyReply {
++		t.Errorf("MODE=eais, chỉ lời gọi: EAIS %d lần, callback %+v", ea.hits(), cbs)
++	}
++}
++
++// Câu trỏ tới ảnh / hình kèm theo (ca thật: ảnh kèm chú thích, payload không mang ảnh): KHÔNG hỏi EAIS, KHÔNG hỏi model — phòng EAIS có cầu lai bật và
++// phòng llm —, trả đúng IMAGE_REF_REPLY, không ghi lịch sử, dòng việc xong có câu_cố_định=image_ref. Tiếng Việt ghép theo âm tiết nên "hình" / "ảnh"
++// trong từ ghép ("tình hình", "mô hình", "ảnh hưởng", "hình thành"), "hình như" (= có vẻ), "anh" (đại từ) và "Ảnh 05" (tên tài liệu trong kho) đi đường thường.
++func TestGoiBotTroToiAnhKhongHoiAi(t *testing.T) {
++	that := "@bot tôi có công thức như hình trên, sau khi thử nghiệm thì lại có hiện tượng như hình trên. Bạn có thể giúp tôi tìm hiểu nguyên nhân được ko"
++	for _, room := range []string{"2", "5"} {
++		for _, q := range []string{that, "trong ảnh có gì", "Ảnh này bị gì", "hình trên bị gì vậy", "như hình em gửi", "xem ảnh giúp em",
++			"theo hình thì sao", "@bot xem hình giúp em", "lỗi như ảnh", "mẫu ở hình\nnày là gì", "vết ở hi\u0300nh trên là gì", "Chào em. Ảnh này bị gì?"} {
++			e, ea := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK("đáp chung"), map[string]string{"EAIS_FALLBACK_LLM": "1"})
++			cbs := e.hoi(room, "r-1", q)
++			if ea.hits() != 0 || e.up.hits() != 0 || len(cbs) != 1 || cbs[0].text() != defaultImageRefReply {
++				t.Errorf("phòng %s, %q: EAIS %d, model %d, callback %+v; muốn 0, 0 và câu hỏi lại về ảnh", room, q, ea.hits(), e.up.hits(), cbs)
++			}
++			if h := e.b.ans.(*llmAnswerer).hist.get(room, time.Now()); len(h) != 0 {
++				t.Errorf("phòng %s, %q: lịch sử có %+v", room, q, h)
++			}
++			if !strings.Contains(e.logs.String(), "câu_cố_định=image_ref") {
++				t.Errorf("phòng %s, %q: dòng việc xong thiếu câu_cố_định=image_ref:\n%s", room, q, e.logs)
++			}
++		}
++		for _, q := range []string{"với tình hình này thì xử lý sao", "tình hình trên", "mô hình này", "cấu hình này", "màn hình trên máy pha màu báo lỗi",
++			"loại hình này", "địa hình này", "điển hình này", "vô hình trên bề mặt", "định hình trên khuôn", "tạo hình này",
++			"vai trò của chất trợ tạo màng trong hình thành màng", "trong ảnh hưởng của nhiệt độ", "cần xem ảnh hưởng của độ ẩm", "như ảnh hưởng gì",
++			"như hình thức", "trong hình dạng hạt", "sơn rạn trong ảnh 05 công thức gồm gì", "Hình như bề mặt bị rỗ", "@bot hình như bị lỗi",
++			"anh xem giúp em", "nhờ anh này xem giúp", "anh trên nhóm hỏi gì", "ảnh hưởng này", "không ảnh hưởng gì"} {
++			e, ea := cauLai(t, eaisWith("đáp kho", "RESOLVED", "RAG", true), chatOK("đáp chung"), nil)
++			if cbs := e.hoi(room, "r-1", q); ea.hits()+e.up.hits() != 1 || len(cbs) != 1 || cbs[0].text() == defaultImageRefReply {
++				t.Errorf("phòng %s, %q: không trỏ tới ảnh, phải đi đường thường; EAIS %d, model %d, callback %+v", room, q, ea.hits(), e.up.hits(), cbs)
++			}
++		}
++	}
++	e, _ := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK("đáp chung"), map[string]string{"IMAGE_REF_REPLY": "Gõ nội dung ảnh giúp em."})
++	if cbs := e.hoi("2", "r-1", "trong ảnh có gì"); len(cbs) != 1 || cbs[0].text() != "Gõ nội dung ảnh giúp em." {
++		t.Errorf("IMAGE_REF_REPLY tự đặt: callback %+v", cbs)
++	}
++}
++
++// Câu hỏi lại mặc định về ảnh KHÔNG mời người hỏi gõ công thức / tỉ lệ / số liệu nội bộ vào nhóm chat — chỉ xin mô tả hiện tượng và lúc xuất hiện.
++func TestCauHoiLaiAnhKhongXinSoLieuNoiBo(t *testing.T) {
++	for _, cam := range []string{"tỉ lệ", "tỷ lệ", "công thức", "%", "thành phần"} {
++		if strings.Contains(strings.ToLower(defaultImageRefReply), cam) {
++			t.Errorf("câu hỏi lại về ảnh xin %q: %q", cam, defaultImageRefReply)
++		}
++	}
++}
+diff --git a/cmd/chatbridge/main.go b/cmd/chatbridge/main.go
+index 62eefd2..17c2f97 100644
+--- a/cmd/chatbridge/main.go
++++ b/cmd/chatbridge/main.go
+@@ -43,6 +43,15 @@ const defaultFallbackPrompt = "Câu hỏi này không có trong tài liệu đã
+ // defaultFallbackLabel đứng đầu câu dự phòng (dòng đầu của tin đầu).
+ const defaultFallbackLabel = "Kiến thức chung (không có trong tài liệu đã nạp) — cần kiểm chứng:"
+ 
++// defaultCallOnlyReply: câu cầu tự trả khi câu hỏi chỉ là lời gọi bot (callOnly). Câu đó có thể đến từ một ảnh chỉ kèm tag bot, mà payload chưa
++// mang ảnh: nói rõ là chưa xem được tệp kèm, không đoán nội dung.
++const defaultCallOnlyReply = "Em đây ạ. Em chưa xem được ảnh hay tệp kèm theo — anh/chị gõ giúp em câu hỏi hoặc mô tả nội dung nhé."
++
++// defaultImageRefReply: câu cầu tự trả khi câu hỏi trỏ tới ảnh / hình kèm theo (refersToImage) — payload chưa mang ảnh, hỏi kho hay model thì câu trả
++// lời đoán nội dung ảnh. Chỉ xin mô tả HIỆN TƯỢNG và lúc xuất hiện; không xin công thức / tỉ lệ / số liệu nội bộ (mời gõ vào nhóm chat là sai).
++const defaultImageRefReply = "Em chưa xem được ảnh trong tin nhắn nên chưa phân tích được. Anh/chị mô tả giúp em hiện tượng nhìn thấy trên mẫu " +
++	"(ví dụ nhăn, rỗ, hố, chảy, nứt…) và xuất hiện lúc nào nhé."
++
+ type config struct {
+ 	Addr          string
+ 	Key           string          // khoá Bearer bên chat phải gửi
+@@ -55,6 +64,8 @@ type config struct {
+ 	EAISFallbackLLM bool
+ 	FallbackPrompt  string // nối sau SystemPrompt ở lượt dự phòng
+ 	FallbackLabel   string // nhãn đầu câu dự phòng
++	CallOnlyReply   string // câu trả khi câu hỏi chỉ là lời gọi bot (không hỏi EAIS / model)
++	ImageRefReply   string // câu trả khi câu hỏi trỏ tới ảnh kèm theo (không hỏi EAIS / model)
+ 
+ 	LLMURL       string // <BASE_URL>/chat/completions
+ 	LLMModel     string
+@@ -82,6 +93,7 @@ func loadConfig(getenv func(string) string) (config, error) {
+ 		EAISToken: get("EAIS_TOKEN", ""), ConvPrefix: get("CONVERSATION_PREFIX", "chat"),
+ 		CallbackHosts: map[string]bool{}, EAISRooms: map[string]bool{},
+ 		FallbackPrompt: get("FALLBACK_SYSTEM_PROMPT", defaultFallbackPrompt), FallbackLabel: get("FALLBACK_LABEL", defaultFallbackLabel),
++		CallOnlyReply: get("CALL_ONLY_REPLY", defaultCallOnlyReply), ImageRefReply: get("IMAGE_REF_REPLY", defaultImageRefReply),
+ 	}
+ 	var errs []error
+ 	need := func(k, v string) {

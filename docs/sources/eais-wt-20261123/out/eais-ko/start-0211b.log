@@ -1,0 +1,15 @@
+build eais từ /home/luannt/application/opensource/eais-wt/w-ko (f24c0e9, 0 tệp chưa commit)
+migration đã áp (các tệp đã áp trước đó được bỏ qua)
+time=2026-11-02T10:08:49.039+07:00 level=INFO msg="pack chỉ tài liệu (không có sources.yaml): chỉ nạp docs/" pack=/home/luannt/application/notes/eais/z-luannt-eais-case-kieu-oanh/eais/pack
+time=2026-11-02T10:08:49.040+07:00 level=WARN msg="BẬT truy hồi lai: chữ đoạn tài liệu của tenant + câu hỏi gửi ra dịch vụ nhúng; câu hỏi + đoạn ứng viên gửi ra dịch vụ xếp lại (nếu bật)" không_gian=jina-embeddings-v5-text-small/1024/retrieval.passage xếp_lại=true min_score=0.175
+time=2026-11-02T10:08:49.040+07:00 level=WARN msg="pack không có tool lệnh nào (tools.yaml vắng, đổi tên hay rỗng): không có route /v1/commands/<tool>" pack=/home/luannt/application/notes/eais/z-luannt-eais-case-kieu-oanh/eais/pack
+time=2026-11-02T10:11:20.135+07:00 level=INFO msg="đã đồng bộ vector kho tri thức" tenant=kieu-oanh-son vector="jina-embeddings-v5-text-small/1024/retrieval.passage: 1880 vector mới, 1880 xoá"
+NẠP kieu-oanh-son: 0 quan sát, 0 cách ly (0 ghi mới, 0 đã có từ lần nạp cùng mã), 0 bản tài liệu bị giữ (không công bố), 0 bản giữ nguyên công bố
+tài liệu đã nạp: 818 bản
+mã lần nạp: load-a320a3e5f75fc57a
+phiên bản dữ liệu: 7d9b6635e0dc1c148031bbbc1d12e4817a32508d15f9752ab362469d3c814101
+phiên bản pack: e87d7ab2b9ec0535
+thời gian: 150852 ms
+xem cách ly: eais quarantine -tenant kieu-oanh-son load-a320a3e5f75fc57a
+vector: jina-embeddings-v5-text-small/1024/retrieval.passage: 1880 vector mới, 1880 xoá
+đã bật pid 92188 ở http://127.0.0.1:18580 (log /home/luannt/application/opensource/eais-wt/out/eais-ko/eais.log); biến môi trường: EAIS_EMBED_API_KEY EAIS_RERANK_PROVIDER EAIS_EMBED_DIM EAIS_EMBED_MODEL EAIS_RAG_MIN_SCORE EAIS_EMBED_PASSAGE_TASK EAIS_EMBED_MAX_RETRIES EAIS_RERANK_MODEL EAIS_ANSWER_BASE_URL EAIS_ANSWER_PROVIDER EAIS_RERANK_API_KEY EAIS_ANSWER_API_KEY EAIS_EMBED_PROVIDER EAIS_RAG_POOL EAIS_EMBED_BATCH EAIS_EMBED_QUERY_TASK EAIS_ANSWER_MODEL EAIS_PG_DSN EAIS_EMBED_BASE_URL PATH EAIS_RERANK_BASE_URL 

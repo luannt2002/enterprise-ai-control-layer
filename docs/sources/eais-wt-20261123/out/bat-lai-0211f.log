@@ -1,0 +1,22 @@
+ Container eais-pg Running 
+ Container eais-pg Waiting 
+ Container eais-pg Healthy 
+PG: eais_ko có 818 tài liệu
+subllm: đang nghe 18080
+build eais từ /home/luannt/application/opensource/eais-wt/w-prov (f24c0e9, 13 tệp chưa commit)
+migration đã áp (các tệp đã áp trước đó được bỏ qua)
+time=2026-11-02T11:54:33.708+07:00 level=INFO msg="pack chỉ tài liệu (không có sources.yaml): chỉ nạp docs/" pack=/home/luannt/application/notes/eais/z-luannt-eais-case-kieu-oanh/eais/pack
+time=2026-11-02T11:54:33.708+07:00 level=WARN msg="BẬT truy hồi lai: chữ đoạn tài liệu của tenant + câu hỏi gửi ra dịch vụ nhúng; câu hỏi + đoạn ứng viên gửi ra dịch vụ xếp lại (nếu bật)" không_gian=jina-embeddings-v5-text-small/1024/retrieval.passage xếp_lại=true min_score=0.175
+time=2026-11-02T11:54:33.708+07:00 level=WARN msg="pack không có tool lệnh nào (tools.yaml vắng, đổi tên hay rỗng): không có route /v1/commands/<tool>" pack=/home/luannt/application/notes/eais/z-luannt-eais-case-kieu-oanh/eais/pack
+time=2026-11-02T11:54:54.291+07:00 level=INFO msg="đã đồng bộ vector kho tri thức" tenant=kieu-oanh-son vector="jina-embeddings-v5-text-small/1024/retrieval.passage: 0 vector mới, 0 xoá"
+NẠP kieu-oanh-son: 0 quan sát, 0 cách ly (0 ghi mới, 0 đã có từ lần nạp cùng mã), 0 bản tài liệu bị giữ (không công bố), 0 bản giữ nguyên công bố
+tài liệu đã nạp: 818 bản
+mã lần nạp: load-69c8919182baf837
+phiên bản dữ liệu: 62cec292a904e6d38e338e884be0c8be1f84c4bc3499c313b9aa7ab8b6925192
+phiên bản pack: e87d7ab2b9ec0535
+thời gian: 20461 ms
+xem cách ly: eais quarantine -tenant kieu-oanh-son load-69c8919182baf837
+vector: jina-embeddings-v5-text-small/1024/retrieval.passage: 0 vector mới, 0 xoá
+đã bật pid 239424 ở http://127.0.0.1:18580 (log /home/luannt/application/opensource/eais-wt/out/eais-ko/eais.log); biến môi trường: EAIS_EMBED_API_KEY EAIS_RERANK_PROVIDER EAIS_EMBED_DIM EAIS_EMBED_MODEL EAIS_RAG_MIN_SCORE EAIS_EMBED_PASSAGE_TASK EAIS_EMBED_MAX_RETRIES EAIS_RERANK_MODEL EAIS_ANSWER_BASE_URL EAIS_ANSWER_GATEWAY_PROVIDER EAIS_ANSWER_PROVIDER EAIS_RERANK_API_KEY EAIS_ANSWER_API_KEY EAIS_EMBED_PROVIDER EAIS_RAG_POOL EAIS_EMBED_BATCH EAIS_EMBED_QUERY_TASK EAIS_ANSWER_MODEL EAIS_PG_DSN EAIS_EMBED_BASE_URL PATH EAIS_RERANK_BASE_URL 
+đã bật pid 239471 ở http://127.0.0.1:18190 (log /home/luannt/application/opensource/eais-wt/out/cau-zalo.log)
+đang nghe 127.0.0.1:18190 (chế độ llm, phòng đi EAIS: [1], dự phòng model: true, phòng đọc ảnh: [])

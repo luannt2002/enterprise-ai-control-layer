@@ -1,0 +1,34 @@
+---
+id: SACH-CTH-072
+version: 1
+status: approved
+---
+# Coatings Technology Handbook (3rd ed.) — Chapter 56: Olefinic Thermoplastic Elastomers
+Nguồn: tệp «Coatings Technology Handbook- Third Edition.pdf»; chữ trích bằng pdftotext, đầu/chân trang lặp đã bỏ; [tr. N] ở đầu mỗi đoạn = số trang PDF; trang PDF 431–433.
+
+[tr. 431] Limitations of TPOE Compounds Jesse Edenbaum Consultant Coating Applications • Primer Systems
+
+## 56.1 Introduction
+[tr. 431] Olefinic elastomers based upon ethylene-propylene and/or ethylene-propylene-diene monomer rubbers (EPR or EPDM) are thermoplastic by virtue of their alloying with isostatic crystalline polypropylene and/or high-density polyethylene (HDPE). These products are produced by high intensity mixing in Banburies continuous mixers, and extruders.
+[tr. 431] The olefin plastics are either pellets or reactor beads, while the rubber can be in bale form for mixing in a Banbury. For mixing in an extruder or continuous mixer, the rubber must be converted to a pellet or granular particle. The high intensity mixing results in a simultaneous comminution of the polymers, with the olefin as the continuous phase and the rubber the dispersed phase. Thus the blend is thermoplastic: the blend viscosity is largely controlled by the choice of polyolefin, and the elasticity is controlled by the rubber segment of the blend.
+[tr. 431] Thermoplastic olefinic elastomers (TPOEs) can be manufactured by blending alone, which limits the elevated temperature properties of the mix, or by blending and cross-linking in situ during the compounding operation. When the compounds are cross-linked, the elevated temperature properties are enhanced. The processing “nerve” of the blend is reduced, and thinner, more complex extruded products are possible.
+[tr. 431] The polymer compound is made broadly versatile by the inclusion of a great variety of additives. In addition to the initial choice of polymers, the ratio of plastic to rubber (hard to soft segment) controls the hardness of the compound to some degree. The use of high permanence petroleum oils that function as permanent plasticizers assists in the control of hardness. Flexural modulus or toughness is more readily controlled by the rubber polymer. The combined use of these ingredients results in a wide variety of physical properties.
+[tr. 431] Fillers, such as fine particle calcium carbonates, clays, talc, and silicas are all usable. TPOE compounds cannot be made to be clear; but very pale, pastel colors are possible. Translucent colors are possible in thin sections. For outdoor use, protection against ultraviolet radiation is needed. The general-purpose compounds are not flame retardant inherently and require a package of halogen donor additives to pass any necessary specifications.
+
+## 56.2 Properties
+[tr. 432] TPOE compounds are inherently of high elongation. They retain their elongation over a wide range of hardness, while the tensile properties vary with hardness; that is, the higher the hardness, the higher the tensile strength. Low temperature properties are excellent over a wide range of hardness. Brittle point is well under –60°C. Permanent set tends to be fair, that is, it varies with temperature and increases at elevated temperature, which limits its usefulness under those environments. The cross-linked compounds, which have superior permanent set, form an exception. These compounds generally have excellent ozone resistance, are superb in electrical properties, and have no processibility problems. TPOE compounds, like their derivative compounds, are inherently heat stable and for general-purpose use require a small dose of antioxidant to protect the polymers during processing. When complex products are specified, the protective package is custom designed into the finished compound.
+
+### 56.2.1 Limitations of TPOE Compounds
+[tr. 432] Chemical and oil resistance of TPOE compounds is poor. The blended versions are low in compression set at elevated temperatures. Highly cross-linked versions are hygroscopic and must be dried before processing. Because of their high olefinic contents, these polymer blends are not readily decorated. Finishes of any kind require special surface preparation.
+
+## 56.3 Usage
+[tr. 432] TPOE compounds are widely used for the injection molding of automotive underchassis parts. Air dams, stone deflectors, and sight shields are some of the parts that are used throughout the world. These parts are colored by pigmentation. The inertness of the compounds allows the use of low cost pigments. Surface coating on an exposed product like sight shields requires priming or the use of a conductive compound before electrostatic paint can be applied.
+[tr. 432] Wire and cable compounds are typical of a broad use segment of extruded products. The low specific gravity, high dielectric properties, ease of processing, excellent low temperature properties, and good high temperature ratings (90°CUL) allow use for battery booster cables, appliance wire, mining cable, and other primary wire and cable jacketing applications.
+[tr. 432] High moisture resistance and generally good outdoor use properties and temperature range recommend the use of these compounds for sporting goods such as swim fins, goggles, snorkeling tubes, and bike and other sports grips, as well as various industrial and automotive flaps, knobs, and handles, and many miscellaneous molded product applications.
+[tr. 432] Other parts that can be extruded include weather strip, flashing, tubing, and a variety of edge finishing. The inertness of these polymers allows contact with many other materials without bleed or transfer, but evaluation before use must always be performed.
+
+### 56.3.1 Coating Applications
+[tr. 432] TPOEs do not lend themselves to coating use. These polymer compounds are, like most polyolefins, insoluble in most solvents, and therefore cannot be solution coated onto substrates. They can be coextruded, hardcore backbone, with a flexible edge type of application. They can be hot melt applied as a coating where the properties described are desired. They will stick to most if not all other polyolefins. Thin films can be extruded and then laminated to other olefin plastics or onto paper, board, or cloth. Olefinic Thermoplastic Elastomers
+
+### 56.3.2 Primer Systems
+[tr. 433] For adhesion to TPOE products, flash primer systems such as Seibert Oxidermo or DuPont are recommended. Printing systems also are available from PPG and from many of the industrial paint producers. TPOE products can also be primed by activation of the surface using a benzophenone treatment followed by exposure to ultraviolet light. It is always necessary to evaluate each compound individually. Compounds vary widely, and caution must be used before a finish is accepted.

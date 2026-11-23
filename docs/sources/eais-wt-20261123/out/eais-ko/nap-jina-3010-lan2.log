@@ -1,0 +1,7 @@
+build eais-nap từ /tmp/claude-1000/-home-luannt-application/477a7da9-11cb-4a8e-ad01-6f9902c41f60/scratchpad/wt/ko-lai (f24c0e9, 0 tệp chưa commit)
+time=2026-10-30T15:21:27.657+07:00 level=INFO msg="pack chỉ tài liệu (không có sources.yaml): chỉ nạp docs/" pack=/home/luannt/application/notes/eais/z-luannt-eais-case-kieu-oanh/eais/pack
+time=2026-10-30T15:21:27.657+07:00 level=WARN msg="BẬT truy hồi lai: chữ đoạn tài liệu của tenant + câu hỏi gửi ra dịch vụ nhúng; câu hỏi + đoạn ứng viên gửi ra dịch vụ xếp lại (nếu bật)" không_gian=jina-embeddings-v5-text-small/1024/retrieval.passage xếp_lại=true min_score=0.175
+time=2026-10-30T15:21:27.657+07:00 level=WARN msg="pack không có tool lệnh nào (tools.yaml vắng, đổi tên hay rỗng): không có route /v1/commands/<tool>" pack=/home/luannt/application/notes/eais/z-luannt-eais-case-kieu-oanh/eais/pack
+Terminated
+nap rc=143
+15:47:08

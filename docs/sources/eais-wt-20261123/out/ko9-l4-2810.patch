@@ -1,0 +1,832 @@
+diff --git a/cmd/chatbridge/README.md b/cmd/chatbridge/README.md
+index 47315d8..e986d6b 100644
+--- a/cmd/chatbridge/README.md
++++ b/cmd/chatbridge/README.md
+@@ -9,7 +9,25 @@ Có hai bộ trả lời, chọn bằng `EAIS_CHATBRIDGE_MODE`:
+ | `llm` (mặc định) | gọi model qua giao thức chat completions: `POST <LLM_BASE_URL>/chat/completions`. Thân chỉ có `model`, `messages` và `max_tokens` (khi đặt). Lịch sử hội thoại giữ trong bộ nhớ. |
+ | `eais` | gọi `POST <EAIS_URL>/v1/ask` của EAIS: `{"text", "conversation_id": "<tiền tố>/<conversation_id>", "message_id"}`. |
+ 
+-**Định tuyến theo phòng.** `EAIS_CHATBRIDGE_EAIS_ROOMS` (danh sách `conversation_id`, ngăn bằng dấu phẩy) là các phòng LUÔN đi `eais`; phòng khác đi `llm` (`MODE` phải là `llm`, xem dưới). Một tiến trình phục vụ cả hai. Phòng EAIS mà EAIS lỗi hoặc hết giờ thì nhận câu bận, KHÔNG rơi về model. Lịch sử `llm` không có lượt nào của phòng EAIS. Mục không phải `conversation_id` dạng chuẩn (1–32 chữ số, không bắt đầu bằng `0`) là lỗi khởi động. Id đến được tra sau khi bỏ số 0 đứng đầu: bên chat dùng id số, `02` là phòng `2` và đi EAIS như phòng `2`. Dòng `đang nghe` in danh sách phòng đi EAIS để người chạy soát.
++**Định tuyến theo phòng.** `EAIS_CHATBRIDGE_EAIS_ROOMS` (danh sách `conversation_id`, ngăn bằng dấu phẩy) là các phòng LUÔN đi `eais`; phòng khác đi `llm` (`MODE` phải là `llm`, xem dưới). Một tiến trình phục vụ cả hai. Phòng EAIS mà EAIS lỗi, hết giờ, trả không phải JSON hay trả câu rỗng thì nhận câu bận (rỗng: không gửi gì), KHÔNG BAO GIỜ rơi về model. Phòng EAIS chỉ rơi về model khi EAIS trả lời được mà nói "không có tài liệu / ngoài phạm vi" VÀ cờ `EAIS_FALLBACK_LLM=1` bật (cầu lai, mục dưới). Lịch sử `llm` chỉ có lượt của phòng EAIS khi đó (chỉ lượt dự phòng). Mục không phải `conversation_id` dạng chuẩn (1–32 chữ số, không bắt đầu bằng `0`) là lỗi khởi động. Id đến được tra sau khi bỏ số 0 đứng đầu: bên chat dùng id số, `02` là phòng `2` và đi EAIS như phòng `2`. Dòng `đang nghe` in danh sách phòng đi EAIS để người chạy soát.
++
++**Cầu lai (`EAIS_FALLBACK_LLM=1`, mặc định tắt).** Chỉ cho phòng trong `EAIS_ROOMS` (cờ bật mà không có phòng EAIS là lỗi khởi động), dùng cấu hình model sẵn có của cầu (`MODE=llm`). Cầu đọc thêm `outcome`, `route`, `verdict.pass` của phản hồi `/v1/ask`:
++
++| phản hồi EAIS | cầu gửi |
++|---|---|
++| lỗi HTTP, hết giờ, không phải JSON | câu bận; model 0 lời gọi |
++| câu rỗng (mọi kết cục) | không gửi gì; model 0 lời gọi |
++| `RESOLVED`, `CLARIFICATION_REQUIRED`, `PERMISSION_DENIED`, `SOURCE_CONFLICT`, `HUMAN_REVIEW_REQUIRED`, kết cục lạ / vắng | đúng câu EAIS |
++| `SYSTEM_FAILURE` | đúng câu EAIS: thường là S9 đã chặn một bản nháp có số không căn cứ, hỏi model là đưa rủi ro đó quay lại |
++| `OUT_OF_SCOPE` / `INSUFFICIENT_EVIDENCE` mà `verdict.pass` = false (vd. `SUBJECT_MISMATCH`: tài liệu có số của đối tượng khác cùng nhóm) | đúng câu EAIS: model sẽ trả số bịa cho đúng đối tượng được hỏi |
++| `OUT_OF_SCOPE` / `INSUFFICIENT_EVIDENCE` ở route khác `RAG` / `REJECT` (route số liệu `SQL_QUERY`, `CALCULATION`, `HYBRID_RETRIEVAL`, route lạ) | đúng câu EAIS (D-RAG-08: câu số liệu nghiệp vụ không bao giờ đi model) |
++| câu hỏi mang chuỗi giống bí mật (`traces.Sanitize`, bộ che S8 của EAIS dùng, nhận ra ở câu nguyên văn HOẶC ở chữ cầu sẽ gửi model, tức câu đã gắn nhãn người nói và vô hiệu nhãn giả — mỗi dạng xét bản gốc, bản gấp CHUNG với S8 (`normalization.Raw`, đúng phép gấp tạo `in.Raw` mà S8 xét; cầu không tự liệt kê ký tự) và thêm bản NFKC (rộng hơn, thiên an toàn), vì khoá viết toàn chiều rộng như `ｓｋ－…`, `api_key＝…`, đứng sau khoảng trắng lạ U+2028 / U+3000 hay có ký tự vô hình chen giữa chữ số chỉ lộ sau khi gấp), kết cục nào cũng vậy | đúng câu EAIS; model 0 lời gọi (D-RAG-06 / KO-5T: EAIS không gửi câu đó ra model, cầu cũng không) |
++| `OUT_OF_SCOPE` (route `REJECT`) / `INSUFFICIENT_EVIDENCE` (route `RAG`), `verdict.pass` = true, câu không mang chuỗi giống bí mật, cờ bật | hỏi model; gửi `FALLBACK_LABEL` + xuống dòng + câu model. Model lỗi / rỗng (kể cả chỉ gồm ký tự markdown mà bước chia tin bỏ hết — gửi đi sẽ chỉ còn nhãn): đúng câu "không có" của EAIS, không phải câu bận |
++
++- Lời dặn hệ thống của lượt dự phòng: `LLM_SYSTEM_PROMPT` (giữ vai), rồi `FALLBACK_SYSTEM_PROMPT` (mặc định viết chung, không tên khách hay ngành: trả lời đúng chuyên môn, nêu cơ chế và cách tự kiểm chứng, không bịa số liệu hay dữ kiện riêng của người hỏi, câu thiếu ngữ cảnh thì hỏi lại), rồi câu giải thích nhãn người nói và định dạng như chế độ `llm`.
++- Nhãn ở dòng đầu của tin đầu. Cầu chia / gộp / cắt tin từ CUỐI nên nhãn không mất. Nhãn không nên có ký tự markdown (`**`, `` ` ``, `#` đầu dòng): cầu bỏ chúng như với mọi câu trả lời.
++- Lượt dự phòng dùng lịch sử `llm` của chính phòng đó. Lịch sử chỉ ghi lượt dự phòng đã giao, đúng chữ đã giao (sau chia / cắt tin, như chế độ `llm`), bỏ nhãn; lượt EAIS trả lời có căn cứ không vào lịch sử, nên model không thấy tài liệu EAIS đã trích. Dữ liệu ra model: câu hỏi của lượt dự phòng và các lượt dự phòng trước đó của phòng; câu mang chuỗi giống bí mật không bao giờ là lượt dự phòng nên không vào lịch sử.
++- Mỗi lần xét dự phòng (kết cục `OUT_OF_SCOPE` / `INSUFFICIENT_EVIDENCE`, cờ bật, câu EAIS không rỗng) có một dòng log `dự phòng` với `eais_outcome`, `route`, `"kết quả"` (`dùng model`, `model lỗi, giữ EAIS`, `model rỗng, giữ EAIS`, `dự phòng bỏ qua: câu có chuỗi giống bí mật`, `giữ EAIS: S9 không thông qua`, `giữ EAIS: route không được dự phòng`), `lỗi` và `trace_id`; không câu hỏi, không câu trả lời. Đếm: `grep -c 'msg="dự phòng"'`.
+ 
+ **Mọi phòng EAIS dùng chung MỘT token, tức một principal của MỘT tenant EAIS**: các phòng trong danh sách cùng đọc kho của tenant đó. Vì vậy `EAIS_ROOMS` chỉ đi với `MODE=llm`; `MODE=eais` kèm `EAIS_ROOMS` là lỗi khởi động, vì mọi phòng ngoài danh sách cũng sẽ hỏi kho của tenant đó.
+ 
+@@ -56,7 +74,7 @@ Chế độ `eais`: EAIS nhận câu hỏi tối đa 2000 ký tự. Câu dài h
+ 
+ Hết lượt thử mà vẫn lỗi, cầu gửi câu cố định `Hệ thống AI đang bận, vui lòng thử lại sau.` Câu này không bịa nội dung, và người hỏi không phải chờ trong im lặng. Câu trả lời rỗng thì cầu không gửi callback.
+ 
+-**Lịch sử (chế độ `llm`).**
++**Lịch sử (chế độ `llm` và lượt dự phòng của cầu lai).**
+ 
+ - Cầu nhớ `HISTORY_TURNS` lượt gần nhất của mỗi `conversation_id`, xếp `user` / `assistant` trước câu hỏi mới.
+ - Hội thoại là của cả NHÓM. Vì vậy mọi tin `user`, cả trong lịch sử lẫn lượt hiện tại, mở đầu bằng nhãn người nói `[người <sender_contact_id>]`. Lời hệ thống luôn được nối thêm một câu giải thích nhãn, kể cả khi đặt `LLM_SYSTEM_PROMPT` riêng: "tôi" là người mang nhãn của chính tin đó. Cầu chỉ gửi mã số có sẵn trong thân, không gửi tên hay số điện thoại.
+@@ -64,13 +82,14 @@ Hết lượt thử mà vẫn lỗi, cầu gửi câu cố định `Hệ thống
+ - Nó chỉ lưu lượt mà callback đã nhận `2xx`.
+ - Trần là 1000 hội thoại, và 24 KiB nội dung mỗi hội thoại (vượt thì bỏ lượt cũ nhất). Hội thoại im quá 24 giờ thì bị quên.
+ - Lịch sử mất khi khởi động lại. Nó cũng không chia sẻ giữa nhiều bản cầu chạy song song.
++- Phòng EAIS: lịch sử chỉ có lượt dự phòng của cầu lai (xem trên); cờ tắt thì không có lượt nào.
+ 
+ ## An ninh
+ 
+ - **Callback.** Chỉ `https`, hoặc `http` tới IP loopback viết bằng số (`127.0.0.0/8`, `::1`; tên `localhost` bị từ chối vì phải qua phân giải). `host:port` phải khớp đúng một mục của `CALLBACK_HOSTS`. URL có userinfo bị từ chối. Cầu không theo chuyển hướng.
+ - **Khoá vào.** So bằng hằng thời gian, trên băm sha256 của khoá.
+ - **Chống trùng.** Theo `request_id`, lưu trong bộ nhớ tới `expires_at`, trần 10 000 mục (đầy thì dọn mục hết hạn trước, vẫn đầy thì `503`).
+-- **Log.** Chỉ ghi mã trạng thái, thời gian, `message_id` đã kiểm, lý do từ chối và `trace_id` của EAIS. Không ghi câu hỏi, câu trả lời, `request_id`, `callback_url` hay token. Mỗi việc được nhận lần đầu (`202` với `"status":"accepted"`) có đúng một dòng `việc xong` cùng `kết cục`: `answered`, `busy`, `empty`, `expired`, hoặc `dropped_shutdown` (bị huỷ lúc tắt, dù còn trong hàng đợi, đang hỏi hay đang gửi callback). `request_id` trùng (`202` với `"status":"duplicate"`) chỉ có dòng `webhook`, không có dòng `việc xong`. Trường `tin_bị_cắt` đếm số tin bị trần byte cắt bớt hoặc bỏ (trần mỗi tin, trần cả thân).
++- **Log.** Chỉ ghi mã trạng thái, thời gian, `message_id` đã kiểm, lý do từ chối và `trace_id` của EAIS. Không ghi câu hỏi, câu trả lời, `request_id`, `callback_url` hay token. Mỗi việc được nhận lần đầu (`202` với `"status":"accepted"`) có đúng một dòng `việc xong` cùng `kết cục`: `answered`, `busy`, `empty`, `expired`, hoặc `dropped_shutdown` (bị huỷ lúc tắt, dù còn trong hàng đợi, đang hỏi hay đang gửi callback). `request_id` trùng (`202` với `"status":"duplicate"`) chỉ có dòng `webhook`, không có dòng `việc xong`. Trường `tin_bị_cắt` đếm số tin bị trần byte cắt bớt hoặc bỏ (trần mỗi tin, trần cả thân). Cầu lai thêm dòng `dự phòng` (mục Cầu lai).
+ - **Tắt cầu** (`SIGINT` / `SIGTERM`). Theo thứ tự: (1) ngừng nhận và chờ các yêu cầu HTTP đang xử lý xong, tối đa 10 giây; (2) đóng cửa nhận việc (`503`) rồi cho việc đã nhận chạy nốt, tối đa 10 giây; (3) hết hạn thì huỷ lời gọi model / EAIS, vòng gửi lại callback và việc còn trong hàng đợi (mỗi việc bị huỷ một dòng `dropped_shutdown`), rồi ghi `"câu trả lời bị bỏ lúc tắt"=<số>` vào log. Tổng thời gian dừng tối đa khoảng 20 giây. Chống trùng, hàng đợi và lịch sử nằm trong bộ nhớ, nên mất khi khởi động lại.
+ - **Giới hạn đã biết: trần gửi của bên chat.** Bên chat kiểm trần gửi tin của tài khoản TRƯỚC khi nhận ra tin trùng, nên mỗi lần cầu gửi lại cả lô sau `429` vẫn tốn lượt cho các tin đã nhận; nhiều câu trả lời của cùng tài khoản cũng tranh nhau cùng xô lượt. Cầu chỉ giảm được bằng nhịp lùi; câu trả lời nhiều tin lúc tài khoản bận vẫn có thể tới muộn hoặc không tới trước `expires_at`. Sửa gốc nằm ở bên chat: kiểm trùng trước trần, hoặc chỉ tính lượt cho tin mới.
+ - **Quyền.** Mọi thành viên chat dùng chung MỘT danh tính phía sau (token EAIS hoặc khoá model). Cầu không chuyển `sender_contact_id` thành quyền riêng.
+@@ -94,6 +113,9 @@ Mọi biến có tiền tố `EAIS_CHATBRIDGE_`.
+ | `LLM_MAX_TOKENS` | | `0` (không gửi) | `max_tokens` |
+ | `HISTORY_TURNS` | | `6` | số lượt hỏi–đáp nhớ cho mỗi hội thoại; `0` là tắt |
+ | `EAIS_ROOMS` | | (rỗng) | các `conversation_id` luôn đi `eais`, ngăn bằng dấu phẩy; chỉ với `MODE=llm` |
++| `EAIS_FALLBACK_LLM` | | `0` | `1`: cầu lai — phòng EAIS hỏi tiếp model khi EAIS trả lời "không có tài liệu / ngoài phạm vi"; cần `EAIS_ROOMS`. Giá trị khác `0` / `1` là lỗi khởi động |
++| `FALLBACK_SYSTEM_PROMPT` | | câu viết chung | lời dặn nối sau `LLM_SYSTEM_PROMPT` ở lượt dự phòng |
++| `FALLBACK_LABEL` | | `Kiến thức chung (không có trong tài liệu đã nạp) — cần kiểm chứng:` | nhãn đứng đầu câu dự phòng |
+ | `EAIS_URL` | khi `eais` hoặc có `EAIS_ROOMS` | | URL gốc của EAIS; cầu tự nối `/v1/ask` |
+ | `EAIS_TOKEN` | khi `eais` hoặc có `EAIS_ROOMS` | | token Bearer gọi EAIS |
+ | `CONVERSATION_PREFIX` | | `chat` | tiền tố của `conversation_id` khi gửi sang EAIS |
+diff --git a/cmd/chatbridge/answer.go b/cmd/chatbridge/answer.go
+index 1b23a3f..0153401 100644
+--- a/cmd/chatbridge/answer.go
++++ b/cmd/chatbridge/answer.go
+@@ -14,6 +14,10 @@ import (
+ 	"sync"
+ 	"time"
+ 	"unicode/utf8"
++
++	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
++	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
++	"golang.org/x/text/unicode/norm"
+ )
+ 
+ const (
+@@ -78,11 +82,16 @@ type llmAnswerer struct {
+ 	hist *history
+ }
+ 
+-// ask gửi [system, lịch sử user/assistant…, câu hỏi mới]; mọi tin user mang nhãn người nói (labeled). Thử lại 429 / 5xx / lỗi mạng / hết giờ, tối đa maxModelAttempts lần và chỉ khi lần
+-// nghỉ kế tiếp còn trước hạn của ctx; nghỉ theo Retry-After nếu có. Lỗi trả về không mang nội dung (chỉ mã, lớp lỗi) vì nó đi vào log.
+ func (l *llmAnswerer) ask(ctx context.Context, in inbound) (string, string, error) {
++	return l.askAs(ctx, in, l.b.cfg.SystemPrompt)
++}
++
++// askAs gửi [system, lịch sử user/assistant…, câu hỏi mới]; mọi tin user mang nhãn người nói (labeled). system là lời dặn của lượt (chế độ llm:
++// LLM_SYSTEM_PROMPT; dự phòng của phòng EAIS: thêm FALLBACK_SYSTEM_PROMPT). Thử lại 429 / 5xx / lỗi mạng / hết giờ, tối đa maxModelAttempts lần và chỉ khi lần
++// nghỉ kế tiếp còn trước hạn của ctx; nghỉ theo Retry-After nếu có. Lỗi trả về không mang nội dung (chỉ mã, lớp lỗi) vì nó đi vào log.
++func (l *llmAnswerer) askAs(ctx context.Context, in inbound, system string) (string, string, error) {
+ 	cfg := l.b.cfg
+-	msgs := append([]chatMessage{{Role: "system", Content: cfg.SystemPrompt + " " + speakerNote + " " + formatNote}}, l.hist.get(in.ConversationID, time.Now())...)
++	msgs := append([]chatMessage{{Role: "system", Content: system + " " + speakerNote + " " + formatNote}}, l.hist.get(in.ConversationID, time.Now())...)
+ 	body, err := marshalJSON(chatRequest{Model: cfg.LLMModel, Messages: append(msgs, chatMessage{Role: "user", Content: labeled(in)}), MaxTokens: cfg.MaxTokens})
+ 	if err != nil {
+ 		return "", "", err
+@@ -247,10 +256,26 @@ func (h *history) evict(now time.Time) {
+ // Chế độ eais: POST /v1/ask
+ // ---------------------------------------------------------------------------
+ 
+-type eaisAnswerer struct{ b *bridge }
++// eaisAnswerer hỏi EAIS. llm khác nil = cầu lai (EAIS_FALLBACK_LLM=1, chỉ phòng trong EAIS_ROOMS; xem fallback). fellBack = câu model của lượt
++// dự phòng (khác rỗng = lượt này đã dự phòng; lịch sử lưu chữ đã giao, không phải câu thô này); answererFor dựng một eaisAnswerer cho MỖI việc nên hai việc không dùng chung trường này.
++type eaisAnswerer struct {
++	b        *bridge
++	llm      *llmAnswerer
++	fellBack string
++}
++
++// fallbackOutcomes: kết cục EAIS mà cầu lai hỏi tiếp model — EAIS chạy xong và nói "không có tài liệu" / "ngoài phạm vi". Mọi kết cục khác giữ
++// đúng câu của EAIS: RESOLVED (có căn cứ), CLARIFICATION_REQUIRED (hỏi lại), PERMISSION_DENIED (không được xem), SOURCE_CONFLICT /
++// HUMAN_REVIEW_REQUIRED (tài liệu có nhưng cần người), kết cục lạ hay vắng. SYSTEM_FAILURE cũng giữ: nó thường là S9 đã chặn một bản nháp có số
++// không căn cứ — hỏi model thay vào là đưa đúng rủi ro đó quay lại.
++var fallbackOutcomes = map[string]bool{"OUT_OF_SCOPE": true, "INSUFFICIENT_EVIDENCE": true}
++
++// fallbackRoutes: chỉ route tri thức (RAG) và ngoài phạm vi (REJECT) được dự phòng. Route số liệu (SQL_QUERY, CALCULATION, HYBRID_RETRIEVAL) thì
++// không bao giờ (D-RAG-08: câu hỏi số liệu nghiệp vụ giữ nguyên, 0 lời gọi model); route lạ hay vắng cũng không.
++var fallbackRoutes = map[string]bool{"RAG": true, "REJECT": true}
+ 
+ // ask gọi EAIS một lần, KHÔNG thử lại: /v1/ask ghi vết và lịch sử hội thoại mỗi lượt, gọi lại sau một lần hết giờ có thể thành hai lượt.
+-// Thân đúng ba trường của askRequest (cmd/eais/server.go; EAIS từ chối trường lạ). Lỗi → bridge gửi busyAnswer. Câu hỏi dài quá trần của
++// Thân đúng ba trường của askRequest (cmd/eais/server.go; EAIS từ chối trường lạ). Lỗi → bridge gửi busyAnswer, KHÔNG bao giờ hỏi model. Câu hỏi dài quá trần của
+ // EAIS thì KHÔNG gọi EAIS mà trả câu cố định: người hỏi vẫn nhận hồi âm (trả 400 cho bên chat thì không ai biết).
+ func (e *eaisAnswerer) ask(ctx context.Context, in inbound) (string, string, error) {
+ 	if utf8.RuneCountInString(in.Question) > eaisMaxQuestion {
+@@ -265,9 +290,9 @@ func (e *eaisAnswerer) ask(ctx context.Context, in inbound) (string, string, err
+ 	if err != nil {
+ 		return "", "", err
+ 	}
+-	ctx, cancel := context.WithTimeout(ctx, eaisTimeout)
++	ectx, cancel := context.WithTimeout(ctx, eaisTimeout) // chỉ lời gọi EAIS; lượt dự phòng (fallback) chạy dưới hạn của việc (ctx)
+ 	defer cancel()
+-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.EAISURL, bytes.NewReader(body))
++	req, err := http.NewRequestWithContext(ectx, http.MethodPost, cfg.EAISURL, bytes.NewReader(body))
+ 	if err != nil {
+ 		return "", "", errors.New("không dựng được yêu cầu tới EAIS")
+ 	}
+@@ -282,16 +307,76 @@ func (e *eaisAnswerer) ask(ctx context.Context, in inbound) (string, string, err
+ 	if resp.StatusCode != http.StatusOK {
+ 		return "", traceID, fmt.Errorf("EAIS trả %d", resp.StatusCode)
+ 	}
+-	var out struct {
+-		Answer  string `json:"answer"`
+-		TraceID string `json:"trace_id"`
+-	}
++	var out eaisReply
+ 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponse)).Decode(&out); err != nil {
+ 		return "", traceID, errors.New("phản hồi của EAIS không phải JSON")
+ 	}
++	if e.llm != nil && fallbackOutcomes[out.Outcome] && strings.TrimSpace(out.Answer) != "" { // câu rỗng là EAIS hỏng, không phải "không có"
++		return e.fallback(ctx, in, out), out.TraceID, nil
++	}
+ 	return out.Answer, out.TraceID, nil
+ }
+ 
+-func (e *eaisAnswerer) delivered(inbound, string) {}
++// eaisReply: các trường cầu đọc từ phản hồi /v1/ask (contracts.AskResponse).
++type eaisReply struct {
++	Answer  string `json:"answer"`
++	TraceID string `json:"trace_id"`
++	Outcome string `json:"outcome"`
++	Route   string `json:"route"`
++	Verdict struct {
++		Pass bool `json:"pass"`
++	} `json:"verdict"`
++}
++
++// fallback (cầu lai, D-RAG-08 đường 2) hỏi model bằng lịch sử llm của phòng và lời dặn FALLBACK_SYSTEM_PROMPT, rồi gắn FALLBACK_LABEL lên đầu câu
++// model — đứng ở dòng đầu của tin đầu nên chia / cắt tin (cắt từ cuối) không làm mất. Không hỏi model khi S9 không thông qua (verdict.pass = false,
++// vd. SUBJECT_MISMATCH: tài liệu có số của đối tượng KHÁC cùng nhóm — model sẽ trả số bịa cho đúng đối tượng được hỏi) hoặc route không thuộc
++// fallbackRoutes, hoặc khi câu hỏi mang chuỗi giống bí mật (D-RAG-06 / KO-5T: EAIS không gửi câu đó ra model, cầu cũng không — looksSecret), xét CẢ câu
++// nguyên văn lẫn chữ thật gửi model (labeled: defuse bỏ ngoặc nhãn giả, token có thể dính vào chữ trước hoặc dài thêm — mỗi dạng bắt một ca dạng kia lọt).
++// Model lỗi hay rỗng thì trả đúng câu "không có" của EAIS, không phải câu bận. Một dòng log "dự phòng" mỗi lần xét, không nội dung.
++func (e *eaisAnswerer) fallback(ctx context.Context, in inbound, out eaisReply) string {
++	cfg := e.b.cfg
++	answer, result, cause := out.Answer, "dùng model", ""
++	switch sent := labeled(in); {
++	case looksSecret(in.Question) || looksSecret(sent):
++		result = "dự phòng bỏ qua: câu có chuỗi giống bí mật"
++	case !out.Verdict.Pass:
++		result = "giữ EAIS: S9 không thông qua"
++	case !fallbackRoutes[out.Route]:
++		result = "giữ EAIS: route không được dự phòng"
++	default:
++		a, _, err := e.llm.askAs(ctx, in, cfg.SystemPrompt+" "+cfg.FallbackPrompt)
++		switch a = strings.TrimSpace(a); {
++		case err != nil:
++			result, cause = "model lỗi, giữ EAIS", err.Error()
++		case len(splitParts(a)) == 0: // rỗng, hoặc chỉ ký tự markdown mà bước chia tin bỏ hết: gửi đi chỉ còn cái nhãn
++			result = "model rỗng, giữ EAIS"
++		default:
++			e.fellBack, answer = a, cfg.FallbackLabel+"\n"+a
++		}
++	}
++	e.b.log.Info("dự phòng", "message_id", in.MessageID, "eais_outcome", out.Outcome, "route", out.Route, "kết quả", result, "lỗi", cause, "trace_id", out.TraceID)
++	return answer
++}
++
++// looksSecret: bộ che của vết (traces.Sanitize — bộ S8 của EAIS dùng) đổi s, đổi bản gấp CHUNG với S8 (normalization.Raw — đúng chữ in.Raw mà S8 xét;
++// cầu không tự liệt kê ký tự), hoặc đổi bản NFKC (gấp tương thích, rộng hơn — thiên an toàn). Khoá viết toàn chiều rộng, sau khoảng trắng lạ (U+2028,
++// U+3000) hay có ký tự vô hình chen giữa chữ số chỉ khớp mẫu che sau khi gấp.
++func looksSecret(s string) bool {
++	for _, x := range []string{s, normalization.Raw(s), norm.NFKC.String(s)} {
++		if traces.Sanitize(x) != x {
++			return true
++		}
++	}
++	return false
++}
++
++// delivered: lượt dự phòng vào lịch sử llm của phòng — đúng chữ ĐÃ GIAO (sau chia / cắt tin, như chế độ llm), bỏ nhãn đầu tin; lượt EAIS giữ nguyên
++// thì không. Nhãn đã qua cùng bước chia tin (splitAnswer) nên so được với dòng đầu của chữ đã giao.
++func (e *eaisAnswerer) delivered(in inbound, answer string) {
++	if e.fellBack != "" {
++		e.llm.delivered(in, strings.TrimPrefix(answer, strings.Join(splitAnswer(e.b.cfg.FallbackLabel), "\n\n")+"\n"))
++	}
++}
+ 
+ var tooLongAnswer = fmt.Sprintf("Câu hỏi dài quá %d ký tự nên hệ thống chưa xử lý được, vui lòng hỏi ngắn hơn.", eaisMaxQuestion)
+diff --git a/cmd/chatbridge/bridge.go b/cmd/chatbridge/bridge.go
+index 9604e3c..0f2725e 100644
+--- a/cmd/chatbridge/bridge.go
++++ b/cmd/chatbridge/bridge.go
+@@ -92,12 +92,17 @@ func newBridge(cfg config, log *slog.Logger) *bridge {
+ 	return b
+ }
+ 
+-// answererFor chọn bộ trả lời theo phòng: phòng trong EAIS_ROOMS luôn hỏi EAIS — EAIS lỗi thì process gửi câu bận, không có đường nào rơi về
+-// bộ trả lời mặc định (dữ liệu của phòng đó không được ra model). Phòng khác dùng bộ của MODE; lịch sử llm vì vậy không bao giờ có lượt của
+-// phòng EAIS. Tra theo id đã bỏ số 0 đứng đầu: bên chat dùng id số (int64), "02" là phòng 2 — tra nguyên văn thì câu đó đi model.
++// answererFor chọn bộ trả lời theo phòng: phòng trong EAIS_ROOMS luôn hỏi EAIS trước — EAIS lỗi thì process gửi câu bận, KHÔNG BAO GIỜ rơi về
++// model. Chỉ khi EAIS_FALLBACK_LLM=1 và EAIS trả lời "không có tài liệu / ngoài phạm vi" thì phòng đó hỏi tiếp model (eaisAnswerer.fallback);
++// lịch sử llm vì vậy có lượt của phòng EAIS, nhưng CHỈ lượt dự phòng. Phòng khác dùng bộ của MODE. Mỗi việc một eaisAnswerer (giữ trạng thái
++// dự phòng của việc đó). Tra theo id đã bỏ số 0 đứng đầu: bên chat dùng id số (int64), "02" là phòng 2 — tra nguyên văn thì câu đó đi model.
+ func (b *bridge) answererFor(in inbound) answerer {
+ 	if b.cfg.EAISRooms[strings.TrimLeft(in.ConversationID, "0")] {
+-		return &eaisAnswerer{b: b}
++		e := &eaisAnswerer{b: b}
++		if b.cfg.EAISFallbackLLM {
++			e.llm, _ = b.ans.(*llmAnswerer) // loadConfig: cờ cần EAIS_ROOMS, mà EAIS_ROOMS cần MODE=llm
++		}
++		return e
+ 	}
+ 	return b.ans
+ }
+@@ -288,7 +293,8 @@ func (b *bridge) process(in inbound) {
+ 		return
+ 	}
+ 	ctx, cancel := context.WithDeadline(b.base, in.ExpiresAt.Add(-b.reserve))
+-	answer, traceID, err := b.answererFor(in).ask(ctx, in)
++	a := b.answererFor(in)
++	answer, traceID, err := a.ask(ctx, in)
+ 	cancel()
+ 	parts := splitAnswer(answer)
+ 	outcome, cause := "answered", ""
+@@ -313,16 +319,16 @@ func (b *bridge) process(in inbound) {
+ 		b.drop(in)
+ 		return
+ 	}
+-	go b.deliver(in, body, parts, cut, outcome, cause, traceID, start)
++	go b.deliver(in, a, body, parts, cut, outcome, cause, traceID, start)
+ }
+ 
+-// deliver gửi callback, lưu lịch sử khi bên chat đã nhận (chỉ lượt trả lời thật) và ghi dòng kết cục (cut = số tin bị trần byte cắt / bỏ).
+-func (b *bridge) deliver(in inbound, body []byte, parts []string, cut int, outcome, cause, traceID string, start time.Time) {
++// deliver gửi callback, lưu lịch sử khi bên chat đã nhận (chỉ lượt trả lời thật; a là bộ trả lời đã hỏi việc này) và ghi dòng kết cục (cut = số tin bị trần byte cắt / bỏ).
++func (b *bridge) deliver(in inbound, a answerer, body []byte, parts []string, cut int, outcome, cause, traceID string, start time.Time) {
+ 	defer b.wg.Done()
+ 	defer func() { <-b.sending }()
+ 	status, attempts, cbErr := b.callback(in, body)
+ 	if cbErr == nil && outcome == "answered" {
+-		b.answererFor(in).delivered(in, strings.Join(parts, "\n\n"))
++		a.delivered(in, strings.Join(parts, "\n\n"))
+ 	}
+ 	lv, cbCause := slog.LevelInfo, ""
+ 	if cbErr != nil || outcome != "answered" {
+diff --git a/cmd/chatbridge/cau_lai_test.go b/cmd/chatbridge/cau_lai_test.go
+new file mode 100644
+index 0000000..64cf1b1
+--- /dev/null
++++ b/cmd/chatbridge/cau_lai_test.go
+@@ -0,0 +1,413 @@
++package main
++
++import (
++	"encoding/json"
++	"fmt"
++	"net"
++	"net/http"
++	"slices"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
++	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
++	"golang.org/x/text/unicode/norm"
++)
++
++// Cầu lai (KO-9, EAIS_FALLBACK_LLM): phòng EAIS hỏi tiếp model khi EAIS trả lời "không có tài liệu / ngoài phạm vi".
++
++const khongCo = "Chưa có tài liệu nào trong kho trả lời được câu này."
++
++// eaisWith là EAIS giả trả answer, outcome, route và verdict.pass (như contracts.AskResponse).
++func eaisWith(answer, outcome, route string, pass bool) func(int, http.ResponseWriter, *http.Request) {
++	return func(n int, w http.ResponseWriter, _ *http.Request) {
++		_ = json.NewEncoder(w).Encode(map[string]any{"answer": answer, "trace_id": fmt.Sprintf("tr-%d", n), "outcome": outcome, "route": route,
++			"verdict": map[string]any{"pass": pass}})
++	}
++}
++
++// cauLai dựng cầu MODE=llm, EAIS_ROOMS=2 với EAIS giả ea và model giả model; env đè thêm (vd. EAIS_FALLBACK_LLM).
++func cauLai(t *testing.T, ea, model func(int, http.ResponseWriter, *http.Request), env map[string]string) (*tenv, *recorder) {
++	t.Helper()
++	r := newRecorder(t, ea)
++	vars := map[string]string{"EAIS_ROOMS": "2", "EAIS_URL": r.srv.URL}
++	for k, v := range env {
++		vars[k] = v
++	}
++	return newEnv(t, model, statuses(), vars), r
++}
++
++// hoi gửi một câu vào phòng room, chờ xong, trả mọi callback mới (0 hoặc 1).
++func (e *tenv) hoi(room, reqID, q string) []callbackBody {
++	e.t.Helper()
++	before := e.chat.hits()
++	if c := e.post(e.body(map[string]any{"conversation_id": room, "request_id": reqID, "question": q})); c != http.StatusAccepted {
++		e.t.Fatalf("phòng %s: webhook %d", room, c)
++	}
++	e.b.wg.Wait()
++	var out []callbackBody
++	for i := before; i < e.chat.hits(); i++ {
++		out = append(out, e.callbackN(i))
++	}
++	return out
++}
++
++// Bảng chân trị: mọi kết cục EAIS × cờ (vắng / 0 / 1), cộng các điều kiện chặn khi cờ bật (S9 không thông qua, route số liệu / lạ / vắng, câu
++// EAIS rỗng). fb = cờ bật thì có dự phòng không — ghi TAY từng dòng, không tính lại bằng luật của mã. Dự phòng: model đúng 1 lời gọi, callback là
++// nhãn + câu model, một dòng log "dự phòng" kết quả model. Không dự phòng: model 0 lời gọi, callback đúng câu EAIS (rỗng thì không callback).
++func TestCauLaiBangChanTri(t *testing.T) {
++	rows := []struct {
++		outcome, route string
++		pass           bool
++		answer         string
++		fb             bool
++	}{
++		{"RESOLVED", "RAG", true, "đáp kho", false},
++		{"CLARIFICATION_REQUIRED", "CLARIFICATION", true, "Chị hỏi mẫu nào?", false},
++		{"PERMISSION_DENIED", "RAG", true, "Vai của bạn không được xem", false},
++		{"SYSTEM_FAILURE", "RAG", false, "Hệ thống chưa kiểm được câu trả lời này nên chưa gửi.", false},
++		{"SYSTEM_FAILURE", "RAG", true, "Hệ thống chưa kiểm được câu trả lời này nên chưa gửi.", false},
++		{"SOURCE_CONFLICT", "RAG", true, "hai bản lệch nhau", false},
++		{"HUMAN_REVIEW_REQUIRED", "SQL_QUERY", true, "cần người duyệt", false},
++		{"", "RAG", true, khongCo, false},
++		{"LẠ", "RAG", true, khongCo, false},
++		{"OUT_OF_SCOPE", "REJECT", true, "Câu này nằm ngoài tài liệu đã nạp.", true},
++		{"INSUFFICIENT_EVIDENCE", "RAG", true, khongCo, true},
++		{"INSUFFICIENT_EVIDENCE", "RAG", false, khongCo, false},        // S9 chặn (SUBJECT_MISMATCH — câu bẫy B1–B3 của mock)
++		{"OUT_OF_SCOPE", "REJECT", false, "Câu này nằm ngoài.", false}, // không thông qua là không thông qua, kết cục nào cũng vậy
++		{"INSUFFICIENT_EVIDENCE", "SQL_QUERY", true, "Chưa có số liệu.", false},
++		{"INSUFFICIENT_EVIDENCE", "CALCULATION", true, "Chưa có số liệu.", false},
++		{"INSUFFICIENT_EVIDENCE", "HYBRID_RETRIEVAL", true, "Chưa có số liệu.", false},
++		{"INSUFFICIENT_EVIDENCE", "", true, khongCo, false},
++		{"INSUFFICIENT_EVIDENCE", "LẠ", true, khongCo, false},
++		{"OUT_OF_SCOPE", "REJECT", true, "", false},
++		{"INSUFFICIENT_EVIDENCE", "RAG", true, " \n ", false},
++	}
++	for _, flag := range []string{"", "0", "1"} {
++		for _, r := range rows {
++			t.Run(fmt.Sprintf("cờ=%q/%s/%s/pass=%v/answer=%q", flag, r.outcome, r.route, r.pass, r.answer), func(t *testing.T) {
++				env := map[string]string{}
++				if flag != "" {
++					env["EAIS_FALLBACK_LLM"] = flag
++				}
++				e, ea := cauLai(t, eaisWith(r.answer, r.outcome, r.route, r.pass), chatOK("đáp chung"), env)
++				cbs := e.hoi("2", "r-1", testQuestion)
++				fb := flag == "1" && r.fb
++				wantModel, want := 0, []string{strings.TrimSpace(r.answer)}
++				if fb {
++					wantModel, want = 1, []string{defaultFallbackLabel + "\nđáp chung"}
++				}
++				if ea.hits() != 1 || e.up.hits() != wantModel {
++					t.Fatalf("EAIS %d lần, model %d lần; muốn 1 và %d", ea.hits(), e.up.hits(), wantModel)
++				}
++				switch {
++				case strings.TrimSpace(r.answer) == "":
++					if len(cbs) != 0 {
++						t.Errorf("câu EAIS rỗng mà vẫn callback %q", cbs[0].Answers)
++					}
++				case len(cbs) != 1 || !slices.Equal(cbs[0].Answers, want):
++					t.Errorf("callback %+v, muốn %q", cbs, want)
++				}
++				logs := e.logs.String()
++				if n := strings.Count(logs, `msg="dự phòng"`); (flag != "1" && n != 0) || (fb && (n != 1 || !strings.Contains(logs, "eais_outcome="+r.outcome) ||
++					!strings.Contains(logs, `"kết quả"="dùng model" `))) {
++					t.Errorf("dòng log dự phòng sai (%d dòng):\n%s", n, logs)
++				}
++				for _, s := range []string{testQuestion, "đáp chung", khongCo} {
++					if strings.Contains(logs, s) {
++						t.Errorf("log lộ nội dung %q:\n%s", s, logs)
++					}
++				}
++			})
++		}
++	}
++}
++
++// Cờ BẬT mà EAIS lỗi (500, 401, 400, treo tới hạn, 200 không phải JSON, câu rỗng — kể cả rỗng kèm OUT_OF_SCOPE): như khi cờ tắt
++// (TestPhongEAISLoiKhongRoiVeModel) — câu bận, hoặc không gửi gì khi rỗng; model KHÔNG nhận lời gọi nào.
++func TestCauLaiEAISLoiKhongGoiModel(t *testing.T) {
++	for name, reply := range map[string]func(int, http.ResponseWriter, *http.Request){
++		"500":                 statuses(500),
++		"401":                 statuses(401),
++		"400":                 statuses(400),
++		"treo":                func(_ int, _ http.ResponseWriter, r *http.Request) { <-r.Context().Done() },
++		"200 không phải JSON": func(_ int, w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("<html>bận</html>")) },
++		"rỗng":                eaisOK(""),
++		"rỗng OUT_OF_SCOPE":   eaisWith("", "OUT_OF_SCOPE", "REJECT", true),
++	} {
++		e, ea := cauLai(t, reply, chatOK("đáp model"), map[string]string{"EAIS_FALLBACK_LLM": "1"})
++		e.b.reserve = 2 * time.Second // như TestPhongEAISLoiKhongRoiVeModel: ca treo bị huỷ 1 giây sau khi gửi, còn 2 giây cho callback
++		e.post(e.body(map[string]any{"conversation_id": "2", "expires_at": time.Now().Add(3 * time.Second).Format(time.RFC3339Nano)}))
++		e.b.wg.Wait()
++		if ea.hits() != 1 || e.up.hits() != 0 {
++			t.Errorf("%s: EAIS %d lần, model %d lần; muốn 1 và 0", name, ea.hits(), e.up.hits())
++		}
++		if strings.HasPrefix(name, "rỗng") {
++			if e.chat.hits() != 0 {
++				t.Errorf("%s: không có gì để gửi mà vẫn callback %d lần", name, e.chat.hits())
++			}
++		} else if e.chat.hits() != 1 || e.callbackN(0).text() != busyAnswer {
++			t.Errorf("%s: callback %d lần, muốn đúng 1 câu bận:\n%s", name, e.chat.hits(), e.logs)
++		}
++	}
++	// EAIS chết (cổng đóng, lỗi mạng ngay — còn nhiều thời gian trước hạn): vẫn câu bận, model 0 lời gọi
++	ln, err := net.Listen("tcp", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	dead := "http://" + ln.Addr().String()
++	ln.Close()
++	e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"EAIS_ROOMS": "2", "EAIS_URL": dead, "EAIS_FALLBACK_LLM": "1"})
++	if cbs := e.hoi("2", "r-1", testQuestion); e.up.hits() != 0 || len(cbs) != 1 || cbs[0].text() != busyAnswer {
++		t.Errorf("EAIS chết: model %d lần, callback %+v; muốn 0 và câu bận", e.up.hits(), cbs)
++	}
++}
++
++// Dự phòng mà model lỗi (5xx hết lượt thử, 4xx, không phải JSON) hoặc rỗng (chuỗi rỗng, chỉ khoảng trắng, chỉ ký tự markdown, không có lựa chọn nào): gửi ĐÚNG câu
++// "không có" của EAIS — không câu bận, không nhãn; lịch sử llm không ghi gì; dòng log nói model lỗi / rỗng.
++func TestCauLaiModelLoiGuiCauEAIS(t *testing.T) {
++	for name, tc := range map[string]struct {
++		model func(int, http.ResponseWriter, *http.Request)
++		log   string
++	}{
++		"500 ba lần":               {statuses(500, 500, 500), "model lỗi, giữ EAIS"},
++		"400":                      {statuses(400), "model lỗi, giữ EAIS"},
++		"không phải JSON":          {func(_ int, w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("<html>")) }, "model lỗi, giữ EAIS"},
++		"rỗng":                     {chatOK(""), "model rỗng, giữ EAIS"},
++		"chỉ khoảng trắng":         {chatOK(" \n\n "), "model rỗng, giữ EAIS"},
++		"chỉ markdown":             {chatOK("**"), "model rỗng, giữ EAIS"},
++		"markdown và khoảng trắng": {chatOK(" ** \n\n `` \n\n**"), "model rỗng, giữ EAIS"},
++		"không có lựa chọn":        {func(_ int, w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"choices":[]}`)) }, "model rỗng, giữ EAIS"},
++	} {
++		e, _ := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), tc.model, map[string]string{"EAIS_FALLBACK_LLM": "1"})
++		cbs := e.hoi("2", "r-1", testQuestion)
++		if e.up.hits() == 0 || len(cbs) != 1 || !slices.Equal(cbs[0].Answers, []string{khongCo}) {
++			t.Errorf("%s: model %d lần, callback %+v; muốn câu EAIS nguyên văn", name, e.up.hits(), cbs)
++		}
++		if h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now()); len(h) != 0 {
++			t.Errorf("%s: model không trả lời mà lịch sử có %+v", name, h)
++		}
++		if !strings.Contains(e.logs.String(), tc.log) || !strings.Contains(e.logs.String(), `"kết cục"=answered`) {
++			t.Errorf("%s: log thiếu %q hoặc kết cục answered:\n%s", name, tc.log, e.logs)
++		}
++	}
++}
++
++// Nhãn ở dòng đầu của TIN ĐẦU, đúng một lần, dù câu model bị chia nhiều tin, gộp (quá maxAnswerParts đoạn), cắt theo trần byte, hay mở đầu bằng
++// tiêu đề markdown; nhãn tự đặt (FALLBACK_LABEL) cũng vậy.
++func TestCauLaiNhanOTinDau(t *testing.T) {
++	many := make([]string, 12)
++	for i := range many {
++		many[i] = fmt.Sprintf("Đoạn %d có đủ một câu.", i+1)
++	}
++	for name, tc := range map[string]struct {
++		answer, label string
++		parts         int // số tin muốn (0 = không kiểm)
++	}{
++		"ba đoạn":       {"Ý một.\n\nÝ hai.\n\nÝ ba.", defaultFallbackLabel, 3},
++		"mười hai đoạn": {strings.Join(many, "\n\n"), defaultFallbackLabel, maxAnswerParts},
++		"quá trần byte": {strings.Repeat("ạ", maxAnswerBytes) + "\n\nĐoạn sau.", defaultFallbackLabel, 2},
++		"tiêu đề":       {"# Nguyên nhân\n\nDo co ngót.\n\nCách kiểm: đo lại.", defaultFallbackLabel, 3},
++		"nhãn tự đặt":   {"Ý một.\n\nÝ hai.", "Ngoài tài liệu:", 2},
++		"một đoạn ngắn": {"Bốn.", defaultFallbackLabel, 1},
++	} {
++		env := map[string]string{"EAIS_FALLBACK_LLM": "1"}
++		if tc.label != defaultFallbackLabel {
++			env["FALLBACK_LABEL"] = tc.label
++		}
++		e, _ := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK(tc.answer), env)
++		cbs := e.hoi("2", "r-1", testQuestion)
++		if len(cbs) != 1 {
++			t.Fatalf("%s: %d callback", name, len(cbs))
++		}
++		a := cbs[0].Answers
++		if !strings.HasPrefix(a[0], tc.label+"\n") || strings.Count(strings.Join(a, "\n\n"), tc.label) != 1 || (tc.parts > 0 && len(a) != tc.parts) {
++			t.Errorf("%s: %d tin, tin đầu %.80q; muốn %d tin, nhãn %q đúng một lần ở đầu tin đầu", name, len(a), a[0], tc.parts, tc.label)
++		}
++	}
++}
++
++// Lịch sử: nhánh dự phòng dùng lịch sử llm của chính phòng đó, CHỈ có lượt dự phòng (lượt EAIS trả lời có căn cứ không vào), câu model lưu không
++// nhãn; lời dặn hệ thống = LLM_SYSTEM_PROMPT + FALLBACK_SYSTEM_PROMPT (mặc định) + ghi chú nhãn người nói / định dạng.
++func TestCauLaiLichSuChiLuotDuPhong(t *testing.T) {
++	ea := func(n int, w http.ResponseWriter, r *http.Request) {
++		switch n {
++		case 2:
++			eaisWith("đáp kho có căn cứ", "RESOLVED", "RAG", true)(n, w, r)
++		case 3:
++			eaisWith("Câu này nằm ngoài tài liệu đã nạp.", "OUT_OF_SCOPE", "REJECT", true)(n, w, r)
++		default:
++			eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true)(n, w, r)
++		}
++	}
++	model := func(n int, w http.ResponseWriter, r *http.Request) { chatOK(fmt.Sprintf("đáp chung %d", n))(n, w, r) }
++	e, _ := cauLai(t, ea, model, map[string]string{"EAIS_FALLBACK_LLM": "1"})
++	e.hoi("2", "r-1", "hỏi một")
++	if cbs := e.hoi("2", "r-2", "hỏi hai"); len(cbs) != 1 || cbs[0].text() != "đáp kho có căn cứ" || e.up.hits() != 1 {
++		t.Fatalf("lượt RESOLVED: callback %+v, model %d lần; muốn câu EAIS, model 1 lần (của lượt 1)", cbs, e.up.hits())
++	}
++	e.hoi("2", "r-3", "hỏi ba")
++	if e.up.hits() != 2 {
++		t.Fatalf("model %d lần, muốn 2", e.up.hits())
++	}
++	_, first := chatReq(t, e.up.bodyN(t, 0))
++	wantSys := "sys " + defaultFallbackPrompt + " " + speakerNote + " " + formatNote
++	if len(first) != 2 || first[0].Content != wantSys || first[1].Content != "[người 300] hỏi một" {
++		t.Errorf("lời gửi model lượt 1: %+v", first)
++	}
++	_, third := chatReq(t, e.up.bodyN(t, 1))
++	want := []chatMessage{{"system", wantSys}, {"user", "[người 300] hỏi một"}, {"assistant", "đáp chung 1"}, {"user", "[người 300] hỏi ba"}}
++	if !slices.Equal(third, want) {
++		t.Errorf("lời gửi model lượt 3 = %+v\nmuốn %+v (không có lượt RESOLVED, câu model không nhãn)", third, want)
++	}
++	if h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now()); len(h) != 4 || h[3].Content != "đáp chung 2" {
++		t.Errorf("lịch sử phòng 2 = %+v, muốn 2 lượt dự phòng", h)
++	}
++}
++
++// Cờ bật không đổi gì ở phòng ngoài EAIS_ROOMS: đi thẳng model với lời dặn của chế độ llm (không lời dặn dự phòng), không nhãn, EAIS 0 lời gọi.
++func TestCauLaiPhongKhacKhongDoi(t *testing.T) {
++	e, ea := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK("đáp model"), map[string]string{"EAIS_FALLBACK_LLM": "1"})
++	cbs := e.hoi("5", "r-5", "hỏi phòng 5")
++	if ea.hits() != 0 || e.up.hits() != 1 || len(cbs) != 1 || !slices.Equal(cbs[0].Answers, []string{"đáp model"}) {
++		t.Fatalf("phòng 5: EAIS %d, model %d, callback %+v", ea.hits(), e.up.hits(), cbs)
++	}
++	if _, msgs := chatReq(t, e.up.bodyN(t, 0)); msgs[0].Content != "sys "+speakerNote+" "+formatNote {
++		t.Errorf("phòng 5 nhận lời dặn %q", msgs[0].Content)
++	}
++	if strings.Contains(e.logs.String(), "dự phòng") {
++		t.Errorf("phòng 5 có dòng dự phòng:\n%s", e.logs)
++	}
++}
++
++// EAIS_FALLBACK_LLM: vắng / 0 = tắt, 1 = bật; giá trị khác, hoặc 1 mà không có EAIS_ROOMS (kể cả MODE=eais), là lỗi khởi động. Lời dặn và nhãn
++// có mặc định, đặt được qua env.
++func TestCauHinhCauLai(t *testing.T) {
++	load := func(vars map[string]string) (config, error) {
++		return loadConfig(func(k string) string { return vars[strings.TrimPrefix(k, envPrefix)] })
++	}
++	vars := map[string]string{"KEY": "k", "CALLBACK_HOSTS": "a:1", "LLM_BASE_URL": "http://127.0.0.1:1", "LLM_MODEL": "m",
++		"EAIS_ROOMS": "2", "EAIS_URL": "http://127.0.0.1:2", "EAIS_TOKEN": "t"}
++	if c, err := load(vars); err != nil || c.EAISFallbackLLM || c.FallbackPrompt != defaultFallbackPrompt || c.FallbackLabel != defaultFallbackLabel {
++		t.Errorf("vắng cờ: %v %v %q %q", err, c.EAISFallbackLLM, c.FallbackPrompt, c.FallbackLabel)
++	}
++	for v, on := range map[string]bool{"0": false, " 1 ": true} {
++		vars["EAIS_FALLBACK_LLM"] = v
++		if c, err := load(vars); err != nil || c.EAISFallbackLLM != on {
++			t.Errorf("EAIS_FALLBACK_LLM=%q: %v %v", v, c.EAISFallbackLLM, err)
++		}
++	}
++	for _, bad := range []string{"2", "yes", "true", "on", "01"} {
++		vars["EAIS_FALLBACK_LLM"] = bad
++		if _, err := load(vars); err == nil || !strings.Contains(err.Error(), "EAIS_FALLBACK_LLM") {
++			t.Errorf("EAIS_FALLBACK_LLM=%q mà không lỗi: %v", bad, err)
++		}
++	}
++	vars["EAIS_FALLBACK_LLM"], vars["FALLBACK_SYSTEM_PROMPT"], vars["FALLBACK_LABEL"] = "1", "dặn riêng", "Nhãn riêng:"
++	if c, err := load(vars); err != nil || c.FallbackPrompt != "dặn riêng" || c.FallbackLabel != "Nhãn riêng:" {
++		t.Errorf("lời dặn / nhãn tự đặt: %q %q %v", c.FallbackPrompt, c.FallbackLabel, err)
++	}
++	delete(vars, "EAIS_ROOMS")
++	if _, err := load(vars); err == nil || !strings.Contains(err.Error(), "EAIS_FALLBACK_LLM=1 cần EAIS_ROOMS") {
++		t.Errorf("cờ bật không có phòng EAIS: %v", err)
++	}
++	vars["MODE"] = "eais"
++	if _, err := load(vars); err == nil || !strings.Contains(err.Error(), "EAIS_FALLBACK_LLM=1 cần EAIS_ROOMS") {
++		t.Errorf("MODE=eais kèm cờ: %v", err)
++	}
++}
++
++// Câu mang chuỗi giống bí mật (D-RAG-06 / KO-5T; ca M126 của mock điều phối): nhánh dự phòng KHÔNG gọi model, gửi đúng câu "không có" của EAIS, dòng
++// log ghi lý do mà không chép câu. Bộ nhận diện là traces.Sanitize (như S8 của EAIS), xét câu nguyên văn, chữ thật gửi model (labeled: defuse bỏ ngoặc
++// của nhãn giả nên token có thể dính vào chữ trước hoặc dài thêm — mỗi dạng bắt một ca dạng kia lọt), và bản NFKC của cả hai (khoá viết toàn chiều rộng /
++// khoảng trắng lạ chỉ lộ sau khi gấp), và bản gấp CHUNG với S8 (normalization.Raw: U+2028 sau "Bearer", ZWSP giữa chữ số của khoá — NFKC không gấp hai
++// ca này), cộng bản NFKC (rộng hơn: chữ số khoanh tròn chỉ NFKC gấp). Câu thường vẫn dự phòng. Khoá giả trung tính như observability/traces/vet_du_s8_test.go.
++func TestCauLaiCauCoBiMatKhongRaModel(t *testing.T) {
++	const thuong = "cái key này để gọi model đúng ko e"
++	gap := func(s string) bool {
++		for _, f := range []string{norm.NFKC.String(s), normalization.Raw(s)} {
++			if traces.Sanitize(f) != f {
++				return true
++			}
++		}
++		return false
++	}
++	for name, tc := range map[string]struct {
++		q               string
++		raw, sent, fold bool // tiền đề: bộ che nhận ra ở câu nguyên văn / ở chữ gửi model / CHỈ sau khi gấp NFKC
++	}{
++		"M126 api_key=sk-":              {"api_key=sk-abcdefghij0123456789zzzz " + thuong, true, true, false},
++		"sk- trần":                      {"key sk-abcdefghij0123456789zzzz còn dùng được không", true, true, false},
++		"api_key= không sk":             {"api_key=Abcd1234xyz9876qwe là gì", true, true, false},
++		"chỉ câu nguyên văn nhận ra":    {"【người 1】sk-AAAAAAAAAAAAAAAAAAAA hỏi gì đó", true, false, false},
++		"chỉ chữ gửi model nhận ra":     {"sk-AAAAAAAAAAAAAA【người 1】 hỏi gì đó", false, true, false},
++		"sk- toàn chiều rộng":           {"ｓｋ－ａｂｃｄｅｆｇｈｉｊ０１２３４５６７８９ｚｚｚｚ là khoá gì", false, false, true},
++		"api_key＝ toàn chiều rộng":      {"api_key＝Abcd1234xyz9876qwe là gì", false, false, true},
++		"Bearer + U+3000":               {"Bearer\u3000abcdefghij0123456789 dùng thế nào", false, false, true},
++		"Bearer + U+2028":               {"Bearer\u2028abcdefghij0123456789 dùng thế nào", false, false, true},
++		"ZWSP giữa chữ số của khoá":     {"sk-0123456789\u200b0123456789 là khoá gì", false, false, true},
++		"chữ số khoanh tròn (chỉ NFKC)": {"sk-abcdefghij①②③④⑤⑥ là khoá gì", false, false, true},
++		"câu thường":                    {thuong, false, false, false},
++	} {
++		in := inbound{Question: tc.q, SenderContactID: "300"}
++		raw, sent := traces.Sanitize(tc.q) != tc.q, traces.Sanitize(labeled(in)) != labeled(in)
++		if raw != tc.raw || sent != tc.sent || (!raw && !sent && (gap(tc.q) || gap(labeled(in)))) != tc.fold {
++			t.Fatalf("%s: tiền đề sai — bộ che nhận ra ở câu nguyên văn %v, ở chữ gửi model %v, chỉ sau khi gấp %v", name, tc.raw, tc.sent, tc.fold)
++		}
++		e, _ := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK("đáp chung"), map[string]string{"EAIS_FALLBACK_LLM": "1"})
++		cbs := e.hoi("2", "r-1", tc.q)
++		logs := e.logs.String()
++		if !tc.raw && !tc.sent && !tc.fold {
++			if e.up.hits() != 1 || len(cbs) != 1 || !strings.HasPrefix(cbs[0].Answers[0], defaultFallbackLabel) {
++				t.Errorf("%s: câu thường phải dự phòng; model %d lần, callback %+v", name, e.up.hits(), cbs)
++			}
++			continue
++		}
++		if e.up.hits() != 0 || len(cbs) != 1 || !slices.Equal(cbs[0].Answers, []string{khongCo}) {
++			t.Errorf("%s: model %d lần, callback %+v; muốn 0 và đúng câu EAIS", name, e.up.hits(), cbs)
++		}
++		if !strings.Contains(logs, `"kết quả"="dự phòng bỏ qua: câu có chuỗi giống bí mật"`) || strings.Contains(logs, "abcdefghij") || strings.Contains(logs, "Abcd1234") {
++			t.Errorf("%s: log thiếu lý do hoặc lộ khoá:\n%s", name, logs)
++		}
++	}
++}
++
++// Lịch sử của lượt dự phòng là chữ ĐÃ GIAO (sau chia / bỏ markdown / cắt theo trần byte), bỏ nhãn — như chế độ llm lưu strings.Join(parts) — không phải câu
++// thô của model: câu thô ở đây dài ~49 KB, quá trần lịch sử 24 KiB nên lưu thô thì lượt đó rơi khỏi lịch sử.
++func TestCauLaiLichSuLaChuDaGiao(t *testing.T) {
++	raw := "**Ý một** ngắn.\n\n" + strings.Repeat("ạ", maxAnswerBytes)
++	e, _ := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK(raw), map[string]string{"EAIS_FALLBACK_LLM": "1"})
++	cbs := e.hoi("2", "r-1", "hỏi một")
++	if len(cbs) != 1 || len(cbs[0].Answers) != 2 || !strings.HasSuffix(cbs[0].Answers[1], ellipsis) {
++		t.Fatalf("tiền đề: muốn 2 tin, tin cuối bị cắt; được %d callback", len(cbs))
++	}
++	want := strings.TrimPrefix(cbs[0].text(), defaultFallbackLabel+"\n")
++	h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now())
++	if len(h) != 2 || h[1].Content != want || strings.Contains(h[1].Content, "**") || strings.Contains(h[1].Content, defaultFallbackLabel) {
++		t.Errorf("lịch sử phòng 2 = %d tin; muốn lượt dự phòng với đúng chữ đã giao, không nhãn, không markdown", len(h))
++	}
++}
++
++// Câu dài quá trần của EAIS (2000 ký tự) ở phòng EAIS, cờ bật: cầu trả câu cố định báo dài, không gọi EAIS, KHÔNG gọi model.
++func TestCauLaiCauHoiDaiKhongGoiModel(t *testing.T) {
++	e, ea := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK("đáp chung"), map[string]string{"EAIS_FALLBACK_LLM": "1"})
++	cbs := e.hoi("2", "r-1", strings.Repeat("a", eaisMaxQuestion+1))
++	if ea.hits() != 0 || e.up.hits() != 0 || len(cbs) != 1 || cbs[0].text() != tooLongAnswer {
++		t.Errorf("câu dài: EAIS %d, model %d, callback %+v; muốn 0, 0 và câu báo dài", ea.hits(), e.up.hits(), cbs)
++	}
++}
++
++// Model treo ở lượt dự phòng: lời gọi bị huỷ ở hạn của việc (expires_at − reserve), cầu vẫn giao đúng câu "không có" của EAIS TRƯỚC expires_at.
++func TestCauLaiModelTreoVanGiaoCauEAIS(t *testing.T) {
++	treo := func(_ int, _ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }
++	e, _ := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), treo, map[string]string{"EAIS_FALLBACK_LLM": "1"})
++	e.b.reserve = 2 * time.Second // như TestPhongEAISLoiKhongRoiVeModel: huỷ 1 giây sau khi gửi, còn 2 giây cho callback
++	exp := time.Now().Add(3 * time.Second)
++	e.post(e.body(map[string]any{"conversation_id": "2", "expires_at": exp.Format(time.RFC3339Nano)}))
++	e.b.wg.Wait()
++	_, _, at := e.chat.snap()
++	if e.up.hits() == 0 || len(at) != 1 || !at[0].Before(exp) || !slices.Equal(e.callbackN(0).Answers, []string{khongCo}) {
++		t.Errorf("model treo: model %d lần, %d callback; muốn câu EAIS giao trước expires_at:\n%s", e.up.hits(), len(at), e.logs)
++	}
++}
+diff --git a/cmd/chatbridge/main.go b/cmd/chatbridge/main.go
+index 6c0acf1..62eefd2 100644
+--- a/cmd/chatbridge/main.go
++++ b/cmd/chatbridge/main.go
+@@ -1,6 +1,7 @@
+ // chatbridge là cầu webhook: ứng dụng chat gửi câu hỏi (thành viên tag bot), cầu trả 202 ngay, hỏi một bộ trả lời ở nền rồi POST câu trả
+ // lời về callback_url. Hai bộ trả lời, chọn bằng EAIS_CHATBRIDGE_MODE: "llm" (mặc định — model qua giao thức chat completions, có lịch sử
+-// hội thoại trong bộ nhớ) và "eais" (POST /v1/ask của EAIS). Phòng trong EAIS_CHATBRIDGE_EAIS_ROOMS luôn đi "eais" (chỉ với MODE=llm). Cấu hình
++// hội thoại trong bộ nhớ) và "eais" (POST /v1/ask của EAIS). Phòng trong EAIS_CHATBRIDGE_EAIS_ROOMS luôn đi "eais" trước (chỉ với MODE=llm);
++// EAIS_CHATBRIDGE_EAIS_FALLBACK_LLM=1 thì phòng đó hỏi tiếp model khi EAIS trả lời "không có tài liệu / ngoài phạm vi" (cầu lai). Cấu hình
+ // hoàn toàn từ biến môi trường (README.md cùng thư mục).
+ package main
+ 
+@@ -33,6 +34,15 @@ const (
+ const defaultSystemPrompt = "Bạn là trợ lý AI trong một nhóm chat. Trả lời ngắn gọn, đúng trọng tâm, bằng tiếng Việt. " +
+ 	"Không bịa thông tin; không chắc thì nói là không biết."
+ 
++// defaultFallbackPrompt nối SAU lời dặn hệ thống (LLM_SYSTEM_PROMPT) ở lượt dự phòng của phòng EAIS. Viết chung: không tên khách, không ngành.
++const defaultFallbackPrompt = "Câu hỏi này không có trong tài liệu đã nạp nên bạn trả lời bằng kiến thức chung; giữ nguyên vai và cách xưng hô đã dặn ở trên. " +
++	"Trả lời đúng chuyên môn: nêu cơ chế hoặc nguyên nhân, và cách tự kiểm chứng. " +
++	"Không bịa số liệu hay dữ kiện riêng của người hỏi hoặc tổ chức của họ: chỉ nêu điều thường gặp và nói rõ đó là tham khảo. " +
++	"Câu hỏi thiếu ngữ cảnh (không rõ đang nói về cái gì) thì hỏi lại ngắn gọn thay vì đoán."
++
++// defaultFallbackLabel đứng đầu câu dự phòng (dòng đầu của tin đầu).
++const defaultFallbackLabel = "Kiến thức chung (không có trong tài liệu đã nạp) — cần kiểm chứng:"
++
+ type config struct {
+ 	Addr          string
+ 	Key           string          // khoá Bearer bên chat phải gửi
+@@ -40,7 +50,11 @@ type config struct {
+ 	MaxInflight   int             // số worker hỏi bộ trả lời cùng lúc
+ 	QueueSize     int             // trần hàng đợi việc đã nhận (202) chưa có worker; đầy thì 503
+ 	Mode          string          // "llm" | "eais": bộ trả lời của phòng không nằm trong EAISRooms (có EAISRooms thì phải là "llm")
+-	EAISRooms     map[string]bool // conversation_id luôn đi EAIS (lỗi thì câu bận, KHÔNG rơi về model)
++	EAISRooms     map[string]bool // conversation_id luôn đi EAIS trước (lỗi thì câu bận, KHÔNG BAO GIỜ rơi về model)
++	// EAISFallbackLLM: phòng EAIS hỏi tiếp model khi EAIS trả lời "không có tài liệu / ngoài phạm vi" (cầu lai; cần EAISRooms, tức MODE=llm)
++	EAISFallbackLLM bool
++	FallbackPrompt  string // nối sau SystemPrompt ở lượt dự phòng
++	FallbackLabel   string // nhãn đầu câu dự phòng
+ 
+ 	LLMURL       string // <BASE_URL>/chat/completions
+ 	LLMModel     string
+@@ -67,6 +81,7 @@ func loadConfig(getenv func(string) string) (config, error) {
+ 		LLMModel: get("LLM_MODEL", ""), LLMKey: get("LLM_API_KEY", ""), SystemPrompt: get("LLM_SYSTEM_PROMPT", defaultSystemPrompt),
+ 		EAISToken: get("EAIS_TOKEN", ""), ConvPrefix: get("CONVERSATION_PREFIX", "chat"),
+ 		CallbackHosts: map[string]bool{}, EAISRooms: map[string]bool{},
++		FallbackPrompt: get("FALLBACK_SYSTEM_PROMPT", defaultFallbackPrompt), FallbackLabel: get("FALLBACK_LABEL", defaultFallbackLabel),
+ 	}
+ 	var errs []error
+ 	need := func(k, v string) {
+@@ -123,6 +138,16 @@ func loadConfig(getenv func(string) string) (config, error) {
+ 	if c.Mode == "eais" && len(c.EAISRooms) > 0 {
+ 		errs = append(errs, fmt.Errorf("%sEAIS_ROOMS chỉ dùng với MODE=llm (MODE=eais cho mọi phòng hỏi kho của cùng một tenant)", envPrefix))
+ 	}
++	// Cờ sai hay đặt mà không có phòng EAIS là lỗi khởi động: bỏ qua thì người chạy tưởng cầu lai đang bật.
++	switch v := get("EAIS_FALLBACK_LLM", "0"); {
++	case v == "1":
++		c.EAISFallbackLLM = true
++	case v != "0":
++		errs = append(errs, fmt.Errorf("%sEAIS_FALLBACK_LLM phải là 0 hoặc 1, gặp %q", envPrefix, v))
++	}
++	if c.EAISFallbackLLM && len(c.EAISRooms) == 0 {
++		errs = append(errs, fmt.Errorf("%sEAIS_FALLBACK_LLM=1 cần EAIS_ROOMS (và MODE=llm)", envPrefix))
++	}
+ 	if c.Mode == "eais" || len(c.EAISRooms) > 0 {
+ 		c.EAISURL = endpoint(get("EAIS_URL", ""), "/v1/ask", "EAIS_URL", &errs)
+ 		need("EAIS_TOKEN", c.EAISToken)
+@@ -153,7 +178,7 @@ func main() {
+ 		fmt.Fprintln(os.Stderr, "chatbridge:", err)
+ 		os.Exit(1)
+ 	}
+-	fmt.Printf("đang nghe %s (chế độ %s, phòng đi EAIS: %v)\n", ln.Addr(), cfg.Mode, slices.Sorted(maps.Keys(cfg.EAISRooms)))
++	fmt.Printf("đang nghe %s (chế độ %s, phòng đi EAIS: %v, dự phòng model: %v)\n", ln.Addr(), cfg.Mode, slices.Sorted(maps.Keys(cfg.EAISRooms)), cfg.EAISFallbackLLM)
+ 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+ 	defer stop()
+ 	dropped := serve(ctx, b, ln, log)
+diff --git a/data/normalization/engine.go b/data/normalization/engine.go
+index e72d058..d71bb23 100644
+--- a/data/normalization/engine.go
++++ b/data/normalization/engine.go
+@@ -64,7 +64,7 @@ func (e *Engine) Normalize(text string, opt Options) contracts.NormalizedInput {
+ 		opt.Now = time.Now()
+ 	}
+ 	// Raw là văn bản sau khi gấp ký tự "nhìn giống" (foldLookalikes) rồi NFC; mọi vị trí byte của span trỏ vào Raw.
+-	raw := NFC(foldLookalikes(text))
++	raw := Raw(text)
+ 	toks := tokenize(raw)
+ 
+ 	var spans []contracts.Span
+@@ -579,6 +579,10 @@ func quantityLike(text string) bool {
+ 	return strings.ContainsAny(text, ".,") || len(strings.TrimLeft(text, "-−")) >= 2
+ }
+ 
++// Raw là phép gấp của S2 cho NormalizedInput.Raw: gấp ký tự nhìn giống (foldLookalikes) rồi NFC. Xuất ra để nơi khác cần ĐÚNG chữ mà S8 xét bí mật
++// (cầu chat — cmd/chatbridge) dùng chung một phép gấp, không tự liệt kê ký tự; Normalize gọi chính hàm này.
++func Raw(s string) string { return NFC(foldLookalikes(s)) }
++
+ // foldLookalikes gấp các ký tự NHÌN GIỐNG về dạng mà luật đọc số và đơn vị hiểu, để một lượng viết lạ không
+ // thoát khỏi chuẩn hoá: chữ số / dấu chấm / chữ cái toàn chiều rộng → ASCII; tab, NBSP, U+202F, U+3000… → dấu
+ // cách; "ℓ" → "l"; ký tự định dạng vô hình chen giữa một số thì bỏ (joinDigits).
+diff --git a/data/normalization/raw_chung_test.go b/data/normalization/raw_chung_test.go
+new file mode 100644
+index 0000000..b9c2371
+--- /dev/null
++++ b/data/normalization/raw_chung_test.go
+@@ -0,0 +1,26 @@
++package normalization
++
++import "testing"
++
++// Raw là phép gấp DUY NHẤT cho NormalizedInput.Raw: Normalize trả đúng Raw(x), để nơi khác dùng Raw (cầu chat xét bí mật như S8) không lệch về sau.
++// Các ca phải thật sự bị gấp (toàn chiều rộng, U+2028, U+3000, NBSP, ZWSP giữa hai chữ số, "ℓ", NFD) — hàm đồng nhất cũng khớp ở chữ ASCII trơn.
++func TestRawKhopNormalize(t *testing.T) {
++	e := mustEngine(t)
++	for _, c := range []struct{ in, want string }{
++		{"ｓｋ－ａｂｃ１２３", "sk-abc123"},
++		{"Bearer abcdefghij0123456789", "Bearer abcdefghij0123456789"},
++		{"Bearer　x", "Bearer x"},
++		{"a b", "a b"},
++		{"sk-0123456789​0123456789", "sk-01234567890123456789"},
++		{"5ℓ", "5l"},
++		{"Tiếng Việt", "Tiếng Việt"},
++		{"chữ thường 4 lít", "chữ thường 4 lít"},
++	} {
++		if got := Raw(c.in); got != c.want {
++			t.Errorf("Raw(%q) = %q, muốn %q", c.in, got, c.want)
++		}
++		if got := e.Normalize(c.in, Options{}).Raw; got != Raw(c.in) {
++			t.Errorf("Normalize(%q).Raw = %q, Raw = %q: hai nơi gấp lệch nhau", c.in, got, Raw(c.in))
++		}
++	}
++}

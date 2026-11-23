@@ -1,5 +1,5 @@
 # Memory dự án enterprise-ai-control-layer — việc dở, lịch sử (lên git từ 23/11, repo private)
-- [Cầu Zalo chatbridge](cau-zalo-chatbridge-2610.md) — 18190/18580/18080; bat-lai.sh
+- [Cầu Zalo chatbridge](cau-zalo-chatbridge-2610.md) — 18190/18580/18080; bat-lai.sh; eais-wt đã gom vào docs/sources/eais-wt-20261123/ (23/11), không còn chạy
 - [Ranh giới chat-crm ↔ EAIS](chat-crm-cam-sua-ma.md) — hai phiên không sửa chéo
 - [EACL + mindset QuânIT](eacl-hoc-hieu-mindset-quanit.md) — quanit-docs/, ROADMAP-DAY-DU.md
 - [EAIS audit 05/11](eais-audit-0511-trang-thai.md) — đã dừng hết dịch vụ; 3 tệp hiểu ở notes/ (EAIS, learning-with, video QIT "tử huyệt LLM" + 7 chủ đề — tệp 3 chưa soát); việc treo

@@ -1,0 +1,10 @@
+go test rc=0
+test: 2482 (pass 2478, fail 0, skip 4); dòng không phải JSON: 0
+  được phép: github.com/luannt2002/enterprise-ai-control-layer/evals/rag TestCaseStudy: đặt EAIS_RAG_CASE=<tệp cấu hình case study> để chạy
+  được phép: github.com/luannt2002/enterprise-ai-control-layer/evals/rag TestDongCoThat: đặt EAIS_RAG_DONG_CO=1 và cấu hình nhà cung cấp để đo với động cơ thật (gửi dữ liệu ra ngoài)
+  được phép: github.com/luannt2002/enterprise-ai-control-layer/evals/rag TestChamDoan: đặt EAIS_DECIDE_* (khuôn ở .env.example) để đo bộ chấm đoạn với model thật (gửi dữ liệu ra ngoài)
+  được phép: github.com/luannt2002/enterprise-ai-control-layer/tenants/construction TestS4CS02NoN8LaDongVeDieuKien: nợ S4CS-02-N8 (LỌT): "là" không đóng vế điều kiện sau khi rút khỏi condition_close_markers lúc khoá S4CS-02 — xem ADR-0010
+XANH: không test nào bị SKIP ngoài danh sách cho phép, không test hay gói nào FAIL
+kiem-skip-test rc=0
+so-than: KHÔNG chạy (chưa đặt CONG_MOC) — so theo tên không thấy đổi kỳ vọng giữ tên
+rc=0

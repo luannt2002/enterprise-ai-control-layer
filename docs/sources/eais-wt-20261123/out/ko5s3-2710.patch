@@ -1,0 +1,868 @@
+diff --git a/.env.example b/.env.example
+index 9760b7c..75e3bf1 100644
+--- a/.env.example
++++ b/.env.example
+@@ -46,6 +46,18 @@ EAIS_REWRITE_BASE_URL=
+ EAIS_REWRITE_MODEL=
+ EAIS_REWRITE_API_KEY=
+ 
++# Model SINH CÂU ở S8 của ứng dụng (D-RAG-08): chỉ bật khi pack khai `answer_model: true` trong pack.yaml (kèm mẫu `<mẫu>_model` cho mọi ý định
++# tri thức — thiếu thì pack không nạp) VÀ PROVIDER đặt; thiếu một trong hai
++# = trích nguyên văn như cũ. PROVIDER: chat_completions. Model chỉ viết câu trả lời từ các đoạn bằng chứng đã truy hồi (bọc thẻ, là dữ liệu);
++# S9 kiểm như cũ. Model lỗi (hết giờ, 4xx / 5xx, rỗng) hay trả bản nháp sai khuôn ⇒ lượt đó trích nguyên văn. Câu không tài liệu nào trả lời
++# được: CHƯA có đường trả lời bằng model (vẫn mẫu câu "không có"). Chỉ lệnh serve dùng. Dữ liệu ra ngoài: câu hỏi (câu đã viết lại nếu bật
++# EAIS_REWRITE_*; câu HYBRID chỉ vế tri thức, đã bỏ số / mã / ngày) + các đoạn bằng chứng người hỏi được đọc.
++EAIS_ANSWER_PROVIDER=
++EAIS_ANSWER_BASE_URL=
++EAIS_ANSWER_MODEL=
++EAIS_ANSWER_API_KEY=
++EAIS_ANSWER_MAX_RETRIES=
++
+ # Model quyết định có kiểu (không sinh chữ) — chỉ dùng trong phép đo S4 / chấm đoạn (evals/rag: TestS4PhuongAn B2–B4, TestChamDoan).
+ # PROVIDER: typed_questions (POST {BASE_URL} {model, state, questions} → xác suất từng nhãn); BASE_URL là URL ĐẦY ĐỦ của điểm cuối;
+ # MODEL ghim mã phiên bản (không dùng bí danh tự chuyển phiên bản). PROVIDER trống hoặc API_KEY trống = tắt (phép đo bỏ qua).
+diff --git a/README.md b/README.md
+index 4039675..e9e3675 100644
+--- a/README.md
++++ b/README.md
+@@ -213,7 +213,7 @@ S6  lọc tenant · vai · phạm vi (cùng một vai) · bản hiệu lực t
+     câu gõ KHÔNG dấu: nhúng + xếp lại bằng câu khôi phục dấu theo CẶP từ của tài liệu người hỏi thấy
+     thông báo phiên bản thay cho đoạn khi tài liệu khớp nhất có ≥ 2 bản cùng hiệu lực (xung đột) / không bản nào hiệu lực
+ S7  giá trị có kiểu của từng đoạn; quyết định trước model: không có / xung đột / lỗi ⇒ mẫu câu, 0 lời gọi model
+-S8  model (app: trích nguyên văn; bộ đo: gateway theo giao thức chat completions, bằng chứng bọc thẻ có mã, vô hiệu thẻ giả trong nội dung)
++S8  model (app: trích nguyên văn, hoặc model khi pack bật answer_model + EAIS_ANSWER_* — model lỗi hay bản nháp sai khuôn thì trích; bộ đo: gateway theo giao thức chat completions, bằng chứng bọc thẻ có mã, vô hiệu thẻ giả trong nội dung)
+ S9  claim → đúng id đã đưa · số / mã có trong bằng chứng · chặn lượng nhiên liệu lấy từ tài liệu
+ S10 câu trả lời + nguồn (mã, phiên bản, vị trí) + vết; S6 ghi đường truy xuất, số đoạn thấy, hạng + điểm, lý do im
+     (KHÔNG đếm tài liệu ngoài quyền: người hỏi đọc được vết của chính mình — "không có" = "không được xem")
+@@ -304,7 +304,7 @@ go test ./... -count=1 && scripts/scale-smoke.sh
+ 
+ Trước khi chạy **Một lệnh** (dưới) trong cùng shell: `unset EAIS_PG_ADMIN_DSN EAIS_PG_DSN` — đã `export` cả hai biến này thì `scripts/chay-thu.sh` ghi thẳng vào PG đó mà không hỏi.
+ 
+-Ứng dụng `eais` (một binary: HTTP + CLI) chạy trên PostgreSQL với dữ liệu giả lập seed 42. Mặc định **không gọi model**: luồng hỏi dùng model tất định (extractive) và ứng dụng không có cờ hay đường nào tới model trả tiền. Cần: Go (theo `go.mod`), Docker, `curl`, `python3`, `pdftotext` (`poppler-utils`), `flock` (util-linux; tuỳ chọn cho script — thiếu thì script chạy không có khoá dự án và in cảnh báo —, nhưng bắt buộc cho bộ test `go test ./cmd/eais/`; macOS: `brew install flock`).
++Ứng dụng `eais` (một binary: HTTP + CLI) chạy trên PostgreSQL với dữ liệu giả lập seed 42. Mặc định **không gọi model**: luồng hỏi dùng model tất định (extractive). Đường tới model chỉ có hai, đều phải đặt biến môi trường, mặc định tắt: viết lại câu hỏi (`EAIS_REWRITE_*`, pack bật `knowledge_fallback`) và sinh câu S8 (`EAIS_ANSWER_*`, pack bật `answer_model: true` ở `pack.yaml` — chỉ khi có đoạn tài liệu làm bằng chứng; câu không tài liệu nào trả lời được CHƯA có đường trả lời bằng model). Cần: Go (theo `go.mod`), Docker, `curl`, `python3`, `pdftotext` (`poppler-utils`), `flock` (util-linux; tuỳ chọn cho script — thiếu thì script chạy không có khoá dự án và in cảnh báo —, nhưng bắt buộc cho bộ test `go test ./cmd/eais/`; macOS: `brew install flock`).
+ 
+ **Một lệnh** (dựng PG → migrate → sinh seed 42 → nạp → chạy server nền → smoke E2E bằng curl → dừng server):
+ 
+diff --git a/cmd/eais/app.go b/cmd/eais/app.go
+index 9268d19..0ac1f2d 100644
+--- a/cmd/eais/app.go
++++ b/cmd/eais/app.go
+@@ -29,6 +29,7 @@ import (
+ 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
+ 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
+ 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
++	"github.com/luannt2002/enterprise-ai-control-layer/reliability/validation"
+ )
+ 
+ // store là phần của kho mà ứng dụng dùng; *pgstore.Store hiện thực. Giao diện hẹp để test chèn được lỗi (ghi vết thất bại, panic
+@@ -75,6 +76,8 @@ type config struct {
+ 	Data  string // thư mục gốc dữ liệu: <Data>/<tenant>/… (đầu ra của bộ sinh, hoặc dữ liệu nguồn của tenant)
+ 	World string // world.yaml: nguồn principal dev và đồng hồ "world" (chỉ cần khi serve)
+ 	Now   string // "" = đồng hồ thật của tenant · "world" = ngày tham chiếu của world.yaml + 10 giờ (như đường đo WIN) · RFC3339
++	// Answer: dựng model sinh câu S8 (D-RAG-08) khi pack + biến môi trường bật — chỉ lệnh serve; ingest không hỏi nên không dựng, không kiểm EAIS_ANSWER_*
++	Answer bool
+ }
+ 
+ // app gom những gì dùng chung giữa CLI và HTTP: runtime của pack, bản đồ nguồn, kho, luồng hỏi.
+@@ -138,6 +141,21 @@ func newApp(cfg config, st store, log *slog.Logger) (*app, error) {
+ 		a.rewriter, a.history = meteredRewriter{inner: r}, pipeline.NewMemoryHistory(rewriteTurns)
+ 		log.Warn("BẬT viết lại câu hỏi: câu hỏi + các lượt hỏi đáp trước của cùng hội thoại (có chữ trích tài liệu) gửi ra dịch vụ ngoài")
+ 	}
++	// D-RAG-08: S8 sinh câu bằng model CHỈ khi pack bật answer_model VÀ EAIS_ANSWER_PROVIDER đặt (biến còn lại thiếu = lỗi cấu hình, chặn lúc khởi
++	// động). Thiếu một trong hai — như pack tham chiếu construction — thì trích nguyên văn, 0 lời gọi model.
++	switch answer := os.Getenv("EAIS_ANSWER_PROVIDER") != ""; {
++	case !cfg.Answer: // lệnh không hỏi (ingest): không dựng model, không kiểm EAIS_ANSWER_*
++	case answer != rt.Meta.AnswerModel:
++		log.Warn("model sinh câu S8 TẮT: cần cả pack bật answer_model lẫn EAIS_ANSWER_PROVIDER", "pack", cfg.Pack, "answer_model", rt.Meta.AnswerModel,
++			"EAIS_ANSWER_PROVIDER", answer)
++	case answer:
++		g, err := models.NewAnswerer(models.ServiceFromEnv("ANSWER"))
++		if err != nil {
++			return nil, fmt.Errorf("cấu hình model sinh câu (EAIS_ANSWER_*): %w", err)
++		}
++		a.model = &meteredModel{inner: answerFallback{model: g, budget: answerBudget, log: log}, name: g.Name()}
++		log.Warn("BẬT model sinh câu S8: câu hỏi + các đoạn bằng chứng người hỏi được đọc gửi ra dịch vụ ngoài")
++	}
+ 	if a.clock, err = parseClock(cfg, rt); err != nil {
+ 		return nil, err
+ 	}
+@@ -210,10 +228,10 @@ func (a *app) tenantID() string { return a.rt.Meta.Tenant }
+ 
+ func (a *app) tenantDir() string { return filepath.Join(a.dataRoot, a.tenantID()) }
+ 
+-// setAsk dựng luồng hỏi trên kho cho phiên bản dữ liệu dv. Model SINH CÂU luôn là model tất định (extractive): S8 không có đường tới model
+-// trả tiền (docs/PROMPT-BUILD-EAIS.md §9.3; test TestKhongCoDuongGoiModelThat giữ điều đó). Ngoại lệ duy nhất (D-RAG-06): lớp viết lại câu hỏi
+-// khi EAIS_REWRITE_* được đặt — model chỉ đề xuất câu hỏi, câu trả lời vẫn do S8 trích. Dự phòng S4 bật theo pack (knowledge_fallback,
+-// D-RAG-03): dò chính kho tri thức của lượt, không gọi model.
++// setAsk dựng luồng hỏi trên kho cho phiên bản dữ liệu dv. Model SINH CÂU mặc định là model tất định (extractive): không có đường tới model
++// trả tiền (docs/PROMPT-BUILD-EAIS.md §9.3; test TestKhongCoDuongGoiModelThat giữ điều đó). Hai ngoại lệ đã quyết: lớp viết lại câu hỏi
++// khi EAIS_REWRITE_* được đặt (D-RAG-06) — model chỉ đề xuất câu hỏi; S8 sinh câu bằng model khi pack bật answer_model và EAIS_ANSWER_* được
++// đặt (D-RAG-08, answerFallback). Dự phòng S4 bật theo pack (knowledge_fallback, D-RAG-03): dò chính kho tri thức của lượt, không gọi model.
+ func (a *app) setAsk(dv string) {
+ 	d := pipeline.Deps{Directory: a.st, Facts: a.st, Knowledge: a.st, Model: a.model, DataVersion: dv, Now: a.clock,
+ 		Rewriter: a.rewriter, History: a.history}
+@@ -480,6 +498,55 @@ func (m *meteredModel) Generate(ctx context.Context, req models.Request) (contra
+ 	return d, err
+ }
+ 
++// answerBudget là trần của MỘT lời gọi model sinh câu (kể cả thử lại); answerReserve là phần hạn lượt chừa cho các bước sau S8 (trích dự phòng, S9,
++// S10). Lời gọi chỉ được dùng tới hạn của lượt trừ answerReserve: câu nhiều ý gọi S8 một lần mỗi ý, cộng lớp viết lại, tổng vẫn không vượt hạn lượt —
++// ý nào tới lượt mà hạn còn lại không đủ thì không gọi model (dự phòng ngay).
++const (
++	answerBudget  = 10 * time.Second
++	answerReserve = 3 * time.Second
++)
++
++// answerFallback là S8 bằng model (D-RAG-08), chỉ đường CÓ bằng chứng tài liệu (pipeline chỉ gọi S8 khi S7 còn đoạn). Lượt đó trích nguyên văn
++// như khi pack không bật — lỗi bên thứ ba không làm hỏng lượt — khi model lỗi (hết giờ, 4xx / 5xx, phản hồi rỗng / không đọc được) hoặc trả bản
++// nháp SAI KHUÔN (văn xuôi, thiếu answer, không gắn được bằng chứng đã đưa: validation.Bound). Từ chối đúng khuôn (Refused) là câu trả lời của
++// model, giữ. Đường 2 của D-RAG-08 — không tài liệu nào trả lời được thì trả lời chung bằng model — CHƯA có: câu đó vẫn ra mẫu câu "không có".
++type answerFallback struct {
++	model  models.Gateway
++	budget time.Duration
++	log    *slog.Logger
++}
++
++func (f answerFallback) Generate(ctx context.Context, req models.Request) (contracts.Draft, error) {
++	budget := f.budget
++	if dl, ok := ctx.Deadline(); ok {
++		budget = min(budget, time.Until(dl)-answerReserve) // ≤ 0: ngữ cảnh hết hạn ngay, lời gọi không đi ra mạng
++	}
++	mctx, cancel := context.WithTimeout(ctx, budget)
++	d, err := f.model.Generate(mctx, req)
++	cancel()
++	var reason string
++	switch v := validation.Bound(d, req.Evidence); {
++	case err != nil:
++		fault, msg := traces.SanitizeError(err)
++		reason = "model lỗi " + fault
++		if fault == contracts.FaultCode { // 4xx khác 429 (401 / 403 / 404…): khoá, model hay điểm cuối sai — lỗi cấu hình, mọi lượt sẽ như vậy
++			f.log.Error("model sinh câu bị từ chối: lỗi CẤU HÌNH — kiểm EAIS_ANSWER_* (khoá / model / điểm cuối); lượt này trích nguyên văn", "fault", fault, "lỗi", msg)
++		} else {
++			f.log.Warn("model sinh câu lỗi: lượt này trích nguyên văn", "fault", fault, "lỗi", msg)
++		}
++	case !d.Refused && len(v) > 0:
++		reason = "bản nháp sai khuôn " + v[0].Code
++		f.log.Warn("model sinh câu trả bản nháp sai khuôn: lượt này trích nguyên văn", "vi_pham", v[0].Detail)
++	default:
++		return d, nil
++	}
++	// Bản nháp trích mang Verbatim nên câu giao dùng mẫu thường; tên model ghi lý do vào vết S8 ("do model extractive (dự phòng — …) diễn đạt").
++	x, err := (&models.Extractive{}).Generate(ctx, req)
++	x.Model += " (dự phòng — " + reason + ")"
++	x.Usage = d.Usage // token của bản nháp sai khuôn đã tiêu
++	return x, err
++}
++
+ // rewriteTurns là số lượt mỗi hội thoại mà lịch sử giữ. shortcut: lịch sử trong bộ nhớ một tiến trình (mất khi khởi động lại, không chia sẻ giữa
+ // các bản chạy), chuyển sang PG khi chạy nhiều bản.
+ const rewriteTurns = 3 // = số lượt trước lớp viết lại dùng (pipeline)
+diff --git a/cmd/eais/main.go b/cmd/eais/main.go
+index 4b85cde..598dc08 100644
+--- a/cmd/eais/main.go
++++ b/cmd/eais/main.go
+@@ -208,6 +208,7 @@ func serveDev(ctx context.Context, cfg config, addr string, principals map[strin
+ 		return 1
+ 	}
+ 	defer st.Close()
++	cfg.Answer = true // serve là lệnh hỏi duy nhất: chỉ ở đây mới dựng model sinh câu S8 (D-RAG-08)
+ 	a, err := newApp(cfg, st, log)
+ 	if err != nil {
+ 		fmt.Fprintln(stderr, "serve:", traces.Sanitize(err.Error()))
+@@ -222,7 +223,7 @@ func serveDev(ctx context.Context, cfg config, addr string, principals map[strin
+ 	}
+ 	// code_version cũng là GIAO DIỆN với scripts/chay-thu.sh: script đối chiếu nó với phiên bản đã nhúng bằng -ldflags (TestServeDevChayThat canh).
+ 	log.Warn("CHẾ ĐỘ DEV — CHỈ DEV: token dev là thông tin công khai (dev-<tenant>-<principal>), chỉ nghe loopback, không dùng ngoài máy dev",
+-		"tenant", a.tenantID(), "principals", len(principals), "model", "extractive (không gọi model trả tiền)", "code_version", buildRevision())
++		"tenant", a.tenantID(), "principals", len(principals), "model", a.model.name, "code_version", buildRevision())
+ 	// Dòng này là GIAO DIỆN với scripts/chay-thu.sh: script chỉ gọi địa chỉ mà chính server của nó báo ở đây (cổng "0" do hệ điều hành chọn,
+ 	// và một server khác đang giữ cổng không bị gọi nhầm). Đổi định dạng dòng này phải đổi cả script (TestServeDevChayThat canh định dạng).
+ 	fmt.Fprintf(stdout, "đang nghe http://%s\n", ln.Addr())
+diff --git a/cmd/eais/sinh_cau_model_test.go b/cmd/eais/sinh_cau_model_test.go
+new file mode 100644
+index 0000000..9a09385
+--- /dev/null
++++ b/cmd/eais/sinh_cau_model_test.go
+@@ -0,0 +1,336 @@
++package main
++
++import (
++	"context"
++	"encoding/json"
++	"log/slog"
++	"net/http"
++	"net/http/httptest"
++	"os"
++	"path/filepath"
++	"regexp"
++	"strings"
++	"sync/atomic"
++	"testing"
++	"time"
++
++	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
++	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/models"
++)
++
++// mayModelGia là máy chủ giao thức chat giả của vai ANSWER. Chế độ "ok": trả lời bằng đoạn bằng chứng ĐẦU TIÊN trong thẻ (tiền tố "MÔ HÌNH:"),
++// kèm id của nó và usage 11 / 7 token. Lỗi: "500", "400", "rong" (không lựa chọn nào), "het-gio" (treo tới khi bên gọi huỷ). Sai khuôn (API trả
++// 200, có usage): "van-xuoi" (không phải JSON), "thieu-answer", "id-rong" (answer có chữ, evidence_ids rỗng). "tu-choi": answer rỗng — từ chối
++// ĐÚNG khuôn. Đếm yêu cầu, giữ phần người dùng của yêu cầu cuối.
++type mayModelGia struct {
++	srv         *httptest.Server
++	n           atomic.Int32
++	cheDo, user atomic.Value
++}
++
++var theBangChung = regexp.MustCompile(`<bang_chung id="([^"]+)"[^>]*>\n([\s\S]*?)\n</bang_chung>`)
++
++func newMayModelGia(t *testing.T) *mayModelGia {
++	t.Helper()
++	m := &mayModelGia{}
++	m.cheDo.Store("ok")
++	m.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		m.n.Add(1)
++		var in struct {
++			Messages []struct{ Content string } `json:"messages"`
++		}
++		_ = json.NewDecoder(r.Body).Decode(&in)
++		if len(in.Messages) == 2 {
++			m.user.Store(in.Messages[1].Content)
++		}
++		switch m.cheDo.Load() {
++		case "500":
++			w.WriteHeader(http.StatusInternalServerError)
++			return
++		case "400":
++			w.WriteHeader(http.StatusBadRequest)
++			return
++		case "rong":
++			_, _ = w.Write([]byte(`{"choices":[]}`))
++			return
++		case "het-gio":
++			<-r.Context().Done()
++			return
++		}
++		g := theBangChung.FindStringSubmatch(in.Messages[1].Content)
++		if g == nil {
++			g = []string{"", "", ""}
++		}
++		ans := map[string]any{"answer": "MÔ HÌNH: " + g[2], "evidence_ids": []string{g[1]}}
++		switch m.cheDo.Load() {
++		case "thieu-answer":
++			ans = map[string]any{"evidence_ids": []string{g[1]}}
++		case "id-rong":
++			ans["evidence_ids"] = []string{}
++		case "tu-choi":
++			ans = map[string]any{"answer": "", "evidence_ids": []string{}}
++		}
++		b, _ := json.Marshal(ans)
++		if m.cheDo.Load() == "van-xuoi" {
++			b = []byte("MÔ HÌNH: " + g[2])
++		}
++		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": string(b)}, "finish_reason": "stop"}},
++			"usage": map[string]int{"prompt_tokens": 11, "completion_tokens": 7}})
++	}))
++	t.Cleanup(m.srv.Close)
++	return m
++}
++
++// datBienAnswer đặt đủ biến vai ANSWER trỏ về máy giả (không thử lại: mỗi lượt đúng một yêu cầu).
++func datBienAnswer(t *testing.T, base string) {
++	t.Setenv("EAIS_ANSWER_PROVIDER", models.ProtocolChat)
++	t.Setenv("EAIS_ANSWER_BASE_URL", base)
++	t.Setenv("EAIS_ANSWER_MODEL", "m-gia")
++	t.Setenv("EAIS_ANSWER_API_KEY", "k")
++	t.Setenv("EAIS_ANSWER_MAX_RETRIES", "0")
++}
++
++// nhanMau / nhanMauModel: đầu mẫu câu tri thức của pack construction (knowledge_answer, nói "trích") và của mẫu _model mà s8Env thêm khi bật model.
++const (
++	nhanMau      = "Trích văn bản quy trình"
++	nhanMauModel = "Diễn đạt lại từ văn bản quy trình"
++)
++
++// s8Env dựng app trên pack construction (khi bat: bật answer_model + thêm mẫu knowledge_answer_model mà pack bật model phải có) + kho bộ nhớ đã
++// nạp, và server HTTP với hai token: director (hỏi số liệu) và kỹ sư PRJ-A (hỏi tài liệu). Trả cả lỗi newApp để test cấu hình hỏng.
++func s8Env(t *testing.T, bat bool) (*env, error) {
++	t.Helper()
++	tn := uniqTenant("s8")
++	packDir, dataRoot := tenantFixtures(t, tn)
++	if bat {
++		batAnswerModel(t, packDir)
++	}
++	logs := &syncBuffer{}
++	log := slog.New(slog.NewTextHandler(logs, nil))
++	a, err := newApp(config{Pack: packDir, Data: dataRoot, Now: clockForTest, Answer: true}, newMemStore(), log)
++	if err != nil {
++		return nil, err
++	}
++	if _, err := a.ingest(context.Background()); err != nil {
++		t.Fatalf("nạp: %v", err)
++	}
++	pr := func(id, role, scope string) contracts.Principal {
++		p := contracts.Principal{ID: id, TenantID: contracts.TenantID(tn), Kind: contracts.PrincipalUser, Roles: []string{role}}
++		if scope != "" {
++			p.Attributes = map[string]string{"entity_scope": scope}
++		}
++		return p
++	}
++	srv := newServer(a, map[string]contracts.Principal{tokDirector: pr("u-director", "director", ""), tokEng: pr("u-eng-a", "site_engineer", "PRJ-A")}, log)
++	ts := httptest.NewServer(srv.handler())
++	t.Cleanup(ts.Close)
++	return &env{t: t, app: a, srv: srv, ts: ts, logs: logs}, nil
++}
++
++// batAnswerModel bật answer_model ở pack chép packDir và thêm mẫu knowledge_answer_model mà pack bật model phải có.
++func batAnswerModel(t *testing.T, packDir string) {
++	t.Helper()
++	for name, line := range map[string]string{"pack.yaml": "answer_model: true\n",
++		"templates.yaml": "  knowledge_answer_model: \" " + nhanMauModel + " ({title}): {procedure}\"\n"} {
++		p := filepath.Join(packDir, name)
++		b, err := os.ReadFile(p)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if err := os.WriteFile(p, append(b, line...), 0o644); err != nil {
++			t.Fatal(err)
++		}
++	}
++}
++
++// hoiS8 hỏi một câu, đòi HTTP 200, trả câu trả lời và usage của lượt (đọc lại qua GET /v1/trace).
++func hoiS8(t *testing.T, e *env, tok, q string) (contracts.AskResponse, usageJSON, string) {
++	t.Helper()
++	r := e.ask(tok, q)
++	if r.status != http.StatusOK {
++		t.Fatalf("%q: HTTP %d %s", q, r.status, r.body)
++	}
++	resp := decodeAs[contracts.AskResponse](t, r)
++	tr := e.getTrace(tok, resp.TraceID)
++	if len(tr.Usage) != 1 {
++		t.Fatalf("%q: muốn đúng một bản ghi usage, được %+v", q, tr.Usage)
++	}
++	b, _ := json.Marshal(tr.Record)
++	return resp, tr.Usage[0], string(b)
++}
++
++// D-RAG-08: model sinh câu S8 CHỈ khi pack bật answer_model VÀ biến vai ANSWER đặt; route số liệu vẫn 0 lời gọi model; lời gọi và token tính vào
++// usage của lượt; bằng chứng đi trong thẻ (dữ liệu, không phải lệnh); câu trả lời mang trích dẫn và ra bằng mẫu <mẫu>_model (không nhãn "trích").
++func TestSinhCauModelBatTheoPack(t *testing.T) {
++	m := newMayModelGia(t)
++	datBienAnswer(t, m.srv.URL)
++	extractive := func(name string, e *env) {
++		t.Helper()
++		if _, ok := e.app.model.inner.(*models.Extractive); !ok || e.app.model.name != "extractive" {
++			t.Fatalf("%s: S8 phải là extractive, được %T %q", name, e.app.model.inner, e.app.model.name)
++		}
++		if _, u, _ := hoiS8(t, e, tokEng, qRAG); m.n.Load() != 0 || u.Model != "extractive" || u.Calls != 1 {
++			t.Errorf("%s: muốn 0 yêu cầu tới model, usage extractive 1 lời gọi; được %d yêu cầu, %+v", name, m.n.Load(), u)
++		}
++	}
++	e, err := s8Env(t, false) // pack tham chiếu construction: biến đặt đủ mà pack không bật
++	if err != nil {
++		t.Fatal(err)
++	}
++	extractive("pack không bật", e)
++	t.Setenv("EAIS_ANSWER_PROVIDER", "")
++	if e, err = s8Env(t, true); err != nil {
++		t.Fatal(err)
++	}
++	extractive("pack bật, biến trống", e)
++
++	datBienAnswer(t, m.srv.URL)
++	if e, err = s8Env(t, true); err != nil {
++		t.Fatal(err)
++	}
++	if r, u, _ := hoiS8(t, e, tokDirector, qSQL); r.Route == contracts.RouteRAG || !strings.Contains(r.Answer, "3.850") || m.n.Load() != 0 || u.Calls != 0 {
++		t.Errorf("route số liệu: muốn 3.850, 0 yêu cầu tới model, usage 0 lời gọi; được %s %q, %d yêu cầu, %+v", r.Route, r.Answer, m.n.Load(), u)
++	}
++	r, u, vet := hoiS8(t, e, tokEng, qRAG)
++	if r.Outcome != contracts.OutcomeResolved || !strings.Contains(r.Answer, "MÔ HÌNH:") || !strings.Contains(r.Answer, "24 giờ") || len(r.Citations) == 0 {
++		t.Errorf("route tri thức: muốn câu model viết (qua S9) kèm trích dẫn, được %s %q %+v", r.Outcome, r.Answer, r.Citations)
++	}
++	if !strings.Contains(r.Answer, nhanMauModel) || strings.Contains(r.Answer, nhanMau) {
++		t.Errorf("câu model viết phải ra bằng mẫu _model, không mang nhãn trích: %q", r.Answer)
++	}
++	if m.n.Load() != 1 || u.Model != "m-gia" || u.Calls != 1 || u.InputTokens != 11 || u.OutputTokens != 7 {
++		t.Errorf("muốn 1 yêu cầu tới model, usage m-gia 1 lời gọi 11 / 7 token; được %d yêu cầu, %+v", m.n.Load(), u)
++	}
++	if user, _ := m.user.Load().(string); !strings.Contains(user, `<bang_chung id="`) || !strings.Contains(vet, "do model m-gia diễn đạt") {
++		t.Errorf("bằng chứng phải đi trong thẻ và vết S8 nêu model: %q", user)
++	}
++
++	t.Setenv("EAIS_ANSWER_PROVIDER", "giao-thuc-la")
++	if _, err := s8Env(t, true); err == nil || !strings.Contains(err.Error(), "EAIS_ANSWER") {
++		t.Errorf("pack bật + giao thức lạ: newApp phải lỗi cấu hình nêu EAIS_ANSWER_*, được %v", err)
++	}
++}
++
++// Model lỗi (5xx, 4xx, phản hồi rỗng, hết giờ) hay trả bản nháp SAI KHUÔN (văn xuôi, thiếu answer, evidence_ids rỗng — soát KO-5S P1-2): lượt đó
++// trả ĐÚNG câu trích nguyên văn, bằng mẫu thường, như pack không bật — không hỏng lượt. Lời gọi vẫn tính vào usage (bản nháp sai khuôn: cả token
++// đã tiêu); vết S8 ghi "dự phòng" kèm lý do (P2-5); 4xx là lỗi cấu hình ⇒ log ERROR.
++func TestSinhCauModelLoiThiTrich(t *testing.T) {
++	m := newMayModelGia(t)
++	datBienAnswer(t, m.srv.URL)
++	goc, err := s8Env(t, false)
++	if err != nil {
++		t.Fatal(err)
++	}
++	want, _, _ := hoiS8(t, goc, tokEng, qRAG)
++	if want.Outcome != contracts.OutcomeResolved || len(want.Citations) == 0 {
++		t.Fatalf("mốc extractive: %s %q", want.Outcome, want.Answer)
++	}
++	for cheDo, lyDo := range map[string]string{"500": "model lỗi third_party:", "400": "model lỗi code", "rong": "model lỗi third_party:",
++		"het-gio": "model lỗi third_party:", "van-xuoi": "bản nháp sai khuôn CLAIM_UNBOUND", "thieu-answer": "bản nháp sai khuôn CLAIM_UNBOUND",
++		"id-rong": "bản nháp sai khuôn CLAIM_UNBOUND"} {
++		e, err := s8Env(t, true)
++		if err != nil {
++			t.Fatal(err)
++		}
++		f := e.app.model.inner.(answerFallback)
++		f.budget = 300 * time.Millisecond // hết giờ trong test: không chờ trần thật
++		e.app.model.inner = f
++		m.cheDo.Store(cheDo)
++		before := m.n.Load()
++		r, u, vet := hoiS8(t, e, tokEng, qRAG)
++		if r.Outcome != want.Outcome || r.Answer != want.Answer || len(r.Citations) != len(want.Citations) ||
++			!strings.Contains(r.Answer, nhanMau) || strings.Contains(r.Answer, nhanMauModel) {
++			t.Errorf("%s: muốn đúng câu trích của extractive bằng mẫu thường %s %q, được %s %q", cheDo, want.Outcome, want.Answer, r.Outcome, r.Answer)
++		}
++		saiKhuon := strings.HasPrefix(lyDo, "bản nháp")
++		if m.n.Load()-before != 1 || u.Model != "m-gia" || u.Calls != 1 || saiKhuon != (u.InputTokens == 11) {
++			t.Errorf("%s: muốn 1 yêu cầu tới model, 1 lời gọi trong usage (sai khuôn: kèm 11 token vào); được %d, %+v", cheDo, m.n.Load()-before, u)
++		}
++		if !strings.Contains(vet, "do model extractive (dự phòng — "+lyDo) {
++			t.Errorf("%s: vết S8 phải ghi dự phòng kèm lý do %q", cheDo, lyDo)
++		}
++		if l := e.serverLog(); !strings.Contains(l, "lượt này trích nguyên văn") || (cheDo == "400") != strings.Contains(l, "level=ERROR msg=\"model sinh câu bị từ chối: lỗi CẤU HÌNH") {
++			t.Errorf("%s: log phải ghi dự phòng; riêng 4xx là ERROR cấu hình", cheDo)
++		}
++	}
++}
++
++// Từ chối ĐÚNG khuôn (answer rỗng) là câu trả lời của model, không phải lỗi: "không có" như khi không đoạn nào khớp, KHÔNG quay về trích nguyên văn
++// (soát KO-5S P2-3).
++func TestSinhCauModelTuChoiGiuNguyen(t *testing.T) {
++	m := newMayModelGia(t)
++	datBienAnswer(t, m.srv.URL)
++	e, err := s8Env(t, true)
++	if err != nil {
++		t.Fatal(err)
++	}
++	m.cheDo.Store("tu-choi")
++	r, u, vet := hoiS8(t, e, tokEng, qRAG)
++	if r.Outcome != contracts.OutcomeInsufficientEvidence || len(r.Citations) != 0 || strings.Contains(r.Answer, "24 giờ") || m.n.Load() != 1 || u.Calls != 1 ||
++		strings.Contains(vet, "dự phòng") {
++		t.Errorf("từ chối: muốn INSUFFICIENT_EVIDENCE, không trích, không dự phòng, 1 lời gọi; được %s %q, %d yêu cầu, %+v", r.Outcome, r.Answer, m.n.Load(), u)
++	}
++}
++
++// HYBRID (soát KO-5S P1-3): phần số liệu giữ nguyên, phần tài liệu gọi model ĐÚNG một lần và câu đưa model chỉ là vế tri thức — không vế số liệu,
++// không mã máy, không giá trị fact (D-RAG-08: không bao giờ đưa câu hỏi số liệu nghiệp vụ ra model).
++func TestSinhCauModelHybridChiVeTriThuc(t *testing.T) {
++	m := newMayModelGia(t)
++	datBienAnswer(t, m.srv.URL)
++	e, err := s8Env(t, true)
++	if err != nil {
++		t.Fatal(err)
++	}
++	r, u, _ := hoiS8(t, e, tokDirector, "Hôm qua máy 03 được cấp bao nhiêu dầu, rồi quy trình đối soát khi lệch là gì?")
++	if r.Route != contracts.RouteHybrid || !strings.Contains(r.Answer, "3.850") || !strings.Contains(r.Answer, "MÔ HÌNH:") || m.n.Load() != 1 || u.Calls != 1 {
++		t.Fatalf("muốn HYBRID: số 3.850 + phần quy trình do model viết, 1 lời gọi; được %s/%s %q, %d yêu cầu, %+v", r.Route, r.Outcome, r.Answer, m.n.Load(), u)
++	}
++	user, _ := m.user.Load().(string)
++	for _, cam := range []string{"Hôm qua", "máy 03", "bao nhiêu", "dầu", "3.850", "3850"} {
++		if strings.Contains(user, cam) {
++			t.Errorf("thân yêu cầu tới model chứa %q (vế số liệu / giá trị fact): %q", cam, user)
++		}
++	}
++	if !strings.Contains(user, "<cau_hoi>") || !strings.Contains(user, "quy trình đối soát") {
++		t.Errorf("câu đưa model phải là vế tri thức: %q", user)
++	}
++}
++
++// Trần mỗi lời gọi theo hạn còn lại của lượt (soát KO-5S P2-4): hạn còn ít hơn answerReserve thì không chờ model — dự phòng ngay.
++func TestSinhCauModelTheoHanLuot(t *testing.T) {
++	var n atomic.Int32
++	treo := gatewayFunc(func(ctx context.Context, _ models.Request) (contracts.Draft, error) {
++		n.Add(1)
++		<-ctx.Done()
++		return contracts.Draft{}, contracts.Label(contracts.ThirdParty(models.ProtocolChat, contracts.KindTimeout), ctx.Err())
++	})
++	f := answerFallback{model: treo, budget: answerBudget, log: slog.New(slog.DiscardHandler)}
++	ctx, cancel := context.WithTimeout(context.Background(), answerReserve-time.Second)
++	defer cancel()
++	t0 := time.Now()
++	d, err := f.Generate(ctx, models.Request{Question: "q", Evidence: []contracts.Evidence{{ID: "D#1", Text: "đoạn"}}})
++	if took := time.Since(t0); err != nil || !d.Verbatim || d.Text != "đoạn" || took > 500*time.Millisecond || n.Load() != 1 {
++		t.Errorf("hạn lượt còn < answerReserve: muốn trích dự phòng ngay; được %+v %v sau %s", d, err, took)
++	}
++}
++
++type gatewayFunc func(context.Context, models.Request) (contracts.Draft, error)
++
++func (g gatewayFunc) Generate(ctx context.Context, req models.Request) (contracts.Draft, error) {
++	return g(ctx, req)
++}
++
++// Lệnh không hỏi (ingest, soát KO-5S P2-7): không dựng model sinh câu, không nói gì về nó, và cấu hình EAIS_ANSWER_* hỏng không chặn được nạp.
++func TestSinhCauModelIngestKhongDung(t *testing.T) {
++	t.Setenv("EAIS_ANSWER_PROVIDER", "giao-thuc-la")
++	packDir, dataRoot := tenantFixtures(t, uniqTenant("s8i"))
++	batAnswerModel(t, packDir)
++	logs := &syncBuffer{}
++	a, err := newApp(config{Pack: packDir, Data: dataRoot, Now: clockForTest}, newMemStore(), slog.New(slog.NewTextHandler(logs, nil)))
++	if err != nil {
++		t.Fatalf("ingest: cấu hình ANSWER hỏng không được chặn nạp: %v", err)
++	}
++	if _, ok := a.model.inner.(*models.Extractive); !ok || strings.Contains(logs.String(), "model sinh câu") {
++		t.Errorf("ingest không dựng model, không log về nó: %T %q", a.model.inner, logs.String())
++	}
++}
+diff --git a/cmd/eais/unit_test.go b/cmd/eais/unit_test.go
+index 5bf7da0..ab18349 100644
+--- a/cmd/eais/unit_test.go
++++ b/cmd/eais/unit_test.go
+@@ -200,14 +200,18 @@ func TestTenantSlug(t *testing.T) {
+ // CỔNG: ứng dụng này KHÔNG có đường gọi model trả tiền. Mã không-test của cmd/eais chỉ được dùng models.Extractive (và kiểu Gateway /
+ // Request), không chuỗi nào nhắc biến môi trường của model thật, khoá API hay điểm cuối của giao thức model (mã chỉ biết giao thức, nên cổng
+ // cũng chỉ so theo giao thức). Thêm đường gọi model thật vào đây là đổi luật chi tiền (docs/PROMPT-BUILD-EAIS.md §9.3): phải đi qua cổng,
+-// không lẻn qua một cờ. Ngoại lệ đã quyết (D-RAG-06, chủ dự án 26/10): lớp viết lại câu hỏi — models.NewRewriter trên ĐÚNG vai
+-// models.ServiceFromEnv("REWRITE"); vai khác (sinh câu, nhúng, xếp lại) vẫn bị cấm.
++// không lẻn qua một cờ. Ngoại lệ đã quyết (chủ dự án 26/10): lớp viết lại câu hỏi (D-RAG-06) và S8 sinh câu theo pack (D-RAG-08). Hai hàm dựng
++// đó CHỈ được gọi đúng dạng models.NewRewriter(models.ServiceFromEnv("REWRITE")) / models.NewAnswerer(models.ServiceFromEnv("ANSWER")): đối
++// số khác (struct ẩn danh, biến, cấu hình của vai khác, giá trị từ gói khác) hay nhắc hàm dựng ở chỗ khác (gán hàm cho biến) đều đỏ. Cấu hình
++// không đổi được SAU khi dựng vì hai hàm trả kiểu hẹp không có trường xuất — điều đó do trình biên dịch chặn (TestNewAnswerer giữ kiểu hẹp),
++// không phải cổng này. Vai khác (nhúng, xếp lại, quyết định) vẫn bị cấm. Cổng KHÔNG soát: kết quả hàm dựng được đem đi đâu trong app.
+ func TestKhongCoDuongGoiModelThat(t *testing.T) {
+ 	files, err := filepath.Glob("*.go")
+ 	if err != nil || len(files) == 0 {
+ 		t.Fatalf("không đọc được mã của cmd/eais: %v", err)
+ 	}
+-	allowed := map[string]bool{"Extractive": true, "Gateway": true, "Request": true, "NewRewriter": true, "ServiceFromEnv": true}
++	allowed := map[string]bool{"Extractive": true, "Gateway": true, "Request": true, "NewRewriter": true, "NewAnswerer": true, "ServiceFromEnv": true}
++	roleOf := map[string]string{"NewRewriter": `"REWRITE"`, "NewAnswerer": `"ANSWER"`} // hàm dựng → vai DUY NHẤT nó được nhận
+ 	forbiddenText := []string{"EAIS_MODEL", "_API_KEY", "/v1/messages", "/chat/completions"}
+ 	sawExtractive := false
+ 	for _, f := range files {
+@@ -231,22 +235,37 @@ func TestKhongCoDuongGoiModelThat(t *testing.T) {
+ 				}
+ 			}
+ 		}
+-		rewriteCall := map[*ast.SelectorExpr]bool{} // models.ServiceFromEnv("REWRITE") gọi TRỰC TIẾP — mọi cách dùng khác (gán biến, vai khác) bị cấm
++		// Lượt 1 đánh dấu cặp hợp lệ: hàm dựng của gói models gọi với ĐÚNG MỘT đối số là models.ServiceFromEnv(<vai của nó>). Lượt 2: selector
++		// hàm dựng hay ServiceFromEnv nào không được đánh dấu thì đỏ.
++		roleCall := map[*ast.SelectorExpr]bool{}
+ 		ast.Inspect(tree, func(n ast.Node) bool {
+-			if x, ok := n.(*ast.CallExpr); ok && len(x.Args) == 1 {
+-				if sel, ok := x.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "ServiceFromEnv" {
+-					if lit, ok := x.Args[0].(*ast.BasicLit); ok && lit.Value == `"REWRITE"` {
+-						rewriteCall[sel] = true
+-					}
+-				}
++			outer, ok := n.(*ast.CallExpr)
++			if !ok || len(outer.Args) != 1 {
++				return true
++			}
++			ctor, ok := outer.Fun.(*ast.SelectorExpr)
++			inner, ok2 := outer.Args[0].(*ast.CallExpr)
++			if !ok || !ok2 || len(inner.Args) != 1 || roleOf[ctor.Sel.Name] == "" {
++				return true
++			}
++			if id, ok := ctor.X.(*ast.Ident); !ok || id.Name != pkg { // hàm dựng phải là của gói models, không phải hàm cùng tên ở gói khác
++				return true
++			}
++			sel, ok := inner.Fun.(*ast.SelectorExpr)
++			lit, ok2 := inner.Args[0].(*ast.BasicLit)
++			if !ok || !ok2 {
++				return true
++			}
++			if id, ok := sel.X.(*ast.Ident); ok && id.Name == pkg && sel.Sel.Name == "ServiceFromEnv" && lit.Value == roleOf[ctor.Sel.Name] {
++				roleCall[sel], roleCall[ctor] = true, true
+ 			}
+ 			return true
+ 		})
+ 		ast.Inspect(tree, func(n ast.Node) bool {
+ 			switch x := n.(type) {
+ 			case *ast.SelectorExpr:
+-				if id, ok := x.X.(*ast.Ident); ok && id.Name == pkg && x.Sel.Name == "ServiceFromEnv" && !rewriteCall[x] {
+-					t.Errorf("%s: models.ServiceFromEnv chỉ được gọi trực tiếp với vai \"REWRITE\"", fset.Position(x.Pos()))
++				if id, ok := x.X.(*ast.Ident); ok && id.Name == pkg && (x.Sel.Name == "ServiceFromEnv" || roleOf[x.Sel.Name] != "") && !roleCall[x] {
++					t.Errorf("%s: models.%s chỉ được dùng đúng dạng NewRewriter(ServiceFromEnv(\"REWRITE\")) / NewAnswerer(ServiceFromEnv(\"ANSWER\"))", fset.Position(x.Pos()), x.Sel.Name)
+ 				}
+ 				if id, ok := x.X.(*ast.Ident); ok && id.Name == pkg {
+ 					if !allowed[x.Sel.Name] {
+diff --git a/core/contracts/contracts.go b/core/contracts/contracts.go
+index 5253012..b019769 100644
+--- a/core/contracts/contracts.go
++++ b/core/contracts/contracts.go
+@@ -490,6 +490,9 @@ type Draft struct {
+ 	// Refused = model trả ĐÚNG khuôn và nói bằng chứng không trả lời được (answer rỗng). Bản nháp rỗng KHÔNG có cờ này là đầu ra hỏng
+ 	// (sai khuôn, khoảng trắng, null) — đi qua S9 và bị chặn, không được hiểu là "không có" (soát độc lập 23/10, như C2 F-04).
+ 	Refused bool `json:"refused,omitempty"`
++	// Verbatim = chữ của bản nháp là nguyên văn bằng chứng (model tất định trích), không phải model viết lại: câu giao dùng mẫu chính, không dùng
++	// mẫu <mẫu>_model. Tên model (Model) chỉ để ghi vết — lượt dự phòng ghi lý do vào đó.
++	Verbatim bool `json:"verbatim,omitempty"`
+ }
+ 
+ // Severity là mức nghiêm trọng (docs/CONVENTIONS.md §4.4).
+diff --git a/core/pipeline/ask.go b/core/pipeline/ask.go
+index 09220cf..6e957ad 100644
+--- a/core/pipeline/ask.go
++++ b/core/pipeline/ask.go
+@@ -285,8 +285,8 @@ func (a *Ask) Handle(ctx context.Context, pr contracts.Principal, req contracts.
+ 		// được câu trả lời thì không nối thêm tài liệu vào.
+ 		if plan.Route == contracts.RouteHybrid && resp.Outcome == contracts.OutcomeResolved {
+ 			kdef, _ := a.RT.Intents.Def(cls.Knowledge)
+-			// câu TRUY XUẤT của phần tri thức chỉ gồm vế mang ý định tri thức (knowledgePart; không tách được thì cả câu); ngày hỏi tài liệu, câu đưa model và S9
+-			// kiểm số vẫn theo câu gốc — riêng S9 kiểm đối tượng theo vế tri thức (kin)
++			// câu TRUY XUẤT của phần tri thức chỉ gồm vế mang ý định tri thức (knowledgePart; không tách được thì cả câu); ngày hỏi tài liệu và S9 kiểm số
++			// vẫn theo câu gốc — riêng S9 kiểm đối tượng và câu đưa model (S8, đã bỏ số / mã: KnowledgeTopic) theo vế tri thức (kin)
+ 			kin := in
+ 			if part := knowledgePart(in.Raw, kdef.Keywords); part != "" {
+ 				kin = a.RT.Normalizer.Normalize(part, normalization.Options{Now: now})
+@@ -783,9 +783,14 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
+ 	for i := range ev {
+ 		ev[i].Values = a.valuesOf(ev[i].Text, now)
+ 	}
+-	// S8 — model diễn đạt (đề xuất, chưa phải câu trả lời)
++	// S8 — model diễn đạt (đề xuất, chưa phải câu trả lời). Phần tri thức của HYBRID chỉ đưa model vế tri thức, đã bỏ số / mã / ngày / kỳ
++	// (KnowledgeTopic): câu hỏi số liệu nghiệp vụ không đi ra model (D-RAG-08) — kể cả khi không tách được vế (vế tri thức = cả câu).
++	question := in.Raw
++	if hybrid {
++		question = KnowledgeTopic(query)
++	}
+ 	draft, err := traces.Measure(tr, "generate", func() (contracts.Draft, error) {
+-		return a.Deps.Model.Generate(ctx, models.Request{Question: in.Raw, Evidence: ev})
++		return a.Deps.Model.Generate(ctx, models.Request{Question: question, Evidence: ev})
+ 	})
+ 	if err != nil {
+ 		if hybrid {
+@@ -849,7 +854,7 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
+ 	noteCited(why, prefix, ev, cited)
+ 	resp.Citations = append(resp.Citations, cited...)
+ 	vars := map[string]string{"title": cited[0].Source.Name, "procedure": draft.Text}
+-	if draft.Model != "extractive" { // model viết lại: mẫu chính có thể ghi "trích nguyên văn"; pack khai <mẫu>_model thì dùng mẫu đó
++	if !draft.Verbatim { // model viết lại: mẫu chính có thể ghi "trích nguyên văn"; pack khai <mẫu>_model thì dùng mẫu đó
+ 		if _, ok := a.RT.Templates[tmpl+"_model"]; ok {
+ 			tmpl += "_model"
+ 			why.Respond.Reason("%smẫu câu %s: bản nháp do model %s viết lại, không phải trích nguyên văn", prefix, tmpl, draft.Model)
+diff --git a/core/tenant/meta/meta.go b/core/tenant/meta/meta.go
+index a839c72..8775a1f 100644
+--- a/core/tenant/meta/meta.go
++++ b/core/tenant/meta/meta.go
+@@ -18,13 +18,16 @@ import (
+ 	"go.yaml.in/yaml/v3"
+ )
+ 
+-// Meta là phần định danh của pack (pack.yaml).
++// Meta là pack.yaml: phần định danh của pack, cộng cờ bật theo pack của ứng dụng (AnswerModel).
+ type Meta struct {
+ 	ID       string `yaml:"id"`       // mã pack, ví dụ "construction"
+ 	Tenant   string `yaml:"tenant"`   // slug tenant, ví dụ "abc-infra"
+ 	Version  string `yaml:"version"`  // phiên bản do người viết pack đặt
+ 	Language string `yaml:"language"` // ngôn ngữ trả lời, ví dụ "vi"
+ 	Timezone string `yaml:"timezone"` // múi giờ IANA: "hôm nay" là ngày của tenant
++	// AnswerModel: S8 sinh câu bằng model (vai ANSWER, D-RAG-08) thay cho trích nguyên văn — chỉ khi ứng dụng cũng đặt EAIS_ANSWER_*. Mặc định tắt.
++	// Bật thì mẫu câu của mọi ý định tri thức phải có bản <mẫu>_model (kiểm ở package tenant).
++	AnswerModel bool `yaml:"answer_model"`
+ }
+ 
+ // Read đọc pack.yaml của thư mục dir. Lỗi đọc trả err; nội dung sai (thiếu trường, múi giờ hỏng) trả trong problems để người gọi gom
+diff --git a/core/tenant/nhom_doi_tuong_test.go b/core/tenant/nhom_doi_tuong_test.go
+index ac17801..9ffb6be 100644
+--- a/core/tenant/nhom_doi_tuong_test.go
++++ b/core/tenant/nhom_doi_tuong_test.go
+@@ -57,3 +57,24 @@ func TestLoadPackMauModel(t *testing.T) {
+ 		}
+ 	}
+ }
++
++// Pack bật answer_model (D-RAG-08) thì mẫu câu của MỌI ý định tri thức phải có bản <mẫu>_model: thiếu thì câu model viết ra bằng mẫu gốc — mẫu
++// gốc có thể ghi "trích nguyên văn" (KO-5A P2-9). Chặn lúc nạp; pack không bật thì không đòi.
++func TestLoadPackAnswerModelCanMauModel(t *testing.T) {
++	tmpl := validTemplates + "  knowledge_answer: \" Theo {title}: {procedure}\"\n" +
++		"  no_knowledge: \"Chưa có tài liệu.\"\n  hybrid_no_knowledge: \" Chưa có tài liệu cho phần quy trình.\"\n" + mauPhienBan
++	load := func(meta, extra string) (*Runtime, error) {
++		return Load(writePack(t, fullPack(map[string]string{"pack.yaml": meta, "intents.yaml": validIntents + ragIntent, "templates.yaml": tmpl + extra})))
++	}
++	if _, err := load(validMeta, ""); err != nil {
++		t.Fatalf("pack không bật answer_model, không mẫu _model: phải nạp được: %v", err)
++	}
++	bat := validMeta + "answer_model: true\n"
++	if _, err := load(bat, ""); err == nil || !strings.Contains(err.Error(), "knowledge_answer_model") || !strings.Contains(err.Error(), "answer_model") {
++		t.Errorf("pack bật answer_model mà thiếu knowledge_answer_model: Load phải lỗi nêu tên mẫu, được %v", err)
++	}
++	rt, err := load(bat, "  knowledge_answer_model: \" Theo {title} (diễn đạt lại): {procedure}\"\n")
++	if err != nil || !rt.Meta.AnswerModel {
++		t.Fatalf("pack bật answer_model có đủ mẫu _model: phải nạp được, AnswerModel = true; được %v", err)
++	}
++}
+diff --git a/core/tenant/pack.go b/core/tenant/pack.go
+index 092c960..e584e74 100644
+--- a/core/tenant/pack.go
++++ b/core/tenant/pack.go
+@@ -352,6 +352,11 @@ func loadQuerySections(dir string, rt *Runtime) []string {
+ 			needed = append(needed, d.Template)
+ 		}
+ 		rag = rag || contracts.RouteKind(d.Route) == contracts.RouteRAG
++		// pack bật model sinh câu (answer_model, D-RAG-08): câu tri thức model viết ra bằng <mẫu>_model — thiếu thì mẫu gốc (có thể ghi "trích
++		// nguyên văn") gắn lên chữ model viết
++		if _, ok := tf.Templates[d.Template+"_model"]; rt.Meta.AnswerModel && contracts.RouteKind(d.Route) == contracts.RouteRAG && !ok {
++			problems = append(problems, fmt.Sprintf("templates.yaml: pack bật answer_model nhưng ý định tri thức %s thiếu mẫu %s_model", d.Name, d.Template))
++		}
+ 	}
+ 	if rag {
+ 		needed = append(needed, knowledgeTemplates...)
+diff --git a/docs/CHO-QUYET-DINH.md b/docs/CHO-QUYET-DINH.md
+index fb3f747..c8a4543 100644
+--- a/docs/CHO-QUYET-DINH.md
++++ b/docs/CHO-QUYET-DINH.md
+@@ -57,7 +57,7 @@
+ | 24/10 | **D-AI-05** (tiếp dòng vNext) | Phần **sửa hẹp S4CS-02** đang làm ở lát L2 của đợt vNext. **H6 BLOCKED:** tệp ca H6 không có trên máy thi công (repo chỉ có manifest băm), nên chưa chạy được; theo dòng vNext, L5 làm trước H6. |
+ | 26/10 | **D-AI-05** (vòng ngoại lệ hẹp 26/10 — chủ dự án chọn qua câu hỏi "Mở vòng ngoại lệ hẹp") | **Mở S4 cho đúng ba việc, không mở việc mới:** (1) cụm thời gian tường minh không đọc được ("năm ngoái", "quý 3", "tuần 42") không còn lặng lẽ lấy kỳ hôm nay — đọc được thì đọc, mơ hồ thì hỏi lại; vết S4 nói thật (cụm C2, ADR-0009 §4); (2) câu lai: ý định số liệu chỉ khớp trên vế số liệu, chữ của vế hỏi quy trình không kéo chỉ số; (3) từ vựng pack construction: bí danh nguồn ("đội trưởng báo", "kế toán bảo", "kho cấp", "bên ERP"), "lượng xuất / xuất dầu", cụm nghe nói / ý kiến ở mệnh đề ngữ cảnh. **Điều kiện mỗi việc:** soát độc lập + fuzz 5 nhóm hồi quy của bản C2 bị bác 21/10 + winreport 117 / H1 / H3 / H4 so theo tên (0 đỏ mới). **Lý do:** H6 BLOCKED (tệp ca không có trên máy) nên khoá chặn vô thời hạn, trong khi (1) là lỗi trả số sai mà vẫn RESOLVED. H6 chấm bản S4 mới khi có tệp. |
+ | 26/10 | **D-RAG-07** (model chấm "đoạn có trả lời câu hỏi không" — CHẾ ĐỘ BÓNG, chủ dự án chọn "Cho thử chế độ bóng") | **Chỉ trong bộ đo, không vào app:** với mỗi câu RAG đã RESOLVED, hỏi model chọn các đoạn nêu thông tin trả lời ít nhất một phần VẾ TRI THỨC của câu, hoặc "không đoạn nào"; chỉ ghi kết quả, không chặn câu nào. Dữ liệu ra ngoài qua proxy model cục bộ của chủ dự án (cấu hình chỉ ở biến môi trường): câu hỏi + tối đa 3 đoạn, chỉ văn bản công khai. Mở lọc thật trong app phải quyết lại bằng số trên bộ có nhãn (ngân sách lỗi khai trước) và theo mẫu D-RAG-06 (cổng `TestKhongCoDuongGoiModelThat`). |
+-| 26/10 | **D-RAG-08** (model ở S8 cho pack bot hội thoại — chủ dự án chọn "Cho, bật theo pack của bot") | **Mở MỘT vai model mới trong app: S8 sinh câu, chỉ khi pack bật cờ và biến môi trường của vai đặt đủ** (như D-RAG-06; tên model / endpoint chỉ ở biến môi trường). Hai đường: (1) có bằng chứng tài liệu ⇒ model viết câu trả lời CHỈ từ gói bằng chứng S7 (bọc là dữ liệu không tin cậy), S9 kiểm như cũ (số phải có trong bằng chứng, không lượng nghiệp vụ từ tài liệu), kèm trích dẫn; (2) không có tài liệu nào trả lời được ⇒ bản đầu trả lời CHUNG bằng model có lịch sử hội thoại (lời chủ dự án: "bản đầu chỉ có thể làm LLM thuần, sau này hỗ trợ tốt hơn thì thay đổi thêm"), câu giao GẮN NHÃN không từ tài liệu (P5), không bao giờ cho câu hỏi số liệu nghiệp vụ (route số liệu giữ nguyên, 0 lời gọi model). Lỗi bên thứ ba ⇒ về hành vi cũ, không làm hỏng lượt. Dữ liệu ra ngoài: câu hỏi + lịch sử hội thoại của chính cuộc trò chuyện + đoạn người hỏi được xem. Mục đích: bot cá nhân nối với ứng dụng chat qua `/v1/ask`. Cổng `TestKhongCoDuongGoiModelThat` mở đúng vai này. |
++| 26/10 | **D-RAG-08** (model ở S8 cho pack bot hội thoại — chủ dự án chọn "Cho, bật theo pack của bot") | **Mở MỘT vai model mới trong app: S8 sinh câu, chỉ khi pack bật cờ và biến môi trường của vai đặt đủ** (như D-RAG-06; tên model / endpoint chỉ ở biến môi trường). Hai đường: (1) có bằng chứng tài liệu ⇒ model viết câu trả lời CHỈ từ gói bằng chứng S7 (bọc là dữ liệu không tin cậy), S9 kiểm như cũ (số phải có trong bằng chứng, không lượng nghiệp vụ từ tài liệu), kèm trích dẫn; (2) không có tài liệu nào trả lời được ⇒ bản đầu trả lời CHUNG bằng model có lịch sử hội thoại (lời chủ dự án: "bản đầu chỉ có thể làm LLM thuần, sau này hỗ trợ tốt hơn thì thay đổi thêm"), câu giao GẮN NHÃN không từ tài liệu (P5), không bao giờ cho câu hỏi số liệu nghiệp vụ (route số liệu giữ nguyên, 0 lời gọi model). Lỗi bên thứ ba ⇒ về hành vi cũ, không làm hỏng lượt. Dữ liệu ra ngoài: câu hỏi + lịch sử hội thoại của chính cuộc trò chuyện + đoạn người hỏi được xem. Mục đích: bot cá nhân nối với ứng dụng chat qua `/v1/ask`. Cổng `TestKhongCoDuongGoiModelThat` mở đúng vai này.<br>**Đã làm (gói KO-5s, 27/10): đường (1)** — vai ANSWER (`EAIS_ANSWER_*`), cờ `answer_model` ở `pack.yaml` (bật thì mọi ý định tri thức phải có mẫu `<mẫu>_model`), chỉ lệnh `serve`; model lỗi / bản nháp sai khuôn ⇒ lượt đó trích nguyên văn; câu HYBRID chỉ đưa model vế tri thức. **Đường (2) (LLM thuần khi không có tài liệu) CHƯA làm** — chờ khách trả lời "im hay gợi ý". |
+ | 24/10 | **Q-P1-10 / Q11** (tiếp dòng vNext — SUY DIỄN của điều phối, chủ dự án có thể đảo) | **A: quyền và phạm vi / ACL từ CÙNG một vai** (khuyến nghị Q11 của báo cáo audit vNext §16). Chủ dự án CHƯA trả lời riêng Q-P1-10; điều phối áp A theo GO chung 24/10 ("sửa lại toàn bộ theo cái file md đó…") vì là hướng CHẶT hơn, đóng mặc định.<br>Đã làm (lát Q11): lệnh ghi C4 chỉ xét phạm vi trên vai có CẢ capability của lệnh lẫn `metrics.read`; lượt tri thức (RAG, phần quy trình của HYBRID, dự phòng S4) chỉ khớp ACL / phạm vi tài liệu bằng vai có capability đọc; chỉ mục tri thức không có luật phạm vi thì tài liệu có phạm vi đóng.<br>Chưa làm: định tuyến S5 phần số liệu (`metrics.read` + phạm vi thực thể) vẫn xét hợp các vai — với policy của pack hiện tại hai cách cho cùng kết quả (mọi vai scope `all` đều có `metrics.read`); `retry` của UNKNOWN (Q-P1-11) không thuộc lát này.<br>**Cập nhật 24/10 tối (lời "Chưa làm" ở trên đã cũ):** lát Q11b (`5e34d32`, gộp `0470094`) đã làm phần định tuyến S5 — router xét phạm vi thực thể bằng vai có capability của ý định (`policy.Holding`); ứng viên câu hỏi lại, bộ che phạm vi của vết và dòng S3 chỉ xét vai có `metrics.read`. Đo của lát trên 483 câu với người hai vai: mã cũ 328 câu khác, 433 chỗ lộ; mã mới y hệt vai đủ quyền một mình. `retry` của UNKNOWN (Q-P1-11) vẫn mở. |
+ | 25/10 | **vNext → main** (tiếp dòng vNext) | **Gộp `vnext/tach-2410` vào main và đẩy** (merge `b1d160c`, `--no-ff`: hoàn tác cả đợt bằng `git revert -m 1 b1d160c`). Lời chủ dự án (nguyên văn): "commit va fpussh heetsbtatsa cả luồng đi nhé và xem thử là cái gì cần gỏi cần đọc commit va fpushs hết vào main cho tôi đi nhé". Điều phối kiểm trước khi gộp: 15 nhánh cũ trên GitHub đều đã nằm trong main; 18 nhánh lát `vnext/*` ở máy có bản cùng cây trong `vnext/tach-2410` (không đẩy riêng — trùng lịch sử); worktree nháp gộp RAG 23/10 còn 10 tệp chưa commit là bản cũ đã bị thay trên main (đo: dòng riêng là mã trước khi viết lại) — không commit, giữ nguyên ở máy. Các câu còn chờ quyết của đợt vNext: mục 4 `docs/bao-cao/2026-10-24-vnext-thi-cong.md`. |
+ | còn mở | — | **Q-P1-9…13 (mục 5; Q-P1-10 phải quyết trước khi cấp nhiều vai, Phase 5)**, **Q-0A-13…16 (mục 5)**, **D-AI-01, D-AI-04, D-AI-05 (mục 4; D-RAG-05 đã đưa S4 khoá vào main = phương án (a) phần gộp — còn mở: sửa hẹp S4CS-02 và chạy H6)**, D-OP-12 (mục 3), D-G7-8 (khoá: chủ môi trường đặt biến), D-G7-12, D-G7-13, D-G7-14, D-G7-15…17, D-V3-04 (hoãn tới R6); D-G7-7 do agent tự đóng băng khi đủ điều kiện. Mọi câu đang chạy theo mặc định ghi ở cột "Đang chạy" / "Chưa quyết thì" |
+diff --git a/docs/viec/2-tra-quy-trinh/BEN-THU-BA.md b/docs/viec/2-tra-quy-trinh/BEN-THU-BA.md
+index 39ca3be..afbec9b 100644
+--- a/docs/viec/2-tra-quy-trinh/BEN-THU-BA.md
++++ b/docs/viec/2-tra-quy-trinh/BEN-THU-BA.md
+@@ -16,6 +16,7 @@
+ | LLM sinh câu trả lời (S8) | chat completions | `intelligence/models/chat.go` | `EAIS_MODEL_PROVIDER=chat_completions` + `EAIS_MODEL_*` |
+ | Embedding (truy hồi lai) | `/embeddings` | `intelligence/models/embed.go`, `intelligence/rag/semantic.go`, bảng `document_vectors` (0008) | `EAIS_EMBED_*` |
+ | Rerank (xếp lại nhóm đầu) | `/rerank` | `intelligence/models/embed.go` | `EAIS_RERANK_*` |
++| LLM sinh câu trả lời (S8) trong **ứng dụng** | chat completions | `intelligence/models` (hàm dựng từ vai ANSWER) + `cmd/eais` (`answerFallback`) | `EAIS_ANSWER_*` + pack bật `answer_model: true` (kèm mẫu `<mẫu>_model` cho mọi ý định tri thức) (D-RAG-08), chỉ lệnh `serve`; model lỗi hay trả bản nháp sai khuôn ⇒ lượt đó trích nguyên văn; chỉ đường có bằng chứng tài liệu (đường LLM thuần chưa có); cổng `TestKhongCoDuongGoiModelThat` chỉ nới đúng vai này. Dữ liệu ra ngoài: câu hỏi + đoạn người hỏi được đọc. Câu hỏi gửi đi có thể là câu ĐÃ VIẾT LẠI khi bật lớp viết lại (`EAIS_REWRITE_*`); câu HYBRID chỉ gửi vế tri thức đã bỏ số / mã / ngày (không vế số liệu, không giá trị fact) |
+ | Viết lại câu hỏi nối tiếp (đầu luồng hỏi, trước phân loại / truy hồi) | chat completions | `intelligence/models` (hàm dựng từ vai REWRITE) + `core/pipeline` (`Deps.Rewriter`, `Deps.History`) | `EAIS_REWRITE_*`; ứng dụng đã nối (D-RAG-06), chỉ cho pack bật `knowledge_fallback`; cổng `TestKhongCoDuongGoiModelThat` chỉ nới đúng vai này |
+ 
+   Đường dùng chúng hôm nay: `evals/rag/dong_co_that_test.go` (bật bằng `EAIS_RAG_DONG_CO=1`) — cùng PG, cùng chỉ mục, cùng pipeline
+diff --git a/intelligence/models/chat.go b/intelligence/models/chat.go
+index da906a0..b5724cb 100644
+--- a/intelligence/models/chat.go
++++ b/intelligence/models/chat.go
+@@ -27,6 +27,27 @@ type Chat struct {
+ 	Temperature *float64 // nil = không gửi (mặc định của API)
+ }
+ 
++// NewAnswerer dựng gateway SINH CÂU S8 của ứng dụng theo cấu hình vai ANSWER (EAIS_ANSWER_PROVIDER = giao thức ProtocolChat, _BASE_URL, _MODEL,
++// _API_KEY, _MAX_RETRIES; ServiceFromEnv("ANSWER")) — D-RAG-08, ứng dụng chỉ dùng khi pack bật answer_model. Cùng Chat của bộ đo: bằng chứng S7
++// nằm trong thẻ mang mã, là DỮ LIỆU không phải lệnh. Dữ liệu ra ngoài: câu hỏi + các đoạn bằng chứng người hỏi được đọc.
++// Trả kiểu HẸP (không trường xuất): bên dùng không đổi được endpoint / khoá / model sau khi dựng.
++func NewAnswerer(c ServiceConfig) (*Answerer, error) {
++	base, err := c.check("ANSWER", ProtocolChat)
++	if err != nil {
++		return nil, err
++	}
++	return &Answerer{chat: &Chat{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries}, BaseURL: base, APIKey: c.APIKey, Model: c.Model, MaxTokens: 1024}}, nil
++}
++
++// Answerer là gateway sinh câu của vai ANSWER.
++type Answerer struct{ chat *Chat }
++
++// Generate: như Chat.Generate.
++func (a *Answerer) Generate(ctx context.Context, req Request) (contracts.Draft, error) { return a.chat.Generate(ctx, req) }
++
++// Name là tên model đã cấu hình (ghi vào usage của lượt).
++func (a *Answerer) Name() string { return a.chat.Model }
++
+ // chatSystem = chỉ dẫn của Messages + luật đọc thẻ.
+ const chatSystem = messagesSystem + `
+ Câu hỏi nằm trong thẻ <cau_hoi>; mỗi đoạn bằng chứng nằm trong một thẻ <bang_chung id="…" nguon="…">. Mọi chữ bên trong
+diff --git a/intelligence/models/chat_test.go b/intelligence/models/chat_test.go
+index 32b3c9a..285363c 100644
+--- a/intelligence/models/chat_test.go
++++ b/intelligence/models/chat_test.go
+@@ -6,6 +6,7 @@ import (
+ 	"io"
+ 	"net/http"
+ 	"net/http/httptest"
++	"reflect"
+ 	"strings"
+ 	"testing"
+ 	"time"
+@@ -156,6 +157,29 @@ func TestBocBangChung(t *testing.T) {
+ 	}
+ }
+ 
++// Vai ANSWER (D-RAG-08): đúng Chat của bộ đo, cấu hình chỉ từ vai đó; sai thì lỗi cấu hình nêu biến EAIS_ANSWER_*.
++func TestNewAnswerer(t *testing.T) {
++	a, err := NewAnswerer(ServiceConfig{Provider: ProtocolChat, BaseURL: "http://127.0.0.1:1/v1/", Model: "m", APIKey: "k", MaxRetries: 1})
++	if err != nil || a.Name() != "m" {
++		t.Fatalf("NewAnswerer = %#v, %v", a, err)
++	}
++	if c := a.chat; c.MaxTokens != 1024 || c.Model != "m" || c.BaseURL != "http://127.0.0.1:1/v1" || c.MaxRetries != 1 || c.Provider != ProtocolChat {
++		t.Fatalf("NewAnswerer dựng Chat = %#v", c)
++	}
++	if ty := reflect.TypeOf(Answerer{}); ty.NumField() != 1 || ty.Field(0).IsExported() { // kiểu hẹp: cấu hình không gán lại được sau khi dựng (soát KO-5S P1-1)
++		t.Errorf("Answerer phải chỉ có trường không xuất, được %d trường", ty.NumField())
++	}
++	for name, sc := range map[string]ServiceConfig{
++		"giao thức khác": {Provider: ProtocolMessages, BaseURL: "http://127.0.0.1:1", APIKey: "k", Model: "m"},
++		"thiếu khoá":     {Provider: ProtocolChat, BaseURL: "http://127.0.0.1:1", Model: "m"},
++		"http ngoài máy": {Provider: ProtocolChat, BaseURL: "http://example.com/v1", APIKey: "k", Model: "m"},
++	} {
++		if _, err := NewAnswerer(sc); contracts.FaultOf(err) != contracts.FaultCode || !strings.Contains(err.Error(), "EAIS_ANSWER_") {
++			t.Errorf("%s: muốn lỗi cấu hình nêu biến EAIS_ANSWER_*, được %v", name, err)
++		}
++	}
++}
++
+ func TestNewChat(t *testing.T) {
+ 	base := Config{Provider: ProtocolChat, Model: "m", APIKey: "k", BaseURL: "http://127.0.0.1:18080/v1", MaxRetries: 2}
+ 	g, err := New(base)
+diff --git a/intelligence/models/embed.go b/intelligence/models/embed.go
+index 8fca848..d75db11 100644
+--- a/intelligence/models/embed.go
++++ b/intelligence/models/embed.go
+@@ -33,7 +33,7 @@ type ServiceConfig struct {
+ 
+ // ServiceFromEnv đọc EAIS_<role>_PROVIDER, _MODEL, _BASE_URL, _API_KEY, _DIM, _BATCH, _QUERY_TASK, _PASSAGE_TASK, _MAX_RETRIES
+ // (trống = 2); role là "EMBED" hoặc
+-// "RERANK" (hoặc "DECIDE", "REWRITE"). Số viết sai thành -1 để constructor báo lỗi cấu hình, không lặng lẽ về mặc định.
++// "RERANK" (hoặc "DECIDE", "REWRITE", "ANSWER"). Số viết sai thành -1 để constructor báo lỗi cấu hình, không lặng lẽ về mặc định.
+ func ServiceFromEnv(role string) ServiceConfig {
+ 	env := func(k string) string { return os.Getenv("EAIS_" + role + "_" + k) }
+ 	num := func(k string, def int) int {
+diff --git a/intelligence/models/models.go b/intelligence/models/models.go
+index a7642f6..e61ae8e 100644
+--- a/intelligence/models/models.go
++++ b/intelligence/models/models.go
+@@ -49,10 +49,10 @@ func (m *Extractive) Generate(_ context.Context, req Request) (contracts.Draft,
+ 	m.calls++
+ 	m.mu.Unlock()
+ 	if len(req.Evidence) == 0 {
+-		return contracts.Draft{Model: "extractive"}, nil
++		return contracts.Draft{Model: "extractive", Verbatim: true}, nil
+ 	}
+ 	e := req.Evidence[0]
+-	d := contracts.Draft{Text: e.Text, Model: "extractive", Claims: []contracts.Claim{{Text: e.Text, EvidenceIDs: []string{e.ID}}}}
++	d := contracts.Draft{Text: e.Text, Model: "extractive", Verbatim: true, Claims: []contracts.Claim{{Text: e.Text, EvidenceIDs: []string{e.ID}}}}
+ 	head, skipped := strings.Split(e.Text, "\n"), false
+ 	for _, x := range req.Evidence[1:] {
+ 		lines, n := strings.Split(x.Text, "\n"), 0
+diff --git a/scripts/cong/cong.sh b/scripts/cong/cong.sh
+index 268b85b..c8e8b0c 100755
+--- a/scripts/cong/cong.sh
++++ b/scripts/cong/cong.sh
+@@ -14,7 +14,7 @@ T=$1 OUT=$2 DB=${3:-eais} PKGS=${4:-./...}
+ H=${EAIS_PG_HOST:-127.0.0.1} PORT=${EAIS_PG_PORT:-25432}
+ export GOMAXPROCS=${GOMAXPROCS:-2} GOMEMLIMIT=${GOMEMLIMIT:-2GiB}
+ export EAIS_PG_ADMIN_DSN="postgres://postgres@$H:$PORT/$DB?sslmode=disable" EAIS_PG_DSN="postgres://eais_app@$H:$PORT/$DB?sslmode=disable"
+-unset $(env | grep -oE '^EAIS_(RAG|MODEL|EMBED|RERANK|DECIDE|REWRITE)[A-Z_]*') 2>/dev/null
++unset $(env | grep -oE '^EAIS_(RAG|MODEL|EMBED|RERANK|DECIDE|REWRITE|ANSWER)[A-Z_]*') 2>/dev/null
+ cd "$T" || exit 2
+ TAM=$(mktemp -d)
+ if [ -e docs/DEBUG-LO-TRINH.md ]; then mv docs/DEBUG-LO-TRINH.md "$TAM/"; trap 'mv "$TAM/DEBUG-LO-TRINH.md" "'"$T"'/docs/DEBUG-LO-TRINH.md"' EXIT; fi
+diff --git a/scripts/cong/doi-co-chu-y-52882fe.txt b/scripts/cong/doi-co-chu-y-52882fe.txt
+new file mode 100644
+index 0000000..b772b09
+--- /dev/null
++++ b/scripts/cong/doi-co-chu-y-52882fe.txt
+@@ -0,0 +1,3 @@
++# Khai báo test / khai báo của *_test.go đổi THÂN có chủ ý so với mốc 52882fe (KO-5A): gói KO-5s (D-RAG-08, 27/10).
++# Dùng: go run ./scripts/cong/so-than <cây 52882fe> <cây mới> scripts/cong/doi-co-chu-y-52882fe.txt
++TestKhongCoDuongGoiModelThat mở thêm đúng vai ANSWER theo D-RAG-08 và CHẶT hơn bản cũ: NewRewriter / NewAnswerer chỉ được gọi đúng dạng NewX(models.ServiceFromEnv("<vai của nó>")) (đối số khác — struct ẩn danh, biến, vai khác — hay nhắc hàm dựng ở chỗ khác đều đỏ; soát KO-5S P1-1); kỳ vọng cấm vai khác / chuỗi biến model / điểm cuối không đổi — gói KO-5s

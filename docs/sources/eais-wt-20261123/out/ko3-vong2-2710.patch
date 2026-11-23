@@ -1,0 +1,548 @@
+diff --git a/cmd/chatbridge/README.md b/cmd/chatbridge/README.md
+index 211b16c..58cf297 100644
+--- a/cmd/chatbridge/README.md
++++ b/cmd/chatbridge/README.md
+@@ -9,6 +9,10 @@ Có hai bộ trả lời, chọn bằng `EAIS_CHATBRIDGE_MODE`:
+ | `llm` (mặc định) | gọi model qua giao thức chat completions: `POST <LLM_BASE_URL>/chat/completions`. Thân chỉ có `model`, `messages` và `max_tokens` (khi đặt). Lịch sử hội thoại giữ trong bộ nhớ. |
+ | `eais` | gọi `POST <EAIS_URL>/v1/ask` của EAIS: `{"text", "conversation_id": "<tiền tố>/<conversation_id>", "message_id"}`. |
+ 
++**Định tuyến theo phòng.** `EAIS_CHATBRIDGE_EAIS_ROOMS` (danh sách `conversation_id`, ngăn bằng dấu phẩy) là các phòng LUÔN đi `eais`; phòng khác đi `llm` (`MODE` phải là `llm`, xem dưới). Một tiến trình phục vụ cả hai. Phòng EAIS mà EAIS lỗi hoặc hết giờ thì nhận câu bận, KHÔNG rơi về model. Lịch sử `llm` không có lượt nào của phòng EAIS. Mục không phải `conversation_id` (1–32 chữ số, không bắt đầu bằng `0`: bên chat không gửi id dạng `02`) là lỗi khởi động. Dòng `đang nghe` in danh sách phòng đi EAIS để người chạy soát.
++
++**Mọi phòng EAIS dùng chung MỘT token, tức một principal của MỘT tenant EAIS**: các phòng trong danh sách cùng đọc kho của tenant đó. Vì vậy `EAIS_ROOMS` chỉ đi với `MODE=llm`; `MODE=eais` kèm `EAIS_ROOMS` là lỗi khởi động, vì mọi phòng ngoài danh sách cũng sẽ hỏi kho của tenant đó.
++
+ ## Hợp đồng
+ 
+ Mọi tên trường và giới hạn nằm ở MỘT chỗ: `contract.go`. Hợp đồng đổi thì sửa tệp đó.
+@@ -89,8 +93,9 @@ Mọi biến có tiền tố `EAIS_CHATBRIDGE_`.
+ | `LLM_SYSTEM_PROMPT` | | câu ngắn tiếng Việt | lời dặn hệ thống |
+ | `LLM_MAX_TOKENS` | | `0` (không gửi) | `max_tokens` |
+ | `HISTORY_TURNS` | | `6` | số lượt hỏi–đáp nhớ cho mỗi hội thoại; `0` là tắt |
+-| `EAIS_URL` | khi `eais` | | URL gốc của EAIS; cầu tự nối `/v1/ask` |
+-| `EAIS_TOKEN` | khi `eais` | | token Bearer gọi EAIS |
++| `EAIS_ROOMS` | | (rỗng) | các `conversation_id` luôn đi `eais`, ngăn bằng dấu phẩy; chỉ với `MODE=llm` |
++| `EAIS_URL` | khi `eais` hoặc có `EAIS_ROOMS` | | URL gốc của EAIS; cầu tự nối `/v1/ask` |
++| `EAIS_TOKEN` | khi `eais` hoặc có `EAIS_ROOMS` | | token Bearer gọi EAIS |
+ | `CONVERSATION_PREFIX` | | `chat` | tiền tố của `conversation_id` khi gửi sang EAIS |
+ 
+ ## Cấu hình phía ứng dụng chat
+diff --git a/cmd/chatbridge/bridge.go b/cmd/chatbridge/bridge.go
+index 75a25a2..108bd72 100644
+--- a/cmd/chatbridge/bridge.go
++++ b/cmd/chatbridge/bridge.go
+@@ -92,6 +92,16 @@ func newBridge(cfg config, log *slog.Logger) *bridge {
+ 	return b
+ }
+ 
++// answererFor chọn bộ trả lời theo phòng: phòng trong EAIS_ROOMS luôn hỏi EAIS — EAIS lỗi thì process gửi câu bận, không có đường nào rơi về
++// bộ trả lời mặc định (dữ liệu của phòng đó không được ra model). Phòng khác dùng bộ của MODE; lịch sử llm vì vậy không bao giờ có lượt của
++// phòng EAIS.
++func (b *bridge) answererFor(in inbound) answerer {
++	if b.cfg.EAISRooms[in.ConversationID] {
++		return &eaisAnswerer{b: b}
++	}
++	return b.ans
++}
++
+ func (b *bridge) handler() http.Handler {
+ 	mux := http.NewServeMux()
+ 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+@@ -278,7 +288,7 @@ func (b *bridge) process(in inbound) {
+ 		return
+ 	}
+ 	ctx, cancel := context.WithDeadline(b.base, in.ExpiresAt.Add(-b.reserve))
+-	answer, traceID, err := b.ans.ask(ctx, in)
++	answer, traceID, err := b.answererFor(in).ask(ctx, in)
+ 	cancel()
+ 	parts := splitAnswer(answer)
+ 	outcome, cause := "answered", ""
+@@ -312,7 +322,7 @@ func (b *bridge) deliver(in inbound, body []byte, parts []string, cut int, outco
+ 	defer func() { <-b.sending }()
+ 	status, attempts, cbErr := b.callback(in, body)
+ 	if cbErr == nil && outcome == "answered" {
+-		b.ans.delivered(in, strings.Join(parts, "\n\n"))
++		b.answererFor(in).delivered(in, strings.Join(parts, "\n\n"))
+ 	}
+ 	lv, cbCause := slog.LevelInfo, ""
+ 	if cbErr != nil || outcome != "answered" {
+diff --git a/cmd/chatbridge/bridge_test.go b/cmd/chatbridge/bridge_test.go
+index 1602a6f..aaa7812 100644
+--- a/cmd/chatbridge/bridge_test.go
++++ b/cmd/chatbridge/bridge_test.go
+@@ -1364,3 +1364,127 @@ func TestCallbackThuLanCuoiTruocHan(t *testing.T) {
+ 		}
+ 	}
+ }
++
++// eaisOK là EAIS giả trả answer (trace_id tr-<lần>).
++func eaisOK(answer string) func(int, http.ResponseWriter, *http.Request) {
++	return func(n int, w http.ResponseWriter, _ *http.Request) {
++		_ = json.NewEncoder(w).Encode(map[string]any{"answer": answer, "trace_id": fmt.Sprintf("tr-%d", n), "outcome": "RESOLVED"})
++	}
++}
++
++// Định tuyến THEO PHÒNG, một tiến trình hai chế độ: MODE mặc định (llm), EAIS_ROOMS=2,7. Phòng 2 đi EAIS (conversation_id có tiền tố, token
++// EAIS), câu trả lời qua cùng splitAnswer như llm (bỏ markdown, chia đoạn); phòng 5 đi model. Lịch sử llm không có lượt nào của phòng 2: lời
++// gửi model của phòng 5 chỉ có system + câu hỏi, và hội thoại "2" không có lịch sử.
++func TestDinhTuyenTheoPhong(t *testing.T) {
++	ea := newRecorder(t, eaisOK("**Theo tài liệu A:** ý một.\n\nÝ hai."))
++	e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"EAIS_ROOMS": " 2, 7 ,", "EAIS_URL": ea.srv.URL})
++	ask := func(room, reqID, q string) callbackBody {
++		t.Helper()
++		before := e.chat.hits()
++		if c := e.post(e.body(map[string]any{"conversation_id": room, "request_id": reqID, "question": q})); c != http.StatusAccepted {
++			t.Fatalf("phòng %s: webhook %d", room, c)
++		}
++		e.b.wg.Wait()
++		return e.callbackN(before)
++	}
++	if cb := ask("2", "r-2a", "hỏi kho phòng 2"); !slices.Equal(cb.Answers, []string{"Theo tài liệu A: ý một.", "Ý hai."}) {
++		t.Errorf("phòng 2: callback %q, muốn câu EAIS đã chia tin, bỏ markdown", cb.Answers)
++	}
++	if ea.hits() != 1 || e.up.hits() != 0 {
++		t.Fatalf("phòng 2: EAIS %d lần, model %d lần; muốn 1 và 0", ea.hits(), e.up.hits())
++	}
++	var sent struct {
++		Text           string `json:"text"`
++		ConversationID string `json:"conversation_id"`
++	}
++	if err := json.Unmarshal(ea.bodyN(t, 0), &sent); err != nil || sent.Text != "hỏi kho phòng 2" || sent.ConversationID != "chat/2" {
++		t.Errorf("thân gửi EAIS = %+v (%v)", sent, err)
++	}
++	if _, auth, _ := ea.snap(); auth[0] != "Bearer "+testEAISTok {
++		t.Errorf("phòng 2 gọi EAIS với auth %q", auth[0])
++	}
++	if cb := ask("5", "r-5", "hỏi phòng 5"); cb.text() != "đáp model" {
++		t.Errorf("phòng 5: callback %q, muốn câu của model", cb.Answers)
++	}
++	if ea.hits() != 1 || e.up.hits() != 1 {
++		t.Fatalf("phòng 5: EAIS %d lần, model %d lần; muốn 1 và 1", ea.hits(), e.up.hits())
++	}
++	if _, msgs := chatReq(t, e.up.bodyN(t, 0)); len(msgs) != 2 || msgs[1].Content != "[người 300] hỏi phòng 5" {
++		t.Errorf("lời gửi model của phòng 5 lẫn lượt khác: %+v", msgs)
++	}
++	if cb := ask("7", "r-7", "hỏi kho phòng 7"); ea.hits() != 2 || e.up.hits() != 1 || len(cb.Answers) != 2 {
++		t.Errorf("phòng 7: EAIS %d lần, model %d lần, callback %q", ea.hits(), e.up.hits(), cb.Answers)
++	}
++	if h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now()); len(h) != 0 {
++		t.Errorf("lịch sử llm có lượt của phòng EAIS: %+v", h)
++	}
++	if h := e.b.ans.(*llmAnswerer).hist.get("5", time.Now()); len(h) != 2 {
++		t.Errorf("phòng 5 (llm) phải nhớ lượt vừa rồi, có %+v", h)
++	}
++}
++
++// Phòng EAIS mà EAIS lỗi (500, 4xx, 200 không phải JSON) hoặc treo tới hạn: câu bận; EAIS trả câu rỗng: không gửi gì. Mọi ca: model giả
++// KHÔNG nhận lời gọi nào — dữ liệu của phòng đó không được ra model.
++func TestPhongEAISLoiKhongRoiVeModel(t *testing.T) {
++	for name, reply := range map[string]func(int, http.ResponseWriter, *http.Request){
++		"500":                 statuses(500),
++		"401":                 statuses(401),
++		"400":                 statuses(400),
++		"treo":                func(_ int, _ http.ResponseWriter, r *http.Request) { <-r.Context().Done() },
++		"200 không phải JSON": func(_ int, w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("<html>bận</html>")) },
++		"rỗng":                eaisOK(""),
++	} {
++		ea := newRecorder(t, reply)
++		e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"EAIS_ROOMS": "2", "EAIS_URL": ea.srv.URL})
++		e.b.reserve = 300 * time.Millisecond
++		e.post(e.body(map[string]any{"conversation_id": "2", "expires_at": time.Now().Add(time.Second).Format(time.RFC3339Nano)}))
++		e.b.wg.Wait()
++		if ea.hits() != 1 || e.up.hits() != 0 {
++			t.Errorf("%s: EAIS %d lần, model %d lần; muốn 1 và 0", name, ea.hits(), e.up.hits())
++		}
++		if name == "rỗng" {
++			if e.chat.hits() != 0 {
++				t.Errorf("rỗng: không có gì để gửi mà vẫn callback %d lần", e.chat.hits())
++			}
++		} else if e.chat.hits() != 1 || e.callbackN(0).text() != busyAnswer {
++			t.Errorf("%s: callback %d lần, muốn đúng 1 câu bận:\n%s", name, e.chat.hits(), e.logs)
++		}
++	}
++}
++
++// EAIS_ROOMS: mục không phải conversation_id (kể cả số 0 đứng đầu, bên chat không bao giờ gửi dạng đó) là lỗi khởi động — bỏ qua thì phòng đó
++// lặng lẽ đi model; có phòng thì phải có URL / token EAIS dù MODE là llm; MODE=eais kèm EAIS_ROOMS bị từ chối (mọi phòng sẽ hỏi kho của
++// tenant đó); vắng thì không phòng nào đi EAIS.
++func TestCauHinhPhongEAIS(t *testing.T) {
++	load := func(vars map[string]string) (config, error) {
++		return loadConfig(func(k string) string { return vars[strings.TrimPrefix(k, envPrefix)] })
++	}
++	base := map[string]string{"KEY": "k", "CALLBACK_HOSTS": "a:1", "LLM_BASE_URL": "http://127.0.0.1:1", "LLM_MODEL": "m"}
++	if c, err := load(base); err != nil || len(c.EAISRooms) != 0 || c.EAISURL != "" {
++		t.Errorf("không đặt EAIS_ROOMS: %+v %v", c.EAISRooms, err)
++	}
++	vars := maps.Clone(base)
++	vars["EAIS_ROOMS"] = "2,7"
++	if _, err := load(vars); err == nil || !strings.Contains(err.Error(), "EAIS_URL") || !strings.Contains(err.Error(), "EAIS_TOKEN") {
++		t.Errorf("có phòng EAIS mà thiếu URL / token: %v", err)
++	}
++	vars["EAIS_URL"], vars["EAIS_TOKEN"] = "http://127.0.0.1:2", "t"
++	eaisMode := maps.Clone(vars)
++	eaisMode["MODE"] = "eais"
++	if _, err := load(eaisMode); err == nil || !strings.Contains(err.Error(), "EAIS_ROOMS chỉ dùng với MODE=llm") {
++		t.Errorf("MODE=eais kèm EAIS_ROOMS phải bị từ chối: %v", err)
++	}
++	delete(eaisMode, "EAIS_ROOMS")
++	if _, err := load(eaisMode); err != nil {
++		t.Errorf("MODE=eais không kèm EAIS_ROOMS vẫn chạy được: %v", err)
++	}
++	if c, err := load(vars); err != nil || c.Mode != "llm" || len(c.EAISRooms) != 2 || !c.EAISRooms["2"] || !c.EAISRooms["7"] || c.EAISURL != "http://127.0.0.1:2/v1/ask" {
++		t.Errorf("EAIS_ROOMS=2,7: %+v %q %v", c.EAISRooms, c.EAISURL, err)
++	}
++	for _, bad := range []string{"2;7", "2 7", "phong-2", "../2", strings.Repeat("1", maxIDDigits+1), "02", "0", "2,007"} {
++		vars["EAIS_ROOMS"] = bad
++		if _, err := load(vars); err == nil || !strings.Contains(err.Error(), "EAIS_ROOMS") {
++			t.Errorf("EAIS_ROOMS=%q mà không lỗi: %v", bad, err)
++		}
++	}
++}
+diff --git a/cmd/chatbridge/main.go b/cmd/chatbridge/main.go
+index 90ee70b..0e8f754 100644
+--- a/cmd/chatbridge/main.go
++++ b/cmd/chatbridge/main.go
+@@ -1,6 +1,7 @@
+ // chatbridge là cầu webhook: ứng dụng chat gửi câu hỏi (thành viên tag bot), cầu trả 202 ngay, hỏi một bộ trả lời ở nền rồi POST câu trả
+ // lời về callback_url. Hai bộ trả lời, chọn bằng EAIS_CHATBRIDGE_MODE: "llm" (mặc định — model qua giao thức chat completions, có lịch sử
+-// hội thoại trong bộ nhớ) và "eais" (POST /v1/ask của EAIS). Cấu hình hoàn toàn từ biến môi trường (README.md cùng thư mục).
++// hội thoại trong bộ nhớ) và "eais" (POST /v1/ask của EAIS). Phòng trong EAIS_CHATBRIDGE_EAIS_ROOMS luôn đi "eais" (chỉ với MODE=llm). Cấu hình
++// hoàn toàn từ biến môi trường (README.md cùng thư mục).
+ package main
+ 
+ import (
+@@ -8,11 +9,13 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"log/slog"
++	"maps"
+ 	"net"
+ 	"net/http"
+ 	"net/url"
+ 	"os"
+ 	"os/signal"
++	"slices"
+ 	"strconv"
+ 	"strings"
+ 	"syscall"
+@@ -36,7 +39,8 @@ type config struct {
+ 	CallbackHosts map[string]bool // "host:port" (chữ thường) được phép làm đích callback
+ 	MaxInflight   int             // số worker hỏi bộ trả lời cùng lúc
+ 	QueueSize     int             // trần hàng đợi việc đã nhận (202) chưa có worker; đầy thì 503
+-	Mode          string          // "llm" | "eais"
++	Mode          string          // "llm" | "eais": bộ trả lời của phòng không nằm trong EAISRooms (có EAISRooms thì phải là "llm")
++	EAISRooms     map[string]bool // conversation_id luôn đi EAIS (lỗi thì câu bận, KHÔNG rơi về model)
+ 
+ 	LLMURL       string // <BASE_URL>/chat/completions
+ 	LLMModel     string
+@@ -62,7 +66,7 @@ func loadConfig(getenv func(string) string) (config, error) {
+ 		Addr: get("ADDR", "127.0.0.1:18190"), Key: get("KEY", ""), Mode: get("MODE", "llm"),
+ 		LLMModel: get("LLM_MODEL", ""), LLMKey: get("LLM_API_KEY", ""), SystemPrompt: get("LLM_SYSTEM_PROMPT", defaultSystemPrompt),
+ 		EAISToken: get("EAIS_TOKEN", ""), ConvPrefix: get("CONVERSATION_PREFIX", "chat"),
+-		CallbackHosts: map[string]bool{},
++		CallbackHosts: map[string]bool{}, EAISRooms: map[string]bool{},
+ 	}
+ 	var errs []error
+ 	need := func(k, v string) {
+@@ -94,18 +98,35 @@ func loadConfig(getenv func(string) string) (config, error) {
+ 	if len(c.CallbackHosts) == 0 {
+ 		errs = append(errs, fmt.Errorf("thiếu %sCALLBACK_HOSTS (danh sách host:port, ngăn bằng dấu phẩy)", envPrefix))
+ 	}
++	// Mục sai là lỗi khởi động, không bỏ qua: bỏ qua thì phòng đó lặng lẽ đi model.
++	for _, r := range strings.Split(get("EAIS_ROOMS", ""), ",") {
++		if r = strings.TrimSpace(r); r == "" {
++			continue
++		}
++		if !digits(r) || r[0] == '0' { // bên chat gửi id không có số 0 đứng đầu: "02" không bao giờ khớp phòng 2
++			errs = append(errs, fmt.Errorf("%sEAIS_ROOMS: %q không phải conversation_id (1–%d chữ số, không bắt đầu bằng 0)", envPrefix, r, maxIDDigits))
++			continue
++		}
++		c.EAISRooms[r] = true
++	}
+ 	switch c.Mode {
+ 	case "llm":
+ 		c.LLMURL = endpoint(get("LLM_BASE_URL", ""), "/chat/completions", "LLM_BASE_URL", &errs)
+ 		need("LLM_MODEL", c.LLMModel)
+ 		c.MaxTokens = num("LLM_MAX_TOKENS", "0", 0)
+ 		c.HistoryTurns = num("HISTORY_TURNS", "6", 0)
+-	case "eais":
+-		c.EAISURL = endpoint(get("EAIS_URL", ""), "/v1/ask", "EAIS_URL", &errs)
+-		need("EAIS_TOKEN", c.EAISToken)
++	case "eais": // URL / token EAIS đọc ngay dưới, chung với ca có EAIS_ROOMS
+ 	default:
+ 		errs = append(errs, fmt.Errorf("%sMODE phải là llm hoặc eais, gặp %q", envPrefix, c.Mode))
+ 	}
++	// MODE=eais đưa MỌI phòng vào EAIS bằng cùng token (cùng tenant) với các phòng EAIS: phòng ngoài danh sách sẽ đọc được kho của tenant đó.
++	if c.Mode == "eais" && len(c.EAISRooms) > 0 {
++		errs = append(errs, fmt.Errorf("%sEAIS_ROOMS chỉ dùng với MODE=llm (MODE=eais cho mọi phòng hỏi kho của cùng một tenant)", envPrefix))
++	}
++	if c.Mode == "eais" || len(c.EAISRooms) > 0 {
++		c.EAISURL = endpoint(get("EAIS_URL", ""), "/v1/ask", "EAIS_URL", &errs)
++		need("EAIS_TOKEN", c.EAISToken)
++	}
+ 	return c, errors.Join(errs...)
+ }
+ 
+@@ -132,7 +153,7 @@ func main() {
+ 		fmt.Fprintln(os.Stderr, "chatbridge:", err)
+ 		os.Exit(1)
+ 	}
+-	fmt.Printf("đang nghe %s (chế độ %s)\n", ln.Addr(), cfg.Mode)
++	fmt.Printf("đang nghe %s (chế độ %s, phòng đi EAIS: %v)\n", ln.Addr(), cfg.Mode, slices.Sorted(maps.Keys(cfg.EAISRooms)))
+ 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+ 	defer stop()
+ 	dropped := serve(ctx, b, ln, log)
+diff --git a/cmd/eais/app.go b/cmd/eais/app.go
+index bdc4f82..9268d19 100644
+--- a/cmd/eais/app.go
++++ b/cmd/eais/app.go
+@@ -81,6 +81,7 @@ type config struct {
+ type app struct {
+ 	rt       *tenant.Runtime
+ 	sm       ingestion.SourceMap
++	docsOnly bool // pack không có sources.yaml: tenant chỉ có tài liệu (docs/ + acl.json), không nạp số liệu / danh mục thực thể
+ 	st       store
+ 	dataRoot string
+ 	clock    func() time.Time // nil = đồng hồ của tenant
+@@ -114,10 +115,17 @@ func newApp(cfg config, st store, log *slog.Logger) (*app, error) {
+ 		return nil, fmt.Errorf("pack %s: tenant %q không hợp lệ (chữ thường, số, gạch ngang / dưới)", cfg.Pack, rt.Meta.Tenant)
+ 	}
+ 	sm, err := ingestion.LoadSources(filepath.Join(cfg.Pack, "sources.yaml"), rt)
+-	if err != nil {
++	docsOnly := errors.Is(err, fs.ErrNotExist)
++	if docsOnly && len(rt.Metrics.MetricIDs()) > 0 { // pack có chỉ số mà mất sources.yaml: chặn, không phục vụ số liệu rỗng trong im lặng
++		return nil, fmt.Errorf("pack %s khai chỉ số nhưng thiếu sources.yaml: %w", cfg.Pack, err)
++	}
++	if err != nil && !docsOnly {
+ 		return nil, err
+ 	}
+-	a := &app{rt: rt, sm: sm, st: st, dataRoot: cfg.Data, model: &meteredModel{inner: &models.Extractive{}, name: "extractive"}, log: log}
++	if docsOnly {
++		log.Info("pack chỉ tài liệu (không có sources.yaml): chỉ nạp docs/", "pack", cfg.Pack)
++	}
++	a := &app{rt: rt, sm: sm, docsOnly: docsOnly, st: st, dataRoot: cfg.Data, model: &meteredModel{inner: &models.Extractive{}, name: "extractive"}, log: log}
+ 	// pack phải tự bật đường tri thức (knowledge_fallback): pack chưa bật — như pack tham chiếu construction, S4 chỉ bằng luật (D-AI-02) — không gọi model
+ 	// dù biến môi trường có đặt
+ 	if os.Getenv("EAIS_REWRITE_PROVIDER") != "" && rt.KnowledgeFallback == "" {
+@@ -343,6 +351,7 @@ type ingestReport struct {
+ 	DataVersion   string `json:"data_version"`
+ 	PackVersion   string `json:"pack_version"`
+ 	Observations  int    `json:"observations"`
++	Documents     int    `json:"documents"` // số bản tài liệu đã nạp (kể cả bản bị cổng chất lượng giữ)
+ 	Quarantined   int    `json:"quarantined"`
+ 	NewQuarantine int    `json:"quarantine_new"` // bản ghi cách ly GHI MỚI; 0 khi nạp lại cùng mã
+ 	// Held: số bản tài liệu cổng chất lượng giữ lại (chờ soát, KHÔNG được công bố ở lần nạp này); Holds: "mã@vN: lý do" của từng bản (F-018).
+@@ -365,18 +374,23 @@ func (a *app) ingest(ctx context.Context) (ingestReport, error) {
+ 	if err != nil {
+ 		return ingestReport{}, err
+ 	}
+-	res, err := ingestion.Ingest(ctx, dir, a.rt, a.sm, ingestion.PdfToText{})
+-	if err != nil {
+-		return ingestReport{}, err
+-	}
+-	directory, err := ingestion.LoadDirectory(dir, a.sm)
+-	if err != nil {
+-		return ingestReport{}, err
++	var res ingestion.Result
++	var directory entityresolution.MemoryDirectory
++	if !a.docsOnly {
++		if res, err = ingestion.Ingest(ctx, dir, a.rt, a.sm, ingestion.PdfToText{}); err != nil {
++			return ingestReport{}, err
++		}
++		if directory, err = ingestion.LoadDirectory(dir, a.sm); err != nil {
++			return ingestReport{}, err
++		}
+ 	}
+ 	docs, err := rag.LoadMarkdown(filepath.Join(dir, "docs"), tenantID)
+ 	if err != nil {
+ 		return ingestReport{}, err
+ 	}
++	if a.docsOnly && len(docs) == 0 { // nạp THAY dữ liệu của tenant: pack chỉ tài liệu mà không có tài liệu nào thì kho thành rỗng
++		return ingestReport{}, contracts.Errorf(contracts.FaultData, fmt.Sprintf("pack chỉ tài liệu nhưng %s không có tài liệu .md nào — không nạp, để kho cũ không bị thay bằng rỗng", filepath.Join(dir, "docs")))
++	}
+ 	if a.afterRead != nil {
+ 		a.afterRead()
+ 	}
+@@ -388,7 +402,7 @@ func (a *app) ingest(ctx context.Context) (ingestReport, error) {
+ 		return ingestReport{}, contracts.Errorf(contracts.FaultData, "dữ liệu nguồn đổi trong lúc nạp; chạy lại")
+ 	}
+ 	rep := ingestReport{LoadID: loadIDOf(before, a.rt.PackVersion, buildRevision()), DataVersion: before, PackVersion: a.rt.PackVersion,
+-		Observations: len(res.Observations), Quarantined: len(res.Quarantined)}
++		Observations: len(res.Observations), Documents: len(docs), Quarantined: len(res.Quarantined)}
+ 	recs := make([]pgstore.QuarantineRecord, 0, len(res.Quarantined))
+ 	for _, q := range res.Quarantined {
+ 		recs = append(recs, pgstore.QuarantineRecord{Key: q.Key, Source: q.Source, Reason: q.Reason, Detail: q.Detail})
+diff --git a/cmd/eais/du_phong_s4_test.go b/cmd/eais/du_phong_s4_test.go
+index b7c9f85..f37f9cc 100644
+--- a/cmd/eais/du_phong_s4_test.go
++++ b/cmd/eais/du_phong_s4_test.go
+@@ -15,7 +15,8 @@ import (
+ )
+ 
+ // exampleApp dựng app với pack của examples/01-knowledge-base trên kho st: nạp tài liệu dưới docsDir cho tenant của rt rồi dựng luồng hỏi
+-// qua setAsk — đúng chỗ newApp / ingest dựng nó. Không qua newApp: pack ví dụ chỉ có tài liệu, không có sources.yaml mà newApp đòi.
++// qua setAsk — đúng chỗ newApp / ingest dựng nó. Không qua newApp để nạp thẳng từ docsDir (không dựng <data>/<tenant>/); đường newApp → ingest
++// của pack chỉ tài liệu có test riêng (TestPackChiTaiLieu).
+ func exampleApp(t *testing.T, st store, rt *tenant.Runtime, docsDir string) *app {
+ 	t.Helper()
+ 	docs, err := rag.LoadMarkdown(docsDir, rt.Meta.Tenant)
+diff --git a/cmd/eais/main.go b/cmd/eais/main.go
+index d63b76a..4b85cde 100644
+--- a/cmd/eais/main.go
++++ b/cmd/eais/main.go
+@@ -157,8 +157,8 @@ func cmdIngest(ctx context.Context, args []string, stdout, stderr io.Writer) int
+ 	}
+ 	fmt.Fprintf(stdout, "NẠP %s: %d quan sát, %d cách ly (%d ghi mới, %d đã có từ lần nạp cùng mã), %d bản tài liệu bị giữ (không công bố), %d bản giữ nguyên công bố\n",
+ 		a.tenantID(), rep.Observations, rep.Quarantined, rep.NewQuarantine, rep.Quarantined-rep.NewQuarantine, rep.Held, len(rep.KeptPublished))
+-	fmt.Fprintf(stdout, "mã lần nạp: %s\nphiên bản dữ liệu: %s\nphiên bản pack: %s\nthời gian: %d ms\nxem cách ly: eais quarantine -tenant %s %s\n",
+-		rep.LoadID, rep.DataVersion, rep.PackVersion, rep.ElapsedMs, a.tenantID(), rep.LoadID)
++	fmt.Fprintf(stdout, "tài liệu đã nạp: %d bản\nmã lần nạp: %s\nphiên bản dữ liệu: %s\nphiên bản pack: %s\nthời gian: %d ms\nxem cách ly: eais quarantine -tenant %s %s\n",
++		rep.Documents, rep.LoadID, rep.DataVersion, rep.PackVersion, rep.ElapsedMs, a.tenantID(), rep.LoadID)
+ 	return 0
+ }
+ 
+diff --git a/cmd/eais/pack_chi_tai_lieu_test.go b/cmd/eais/pack_chi_tai_lieu_test.go
+new file mode 100644
+index 0000000..855b319
+--- /dev/null
++++ b/cmd/eais/pack_chi_tai_lieu_test.go
+@@ -0,0 +1,141 @@
++package main
++
++import (
++	"context"
++	"io"
++	"log/slog"
++	"net/http/httptest"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
++)
++
++// docsOnlyFixture chép pack CHỈ TÀI LIỆU của examples/01-knowledge-base (không có sources.yaml) và tài liệu của nó vào <dataRoot>/<tenant>/docs,
++// đổi dòng tenant của pack.yaml thành tenantID.
++func docsOnlyFixture(t *testing.T, tenantID string) (packDir, dataRoot string) {
++	t.Helper()
++	tmp := t.TempDir()
++	packDir, dataRoot = filepath.Join(tmp, "pack"), filepath.Join(tmp, "data")
++	copyTree(t, repoPath("examples/01-knowledge-base/pack"), packDir)
++	copyTree(t, repoPath("examples/01-knowledge-base/docs"), filepath.Join(dataRoot, tenantID, "docs"))
++	if _, err := os.Stat(filepath.Join(packDir, "sources.yaml")); err == nil {
++		t.Fatal("pack ví dụ 01 có sources.yaml — test này không còn thử pack chỉ tài liệu")
++	}
++	p := filepath.Join(packDir, "pack.yaml")
++	b, err := os.ReadFile(p)
++	if err != nil {
++		t.Fatal(err)
++	}
++	out := strings.Replace(string(b), "tenant: so-tay-mau", "tenant: "+tenantID, 1)
++	if out == string(b) && tenantID != "so-tay-mau" {
++		t.Fatal("pack.yaml không có dòng tenant để đổi")
++	}
++	if err := os.WriteFile(p, []byte(out), 0o644); err != nil {
++		t.Fatal(err)
++	}
++	return packDir, dataRoot
++}
++
++// askDocsOnly dựng server HTTP của app với một principal vai nhan-vien rồi hỏi hai câu: câu có trong kho phải trích QT-NGHI-PHEP, câu ngoài kho
++// phải OUT_OF_SCOPE.
++func askDocsOnly(t *testing.T, a *app) {
++	t.Helper()
++	pr := contracts.Principal{ID: "u-nv", TenantID: contracts.TenantID(a.tenantID()), Kind: contracts.PrincipalUser, Roles: []string{"nhan-vien"}}
++	ts := httptest.NewServer(newServer(a, map[string]contracts.Principal{"t-nv": pr}, slog.New(slog.NewTextHandler(io.Discard, nil))).handler())
++	t.Cleanup(ts.Close)
++	e := &env{t: t, ts: ts}
++	r := decodeAs[contracts.AskResponse](t, e.ask("t-nv", "Đơn nghỉ phép năm gửi trước mấy ngày?"))
++	if r.Outcome != contracts.OutcomeResolved || !strings.Contains(r.Answer, "trước ít nhất 5 ngày làm việc") || len(r.Citations) == 0 ||
++		r.Citations[0].Source.DocumentID != "QT-NGHI-PHEP" {
++		t.Errorf("câu trong kho: muốn RESOLVED trích QT-NGHI-PHEP bản 2, được %s → %q %+v", r.Outcome, r.Answer, r.Citations)
++	}
++	if r := decodeAs[contracts.AskResponse](t, e.ask("t-nv", "Căng tin mở cửa vào cuối tuần không?")); r.Outcome != contracts.OutcomeOutOfScope {
++		t.Errorf("câu ngoài kho: muốn OUT_OF_SCOPE, được %s → %q", r.Outcome, r.Answer)
++	}
++}
++
++// T2-3: pack CHỈ TÀI LIỆU (không có sources.yaml) nạp và phục vụ được qua đúng đường của `eais ingest` / `eais serve` (newApp → ingest →
++// server): không quan sát số liệu nào, tài liệu trả lời được, câu ngoài kho ngoài phạm vi. Ca âm: pack CÓ chỉ số mà mất sources.yaml vẫn bị
++// chặn (không phục vụ số liệu rỗng trong im lặng); pack có sources.yaml giữ hành vi cũ (newEnv của các test khác đi qua đó).
++func TestPackChiTaiLieu(t *testing.T) {
++	log := slog.New(slog.NewTextHandler(io.Discard, nil))
++	packDir, dataRoot := docsOnlyFixture(t, "so-tay-mau")
++	a, err := newApp(config{Pack: packDir, Data: dataRoot, Now: clockForTest}, newMemStore(), log)
++	if err != nil {
++		t.Fatalf("newApp với pack chỉ tài liệu: %v", err)
++	}
++	rep, err := a.ingest(context.Background())
++	if err != nil || rep.Observations != 0 || rep.Quarantined != 0 || rep.Held != 0 || rep.Documents != 5 {
++		t.Fatalf("ingest pack chỉ tài liệu: muốn 5 bản tài liệu, 0 quan sát; được %+v %v", rep, err)
++	}
++	askDocsOnly(t, a)
++
++	ct := filepath.Join(t.TempDir(), "pack")
++	copyTree(t, repoPath("tenants/construction/pack"), ct)
++	if err := os.Remove(filepath.Join(ct, "sources.yaml")); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := newApp(config{Pack: ct, Data: dataRoot}, newMemStore(), log); err == nil || !strings.Contains(err.Error(), "sources.yaml") {
++		t.Errorf("pack có chỉ số mà thiếu sources.yaml phải bị chặn, được %v", err)
++	}
++}
++
++// Pack KHÔNG khai chỉ số mà CÓ sources.yaml hỏng hoặc sai: vẫn bị chặn như mọi pack, không lặng lẽ thành pack chỉ tài liệu.
++func TestPackChiTaiLieuSourcesHong(t *testing.T) {
++	for name, body := range map[string]string{
++		"yaml hỏng":           "entities_file: [\n",
++		"trường lạ":           "entities_file: e.json\nentity_lists: [{list: a, type: b}]\nkhong_co: 1\n",
++		"thiếu entities_file": "sources: []\n",
++	} {
++		packDir, dataRoot := docsOnlyFixture(t, "so-tay-mau")
++		if err := os.WriteFile(filepath.Join(packDir, "sources.yaml"), []byte(body), 0o644); err != nil {
++			t.Fatal(err)
++		}
++		if _, err := newApp(config{Pack: packDir, Data: dataRoot}, newMemStore(), slog.New(slog.NewTextHandler(io.Discard, nil))); err == nil ||
++			!strings.Contains(err.Error(), "sources.yaml") {
++			t.Errorf("%s: newApp phải lỗi nhắc sources.yaml, được %v", name, err)
++		}
++	}
++}
++
++// Pack chỉ tài liệu mà docs/ không còn tài liệu .md nào (chỉ acl.json): ingest LỖI và kho giữ nguyên tài liệu của lần nạp trước — nạp là
++// THAY toàn bộ dữ liệu của tenant, nạp rỗng là xoá kho trong im lặng.
++func TestPackChiTaiLieuKhongTaiLieuThiKhongNap(t *testing.T) {
++	packDir, dataRoot := docsOnlyFixture(t, "so-tay-mau")
++	a, err := newApp(config{Pack: packDir, Data: dataRoot, Now: clockForTest}, newMemStore(), slog.New(slog.NewTextHandler(io.Discard, nil)))
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, err := a.ingest(context.Background()); err != nil {
++		t.Fatal(err)
++	}
++	mds, _ := filepath.Glob(filepath.Join(dataRoot, "so-tay-mau", "docs", "*.md"))
++	for _, p := range mds {
++		if err := os.Remove(p); err != nil {
++			t.Fatal(err)
++		}
++	}
++	if rep, err := a.ingest(context.Background()); err == nil || !strings.Contains(err.Error(), "không có tài liệu") {
++		t.Fatalf("docs/ chỉ còn acl.json: muốn ingest lỗi, được %+v %v", rep, err)
++	}
++	askDocsOnly(t, a) // kho vẫn là lần nạp trước
++}
++
++// Cùng pack qua lệnh `eais ingest` thật trên PG (sổ nạp, giao dịch thay dữ liệu) rồi hỏi qua app dựng trên chính kho đó.
++func TestPackChiTaiLieuQuaPG(t *testing.T) {
++	st, _ := openPG(t)
++	tn := uniqTenant("chi-tai-lieu")
++	packDir, dataRoot := docsOnlyFixture(t, tn)
++	rc, out, errOut := runCLI("ingest", "-pack", packDir, "-data", dataRoot)
++	if rc != 0 || !strings.Contains(out, "NẠP "+tn+": 0 quan sát, 0 cách ly") || !strings.Contains(out, "tài liệu đã nạp: 5 bản") {
++		t.Fatalf("eais ingest pack chỉ tài liệu: rc=%d\n%s%s", rc, out, errOut)
++	}
++	a, err := newApp(config{Pack: packDir, Data: dataRoot, Now: clockForTest}, st, slog.New(slog.NewTextHandler(io.Discard, nil)))
++	if err != nil {
++		t.Fatal(err)
++	}
++	askDocsOnly(t, a)
++}

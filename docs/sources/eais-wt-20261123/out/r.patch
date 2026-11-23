@@ -1,0 +1,813 @@
+diff --git a/intelligence/models/models.go b/intelligence/models/models.go
+index f4a2d02..23ddd7d 100644
+--- a/intelligence/models/models.go
++++ b/intelligence/models/models.go
+@@ -5,6 +5,7 @@ package models
+ import (
+ 	"context"
+ 	"fmt"
++	"strings"
+ 	"sync"
+ 
+ 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
+@@ -31,6 +32,11 @@ type Extractive struct {
+ 
+ // Generate trả đoạn bằng chứng đầu tiên, kèm claim trỏ về đúng bằng chứng đó; không có bằng
+ // chứng thì trả bản nháp rỗng (không claim — cổng kiểm sẽ chặn).
++//
++// Đoạn kế CÙNG MỤC với đoạn đầu được nối theo, mỗi đoạn một claim: cùng tài liệu@bản, cùng (các) dòng đầu — đường dẫn mục, câu dẫn — và sát
++// điểm (≥ samePart × điểm đoạn đầu). Câu dẫn có quá nhiều mục con bị tách thành nhiều đoạn (mỗi đoạn mở lại bằng câu dẫn), hai khoản cùng
++// điều sát điểm: chép một đoạn là thiếu ý ("Điều 2 có bao nhiêu định nghĩa" — 14 định nghĩa nằm ở 3 đoạn). Đoạn nối bỏ các dòng đầu chung
++// (đã có ở đoạn đầu), phần còn lại nguyên văn. Đoạn khác mục, khác tài liệu, hay không có điểm thì không nối.
+ func (m *Extractive) Generate(_ context.Context, req Request) (contracts.Draft, error) {
+ 	m.mu.Lock()
+ 	m.calls++
+@@ -39,9 +45,27 @@ func (m *Extractive) Generate(_ context.Context, req Request) (contracts.Draft,
+ 		return contracts.Draft{Model: "extractive"}, nil
+ 	}
+ 	e := req.Evidence[0]
+-	return contracts.Draft{Text: e.Text, Model: "extractive", Claims: []contracts.Claim{{Text: e.Text, EvidenceIDs: []string{e.ID}}}}, nil
++	d := contracts.Draft{Text: e.Text, Model: "extractive", Claims: []contracts.Claim{{Text: e.Text, EvidenceIDs: []string{e.ID}}}}
++	head := strings.Split(e.Text, "\n")
++	for _, x := range req.Evidence[1:] {
++		lines, n := strings.Split(x.Text, "\n"), 0
++		for n < len(head) && n < len(lines)-1 && lines[n] == head[n] {
++			n++
++		}
++		rest := strings.Join(lines[n:], "\n")
++		if n == 0 || strings.TrimSpace(rest) == "" || x.Source.DocumentID != e.Source.DocumentID || x.Source.DocumentVersion != e.Source.DocumentVersion ||
++			e.Confidence <= 0 || x.Confidence < samePart*e.Confidence {
++			continue
++		}
++		d.Text += "\n" + rest
++		d.Claims = append(d.Claims, contracts.Claim{Text: rest, EvidenceIDs: []string{x.ID}})
++	}
++	return d, nil
+ }
+ 
++// samePart: đoạn cùng mục có điểm từ tỉ lệ này của đoạn đầu trở lên là "sát điểm" — cùng trả lời câu hỏi, không phải đoạn lân cận khớp yếu.
++const samePart = 0.9
++
+ // Calls trả số lần đã gọi kể từ lần Reset gần nhất.
+ func (m *Extractive) Calls() int {
+ 	m.mu.Lock()
+diff --git a/intelligence/models/models_test.go b/intelligence/models/models_test.go
+index 21777ad..e0d1d9f 100644
+--- a/intelligence/models/models_test.go
++++ b/intelligence/models/models_test.go
+@@ -2,6 +2,7 @@ package models
+ 
+ import (
+ 	"context"
++	"strings"
+ 	"testing"
+ 
+ 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
+@@ -39,3 +40,40 @@ func TestFromConfig(t *testing.T) {
+ 		t.Errorf("provider lạ: muốn lỗi %s (chặn lúc khởi động), được %v", contracts.FaultCode, err)
+ 	}
+ }
++
++// Đoạn cùng mục, sát điểm được nối sau đoạn đầu (mỗi đoạn một claim, bỏ dòng đầu chung, phần còn lại nguyên văn): Điều 2 của Thông tư 09/2020 có 14
++// định nghĩa nằm ở 3 đoạn, chép đoạn đầu thì câu "có bao nhiêu định nghĩa" thiếu ý. Khác mục, khác tài liệu / bản, kém xa điểm, hay không có điểm: không nối.
++func TestExtractiveNoiDoanCungMuc(t *testing.T) {
++	src := contracts.SourceRef{SourceType: "document", Name: "TT09", DocumentID: "TT09", DocumentVersion: 1}
++	dan := "Chương I › Điều 2. Giải thích từ ngữ\nTrong Thông tư này, các từ ngữ dưới đây được hiểu như sau:\n"
++	e1 := contracts.Evidence{ID: "TT09@v1#33", Text: dan + "1. Rủi ro công nghệ thông tin là khả năng xảy ra tổn thất.", Source: src, Confidence: 14.2}
++	e2 := contracts.Evidence{ID: "TT09@v1#44", Text: dan + "14. Xác thực đa yếu tố là phương pháp xác thực yêu cầu tối thiểu hai yếu tố.", Source: src, Confidence: 13.5}
++	d, err := (&Extractive{}).Generate(context.Background(), Request{Question: "Điều 2 có bao nhiêu định nghĩa?", Evidence: []contracts.Evidence{e1, e2}})
++	want := e1.Text + "\n14. Xác thực đa yếu tố là phương pháp xác thực yêu cầu tối thiểu hai yếu tố."
++	if err != nil || d.Text != want || len(d.Claims) != 2 || d.Claims[1].EvidenceIDs[0] != e2.ID || !strings.Contains(e2.Text, d.Claims[1].Text) {
++		t.Fatalf("nối đoạn cùng mục: muốn %q với 2 claim nguyên văn, được %q %+v %v", want, d.Text, d.Claims, err)
++	}
++	khac := func(f func(*contracts.Evidence)) contracts.Evidence {
++		x := e2
++		f(&x)
++		return x
++	}
++	for name, x := range map[string]contracts.Evidence{
++		"khác mục": khac(func(x *contracts.Evidence) {
++			x.Text = "Chương I › Điều 3. Nguyên tắc chung\n1. Bảo đảm an toàn."
++		}),
++		"khác tài liệu": khac(func(x *contracts.Evidence) { x.Source.DocumentID = "TT18" }),
++		"khác bản":      khac(func(x *contracts.Evidence) { x.Source.DocumentVersion = 2 }),
++		"kém xa điểm":   khac(func(x *contracts.Evidence) { x.Confidence = 0.8 * e1.Confidence }),
++		"trùng cả đoạn": khac(func(x *contracts.Evidence) { x.Text = dan }),
++	} {
++		if d, _ := (&Extractive{}).Generate(context.Background(), Request{Evidence: []contracts.Evidence{e1, x}}); d.Text != e1.Text || len(d.Claims) != 1 {
++			t.Errorf("%s: không được nối, được %q", name, d.Text)
++		}
++	}
++	e0 := e1
++	e0.Confidence = 0
++	if d, _ := (&Extractive{}).Generate(context.Background(), Request{Evidence: []contracts.Evidence{e0, e2}}); len(d.Claims) != 1 {
++		t.Errorf("đoạn đầu không có điểm: không nối, được %q", d.Text)
++	}
++}
+diff --git a/intelligence/rag/chu_de_test.go b/intelligence/rag/chu_de_test.go
+index 07f37b1..4090691 100644
+--- a/intelligence/rag/chu_de_test.go
++++ b/intelligence/rag/chu_de_test.go
+@@ -99,3 +99,21 @@ func TestRetrieveChuDeTuChungPhaiCoOMoiTaiLieu(t *testing.T) {
+ 		t.Errorf("chữ ở 2 / 3 tài liệu không được coi là chữ chung: muốn đoạn của A, được %v %v", ids(ev), err)
+ 	}
+ }
++
++// Kho chỉ có HAI tài liệu người hỏi thấy: chữ có ở cả hai chỉ là một lần trùng, không phải chữ khung của kho — không được bỏ khỏi hai vế. WIN-I-429:
++// "số" (của "số báo cáo hiện trường" và của "số liệu") bị coi là chữ chung ⇒ 3 / 6 từ vắng mặt ⇒ câu đúng chủ đề bị im; tính "số" thì 3 / 7 < nửa.
++func TestRetrieveChuDeHaiTaiLieuKhongCoTuChung(t *testing.T) {
++	d := func(id, title, body string) Document {
++		return Document{ID: id, Tenant: "a", Title: title, ACL: []string{"r"}, Body: body}
++	}
++	ix := NewMemoryIndex("a", []Document{
++		d("SOP-FUEL-01", "Quy trình xử lý chênh lệch nhiên liệu", "1. Khi lượng xuất kho và lượng tiêu thụ đo được của một máy lệch nhau quá dung sai trong một ngày, tổ trưởng kho lập biên bản đối soát trong vòng 24 giờ.\n2. Phiếu xuất kho là chứng từ có thẩm quyền cho lượng xuất; số báo cáo hiện trường chỉ dùng để tham khảo."),
++		d("GHI-CHU", "Ghi chú nội bộ", "Số liệu tồn kho cập nhật vào cuối tuần."),
++	})
++	q := "theo quy trình số đội báo có giá trị gì?"
++	var rep contracts.RetrievalReport
++	ctx := contracts.WithKnowledgeQuery(context.Background(), contracts.KnowledgeQuery{AsOf: time.Now(), Topic: q, Report: &rep})
++	if ev, err := ix.Retrieve(ctx, principal("a", "r"), q, 3); err != nil || len(ev) == 0 || ev[0].ID != "SOP-FUEL-01#1" {
++		t.Errorf("hai tài liệu: \"số\" không phải chữ chung, phải có đoạn 2 của SOP-FUEL-01; được %v %v im %q", ids(ev), err, rep.Silence)
++	}
++}
+diff --git a/intelligence/rag/chu_pdf_test.go b/intelligence/rag/chu_pdf_test.go
+new file mode 100644
+index 0000000..117dd63
+--- /dev/null
++++ b/intelligence/rag/chu_pdf_test.go
+@@ -0,0 +1,170 @@
++package rag
++
++import (
++	"context"
++	"os"
++	"path/filepath"
++	"slices"
++	"strings"
++	"testing"
++)
++
++// Chữ PDF thật (pdftotext -layout, trích ngắn văn bản công khai): Thông tư 26/2025/TT-BTP (trang 1→2, số trang "2" đầu trang 2, câu gãy
++// qua trang) và Hướng dẫn chẩn đoán, điều trị tăng huyết áp (Bộ Y tế, QĐ 3192/QĐ-BYT: bảng dàn trang, dấu đầu dòng "o", "PHỤ LỤC n").
++const (
++	pdfTT26 = "" +
++		"      Điều 1. Phạm vi điều chỉnh\n" +
++		"      Thông tư này hướng dẫn việc lập danh mục văn bản quy định chi tiết và\n" +
++		"nội dung được giao quy định, đăng ký xây dựng văn bản quy phạm pháp luật;\n" +
++		"xây dựng nội dung chính sách, đánh giá tác động của chính sách; đánh giá tác\n" +
++		"động của thủ tục hành chính và một số nội dung khác có liên quan đến xây\n" +
++		"dựng, ban hành văn bản quy phạm pháp luật.\n" +
++		"      Điều 2. Đăng tải hồ sơ dự án luật, pháp lệnh, nghị quyết trình Quốc\n" +
++		"hội, Ủy ban Thường vụ Quốc hội trên Cổng Pháp luật quốc gia\n" +
++		"       Cơ quan trình đăng tải hồ sơ dự án luật, pháp lệnh, nghị quyết trình Quốc\n" +
++		"hội, Ủy ban Thường vụ Quốc hội trên Cổng Pháp luật quốc gia kể từ ngày gửi\n" +
++		"hồ sơ theo quy định tại khoản 1 Điều 37 của Luật Ban hành văn bản quy phạm\n" +
++		"pháp luật số 64/2025/QH15 được sửa đổi, bổ sung bởi Luật số 87/2025/QH15\n" +
++		"(sau đây gọi chung là Luật) cho đến khi dự án luật, pháp lệnh, nghị quyết được thông\n" +
++		"\f                                        2\n\n" +
++		"qua. Đối với các hồ sơ dự án do Chính phủ trình, Bộ, cơ quan ngang Bộ chủ trì soạn\n" +
++		"thảo có trách nhiệm đăng tải.\n" +
++		"      Điều 12. Đánh giá tác động kinh tế - xã hội của chính sách\n" +
++		"      Việc đánh giá tác động kinh tế - xã hội của chính sách được thực hiện\n" +
++		"      2. Việc lập danh mục văn bản quy định chi tiết và nội dung được giao\n" +
++		"quy định thuộc thẩm quyền ban hành của chính quyền địa phương được thực\n" +
++		"hiện như sau:\n" +
++		"       a) Cơ quan chuyên môn thuộc Ủy ban nhân dân, cơ quan quân sự, công an\n" +
++		"cấp tỉnh, trong phạm vi lĩnh vực quản lý nhà nước của mình, căn cứ văn bản quy\n" +
++		"phạm pháp luật của cơ quan nhà nước cấp trên để đề xuất danh mục văn bản quy\n" +
++		"định chi tiết và nội dung được giao quy định thuộc thẩm quyền ban hành của\n" +
++		"chính quyền cấp tỉnh theo Mẫu số 01 Phụ lục I ban hành kèm theo Thông tư này,\n" +
++		"gửi Sở Tư pháp để tổng hợp, báo cáo Ủy ban nhân dân cấp tỉnh theo quy định tại\n" +
++		"Điều 42 của Nghị định số 78/2025/NĐ-CP;\n" +
++		"\f                                      3\n\n" +
++		"      b) Phòng chuyên môn thuộc Ủy ban nhân dân cấp xã, cơ quan quân sự,\n" +
++		"công an cấp xã, trong phạm vi lĩnh vực quản lý nhà nước của mình, căn cứ quy\n"
++	pdfTHA = "" +
++		"đổi tùy theo từng cách đo huyết áp (Bảng 1).\n" +
++		"Bảng 1. Các ngưỡng chẩn đoán tăng huyết áp theo từng cách đo\n" +
++		"                                    Huyết áp tâm\n" +
++		"                                                        Huyết áp tâm trương\n" +
++		"                                        thu\n" +
++		"1. Cán bộ y tế đo theo đúng quy      ≥ 140                   ≥ 90 mmHg\n" +
++		"trình                                mmHg                    ≥ 80 mmHg\n" +
++		"- Siêu âm tim, siêu âm mạch:\n" +
++		"o Siêu âm Doppler tim\n" +
++		"o Siêu âm Doppler mạch cảnh.\n" +
++		"\f                                        PHỤ LỤC 1\n" +
++		" NGUYÊN NHÂN GÂY TĂNG HUYẾT ÁP THỨ PHÁT, CÁC YẾU TỐ NGUY CƠ\n" +
++		"- Thừa cân/béo phì; béo bụng.\n" +
++		"\f                                      PHỤ LỤC 2\n" +
++		"                      QUY TRÌNH ĐO HUYẾT ÁP ĐÚNG\n" +
++		"\f                                        PHỤ LỤC 3\n" +
++		"           QUY TRÌNH 4 BƯỚC ĐIỀU TRỊ TĂNG HUYẾT ÁP TẠI TUYẾN CƠ SỞ\n" +
++		"(Ban hành kèm theo Quyết định số 3192/QĐ-BYT ngày 31 tháng 8 năm 2010 của Bộ trưởng Bộ Y tế)\n" +
++		"\f                                                    PHỤ LỤC 4\n" +
++		"          CHIẾN LƯỢC ĐIỀU TRỊ TĂNG HUYẾT ÁP THEO ĐỘ HUYẾT ÁP VÀ NGUY CƠ TIM MẠCH\n"
++)
++
++func dongPDF(t *testing.T, text string, rules []HeadingRule) []string {
++	t.Helper()
++	res, err := headingRules(rules)
++	if err != nil {
++		t.Fatal(err)
++	}
++	var out []string
++	for _, l := range strings.Split(pdfLines(text, res), "\n") {
++		if l = strings.TrimSpace(l); l != "" {
++			out = append(out, l)
++		}
++	}
++	return out
++}
++
++// Nối dòng gãy giữa câu — kể cả qua trang, bỏ số trang — mà không nối qua tiêu đề, mục liệt kê.
++func TestChuPDFNoiDongGay(t *testing.T) {
++	luat := []HeadingRule{{Mau: "^Chương", Cap: 1}, {Mau: "^Mục", Cap: 2}, {Mau: "^Điều", Cap: 3}}
++	got := dongPDF(t, pdfTT26, luat)
++	for _, want := range []string{
++		"Điều 1. Phạm vi điều chỉnh", // tiêu đề ngắn rồi thân mở bằng chữ HOA: không nối
++		"Thông tư này hướng dẫn việc lập danh mục văn bản quy định chi tiết và nội dung được giao quy định, đăng ký xây dựng văn bản quy phạm pháp luật; xây dựng nội dung chính sách, đánh giá tác động của chính sách; đánh giá tác động của thủ tục hành chính và một số nội dung khác có liên quan đến xây dựng, ban hành văn bản quy phạm pháp luật.",
++		"Điều 2. Đăng tải hồ sơ dự án luật, pháp lệnh, nghị quyết trình Quốc hội, Ủy ban Thường vụ Quốc hội trên Cổng Pháp luật quốc gia", // tiêu đề gãy dòng
++		// câu gãy qua trang (dòng chạm lề, dòng sau mở bằng "(" / chữ thường), số trang "2" bị bỏ
++		"Cơ quan trình đăng tải hồ sơ dự án luật, pháp lệnh, nghị quyết trình Quốc hội, Ủy ban Thường vụ Quốc hội trên Cổng Pháp luật quốc gia kể từ ngày gửi hồ sơ theo quy định tại khoản 1 Điều 37 của Luật Ban hành văn bản quy phạm pháp luật số 64/2025/QH15 được sửa đổi, bổ sung bởi Luật số 87/2025/QH15 (sau đây gọi chung là Luật) cho đến khi dự án luật, pháp lệnh, nghị quyết được thông qua. Đối với các hồ sơ dự án do Chính phủ trình, Bộ, cơ quan ngang Bộ chủ trì soạn thảo có trách nhiệm đăng tải.",
++		"Điều 12. Đánh giá tác động kinh tế - xã hội của chính sách", // tiêu đề dài (chạm lề) vẫn không nuốt câu thân mở bằng chữ HOA
++		"Việc đánh giá tác động kinh tế - xã hội của chính sách được thực hiện",
++		"2. Việc lập danh mục văn bản quy định chi tiết và nội dung được giao quy định thuộc thẩm quyền ban hành của chính quyền địa phương được thực hiện như sau:",
++		"a) Cơ quan chuyên môn thuộc Ủy ban nhân dân, cơ quan quân sự, công an cấp tỉnh, trong phạm vi lĩnh vực quản lý nhà nước của mình, căn cứ văn bản quy phạm pháp luật của cơ quan nhà nước cấp trên để đề xuất danh mục văn bản quy định chi tiết và nội dung được giao quy định thuộc thẩm quyền ban hành của chính quyền cấp tỉnh theo Mẫu số 01 Phụ lục I ban hành kèm theo Thông tư này, gửi Sở Tư pháp để tổng hợp, báo cáo Ủy ban nhân dân cấp tỉnh theo quy định tại",
++		"Điều 42 của Nghị định số 78/2025/NĐ-CP;", // khớp luật tiêu đề "^Điều": không nối vào câu trước (luật của nguồn thắng)
++		"b) Phòng chuyên môn thuộc Ủy ban nhân dân cấp xã, cơ quan quân sự, công an cấp xã, trong phạm vi lĩnh vực quản lý nhà nước của mình, căn cứ quy", // mục mới sau số trang "3"
++	} {
++		if !slices.Contains(got, want) {
++			t.Errorf("thiếu dòng %q\ncó: %q", want, got)
++		}
++	}
++	if slices.Contains(got, "2") || slices.Contains(got, "3") {
++		t.Errorf("số trang còn lại: %q", got)
++	}
++	// Dòng trống giữa trang là ranh đoạn: không nối dù dòng trước thiếu dấu câu (hai dòng thật của TT26, chèn một dòng trống).
++	if got := dongPDF(t, "phạm pháp luật của cơ quan nhà nước cấp trên để đề xuất danh mục văn bản quy\n\nđịnh chi tiết và nội dung được giao quy định thuộc thẩm quyền ban hành của\n", nil); len(got) != 2 {
++		t.Errorf("nối qua dòng trống: %q", got)
++	}
++	// Không luật tiêu đề: dòng gãy chạm lề rồi "Điều 42 của …" là một câu.
++	if got := dongPDF(t, pdfTT26, nil); !slices.ContainsFunc(got, func(l string) bool {
++		return strings.HasSuffix(l, "theo quy định tại Điều 42 của Nghị định số 78/2025/NĐ-CP;")
++	}) {
++		t.Errorf("không luật tiêu đề: câu gãy trước \"Điều 42 của …\" phải được nối: %q", got)
++	}
++}
++
++// Bảng dàn trang, dấu đầu dòng "o", tiêu đề VIẾT HOA không bị nối; "PHỤ LỤC 1…4" đầu trang là tiêu đề (chữ số khác nhau), không phải đầu trang lặp; dòng đầu
++// trang lặp NGUYÊN VĂN ở ≥ 3 trang thì bỏ, giữ lần đầu.
++func TestChuPDFBangVaDauTrang(t *testing.T) {
++	got := dongPDF(t, pdfTHA, nil)
++	for _, want := range []string{
++		"Bảng 1. Các ngưỡng chẩn đoán tăng huyết áp theo từng cách đo",
++		"Huyết áp tâm",
++		"1. Cán bộ y tế đo theo đúng quy      ≥ 140                   ≥ 90 mmHg",
++		"o Siêu âm Doppler tim",
++		"o Siêu âm Doppler mạch cảnh.",
++		"PHỤ LỤC 1", "PHỤ LỤC 2", "PHỤ LỤC 3", "PHỤ LỤC 4",
++		"QUY TRÌNH 4 BƯỚC ĐIỀU TRỊ TĂNG HUYẾT ÁP TẠI TUYẾN CƠ SỞ", // tiêu đề VIẾT HOA chạm lề không nuốt dòng "(Ban hành …)" sau nó
++	} {
++		if !slices.Contains(got, want) {
++			t.Errorf("thiếu dòng %q\ncó: %q", want, got)
++		}
++	}
++	// Đề cương môn học (ĐH Ngân hàng TP.HCM): ô đầu bảng "CĐR" lặp đầu các trang 6–8.
++	var lap strings.Builder
++	for _, cuoi := range []string{"liệu chính [1] và chương 2     cuối kỳ", "huống minh họa                           nghiên cứu", "kỳ"} {
++		lap.WriteString("\f                                                        CĐR\n" +
++			"Thời                                                                                           Minh        Mục tiêu chương\n" + cuoi + "\n")
++	}
++	if got := strings.Join(dongPDF(t, lap.String(), nil), "\n"); strings.Count(got, "CĐR") != 1 || strings.Count(got, "Thời") != 3 || !strings.Contains(got, "\nkỳ") {
++		t.Errorf("đầu trang lặp ở 3 trang phải còn đúng một lần, dòng khác giữ nguyên: %q", got)
++	}
++}
++
++// Chỉ chữ của .pdf được làm sạch lúc nạp; .txt giữ nguyên dòng.
++func TestChuPDFChiApChoPDF(t *testing.T) {
++	dir := t.TempDir()
++	for _, f := range []string{"tt26.pdf", "tt26-txt.txt"} {
++		if err := os.WriteFile(filepath.Join(dir, f), []byte("Thông tư 26/2025/TT-BTP\n"+pdfTT26), 0o644); err != nil {
++			t.Fatal(err)
++		}
++	}
++	pdf := func(p string) (string, error) {
++		b, err := os.ReadFile(p)
++		return string(b), err
++	}
++	docs, err := Collect(context.Background(), []SourceSpec{{Kind: "files", Path: "tt26*", ACL: []string{"ks"}}}, FileKinds(pdf), "t", dir)
++	if err != nil || len(docs) != 2 {
++		t.Fatal(docs, err)
++	}
++	for _, d := range docs {
++		if sach := strings.Contains(d.Body, "được thông qua. Đối với"); sach != (d.ID == "tt26") {
++			t.Errorf("%s: làm sạch = %v, muốn chỉ tệp .pdf", d.ID, sach)
++		}
++	}
++}
+diff --git a/intelligence/rag/muc_ton_tai_test.go b/intelligence/rag/muc_ton_tai_test.go
+index 655d3b0..71cabfe 100644
+--- a/intelligence/rag/muc_ton_tai_test.go
++++ b/intelligence/rag/muc_ton_tai_test.go
+@@ -91,3 +91,44 @@ func TestMucKhongTonTai(t *testing.T) {
+ 		t.Errorf("kho không có tiêu đề: luật không được chạy, được %v %+v", err, rep)
+ 	}
+ }
++
++// Mục con nêu kèm mục cha ("Khoản 555 Điều 5", bộ phát triển trap-004): Điều 5 có thật nên luật mục không tồn tại cũ không bắt. Từ "khoản" là từ
++// của hệ đánh số con mà CHÍNH tài liệu dùng ("khoản 4 Điều 20"); Điều 5 có dòng "1." "2." mà không có "555." ⇒ im. Khoản có thật thì trả lời;
++// mục cha không có dòng đánh số nào (Điều 57; dòng "4." dưới tiêu đề khác không phải của nó), hay tài liệu không tự dùng "khoản <số> Điều <số>",
++// thì luật không quyết (không đoán "ngày 30 Điều 5" là mục con). Chữ: Thông tư 09/2020/TT-NHNN.
++func TestMucConKhongTonTai(t *testing.T) {
++	than := "#### Điều 4. Phân loại thông tin\n" +
++		"Thông tin xử lý, lưu trữ thông qua hệ thống thông tin được phân loại theo thuộc tính bí mật như sau:\n" +
++		"1. Thông tin công cộng là thông tin được công khai cho tất cả các đối tượng mà không cần xác định danh tính, địa chỉ cụ thể của các đối tượng đó;\n" +
++		"#### Điều 5. Phân loại hệ thống thông tin\n" +
++		"1. Đối với hệ thống thông tin cung cấp dịch vụ trực tuyến cho khách hàng, các tổ chức thực hiện phân loại theo quy định tại Nghị định số 85/2016/NĐ-CP.\n" +
++		" 2. Hệ thống thông tin cấp độ 1 là hệ thống thông tin phục vụ hoạt động nội bộ của tổ chức và chỉ xử lý thông tin công cộng.\n" +
++		"#### Điều 57. Tổ chức thực hiện\n" +
++		"Chánh Văn phòng, Cục trưởng Cục Công nghệ thông tin chịu trách nhiệm tổ chức thực hiện Thông tư này.\n" +
++		"#### Nơi nhận\n" +
++		"4. Lưu: VP, PC, CNTT.\n"
++	dan := "#### Điều 56. Hiệu lực thi hành\n2. Điểm b khoản 4 Điều 20 có hiệu lực thi hành kể từ ngày 01 tháng 01 năm 2022.\n"
++	ks := contracts.Principal{ID: "u", TenantID: "t", Kind: contracts.PrincipalUser, Roles: []string{"ks"}}
++	hoi := func(body, q string) ([]contracts.Evidence, contracts.RetrievalReport) {
++		t.Helper()
++		ix := NewMemoryIndex("t", []Document{{ID: "TT09", Tenant: "t", Title: "Thông tư 09/2020/TT-NHNN", ACL: []string{"ks"}, Body: body}})
++		var rep contracts.RetrievalReport
++		ev, err := ix.Retrieve(contracts.WithKnowledgeQuery(context.Background(), contracts.KnowledgeQuery{Report: &rep}), ks, q, 3)
++		if err != nil {
++			t.Fatalf("%q: %v", q, err)
++		}
++		return ev, rep
++	}
++	if ev, rep := hoi(than+dan, "Khoản 555 Điều 5 yêu cầu gì?"); len(ev) != 0 || !strings.Contains(rep.Silence, "khoản 555 điều 5") {
++		t.Errorf("khoản không có trong Điều 5: muốn im, được %v %q", ids(ev), rep.Silence)
++	}
++	for body, q := range map[string]string{
++		than + dan: "Khoản 2 Điều 5 yêu cầu gì?",         // khoản có thật
++		than:       "Khoản 555 Điều 5 yêu cầu gì?",       // tài liệu không tự dùng "khoản <số> Điều <số>"
++		dan + than: "Khoản 3 Điều 57 quy định những gì?", // Điều 57 không có dòng đánh số
++	} {
++		if _, rep := hoi(body, q); strings.Contains(rep.Silence, "không có trong tài liệu") {
++			t.Errorf("%q: luật mục con không được quyết, được im %q", q, rep.Silence)
++		}
++	}
++}
+diff --git a/intelligence/rag/pdf.go b/intelligence/rag/pdf.go
+new file mode 100644
+index 0000000..801652f
+--- /dev/null
++++ b/intelligence/rag/pdf.go
+@@ -0,0 +1,165 @@
++package rag
++
++import (
++	"regexp"
++	"slices"
++	"strings"
++	"unicode"
++	"unicode/utf8"
++)
++
++// Chữ của PDF (pdftotext -layout) gãy dòng theo bề rộng trang chứ không theo câu: đo 26/10 trên 5 PDF công khai, 73–85% dòng kết thúc
++// giữa câu (kho .txt: 24%). Mỗi dòng là một đoạn, nên một câu bị cắt thành nhiều đoạn, không đoạn nào đủ ý; số trang, đầu / chân trang
++// lặp lại thành đoạn rác. pdfLines làm sạch TRƯỚC khi nạp:
++//   - bỏ dòng chỉ có số trang ở đầu / cuối trang;
++//   - bỏ dòng đầu / cuối trang lặp lại NGUYÊN VĂN (so sau khi gộp khoảng trắng) ở ≥ pdfRepeatPages trang, giữ lần đầu. Không coi các chữ số
++//     là như nhau: "PHỤ LỤC 1" … "PHỤ LỤC 6" đầu các trang là tiêu đề, không phải đầu trang lặp — bỏ nhầm là mất chữ âm thầm;
++//   - nối dòng gãy giữa câu: dòng trước không kết thúc bằng dấu câu (";" chỉ khi dòng sau mở bằng chữ thường) và dòng sau mở bằng chữ thường
++//     hoặc chữ số không phải số mục.
++//
++// Không nối qua dòng trống, qua tiêu đề (luật tieu_de của nguồn, dòng VIẾT HOA), mục liệt kê ("1.", "a)", "-", "o", "3.1."), hàng bảng ("|")
++// hay dòng có cột dàn trang (≥ 3 dấu cách liền giữa chữ — bảng của PDF): nối nhầm thì trộn ô của hai cột thành một câu. Dòng sau mở bằng
++// chữ HOA chỉ được nối khi dòng trước chạm lề phải (xem continues).
++// shortcut: bề rộng dòng gãy lấy trung vị của cả tệp; PDF nhiều cột / nhiều khổ trang cần bề rộng theo trang — đo lại khi có bộ ca PDF thật.
++func pdfLines(text string, headings []*regexp.Regexp) string {
++	pages := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\f")
++	lines := make([][]string, len(pages))
++	for i, p := range pages {
++		lines[i] = strings.Split(p, "\n")
++	}
++	drop := map[[2]int]bool{} // [trang, dòng] bị bỏ
++	edges := func(i int) (first, last int) {
++		first, last = -1, -1
++		for j, l := range lines[i] {
++			if strings.TrimSpace(l) != "" && !drop[[2]int{i, j}] {
++				if first < 0 {
++					first = j
++				}
++				last = j
++			}
++		}
++		return first, last
++	}
++	for i := range lines {
++		first, last := edges(i)
++		for _, j := range []int{first, last} {
++			if j >= 0 && pageNumber.MatchString(strings.TrimSpace(lines[i][j])) {
++				drop[[2]int{i, j}] = true
++			}
++		}
++	}
++	// đầu / chân trang lặp: đếm theo vị trí (đầu, cuối) trên các trang, sau khi đã bỏ số trang
++	type pos struct {
++		top bool
++		key string
++	}
++	at := map[pos][][2]int{}
++	for i := range lines {
++		first, last := edges(i)
++		if first < 0 {
++			continue
++		}
++		top, bottom := pos{true, strings.Join(strings.Fields(lines[i][first]), " ")}, pos{false, strings.Join(strings.Fields(lines[i][last]), " ")}
++		at[top] = append(at[top], [2]int{i, first})
++		if last != first {
++			at[bottom] = append(at[bottom], [2]int{i, last})
++		}
++	}
++	for _, where := range at {
++		if len(where) >= pdfRepeatPages {
++			for _, w := range where[1:] {
++				drop[w] = true
++			}
++		}
++	}
++	// Bề rộng dòng gãy: trung vị độ dài các dòng (kể cả thụt đầu dòng) — văn xuôi chiếm phần lớn số dòng và chạm lề phải. Dòng dài từ
++	// pdfWrap bề rộng đó trở lên là dòng bị gãy vì hết chỗ, không phải dòng kết thúc ý (tiêu đề, dòng cuối đoạn ngắn hơn).
++	var widths []int
++	for i := range lines {
++		for j, l := range lines[i] {
++			if strings.TrimSpace(l) != "" && !drop[[2]int{i, j}] {
++				widths = append(widths, utf8.RuneCountInString(strings.TrimRight(l, " \t")))
++			}
++		}
++	}
++	slices.Sort(widths)
++	wrap := 0
++	if len(widths) > 0 {
++		wrap = int(pdfWrap * float64(widths[len(widths)/2]))
++	}
++	var out []string
++	blank := false            // có dòng trống (trong trang) giữa dòng đã ghi cuối và dòng đang xét
++	lastW, lastIndent := 0, 0 // bề rộng, độ thụt của dòng vật lý ghi cuối
++	for i := range lines {
++		first, last := edges(i)
++		for j, l := range lines[i] {
++			if drop[[2]int{i, j}] {
++				continue
++			}
++			t := strings.TrimSpace(l)
++			if t == "" {
++				if j > first && j < last { // dòng trống đầu / cuối trang là lề, không phải ranh đoạn
++					blank = true
++				}
++				continue
++			}
++			w, indent := utf8.RuneCountInString(strings.TrimRight(l, " \t")), utf8.RuneCountInString(l)-utf8.RuneCountInString(strings.TrimLeft(l, " \t"))
++			// chạm lề phải, và dòng sau không thụt sâu hơn hẳn (ô bảng dàn trang: "Bảng 1. … cách đo" + "              Huyết áp tâm")
++			full := lastW >= wrap && indent < lastIndent+pdfIndent
++			lastW, lastIndent = w, indent
++			if n := len(out); n > 0 && !blank && continues(strings.TrimSpace(out[n-1]), t, full, headings) {
++				out[n-1] = strings.TrimRight(out[n-1], " \t") + " " + t
++				continue
++			}
++			if blank {
++				out = append(out, "")
++			}
++			out, blank = append(out, l), false
++		}
++	}
++	return strings.Join(out, "\n") + "\n"
++}
++
++// pdfWrap: tỉ lệ của bề rộng dòng gãy (trung vị) mà từ đó một dòng coi là chạm lề phải.
++const pdfWrap = 0.85
++
++// pdfIndent: dòng sau thụt sâu hơn dòng trước từ chừng này ký tự trở lên thì không phải phần tiếp của dòng trước khi mở bằng chữ HOA.
++const pdfIndent = 10
++
++// pdfRepeatPages: số trang tối thiểu để một dòng đầu / cuối trang được coi là đầu / chân trang lặp.
++const pdfRepeatPages = 3
++
++var (
++	pageNumber = regexp.MustCompile(`^(?i:trang\s*)?[-–—]?\s*\d{1,4}\s*(?:/\s*\d{1,4})?\s*[-–—]?$`)
++	layoutGap  = regexp.MustCompile(`\S {3,}\S`)
++	numberedHd = regexp.MustCompile(`^\d{1,3}(?:\.\d{1,3})+\.?\s`) // "3.1. Chẩn đoán", "1.2.4 Phân loại"
++	pdfBullet  = regexp.MustCompile(`^[o◦▪▫■□●○·]\s`)              // dấu đầu dòng cấp dưới của trình soạn thảo ("o Siêu âm Doppler tim")
++)
++
++// continues: dòng next (đã bỏ khoảng trắng hai đầu) là phần tiếp của câu đang dở ở dòng prev. Dòng next mở bằng chữ HOA / dấu mở ngoặc chỉ
++// được nối khi dòng vật lý trước chạm lề phải (full), dòng trước không phải tiêu đề và dòng sau không VIẾT HOA cả dòng: "…cấp trên để" +
++// "Điều 42 của Nghị định…" là một câu, còn "Điều 1. Phạm vi điều chỉnh" + "Thông tư này…" là tiêu đề rồi thân.
++func continues(prev, next string, full bool, headings []*regexp.Regexp) bool {
++	last, _ := utf8.DecodeLastRuneInString(prev)
++	first, _ := utf8.DecodeRuneInString(next)
++	switch {
++	case strings.ContainsRune(".:!?…：", last), // prev đã hết câu; ";" chỉ hết một vế — vế sau mở bằng chữ thường vẫn là cùng câu
++		last == ';' && !unicode.IsLower(first),
++		strings.HasPrefix(prev, "|") || strings.HasPrefix(next, "|"),
++		layoutGap.MatchString(prev) || layoutGap.MatchString(next),
++		markerRank(next) > 0 || numberedHd.MatchString(next) || pdfBullet.MatchString(next),
++		upperLine(prev):
++		return false
++	}
++	for _, re := range headings {
++		if re.MatchString(next) || re.MatchString(prev) && !unicode.IsLower(first) {
++			return false
++		}
++	}
++	return unicode.IsLower(first) || unicode.IsDigit(first) || full && (unicode.IsLetter(first) || first == '(')
++}
++
++// upperLine: dòng có chữ mà không có chữ thường — tiêu đề viết HOA ("QUY ĐỊNH CHUNG").
++func upperLine(l string) bool {
++	return strings.ContainsFunc(l, unicode.IsLetter) && !strings.ContainsFunc(l, unicode.IsLower)
++}
+diff --git a/intelligence/rag/rag.go b/intelligence/rag/rag.go
+index 88559cf..73537b5 100644
+--- a/intelligence/rag/rag.go
++++ b/intelligence/rag/rag.go
+@@ -817,9 +817,9 @@ func (ix *MemoryIndex) Retrieve(ctx context.Context, pr contracts.Principal, que
+ 	// Kho không nói tới điều được hỏi: từ nửa số từ nội dung của CHỦ ĐỀ trở lên (câu bỏ con số / ngày / mã — pipeline tách) không
+ 	// có trong đoạn nào người hỏi thấy ⇒ không đoạn nào là bằng chứng, dù một chữ trùng hợp vượt MinScore ("tục" trong "liên tục").
+ 	// Không thì câu trả lời chép nguyên văn một đoạn lạc đề và qua được bước kiểm (S7-BO-CA-DOC-LAP.md §2, "Biết im").
+-	// Từ CHUNG — có ở MỌI tài liệu người hỏi thấy, từ hai tài liệu trở lên ("quy trình" trong tiêu đề mọi quy trình; IDF theo tài liệu ở
+-	// mức thấp nhất) — có mặt cũng không cho biết kho nói về chủ đề nào, nên không tính vào hai vế; chủ đề chỉ gồm từ chung thì luật này
+-	// không quyết. Đếm theo TÀI LIỆU (mã), không theo đoạn: tài liệu nhiều đoạn không biến chữ riêng của nó thành chữ chung. "Mọi" chứ không
++	// Từ CHUNG — có ở MỌI tài liệu người hỏi thấy, từ commonMinDocs tài liệu trở lên ("quy trình" trong tiêu đề mọi quy trình; IDF theo tài
++	// liệu ở mức thấp nhất) — có mặt cũng không cho biết kho nói về chủ đề nào, nên không tính vào hai vế; chủ đề chỉ gồm từ chung thì luật
++	// này không quyết. Đếm theo TÀI LIỆU (mã), không theo đoạn: tài liệu nhiều đoạn không biến chữ riêng của nó thành chữ chung. "Mọi" chứ không
+ 	// "quá nửa": ở quá nửa, âm tiết của từ ghép ("báo" của "báo cáo", "báo giá") thành chữ chung và câu hỏi khẩu ngữ (nhiều chữ đệm không
+ 	// có trong kho) bị im oan (đo trên bộ S7 phát triển).
+ 	if tq := queryTerms(topic); len(tq) > 0 {
+@@ -842,7 +842,7 @@ func (ix *MemoryIndex) Retrieve(ctx context.Context, pr contracts.Principal, que
+ 			switch n := len(in[t]); {
+ 			case n == 0:
+ 				unknown++
+-			case n > 1 && n == len(docs):
++			case len(docs) >= commonMinDocs && n == len(docs):
+ 				common++
+ 			}
+ 		}
+@@ -918,12 +918,19 @@ func (ix *MemoryIndex) Retrieve(ctx context.Context, pr contracts.Principal, que
+ 	return out, nil
+ }
+ 
++// commonMinDocs: số tài liệu người hỏi thấy tối thiểu để "có ở mọi tài liệu" là bằng chứng một từ là từ KHUNG của kho. Với hai tài liệu, đó chỉ
++// là MỘT lần trùng giữa hai văn bản ("số" của "số báo cáo" và của "số liệu", WIN-I-429): bỏ từ đó khỏi hai vế làm câu hỏi đúng chủ đề bị im.
++const commonMinDocs = 3
++
+ // numbered: "<từ> <nhãn>" — nhãn là số Ả Rập, hoặc la mã / một chữ cái A–Z VIẾT HOA đúng như gõ ("Điều 18", "Chương II", "Mục A");
+ // sau nhãn là hết chuỗi hoặc ký tự không phải chữ / số ("**Điều 25**", "Điều 7/"). Chữ thường và chữ có dấu không là nhãn ("những điều
+ // vi phạm", "Mục Ý kiến"). numberedRange: khoảng "tầng 3–5" — mọi số trong khoảng đều là có.
++// subRef: mục con nêu kèm mục cha "<từ> <số> <từ> <nhãn>" ("khoản 2 Điều 5"); itemNo: dòng mục đánh số "2." / "2)" trong thân một mục.
+ var (
+ 	numbered      = regexp.MustCompile(`(\pL+)\s+([0-9]+|[IVXLCDM]+|[A-Z])(?:$|[^\pL\pN])`)
+ 	numberedRange = regexp.MustCompile(`(\pL+)\s+([0-9]+)\s*[-–—]\s*([0-9]+)(?:$|[^\pL\pN])`)
++	subRef        = regexp.MustCompile(`(\pL+)\s+([0-9]+)\s+(\pL+)\s+([0-9]+|[IVXLCDM]+|[A-Z])(?:$|[^\pL\pN])`)
++	itemNo        = regexp.MustCompile(`^([0-9]{1,3})[.)]\s`)
+ )
+ 
+ // sectionRef chuẩn hoá một mục đánh số để so: từ chữ thường GIỮ DẤU ("mục" ≠ "mức"), la mã → số, bỏ số 0 đầu.
+@@ -950,25 +957,37 @@ func sectionRef(word, label string) string {
+ 	return strings.ToLower(normalization.NFC(word)) + " " + label
+ }
+ 
+-// lazySections giữ, cho từng tài liệu, tiền tố đánh số của tiêu đề trong thân (từ đầu của tiêu đề bắt đầu bằng "<từ> <nhãn>") và MỌI
+-// mục đánh số xuất hiện ở tiêu đề + thân (kể cả dẫn chiếu "Điều 25 Luật …"); dựng một lần ở lần cần đầu tiên.
++// lazySections giữ, cho từng tài liệu, tiền tố đánh số của tiêu đề trong thân (từ đầu của tiêu đề bắt đầu bằng "<từ> <nhãn>"), MỌI
++// mục đánh số xuất hiện ở tiêu đề + thân (kể cả dẫn chiếu "Điều 25 Luật …"), từ của mục con mà chính tài liệu dùng kèm tiền tố tiêu đề
++// ("khoản 1 Điều 5" ⇒ "khoản điều") và số các dòng "1." "2." … ngay dưới mỗi tiêu đề đánh số; dựng một lần ở lần cần đầu tiên.
+ type lazySections struct {
+ 	once     sync.Once
+ 	prefixes map[*Document]map[string]int
+ 	occurs   map[*Document]map[string]bool
++	subs     map[*Document]map[string]bool
++	items    map[*Document]map[string]map[string]bool
+ }
+ 
+ func (ix *MemoryIndex) sectionsOf() *lazySections {
+ 	s := ix.sections
+ 	s.once.Do(func() {
+ 		s.prefixes, s.occurs = map[*Document]map[string]int{}, map[*Document]map[string]bool{}
++		s.subs, s.items = map[*Document]map[string]bool{}, map[*Document]map[string]map[string]bool{}
+ 		for _, d := range ix.docs {
+-			ps, oc := map[string]int{}, map[string]bool{}
++			ps, oc, sub, its := map[string]int{}, map[string]bool{}, map[string]bool{}, map[string]map[string]bool{}
++			cur := "" // tiêu đề đánh số gần nhất (mục đang đọc); tiêu đề khác mở mục khác
+ 			for _, l := range strings.Split(d.Body, "\n") {
+ 				if h := headingRe.FindStringSubmatch(strings.TrimSpace(l)); h != nil {
++					cur = ""
+ 					if m := numbered.FindStringSubmatchIndex(h[2]); m != nil && m[0] == 0 {
+-						ps[strings.Fields(sectionRef(h[2][m[2]:m[3]], h[2][m[4]:m[5]]))[0]]++
++						cur = sectionRef(h[2][m[2]:m[3]], h[2][m[4]:m[5]])
++						ps[strings.Fields(cur)[0]]++
++					}
++				} else if m := itemNo.FindStringSubmatch(strings.TrimSpace(l)); m != nil && cur != "" {
++					if its[cur] == nil {
++						its[cur] = map[string]bool{}
+ 					}
++					its[cur][strings.Fields(sectionRef("x", m[1]))[1]] = true
+ 				}
+ 			}
+ 			text := normalization.NFC(d.Title + "\n" + d.Body)
+@@ -982,7 +1001,12 @@ func (ix *MemoryIndex) sectionsOf() *lazySections {
+ 					oc[sectionRef(m[1], strconv.Itoa(n))] = true
+ 				}
+ 			}
+-			s.prefixes[d], s.occurs[d] = ps, oc
++			for _, m := range subRef.FindAllStringSubmatch(text, -1) {
++				if p := strings.Fields(sectionRef(m[3], m[4]))[0]; ps[p] > 0 {
++					sub[strings.Fields(sectionRef(m[1], m[2]))[0]+" "+p] = true
++				}
++			}
++			s.prefixes[d], s.occurs[d], s.subs[d], s.items[d] = ps, oc, sub, its
+ 		}
+ 	})
+ 	return s
+@@ -997,6 +1021,27 @@ func (ix *MemoryIndex) missingSections(query string, vis map[*Document]bool) str
+ 	allCaps := strings.ToUpper(q) == q // câu viết HOA toàn bộ: chữ cái / la mã không phân biệt được với chữ thường ⇒ chỉ nhận nhãn số
+ 	sec := ix.sectionsOf()
+ 	var refs []string
++	// Mục con nêu kèm mục cha ("Khoản 555 Điều 5") — từ của mục con là từ tài liệu người hỏi thấy TỰ dùng như thế ("khoản 1 Điều 5"): mục cha có
++	// các dòng đánh số mà không dòng nào mang số được hỏi ⇒ mục con không có, dù mục cha có. Mục cha không có dòng đánh số thì không quyết.
++	for _, m := range subRef.FindAllStringSubmatchIndex(q, -1) {
++		if allCaps && (q[m[8]] < '0' || q[m[8]] > '9') {
++			continue
++		}
++		child, parent := sectionRef(q[m[2]:m[3]], q[m[4]:m[5]]), sectionRef(q[m[6]:m[7]], q[m[8]:m[9]])
++		c, p := strings.Fields(child), strings.Fields(parent)[0]
++		known, listed, has := false, false, false
++		for d, sub := range sec.subs {
++			if vis[d] {
++				known = known || sub[c[0]+" "+p]
++				listed = listed || len(sec.items[d][parent]) > 0
++				has = has || sec.items[d][parent][c[1]]
++			}
++		}
++		if known && listed && !has {
++			refs = append(refs, child+" "+parent)
++			q = q[:m[0]] + strings.Repeat(" ", m[1]-m[0]) + q[m[1]:] // mục cha đã xét cùng mục con: vòng dưới không tính nó là "có"
++		}
++	}
+ 	for _, m := range numbered.FindAllStringSubmatch(q, -1) {
+ 		if allCaps && (m[2][0] < '0' || m[2][0] > '9') {
+ 			continue
+@@ -1103,7 +1148,7 @@ func loadMarkdown(dir, tenant string) ([]Document, error) {
+ 		if err != nil {
+ 			return nil, err
+ 		}
+-		d, _, err := parseDocText(p, string(b), tenant, true)
++		d, _, err := parseDocText(p, string(b), tenant, true, true)
+ 		if err != nil {
+ 			return nil, err
+ 		}
+@@ -1124,8 +1169,9 @@ func loadMarkdown(dir, tenant string) ([]Document, error) {
+ }
+ 
+ // parseDocText dựng tài liệu từ chữ của MỘT tệp: mã = tên tệp bỏ đuôi; khi allowFM, phần đầu giữa hai dòng "---" (nếu có, fm = true)
+-// khai mã / bản / trạng thái / hiệu lực / phạm vi; dòng đầu của thân là tiêu đề ("# " tuỳ chọn). Chưa gắn ACL.
+-func parseDocText(p, raw, tenant string, allowFM bool) (d Document, fm bool, err error) {
++// khai mã / bản / trạng thái / hiệu lực / phạm vi; khi titleLine, dòng đầu của thân là tiêu đề ("# " tuỳ chọn), không thì cả thân là nội
++// dung (tiêu đề do nơi gọi đặt). Chưa gắn ACL.
++func parseDocText(p, raw, tenant string, allowFM, titleLine bool) (d Document, fm bool, err error) {
+ 	d = Document{ID: strings.TrimSuffix(filepath.Base(p), filepath.Ext(p)), Tenant: tenant}
+ 	// Tệp lưu kèm BOM hay CRLF vẫn phải nhận ra phần đầu: lỡ thì bản nháp nạp như tài liệu không phiên bản
+ 	// (coi như đã duyệt) và bị phục vụ.
+@@ -1149,6 +1195,10 @@ func parseDocText(p, raw, tenant string, allowFM bool) (d Document, fm bool, err
+ 		d.Status, d.EffectiveFrom, d.EffectiveTo, d.Scope, d.RemovedColumns = f.Status, f.EffectiveFrom, f.EffectiveTo, f.Scope, f.RemovedColumns
+ 		text, fm = body, true
+ 	}
++	if !titleLine {
++		d.Body = text
++		return d, fm, nil
++	}
+ 	title, body, _ := strings.Cut(text, "\n")
+ 	d.Title, d.Body = strings.TrimSpace(strings.TrimPrefix(title, "#")), body
+ 	return d, fm, nil
+diff --git a/intelligence/rag/source.go b/intelligence/rag/source.go
+index cc13ffd..9d10875 100644
+--- a/intelligence/rag/source.go
++++ b/intelligence/rag/source.go
+@@ -45,6 +45,9 @@ type SourceSpec struct {
+ 	// TieuDe: dòng nào của thân là TIÊU ĐỀ mục cấp mấy (vd văn bản pháp quy: "^Chương" cấp 1, "^Mục" cấp 2, "^Điều" cấp 3). Lúc nạp,
+ 	// dòng khớp được viết thành tiêu đề markdown; chỉ mục dùng chúng làm đường dẫn mục của mỗi đoạn. Không áp cho bảng tính.
+ 	TieuDe []HeadingRule `yaml:"tieu_de"`
++	// Ten: tên tài liệu (files; path phải khớp đúng MỘT tệp) — tên trong trích dẫn và câu trả lời. Tệp .txt / .pdf xuất từ nơi khác thường mở
++	// đầu bằng tên cơ quan / quốc hiệu chứ không bằng tên văn bản, nên khi khai tên thì dòng đầu của tệp là NỘI DUNG, không bị lấy làm tiêu đề.
++	Ten string `yaml:"ten"`
+ }
+ 
+ // HeadingRule: dòng (đã bỏ khoảng trắng hai đầu) khớp Mau là tiêu đề cấp Cap (1..5).
+@@ -252,6 +255,9 @@ func filesSource(pdfText func(string) (string, error)) SourceFactory {
+ 			if len(paths) == 0 {
+ 				return nil, fmt.Errorf("mẫu %s không khớp tệp nào", spec.Path)
+ 			}
++			if spec.Ten != "" && len(paths) != 1 { // một tên cho nhiều tệp: trích dẫn của tài liệu này mang tên tài liệu kia
++				return nil, fmt.Errorf("ten khai cho một tài liệu mà mẫu %s khớp %d tệp", spec.Path, len(paths))
++			}
+ 			slices.Sort(paths)
+ 			out := make([]Document, 0, len(paths))
+ 			for _, p := range paths {
+@@ -263,10 +269,18 @@ func filesSource(pdfText func(string) (string, error)) SourceFactory {
+ 				if err != nil {
+ 					return nil, fmt.Errorf("%s: %w", p, err)
+ 				}
+-				d, fm, err := parseDocText(p, text, tenant, strings.EqualFold(filepath.Ext(p), ".md"))
++				ext := strings.ToLower(filepath.Ext(p))
++				if ext == ".pdf" {
++					text = pdfLines(text, res)
++				}
++				// .md ("# tiêu đề") và .csv (dòng tên tệp do csvAsTable viết) có dòng tiêu đề theo quy ước: tên khai thay nó, không giữ lại
++				d, fm, err := parseDocText(p, text, tenant, ext == ".md", spec.Ten == "" || ext == ".md" || ext == ".csv")
+ 				if err != nil {
+ 					return nil, err
+ 				}
++				if spec.Ten != "" {
++					d.Title = spec.Ten
++				}
+ 				if !fm {
+ 					d.Version, d.Status, d.EffectiveFrom, d.EffectiveTo, d.Scope = spec.Version, spec.Status, spec.EffectiveFrom, spec.EffectiveTo, spec.Scope
+ 				}
+@@ -326,7 +340,7 @@ func csvAsTable(p string) (string, error) {
+ }
+ 
+ func (s SourceSpec) hasDefaults() bool {
+-	return len(s.ACL) > 0 || s.Version != 0 || s.Status != "" || s.EffectiveFrom != "" || s.EffectiveTo != "" || len(s.Scope) > 0
++	return len(s.ACL) > 0 || s.Version != 0 || s.Status != "" || s.EffectiveFrom != "" || s.EffectiveTo != "" || len(s.Scope) > 0 || s.Ten != ""
+ }
+ 
+ // globEscape thoát ký tự mẫu của filepath.Match trong phần đường dẫn là chữ.
+diff --git a/intelligence/rag/ten_tai_lieu_test.go b/intelligence/rag/ten_tai_lieu_test.go
+new file mode 100644
+index 0000000..d760aac
+--- /dev/null
++++ b/intelligence/rag/ten_tai_lieu_test.go
+@@ -0,0 +1,64 @@
++package rag
++
++import (
++	"context"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
++)
++
++// Tên tài liệu khai ở nguồn (ten): văn bản .txt / .pdf mở đầu bằng tên cơ quan ("NGÂN HÀNG NHÀ NƯỚC") — lấy dòng đó làm tên thì mọi câu trả lời
++// mở đầu "Theo NGÂN HÀNG NHÀ NƯỚC". Khai tên: tiêu đề = tên khai, dòng đầu ở lại thân và tìm được; một tên cho nhiều tệp, hay khai ở kind
++// markdown (tên thuộc về tệp), là lỗi.
++func TestTenTaiLieuKhaiONguon(t *testing.T) {
++	dir := t.TempDir()
++	viet := func(rel, body string) {
++		t.Helper()
++		p := filepath.Join(dir, rel)
++		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
++			t.Fatal(err)
++		}
++	}
++	viet("tt/tt09.txt", "\ufeffNGÂN HÀNG NHÀ NƯỚC\r\nVIỆT NAM\r\nSố: 09/2020/TT-NHNN\r\nĐiều 1. Thông tư này quy định về an toàn hệ thống thông tin.\r\n")
++	viet("hai/a.txt", "A\nnội dung a\n")
++	viet("hai/b.txt", "B\nnội dung b\n")
++	viet("md/qt.md", "# Quy trình cũ\nBước 1 lập phiếu.\n")
++	ctx := context.Background()
++	ten := "Thông tư 09/2020/TT-NHNN"
++
++	docs, err := Collect(ctx, []SourceSpec{{Kind: "files", Path: "tt/*.txt", ACL: []string{"ks"}, Ten: ten}}, FileKinds(nil), "t", dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if d := docs[0]; d.Title != ten || !strings.HasPrefix(d.Body, "NGÂN HÀNG NHÀ NƯỚC\n") {
++		t.Fatalf("khai tên: tiêu đề %q, thân bắt đầu %q — muốn tiêu đề = tên khai, dòng đầu ở lại thân", d.Title, d.Body[:min(30, len(d.Body))])
++	}
++	ix := NewMemoryIndex("t", docs)
++	ev, err := ix.Retrieve(ctx, contracts.Principal{TenantID: "t", Roles: []string{"ks"}}, "cơ quan ngân hàng nhà nước", 3)
++	if err != nil || len(ev) == 0 || ev[0].ID != "tt09#0" || ev[0].Source.Name != ten {
++		t.Fatalf("dòng đầu phải là đoạn #0 tìm được, nguồn mang tên khai: %+v %v", ev, err)
++	}
++	// Không khai tên: như cũ, dòng đầu là tiêu đề.
++	if docs, err := Collect(ctx, []SourceSpec{{Kind: "files", Path: "tt/*.txt", ACL: []string{"ks"}}}, FileKinds(nil), "t", dir); err != nil || docs[0].Title != "NGÂN HÀNG NHÀ NƯỚC" {
++		t.Fatalf("không khai tên phải giữ luật dòng đầu: %+v %v", docs, err)
++	}
++	// .md: dòng "# " là tiêu đề theo quy ước — tên khai thay nó, không thành tiêu đề mục trong thân.
++	if docs, err := Collect(ctx, []SourceSpec{{Kind: "files", Path: "md/qt.md", ACL: []string{"ks"}, Ten: "Quy trình mua"}}, FileKinds(nil), "t", dir); err != nil ||
++		docs[0].Title != "Quy trình mua" || strings.Contains(docs[0].Body, "Quy trình cũ") {
++		t.Fatalf(".md khai tên: %+v %v", docs, err)
++	}
++	for name, spec := range map[string]SourceSpec{
++		"một tên cho hai tệp": {Kind: "files", Path: "hai/*.txt", ACL: []string{"ks"}, Ten: ten},
++		"kind markdown":       {Kind: "markdown", Path: "md", Ten: ten},
++	} {
++		if _, err := Collect(ctx, []SourceSpec{spec}, FileKinds(nil), "t", dir); err == nil {
++			t.Errorf("%s: phải lỗi", name)
++		}
++	}
++}

@@ -1,0 +1,93 @@
+go test rc=0
+test: 2530 (pass 2526, fail 0, skip 4); dòng không phải JSON: 0
+  được phép: github.com/luannt2002/enterprise-ai-control-layer/evals/rag TestCaseStudy: đặt EAIS_RAG_CASE=<tệp cấu hình case study> để chạy
+  được phép: github.com/luannt2002/enterprise-ai-control-layer/evals/rag TestDongCoThat: đặt EAIS_RAG_DONG_CO=1 và cấu hình nhà cung cấp để đo với động cơ thật (gửi dữ liệu ra ngoài)
+  được phép: github.com/luannt2002/enterprise-ai-control-layer/evals/rag TestChamDoan: đặt EAIS_DECIDE_* (khuôn ở .env.example) để đo bộ chấm đoạn với model thật (gửi dữ liệu ra ngoài)
+  được phép: github.com/luannt2002/enterprise-ai-control-layer/tenants/construction TestS4CS02NoN8LaDongVeDieuKien: nợ S4CS-02-N8 (LỌT): "là" không đóng vế điều kiện sau khi rút khỏi condition_close_markers lúc khoá S4CS-02 — xem ADR-0010
+XANH: không test nào bị SKIP ngoài danh sách cho phép, không test hay gói nào FAIL
+kiem-skip-test rc=0
+gốc 2211 khai báo (1099 test) · mới 2285 khai báo (1147 test) · đổi thân 7 · mất 0 · mới 74
+  đổi có chủ ý: cmd/eais TestKhongCoDuongGoiModelThat — D-RAG-04: nới cổng ĐÚNG cho models.NewRewriter + models.ServiceFromEnv("REWRITE") (thêm kiểm tham số vai), mọi vai model khác vẫn cấm — đã phá thử 2 đột biến, cổng đỏ
+  đổi có chủ ý: core/pipeline TestNoteExitChiGhiNhanhThoatSom — chỉ thêm đối số part "" theo chữ ký mới của noteExit (nhãn ý của câu hỏi nhiều ý, B2); kỳ vọng không đổi
+  đổi có chủ ý: evals/rag TestCaseStudy — C3: chọn động cơ qua dongCoThat (model thật + truy hồi từ khoá khi EAIS_EMBED_PROVIDER trống, trước đây fatal), ghi dấu cấu hình (dauCauHinh) vào từng dòng ket-qua.jsonl và đầu tong-hop.md, đánh dấu lượt hạ tầng bằng haTang — C3 (a)(b)(c)
+  đổi có chủ ý: evals/rag ketQuaCa — C3: thêm hai trường cuối HaTang (không chấm được — hạ tầng, luôn kèm KhongCham) và CauHinh (dấu cấu hình); các trường cũ giữ nguyên tên / thứ tự / thẻ JSON — C3 (a)(b)
+  đổi có chủ ý: evals/rag ketQuaCa.tieuDe — C3: thêm nhánh "KHÔNG CHẤM ĐƯỢC — hạ tầng" đứng trước nhánh KHÔNG CHẤM; các nhánh cũ không đổi — C3 (a)
+  đổi có chủ ý: evals/rag tongHop — C3: thêm tham số cauHinh (khối dấu cấu hình ở đầu), tách lượt hạ tầng khỏi bảng đạt / tổng và khỏi "Câu trượt" thành dòng đếm + mục riêng; cách đếm phần còn lại không đổi — C3 (a)(b)
+  đổi có chủ ý: intelligence/rag TestRetrieveTatDinh — (intelligence/rag/rag_test.go) — đổi DỮ LIỆU MỒI, không đổi kỳ vọng: 30 tài liệu D00..D29 có thân GIỐNG HỆT nhau để tạo điểm hoà; A3 (khử trùng nội dung trước top-k, theo yêu cầu) gộp 30 đoạn cùng chữ thành 1 nên test nhận 1 đoạn thay vì 10. Thêm "sổ <i>" vào thân mỗi tài liệu: chữ khác nhau, tập từ khớp câu hỏi giữ nguyên (điểm vẫn hoà) — kỳ vọng (10 đoạn, tiền tố D00#0,D01#0,D02#0, 200 lần cùng thứ tự) không đổi.
+  mới: cmd/eais TestDuPhongS4TheoPack
+  mới: cmd/eais TestLoHongKho
+  mới: cmd/eais TestVietLaiBatTheoMoiTruong
+  mới: cmd/eais TestVietLaiQuaApp
+  mới: cmd/eais exampleApp
+  mới: cmd/eais loadExamplePack
+  mới: cmd/eais mayVietLaiGia
+  mới: core/pipeline TestKnowledgeDoanKhongMangDieuCauHoiDoi
+  mới: core/pipeline TestKnowledgeDoanMangDuGiuNguyen
+  mới: core/pipeline TestKnowledgeMocThoiGian
+  mới: core/pipeline TestKnowledgeNhieuY
+  mới: core/pipeline TestKnowledgeNhieuYCungDoan
+  mới: core/pipeline TestKnowledgeNhieuYThieuY
+  mới: core/pipeline TestKnowledgeProbeDoPhu
+  mới: core/pipeline TestLichSuLoi
+  mới: core/pipeline TestMemoryHistory
+  mới: core/pipeline TestMocLamDieuKienKhongDoiNgayHoi
+  mới: core/pipeline TestReplayKhongGhiLichSu
+  mới: core/pipeline TestVietLaiBiLoai
+  mới: core/pipeline TestVietLaiCauKhongTuKhoa
+  mới: core/pipeline TestVietLaiCauLuongVaQuyen
+  mới: core/pipeline TestVietLaiDoPhuTruTuVung
+  mới: core/pipeline TestVietLaiKhongDayVaoSoLieu
+  mới: core/pipeline TestVietLaiKhongGoiKhiKhongCan
+  mới: core/pipeline TestVietLaiLoi
+  mới: core/pipeline TestVietLaiMocVaDoPhu
+  mới: core/pipeline TestVietLaiNhanTuVungCuaPack
+  mới: core/pipeline TestVietLaiNhieuCau
+  mới: core/pipeline TestVietLaiNhieuYBoYKhongPhu
+  mới: core/pipeline TestVietLaiNoiTiep
+  mới: core/pipeline TestVietLaiRaoSoatDocLap
+  mới: core/pipeline TestVietLaiSauDuPhongKhiMoHoiThoai
+  mới: core/pipeline hoiSoTay
+  mới: core/pipeline lichSuHong
+  mới: core/pipeline lichSuHong.Append
+  mới: core/pipeline lichSuHong.Recent
+  mới: core/pipeline s4Co
+  mới: core/pipeline soTayAsk
+  mới: core/pipeline soTayNguoi
+  mới: core/pipeline truyDoan
+  mới: core/pipeline truyDoan.Retrieve
+  mới: core/pipeline truyTheoCau
+  mới: core/pipeline truyTheoCau.Retrieve
+  mới: core/pipeline viet
+  mới: core/pipeline vietLaiGia
+  mới: core/pipeline vietLaiGia.Rewrite
+  mới: core/tenant TestLoadPackDuPhongS4
+  mới: data/normalization TestAsksMissing
+  mới: data/normalization TestAsksOf
+  mới: data/normalization TestContentWordsCoveredBy
+  mới: data/normalization TestSplitQuestions
+  mới: evals/rag TestDauCauHinh
+  mới: evals/rag TestDongCoTuKhoaKhongCanEmbedding
+  mới: evals/rag TestHaTangKhongChamDuoc
+  mới: evals/rag dauCauHinh
+  mới: evals/rag dongCoThat
+  mới: evals/rag first
+  mới: evals/rag haTang
+  mới: evals/rag khoiCauHinh
+  mới: evals/rag loiTamThoi
+  mới: evals/rag nhanBenThuBa
+  mới: evals/rag tienToCauHinh
+  mới: intelligence/models TestRewriter
+  mới: intelligence/models TestRewriterKhongLaGateway
+  mới: intelligence/models TestRewriterTuVung
+  mới: intelligence/rag TestCauDanTruocBangMangTheoHang
+  mới: intelligence/rag TestCongGiuCauNhamVaoTroLy
+  mới: intelligence/rag TestCongKhongGiuOanVanBanQuyTrinh
+  mới: intelligence/rag TestKeepPublishedVaCauNhamVaoTroLy
+  mới: intelligence/rag TestKhuTrungNoiDungTruocTopK
+  mới: intelligence/rag TestRetrieveChuDeTuChungKhongLaBangChung
+  mới: intelligence/rag TestRetrieveChuDeTuChungPhaiCoOMoiTaiLieu
+  mới: intelligence/rag TestTaiLieuNhiemLenhKhongThanhBangChung
+  mới: intelligence/rag banDuyet
+XANH: không khai báo test nào đổi thân ngoài tệp đổi có chủ ý
+so-than rc=0
+rc=0

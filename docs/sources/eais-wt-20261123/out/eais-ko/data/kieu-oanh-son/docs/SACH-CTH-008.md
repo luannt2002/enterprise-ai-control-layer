@@ -1,0 +1,48 @@
+---
+id: SACH-CTH-008
+version: 1
+status: approved
+---
+# Coatings Technology Handbook (3rd ed.) — Chapter 3: Leveling
+Nguồn: tệp «Coatings Technology Handbook- Third Edition.pdf»; chữ trích bằng pdftotext, đầu/chân trang lặp đã bỏ; [tr. N] ở đầu mỗi đoạn = số trang PDF; trang PDF 43–46.
+
+[tr. 43] 3.1 3.2 3.3 Thixotropy D. Satas* Satas & Associates
+
+## 3.1 Introduction
+[tr. 43] A coating is applied to a surface by a mechanical force: by a stroke of a brush, by transfer from a roll, by removing the excess with a knife’s edge, or by other means. Most of these coating processes leave surface disturbances: a brush leaves brush marks; a reverse roll coater leaves longitudinal striations; knife coating leaves machine direction streak; roll coating leaves a rough surface, when the coating splits between the roll and the substrate; and spraying may produce a surface resembling orange peel.
+
+## 3.2 Yield Value
+[tr. 43] These surface disturbances may disappear before the coating is dried, or they may remain, depending on the coating properties and time elapsed between the coating application and its solidification. The surface leveling process is driven by surface tension and resisted by viscosity. Some coatings, especially thickened aqueous emulsions, may exhibit pseudoplastic flow characteristics and may have a yield value: minimum force required to cause the coating to flow (see Figure 3.1). For such coating to level, the driving force (surface tension) must be higher than the yield value. Solution coatings are usually Newtonian (have no yield value) and level rather well. Hot melt coatings solidify fast and may not level adequately. Some typical yield values for various coatings are given in Table 3.1.
+[tr. 43] Viscosity measurements at very low shear rates are required to determine the yield value. Some of the shear rates experienced in various processes are shown in Table 3.2. A Brookfield viscometer, which operates at shear rates of 0.6 to 24 sec–1, is not suitable for investigating the leveling effects that appear at much lower shear rates. Shear rates experienced during various coating processes are very high, and the viscosity measurements at low shear rates might not disclose coating behavior at these high shear rates.
+[tr. 43] A yield value of 0.5 dynes/cm2 produces very fine brush marks, while a yield value of 20 dynes/cm2 produces pronounced brush marks. The yield stress necessary to suppress sagging is estimated at 5 dynes/
+[tr. 43] * Deceased. 12 10 8 Latex Coating 6 4 2 Oil 0 100 200 300 400 500 Shear Rate, sec−1 FIGURE 3.1 Viscosity of pseudoplastic emulsion coating as a function of shear rate compared to Newtonian oil. TABLE 3.1
+[tr. 44] Yield Values and Thixotropy Ratings for Various Coatings Coating Type Yield Value (dynes/cm2) Thixotropy Rating Enamels, glossy Enamels, semiglossy Flat paints Aqueous wall coatings Metal primers Varnishes 0–30 50–120 20–100 10–100 0–100 0 None to slight Slight Slight to marked Slight to marked None to marked None TABLE 3.2 Shear Rates for Various Processes Process Shear Rate (sec–1)
+
+## 3.3 Leveling and Viscosity
+[tr. 44] Pouring if solution Mixing Reverse roll coating Knife over roll coating Brushing Spraying 0.01–0.10 10–100 50–1,000 100–10,000 1,000–10,000 10,000–50,000 10,000–70,000 cm2, which is not compatible with the best leveling properties. Therefore, to produce both adequate leveling and nonsagging behavior, thixotropic properties must be introduced to a coating.
+[tr. 44] 3.3 Leveling and Viscosity The driving force of the leveling process is surface tension. The force that resists leveling is viscosity and, to a lesser degree, the elasticity of a coating. To facilitate leveling, therefore, it is desirable to employ coating of low viscosity. Low viscosity coatings, however, cannot always be used. It is difficult to deposit heavy coatings if the viscosity is low. If the coating is applied on a vertical surface, a high viscosity is needed to prevent sagging.
+[tr. 44] Aqueous coatings are often pseudoplastic: they exhibit a rate-dependent viscosity. They may have a low viscosity (20 to 30 mPa⋅sec) at high shear rates (104 sec–1), such as experienced in roll coating
+[tr. 45] Leveling Shear Rate b a c Shear Stress FIGURE 3.2 Thixotropic loop. operations, and a much higher viscosity (1 to 3 pa⋅sec) at low shear rates (0.01 to 10 sec–1), prevalent during leveling. Such coatings do not level well because of the high viscosity at low shear rates.
+[tr. 45] The rheology index is sometimes used as an indicator of the leveling capabilities of a coating. The rheology index is defined as the ratio of high shear rate viscosity to low shear rate viscosity. If the rheology index is one, the coating is Newtonian; if it is larger than one, the coating is dilatant; if it is smaller than one, the coating is pseudoplastic. A large rheology index favors good leveling; it should exceed 0.25 for aqueous systems of acceptable leveling properties.
+
+### 3.3.1 Thixotropy
+[tr. 45] Thixotropic behavior of some coatings is utilized to circumvent the dilemma of having a coating of sufficiently low viscosity that levels well and a coating of sufficiently high viscosity that does not sag.
+[tr. 45] Thixotropy is the dependence of viscosity on time. There are coatings that retain a low viscosity for a short period after shearing, thus allowing good leveling, but that thicken fast enough to prevent sagging.
+[tr. 45] The thixotropic behavior of a coating is usually characterized by the thixotropy loop as shown in Figure 3.2. At the beginning, the coating is sheared at a continuously increasing shear rate, producing curve a. Then the coating is sheared at a constant shear rate until constant viscosity (curve b) is reached.
+[tr. 45] The shear rate is then gradually decreased, producing curve c. The area enclosed by the thixotropy loop indicates the degree of thixotropy: the larger the area, the more pronounced is the thixotropic behavior of the coating. A pseudoplastic coating that exhibits no thixotropy would form no loop, and curve a would coincide with curve c. Curve b would not be formed, because the viscosity is not time dependent in nonthixotropic coatings. Thixotropic behavior is quite common in many aqueous coatings and high viscosity inks, and it is utilized to improve the coatability.
+
+## 3.4 Leveling and Surface Tension
+[tr. 45] If the coating contains ingredients of differing surface tension and volatility, a surface tension gradient may be formed during drying, which results in poor leveling.1 This behavior was observed when a drop of alkyd resin was dried in heptane solution. A high surface tension is created around the outer edges because of a faster solvent evaporation rate in that region. This causes a flow of the solution from the center of the drop, resulting in formation of a doughnut-shaped resin deposit. When xylene is employed as the solvent, the result is the opposite. A region of lower surface tension is produced around the outer perimeter of the drop, resulting in a thicker center of the dried deposit. The addition of a solvent-soluble surface active agent eliminates the formation of the surface tension gradient, resulting in a dried deposit of uniform thickness. λ D h FIGURE 3.3 Profile of coating striation marks.
+
+## 3.5 Leveling of Brush and Striation Marks
+[tr. 46] Brush application produces brush marks dependent on the rush fineness. Reverse roll and other roll coaters in which the coating splits between the rolls produce regular longitudinal striation marks in the coating. Knife coaters produce longitudinal streaks caused by the restriction of the flow under the knife by gel and other particles. The geometry of such coating striations or brush marks is shown schematically in Figure 3.3.
+[tr. 46] According to Orchard’s2 mathematical model of the leveling process, the leveling half-time may be expressed in the following manner: T1/2 ∝ ηL λ 4 γ h3 where γ is the surface tension and ηL the viscosity (at low shear rate).
+[tr. 46] The equation states that a low viscosity and a high surface tension favor the rate of leveling. The geometry of the coating (distance between striation marks and the coating thickness) has a very large effect on leveling. Decreasing the distance between the striation or brush marks is very effective in accelerating leveling, as is an increase in coating thickness. It has also been stated by some authors3 that coating elasticity has a retarding effect on leveling, although the effect is less important than that of viscosity.
+
+## References
+[tr. 46] 1. D. A. Bultman and M. T. Pike, J. Chem. Spec. Manuf. Assoc., January 1981. 2. S. Orchard, Appl. Sci. Res., A11, 451 (1962). 3. M. Bierman, Rheol. Acta, 138 (1968).
+
+## Bibliography
+[tr. 46] Beeferman, H. L., and D. A. Bregren, J. Paint Technol., 38(492), 9–17 (1966). Kooistra, M. F., “Film formation phenomena: Fundamentals and applications,” in Third International Conference in Organic Coatings Science and Technology, G. D. Parfitt and A. V. Patsis, Eds. Westport, CT: Technomic, 1979.
+[tr. 46] Matsuda, T., and W. H. Brendly, Jr., J. Coating Technol., 51(658), 46–60 (1979). Overdiep, W. S. “The leveling of paints,” in Proceedings of the Conference on Physical Chemistry and Hydrodynamics, Oxford, July 1–13, 1977.
+[tr. 46] Patton, T. C., Paint Flow and Pigment Dispersion, 2nd ed. New York: Wiley, 1979. Satas, D., “Surface appearance,” in Plastics Finishing and Decoration, D. Satas, Ed. New York: Van Nostrand Reinhold, 1986, pp. 17–20. Smith, N. D. P., S. E. Orchard, and A. J. Rhind-Tutt, J. Oil Chem. Colour. Assoc., 44, 618–633 (September 1961).

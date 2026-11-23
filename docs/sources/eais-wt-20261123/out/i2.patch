@@ -1,0 +1,748 @@
+diff --git a/cmd/eais/nap_thieu_tep_test.go b/cmd/eais/nap_thieu_tep_test.go
+new file mode 100644
+index 0000000..99e2540
+--- /dev/null
++++ b/cmd/eais/nap_thieu_tep_test.go
+@@ -0,0 +1,40 @@
++package main
++
++import (
++	"context"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
++)
++
++// I1 đầu–cuối trên PG: `eais ingest` thay toàn bộ dữ liệu của tenant, nên lần nạp có nguồn đã khai mà mất tệp (bỏ sensor.csv) phải thoát
++// khác 0, nói nguồn và tệp thiếu, và để nguyên fact cũ của nguồn đó trong kho. Trước bản sửa: thoát 0, không cảnh báo, mất mọi fact cảm biến.
++func TestNapThieuTepNguonKhongXoaDuLieuCu(t *testing.T) {
++	st, _ := openPG(t)
++	tn := uniqTenant("nap-thieu-tep")
++	packDir, dataRoot := tenantFixtures(t, tn)
++	if code, out, errs := runCLI("ingest", "-pack", packDir, "-data", dataRoot); code != 0 {
++		t.Fatalf("lần nạp đủ tệp = %d:\n%s%s", code, out, errs)
++	}
++	ctx := contracts.WithTenant(context.Background(), contracts.TenantID(tn))
++	from, to := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
++	before, err := st.Facts(ctx, "measured_consumption", nil, from, to)
++	if err != nil || len(before) == 0 {
++		t.Fatalf("sau lần nạp đủ tệp phải có fact cảm biến: %d (%v)", len(before), err)
++	}
++	if err := os.Remove(filepath.Join(dataRoot, tn, "sensor.csv")); err != nil {
++		t.Fatal(err)
++	}
++	code, out, errs := runCLI("ingest", "-pack", packDir, "-data", dataRoot)
++	if code == 0 || !strings.Contains(errs, "fuel_sensor") || !strings.Contains(errs, "sensor.csv") {
++		t.Fatalf("nạp khi thiếu sensor.csv = %d, muốn khác 0 và nêu nguồn fuel_sensor, tệp sensor.csv:\n%s%s", code, out, errs)
++	}
++	after, err := st.Facts(ctx, "measured_consumption", nil, from, to)
++	if err != nil || len(after) != len(before) {
++		t.Fatalf("fact cảm biến sau lần nạp thiếu tệp = %d (%v), muốn giữ nguyên %d", len(after), err, len(before))
++	}
++}
+diff --git a/data/ingestion/chong_trung_test.go b/data/ingestion/chong_trung_test.go
+new file mode 100644
+index 0000000..bab19be
+--- /dev/null
++++ b/data/ingestion/chong_trung_test.go
+@@ -0,0 +1,72 @@
++package ingestion_test
++
++import (
++	"context"
++	"strings"
++	"testing"
++
++	"github.com/luannt2002/enterprise-ai-control-layer/data/ingestion"
++)
++
++// I2, TR2 vế (b) của hợp đồng 0a: một bản ghi xuất ở hai tệp của cùng loại nguồn (cùng ngày, cùng mã nguồn, cùng chữ — đường dẫn tệp không
++// tính) chỉ tính một lần; đo trên bộ audit: R-004 ở warehouse.csv và warehouse.json thành 7.700 L. Cùng mã nguồn mà khác chữ thì KHÔNG gộp
++// (§5.3, không gộp oan theo giá trị; Q-0A-16 hướng (1) là nợ có chủ ý của 0a).
++func TestBanGhiXuatOHaiTepChiTinhMotLan(t *testing.T) {
++	dir, sm, rt := napLuocDo(t, strings.Replace(luocDoKhac, "files: [{path: xuat.csv, format: csv}]",
++		"files: [{path: xuat.csv, format: csv}, {path: xuat.json, format: json}]", 1))
++	write(t, dir, "xuat.csv", "record_id,ma,ngay,luong\nR-1,SO-1,2026-10-19,120\nR-3,SO-2,2026-10-19,50\n")
++	write(t, dir, "xuat.json", `[{"record_id":"R-1","ma":"SO-1","ngay":"2026-10-19","luong":"120"},
++ {"record_id":"R-3","ma":"SO-2","ngay":"2026-10-19","luong":"60"},
++ {"record_id":"R-4","ma":"SO-1","ngay":"2026-10-19","luong":"120"}]`)
++	res, err := ingestion.Ingest(context.Background(), dir, rt, sm, nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	got := outcomes(res)
++	want := map[string]string{
++		"xuat.csv#R-1":  "DH-1 120",
++		"xuat.json#R-1": ingestion.ReasonDuplicate + ": cùng loại nguồn, ngày, mã nguồn và nội dung với xuat.csv#R-1 (bản ghi xuất ở hai tệp, chỉ tính một lần)",
++		"xuat.csv#R-3":  "DH-2 50",
++		"xuat.json#R-3": "DH-2 60",  // cùng mã, khác lượng: không gộp
++		"xuat.json#R-4": "DH-1 120", // cùng lượng, khác mã nguồn: hai lần cấp
++	}
++	for k, w := range want {
++		if got[k] != w {
++			t.Errorf("%s: kết cục %q, muốn %q", k, got[k], w)
++		}
++	}
++}
++
++// I3, TR3 của hợp đồng 0a (W = 60 phút, bất kể người gửi; Q-0A-5): tin cùng thực thể, ngày, lượng, đơn vị mà tin đứng ngay trước nó trong
++// nhóm (xếp theo giờ gửi, KỂ CẢ tin đã bị giữ) gửi cách ≤ W là nghi gửi lại — cách ly possible_duplicate, không cộng. Đo trên bộ audit: tin
++// "lu 02 khoảng 1k2" gửi lại sau 5 phút thành 2.400 L. Cùng lượng cách nhau hơn W ("2k sáng", "2k chiều") vẫn là hai lần cấp.
++func TestTinGuiLaiTrongCuaSoKhongCong(t *testing.T) {
++	dir, sm, rt := napLuocDo(t, luocDoKhac)
++	write(t, dir, "tin.jsonl", strings.Join([]string{
++		`{"record_id":"T-0","sent_at":"2026-10-19T08:05:00+07:00","sender":"Minh","text":"đơn đá 300 lít"}`, // đứng trước T-1 cả trong tệp lẫn theo khoá
++		`{"record_id":"T-1","sent_at":"2026-10-19T08:00:00+07:00","sender":"Lan","text":"đơn đá 300 lít"}`,
++		`{"record_id":"T-5","sent_at":"2026-10-19T08:01:00+07:00","sender":"Lan","text":"đơn đá 200 lít"}`,
++		`{"record_id":"T-6","sent_at":"2026-10-19T08:02:00+07:00","sender":"Lan","text":"đơn cát 300 lít"}`,
++		`{"record_id":"T-3","sent_at":"2026-10-19T09:30:00+07:00","sender":"Minh","text":"đơn đá 300 lít"}`, // 85 phút sau T-0
++		`{"record_id":"T-4","sent_at":"2026-10-19T10:30:00+07:00","sender":"Minh","text":"đơn đá 300 lít"}`, // đúng 60 phút sau T-3
++		`{"record_id":"T-7","sent_at":"2026-10-19T10:31:00+07:00","sender":"Lan","text":"đơn đá 300 lít"}`,  // 1 phút sau T-4 (đã bị giữ)
++		`{"record_id":"T-8","sent_at":"2026-10-20T08:01:00+07:00","sender":"Lan","text":"đơn đá 300 lít"}`,  // ngày khác
++	}, "\n")+"\n")
++	res, err := ingestion.Ingest(context.Background(), dir, rt, sm, nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	got := outcomes(res)
++	held := func(prev string) string {
++		return ingestion.ReasonPossibleDuplicate + ": nghi gửi lại tin.jsonl#" + prev
++	}
++	want := map[string]string{
++		"tin.jsonl#T-1": "DH-2 300", "tin.jsonl#T-0": held("T-1"), "tin.jsonl#T-5": "DH-2 200", "tin.jsonl#T-6": "DH-1 300",
++		"tin.jsonl#T-3": "DH-2 300", "tin.jsonl#T-4": held("T-3"), "tin.jsonl#T-7": held("T-4"), "tin.jsonl#T-8": "DH-2 300",
++	}
++	for k, w := range want {
++		if !strings.HasPrefix(got[k], w) {
++			t.Errorf("%s: kết cục %q, muốn bắt đầu bằng %q", k, got[k], w)
++		}
++	}
++}
+diff --git a/data/ingestion/ingest.go b/data/ingestion/ingest.go
+index c34365b..169c1a2 100644
+--- a/data/ingestion/ingest.go
++++ b/data/ingestion/ingest.go
+@@ -11,9 +11,11 @@ import (
+ 	"time"
+ 
+ 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
++	"github.com/luannt2002/enterprise-ai-control-layer/core/decimal"
+ 	"github.com/luannt2002/enterprise-ai-control-layer/core/tenant"
+ 	"github.com/luannt2002/enterprise-ai-control-layer/data/entityresolution"
+ 	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
++	"golang.org/x/text/unicode/norm"
+ )
+ 
+ // Observation là một bản ghi nguồn đã chuẩn hoá: ai (thực thể), nghĩa gì (chỉ số), nguồn nào,
+@@ -135,16 +137,22 @@ func Ingest(ctx context.Context, dir string, rt *tenant.Runtime, sm SourceMap, x
+ 		return Result{}, err
+ 	}
+ 	var res Result
+-	seen := map[string]bool{} // khoá bản ghi đã gặp, chung mọi nguồn: khoá là id của fact (khoá chính facts)
++	seen := map[string]bool{}  // khoá bản ghi đã gặp, chung mọi nguồn: khoá là id của fact (khoá chính facts)
++	fps := map[string]string{} // vân tay TR2 vế (b) → khoá của bản ghi đầu mang nó
+ 	for _, s := range sm.Sources {
+ 		def, _ := rt.Metrics.Metric(s.Metric)
+ 		c := &conformer{ctx: ctx, rt: rt, spec: s, def: def, ix: ix, dir: ix.directoryFor(s.EntityNamespace), free: sm.FreeTextEntity,
+-			seen: seen, last: map[string]string{}}
++			seen: seen, fps: fps, last: map[string]string{}}
+ 		for _, f := range s.Files {
+ 			paths, err := filepath.Glob(filepath.Join(dir, f.Path))
+ 			if err != nil {
+ 				return res, err
+ 			}
++			// Nạp THAY toàn bộ dữ liệu của tenant: tệp đã khai mà mất vẫn nạp thì dữ liệu cũ của tệp đó bị xoá im lặng, câu hỏi sau trả lời
++			// như thể nó chưa từng có. Glob (báo cáo ngày) được phép chưa khớp tệp nào; tệp cố định chỉ được vắng khi pack khai optional.
++			if len(paths) == 0 && !f.Optional && !strings.ContainsAny(f.Path, `*?[\`) {
++				return res, contracts.Errorf(contracts.FaultData, fmt.Sprintf("nguồn %s: thiếu tệp %s đã khai — không nạp, để dữ liệu cũ của tệp này không bị thay bằng rỗng", s.Type, f.Path))
++			}
+ 			sort.Strings(paths)
+ 			for _, p := range paths {
+ 				rel, _ := filepath.Rel(dir, p)
+@@ -158,6 +166,7 @@ func Ingest(ctx context.Context, dir string, rt *tenant.Runtime, sm SourceMap, x
+ 			}
+ 		}
+ 	}
++	holdResends(&res)
+ 	sort.Slice(res.Observations, func(i, j int) bool { return res.Observations[i].Key < res.Observations[j].Key })
+ 	sort.Slice(res.Quarantined, func(i, j int) bool { return res.Quarantined[i].Key < res.Quarantined[j].Key })
+ 	return res, nil
+@@ -174,6 +183,7 @@ type conformer struct {
+ 	dir  entityresolution.MemoryDirectory
+ 	free FreeTextEntity    // loại thực thể mà chữ tự do nhận dạng, và tên gọi của nó
+ 	seen map[string]bool   // khoá bản ghi đã gặp trong lượt nạp
++	fps  map[string]string // vân tay TR2 vế (b) đã gặp → khoá bản ghi mang nó
+ 	last map[string]string // người gửi|ngày → thực thể của tin gần nhất (cho CarryEntity)
+ }
+ 
+@@ -197,12 +207,17 @@ func (c *conformer) add(res *Result, rel string, f FileSpec, r map[string]string
+ 		return
+ 	}
+ 	c.seen[key] = true
++	if p := r[rowProblem]; p != "" {
++		quarantine(ReasonUnparseable, p)
++		return
++	}
+ 	var (
+ 		on, at         time.Time
+ 		entity, sender string
+ 		value          contracts.Value
+ 		raw            string
+ 		note           string
++		content        string // chữ của bản ghi cho vân tay TR2: nguyên dòng với chữ tự do, các ô đã ánh xạ với nguồn có cấu trúc
+ 	)
+ 	switch {
+ 	case f.Format == "pdf_lines" || c.spec.FreeText:
+@@ -219,6 +234,7 @@ func (c *conformer) add(res *Result, rel string, f FileSpec, r map[string]string
+ 			quarantine(reason, detail)
+ 			return
+ 		}
++		content = raw
+ 	default:
+ 		code := c.field(r, "entity")
+ 		raw = strings.TrimSpace(c.field(r, "quantity") + " " + c.field(r, "unit"))
+@@ -248,11 +264,23 @@ func (c *conformer) add(res *Result, rel string, f FileSpec, r map[string]string
+ 			return
+ 		}
+ 		value = v
++		content = code + " " + raw
+ 	}
+ 	if err := c.def.InRange(value.Number); err != nil {
+ 		quarantine(ReasonOutOfRange, err.Error())
+ 		return
+ 	}
++	// TR2 vế (b) của hợp đồng 0a (docs/viec/0a-thu-bao-cao-ngay/HOP-DONG.md §5.1), cùng định nghĩa với vân tay của execution/reports:
++	// bản ghi không có giờ gửi trùng (loại nguồn, ngày, mã nguồn trong tệp, chữ chuẩn hoá) với một bản ghi đã nạp — KHÔNG gồm đường dẫn
++	// tệp — là cùng một bản ghi xuất ở hai tệp, không phải hai lần cấp. Khác chữ thì không gộp (§5.3: không khử trùng theo giá trị).
++	if at.IsZero() {
++		fp := strings.Join([]string{c.spec.Type, on.Format(time.DateOnly), c.field(r, "record_id"), normalizeText(content)}, "\x00")
++		if first, dup := c.fps[fp]; dup {
++			quarantine(ReasonDuplicate, "cùng loại nguồn, ngày, mã nguồn và nội dung với "+first+" (bản ghi xuất ở hai tệp, chỉ tính một lần)")
++			return
++		}
++		c.fps[fp] = key
++	}
+ 	res.Observations = append(res.Observations, Observation{
+ 		Key: key, Tenant: c.rt.Meta.Tenant, Entity: entity, Metric: c.spec.Metric, Source: c.spec.Type,
+ 		On: on, Value: value, Raw: raw, Note: note, Sender: sender, SentAt: at,
+@@ -373,3 +401,59 @@ func (c *conformer) metricUnit() string {
+ 	d, _ := c.rt.Metrics.Metric(c.spec.Metric)
+ 	return d.Unit
+ }
++
++// normalizeText là chuẩn hoá chữ để băm của hợp đồng 0a (§5.2), cùng định nghĩa với execution/reports.NormalizeText: NFC, gộp khoảng
++// trắng; không bỏ dấu, không đổi hoa thường để không gộp oan.
++func normalizeText(s string) string { return strings.Join(strings.Fields(norm.NFC.String(s)), " ") }
++
++// resendWindow là W của TR3 (hợp đồng 0a §5.1; Q-0A-5: 60 phút, bất kể người gửi).
++const resendWindow = 60 * time.Minute
++
++// holdResends áp TR3 của hợp đồng 0a cho bản ghi có giờ gửi, cùng định nghĩa nhóm với execution/reports (groupKey): cùng chỉ số, thực thể,
++// ngày, lượng, đơn vị — bất kể người gửi và chữ — xếp theo (giờ gửi, khoá); bản mà bản đứng ngay trước nó (kể cả bản đã bị giữ) gửi cách
++// ≤ W thì là nghi gửi lại: vào cách ly possible_duplicate, không vào tổng (lô nạp không có người quyết KEEP_BOTH). "2k sáng" và "2k chiều"
++// cách nhau hàng giờ vẫn là hai lần cấp (§5.3: không khử trùng theo giá trị). Lô nạp chưa phân loại kế hoạch / đính chính: mọi tin là OCCURRED.
++func holdResends(res *Result) {
++	type groupKey struct{ metric, entity, day, number, unit string }
++	groups := map[groupKey][]int{}
++	for i, o := range res.Observations {
++		if o.SentAt.IsZero() {
++			continue
++		}
++		n := o.Value.Number
++		if c, ok := decimal.Canonical(n); ok {
++			n = c
++		}
++		k := groupKey{o.Metric, o.Entity, o.On.Format(time.DateOnly), n, o.Value.Unit}
++		groups[k] = append(groups[k], i)
++	}
++	held := map[int]bool{}
++	for _, idx := range groups {
++		sort.Slice(idx, func(a, b int) bool {
++			x, y := res.Observations[idx[a]], res.Observations[idx[b]]
++			if !x.SentAt.Equal(y.SentAt) {
++				return x.SentAt.Before(y.SentAt)
++			}
++			return x.Key < y.Key
++		})
++		for j := 1; j < len(idx); j++ {
++			prev, cur := res.Observations[idx[j-1]], res.Observations[idx[j]]
++			if gap := cur.SentAt.Sub(prev.SentAt); gap <= resendWindow {
++				held[idx[j]] = true
++				res.Quarantined = append(res.Quarantined, Quarantine{Key: cur.Key, Tenant: cur.Tenant, Source: cur.Source, Reason: ReasonPossibleDuplicate,
++					Detail: fmt.Sprintf("nghi gửi lại %s: cùng thực thể, ngày, lượng %s %s, gửi sau %s (≤ %s); chờ người xét, không cộng",
++						prev.Key, cur.Value.Number, cur.Value.Unit, gap, resendWindow)})
++			}
++		}
++	}
++	if len(held) == 0 {
++		return
++	}
++	kept := res.Observations[:0]
++	for i, o := range res.Observations {
++		if !held[i] {
++			kept = append(kept, o)
++		}
++	}
++	res.Observations = kept
++}
+diff --git a/data/ingestion/ingest_test.go b/data/ingestion/ingest_test.go
+index 1969d3a..f9bf340 100644
+--- a/data/ingestion/ingest_test.go
++++ b/data/ingestion/ingest_test.go
+@@ -107,6 +107,7 @@ func dataset(t *testing.T) string {
+ 	if err := p.OutputFileAndClose(filepath.Join(dir, "reports", "2026-10-19.pdf")); err != nil {
+ 		t.Fatal(err)
+ 	}
++	boSungTepRong(t, dir)
+ 	return dir
+ }
+ 
+diff --git a/data/ingestion/readers.go b/data/ingestion/readers.go
+index a73c0b1..901268a 100644
+--- a/data/ingestion/readers.go
++++ b/data/ingestion/readers.go
+@@ -51,6 +51,10 @@ func readRows(path string, f FileSpec, x TextExtractor) ([]map[string]string, er
+ 	return nil, fmt.Errorf("định dạng %q không hỗ trợ", f.Format)
+ }
+ 
++// rowProblem là cột ảo mang lý do một hàng / dòng không đọc trọn được (ô thừa ngoài tiêu đề, dòng PDF sai mẫu): bộ nạp đưa bản ghi đó vào
++// cách ly kèm lý do, không cắt bớt hay bỏ im lặng. Byte NUL đứng đầu nên không trùng tên cột nào của tệp.
++const rowProblem = "\x00row_problem"
++
+ func table(header []string, rows [][]string) []map[string]string {
+ 	var out []map[string]string
+ 	for _, r := range rows {
+@@ -62,6 +66,16 @@ func table(header []string, rows [][]string) []map[string]string {
+ 				m[strings.TrimSpace(h)] = "" // ô cuối trống: excelize/CSV cắt bớt — vẫn là một ô rỗng
+ 			}
+ 		}
++		// ô có chữ ngoài các cột của tiêu đề: "4,1" không đặt trong ngoặc kép thành hai ô, lấy ô đầu là 4 L — cách ly, không cắt im lặng
++		var extra []string
++		for _, x := range r[min(len(r), len(header)):] {
++			if strings.TrimSpace(x) != "" {
++				extra = append(extra, x)
++			}
++		}
++		if len(extra) > 0 {
++			m[rowProblem] = fmt.Sprintf("hàng có %d ô, tiêu đề có %d cột: ô thừa %q", len(r), len(header), extra)
++		}
+ 		out = append(out, m)
+ 	}
+ 	return out
+@@ -75,9 +89,12 @@ func readCSV(path string) ([]map[string]string, error) {
+ 	r := csv.NewReader(bytes.NewReader(b))
+ 	r.FieldsPerRecord = -1
+ 	recs, err := r.ReadAll()
+-	if err != nil || len(recs) == 0 {
++	if err != nil {
+ 		return nil, err
+ 	}
++	if len(recs) == 0 { // không cả dòng tiêu đề: tệp hỏng hay xuất dở, không phải "nguồn không có bản ghi"
++		return nil, contracts.Errorf(contracts.FaultData, "tệp rỗng, không có dòng tiêu đề")
++	}
+ 	return table(recs[0], recs[1:]), nil
+ }
+ 
+@@ -88,9 +105,12 @@ func readXLSX(path, sheet string) ([]map[string]string, error) {
+ 	}
+ 	defer f.Close()
+ 	rows, err := f.GetRows(sheet)
+-	if err != nil || len(rows) == 0 {
++	if err != nil {
+ 		return nil, err
+ 	}
++	if len(rows) == 0 {
++		return nil, contracts.Errorf(contracts.FaultData, "trang "+sheet+" rỗng, không có dòng tiêu đề")
++	}
+ 	return table(rows[0], rows[1:]), nil
+ }
+ 
+@@ -164,17 +184,30 @@ func readJSONL(path string) ([]map[string]string, error) {
+ // pdfLine là một dòng bản ghi của báo cáo ngày: "<n>. <chữ>".
+ var pdfLine = regexp.MustCompile(`^\s*(\d+)\.\s+(.+?)\s*$`)
+ 
+-// readPDFLines trả mỗi dòng bản ghi thành {record_id: n, text: chữ}.
++// readPDFLines trả mỗi dòng bản ghi thành {record_id: n, text: chữ}. Dòng không rỗng khác mẫu (trừ dòng tiêu đề đứng đầu) thành bản ghi
++// mang rowProblem, khoá "L<thứ tự dòng>" như unit_key của hợp đồng 0a (§2.4) — trước đây bị bỏ im lặng ("máy 03 thêm 500 L" thiếu số thứ tự).
+ func readPDFLines(path string, x TextExtractor) ([]map[string]string, error) {
+ 	txt, err := x.PDFText(path)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+ 	var out []map[string]string
+-	for _, l := range strings.Split(txt, "\n") {
++	started := false // đã qua dòng không rỗng đầu tiên: dòng đó là tiêu đề "Báo cáo ngày …" khi nó không phải dòng bản ghi
++	for i, l := range strings.Split(txt, "\n") {
++		text := strings.TrimSpace(l)
++		if text == "" {
++			continue
++		}
+ 		if m := pdfLine.FindStringSubmatch(l); m != nil {
+ 			out = append(out, map[string]string{"record_id": m[1], "text": m[2]})
++		} else if started {
++			out = append(out, map[string]string{"record_id": "L" + strconv.Itoa(i+1), "text": text,
++				rowProblem: fmt.Sprintf("dòng %q không theo mẫu \"<n>. <chữ>\" của báo cáo ngày", text)})
+ 		}
++		started = true
++	}
++	if !started { // PDF scan chưa có lớp chữ, hay tệp hỏng: không phải "báo cáo không có dòng nào"
++		return nil, contracts.Errorf(contracts.FaultData, "PDF không có chữ nào (bản scan chưa có lớp chữ?)")
+ 	}
+ 	return out, nil
+ }
+diff --git a/data/ingestion/sources.go b/data/ingestion/sources.go
+index 339383e..ccce755 100644
+--- a/data/ingestion/sources.go
++++ b/data/ingestion/sources.go
+@@ -24,6 +24,8 @@ const (
+ 	ReasonUnitDimension   = "unit_dimension"
+ 	ReasonUnparseable     = "unparseable"
+ 	ReasonDuplicate       = "duplicate" // khoá bản ghi (tệp + record_id) trùng một bản ghi đã gặp
++	// ReasonPossibleDuplicate: nghi gửi lại (TR3 của hợp đồng 0a, cùng mã lý do): chờ người xét, không vào tổng.
++	ReasonPossibleDuplicate = "possible_duplicate"
+ )
+ 
+ // FileSpec là một tệp của một nguồn.
+@@ -31,6 +33,8 @@ type FileSpec struct {
+ 	Path   string `yaml:"path"`   // tương đối trong thư mục tenant; cho phép glob (reports/*.pdf)
+ 	Format string `yaml:"format"` // csv | xlsx | json | jsonl | pdf_lines
+ 	Sheet  string `yaml:"sheet"`  // chỉ cho xlsx
++	// Optional: tệp cố định được phép vắng (một dạng xuất chỉ có ở vài lần giao). Không khai thì tệp cố định vắng làm lần nạp dừng.
++	Optional bool `yaml:"optional"`
+ }
+ 
+ // SourceSpec là ánh xạ của một loại nguồn: đọc ở đâu, cột nào là trường chuẩn nào, mang nghĩa
+diff --git a/data/ingestion/thieu_rong_test.go b/data/ingestion/thieu_rong_test.go
+new file mode 100644
+index 0000000..a8d733f
+--- /dev/null
++++ b/data/ingestion/thieu_rong_test.go
+@@ -0,0 +1,205 @@
++package ingestion_test
++
++import (
++	"context"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
++	"github.com/luannt2002/enterprise-ai-control-layer/data/ingestion"
++	"github.com/xuri/excelize/v2"
++)
++
++// pdfGia trả chữ dựng sẵn theo tên tệp, thay pdftotext: test chỉ kiểm cách bộ đọc tách dòng.
++type pdfGia map[string]string
++
++func (p pdfGia) PDFText(path string) (string, error) { return p[filepath.Base(path)], nil }
++
++// I1: nạp THAY toàn bộ dữ liệu của tenant — nguồn đã khai mà mất tệp thì lần nạp phải dừng (lỗi dữ liệu), không thay dữ liệu cũ của
++// nguồn bằng rỗng một cách im lặng (đo trên bộ audit: bỏ sensor.csv → rc=0, mất mọi fact cảm biến).
++func TestNguonKhaiMaThieuTepThiDung(t *testing.T) {
++	dir, sm, rt := napLuocDo(t, luocDoKhac)
++	if err := os.Remove(filepath.Join(dir, "xuat.csv")); err != nil {
++		t.Fatal(err)
++	}
++	_, err := ingestion.Ingest(context.Background(), dir, rt, sm, nil)
++	if err == nil || contracts.FaultOf(err) != contracts.FaultData || !strings.Contains(err.Error(), "warehouse_slip") || !strings.Contains(err.Error(), "xuat.csv") {
++		t.Fatalf("thiếu tệp của nguồn warehouse_slip: lỗi = %v (nhãn %q), muốn lỗi dữ liệu nêu nguồn và tệp", err, contracts.FaultOf(err))
++	}
++}
++
++// I1 theo TỪNG tệp (soát độc lập, [P2]): nguồn khai N tệp cố định, mất MỘT tệp mà các tệp kia còn thì lần nạp vẫn dừng và nêu đúng tệp mất —
++// trước bản sửa này chỉ dừng khi nguồn mất HẾT tệp, nên warehouse_slip (3 tệp) mất 1–2 tệp vẫn nạp im lặng. Tệp pack khai optional thì được vắng.
++func TestMatMotTrongNTepThiDung(t *testing.T) {
++	ba := strings.Replace(luocDoKhac, "files: [{path: xuat.csv, format: csv}]",
++		"files: [{path: xuat.csv, format: csv}, {path: xuat.json, format: json}, {path: xuat2.csv, format: csv}]", 1)
++	for _, c := range []struct {
++		name, sources, missing string
++		stop                   bool
++	}{
++		{"mất tệp giữa", ba, "xuat.json", true},
++		{"mất tệp cuối", ba, "xuat2.csv", true},
++		{"tệp optional vắng", strings.Replace(ba, "{path: xuat.json, format: json}", "{path: xuat.json, format: json, optional: true}", 1), "xuat.json", false},
++	} {
++		t.Run(c.name, func(t *testing.T) {
++			dir, sm, rt := napLuocDo(t, c.sources)
++			write(t, dir, "xuat.json", "[]")
++			write(t, dir, "xuat2.csv", "record_id,ma,ngay,luong\n")
++			if err := os.Remove(filepath.Join(dir, c.missing)); err != nil {
++				t.Fatal(err)
++			}
++			_, err := ingestion.Ingest(context.Background(), dir, rt, sm, nil)
++			if c.stop && (err == nil || contracts.FaultOf(err) != contracts.FaultData || !strings.Contains(err.Error(), "thiếu tệp "+c.missing+" ")) {
++				t.Fatalf("mất %s: lỗi = %v (nhãn %q), muốn dừng với lỗi dữ liệu nêu đúng tệp", c.missing, err, contracts.FaultOf(err))
++			}
++			if !c.stop && err != nil {
++				t.Fatalf("mất %s (optional): lỗi = %v, muốn nạp được", c.missing, err)
++			}
++		})
++	}
++}
++
++// I1, vế RỖNG: tệp không có cả dòng tiêu đề (CSV 0 byte, trang tính trống) hay PDF không có chữ là tệp hỏng / xuất dở, không phải
++// "nguồn không có bản ghi" — dừng. Tệp chỉ có tiêu đề và JSONL 0 byte là nguồn không có bản ghi hợp lệ (tenant def-build của bộ sinh) — nạp.
++func TestTepRongCauTrucThiDung(t *testing.T) {
++	const xlsxMap = `entities_file: danh-muc.json
++entity_lists: [{list: orders, type: order}]
++sources:
++  - {type: warehouse_slip, metric: issued_fuel, files: [{path: xuat.xlsx, format: xlsx, sheet: S}], fields: {record_id: record_id, entity: ma, date: ngay, quantity: luong}, default_unit: L, entity_namespace: kho}
++`
++	const pdfMap = `entities_file: danh-muc.json
++entity_lists: [{list: orders, type: order}]
++free_text_entity: {type: order, label: đơn hàng}
++sources:
++  - {type: site_report_form, metric: reported_fuel, files: [{path: "bc/*.pdf", format: pdf_lines}], default_unit: L, free_text: true}
++`
++	for _, c := range []struct {
++		name, sources string
++		prep          func(dir string)
++		x             pdfGia
++		stop          bool
++	}{
++		{"csv 0 byte", luocDoKhac, func(dir string) { write(t, dir, "xuat.csv", "") }, nil, true},
++		{"csv chỉ tiêu đề", luocDoKhac, func(dir string) { write(t, dir, "xuat.csv", "record_id,ma,ngay,luong\n") }, nil, false},
++		{"jsonl 0 byte", luocDoKhac, func(dir string) { write(t, dir, "tin.jsonl", "") }, nil, false},
++		{"trang tính trống", xlsxMap, func(dir string) { xlsx(t, dir, "xuat.xlsx", "S") }, nil, true},
++		{"trang tính chỉ tiêu đề", xlsxMap, func(dir string) { xlsx(t, dir, "xuat.xlsx", "S", "record_id", "ma", "ngay", "luong") }, nil, false},
++		{"PDF không có chữ", pdfMap, func(dir string) { write(t, dir, "bc/2026-10-19.pdf", "%PDF") }, pdfGia{"2026-10-19.pdf": "\f\n"}, true},
++		{"glob chưa khớp tệp nào", pdfMap, func(string) {}, nil, false}, // báo cáo ngày: chưa có ngày nào là trạng thái hợp lệ
++	} {
++		t.Run(c.name, func(t *testing.T) {
++			dir, sm, rt := napLuocDo(t, c.sources)
++			c.prep(dir)
++			_, err := ingestion.Ingest(context.Background(), dir, rt, sm, c.x)
++			if c.stop && (err == nil || contracts.FaultOf(err) != contracts.FaultData) {
++				t.Fatalf("lỗi = %v (nhãn %q), muốn dừng với lỗi dữ liệu", err, contracts.FaultOf(err))
++			}
++			if !c.stop && err != nil {
++				t.Fatalf("lỗi = %v, muốn nạp được", err)
++			}
++		})
++	}
++}
++
++// xlsx ghi một tệp xlsx có đúng một trang tên sheet; header rỗng = trang không có dòng nào.
++func xlsx(t *testing.T, dir, name, sheet string, header ...any) {
++	t.Helper()
++	f := excelize.NewFile()
++	if err := f.SetSheetName("Sheet1", sheet); err != nil {
++		t.Fatal(err)
++	}
++	if len(header) > 0 {
++		if err := f.SetSheetRow(sheet, "A1", &header); err != nil {
++			t.Fatal(err)
++		}
++	}
++	if err := f.SaveAs(filepath.Join(dir, name)); err != nil {
++		t.Fatal(err)
++	}
++}
++
++// I4: hàng CSV có ô chữ ngoài các cột của tiêu đề ("4,1" không ngoặc kép thành hai ô) trước đây bị cắt im lặng thành 4 — nay vào cách ly
++// kèm lý do. Ô thừa rỗng (dấu phẩy cuối dòng) không phải dữ liệu: hàng vẫn nạp.
++func TestHangThuaOVaoCachLy(t *testing.T) {
++	dir, sm, rt := napLuocDo(t, luocDoKhac)
++	write(t, dir, "xuat.csv", "record_id,ma,ngay,luong\nR-1,SO-1,2026-10-19,4,1\nR-2,SO-1,2026-10-19,5,,\n")
++	res, err := ingestion.Ingest(context.Background(), dir, rt, sm, nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	got := outcomes(res)
++	if q := got["xuat.csv#R-1"]; !strings.HasPrefix(q, ingestion.ReasonUnparseable+": ") || !strings.Contains(q, `"1"`) {
++		t.Errorf("R-1 \"4,1\": kết cục %q, muốn cách ly unparseable nêu ô thừa \"1\"", q)
++	}
++	if got["xuat.csv#R-2"] != "DH-1 5" {
++		t.Errorf("R-2 có ô thừa rỗng: kết cục %q, muốn quan sát DH-1 5", got["xuat.csv#R-2"])
++	}
++}
++
++// I4: dòng PDF không theo mẫu "<n>. <chữ>" trước đây bị bỏ im lặng — nay vào cách ly với khoá "L<thứ tự dòng>" (unit_key của hợp đồng 0a,
++// §2.4) và nguyên văn dòng. Dòng không rỗng đầu tiên là tiêu đề của báo cáo, trừ khi chính nó là dòng bản ghi.
++func TestDongPDFSaiMauVaoCachLy(t *testing.T) {
++	dir, sm, rt := napLuocDo(t, `entities_file: danh-muc.json
++entity_lists: [{list: orders, type: order}]
++free_text_entity: {type: order, label: đơn hàng}
++sources:
++  - {type: site_report_form, metric: reported_fuel, files: [{path: "bc/*.pdf", format: pdf_lines}], default_unit: L, free_text: true}
++`)
++	write(t, dir, "bc/2026-10-19.pdf", "%PDF")
++	write(t, dir, "bc/2026-10-20.pdf", "%PDF")
++	x := pdfGia{
++		"2026-10-19.pdf": "Báo cáo ngày 19/10/2026\n1. đơn đá 300 lít\nđơn cát thêm 50 lít\n\n3) đơn đá 20 lít\n2. đơn cát 10 lít\n\f",
++		"2026-10-20.pdf": "1. đơn đá 300 lít\n",
++	}
++	res, err := ingestion.Ingest(context.Background(), dir, rt, sm, x)
++	if err != nil {
++		t.Fatal(err)
++	}
++	want := map[string]string{
++		"bc/2026-10-19.pdf#1":  "DH-2 300",
++		"bc/2026-10-19.pdf#2":  "DH-1 10",
++		"bc/2026-10-19.pdf#L3": ingestion.ReasonUnparseable + `: dòng "đơn cát thêm 50 lít" không theo mẫu "<n>. <chữ>" của báo cáo ngày`,
++		"bc/2026-10-19.pdf#L5": ingestion.ReasonUnparseable + `: dòng "3) đơn đá 20 lít" không theo mẫu "<n>. <chữ>" của báo cáo ngày`,
++		// dòng đầu là dòng bản ghi: không bị coi là tiêu đề; cùng chữ với dòng 1 ngày 19 nhưng khác ngày nên không phải bản trùng (TR2 của 0a)
++		"bc/2026-10-20.pdf#1": "DH-2 300",
++	}
++	got := outcomes(res)
++	for k, w := range want {
++		if got[k] != w {
++			t.Errorf("%s: kết cục %q, muốn %q", k, got[k], w)
++		}
++	}
++	if len(got) != len(want) {
++		t.Errorf("kết cục = %v, muốn đúng %d khoá (tiêu đề không là bản ghi)", got, len(want))
++	}
++}
++
++// outcomes: khoá → "thực thể lượng" với quan sát, "lý do: chi tiết" với cách ly. Một khoá có hai kết cục thì test hỏng ngay.
++func outcomes(res ingestion.Result) map[string]string {
++	out := map[string]string{}
++	for _, o := range res.Observations {
++		out[o.Key] += o.Entity + " " + o.Value.Number
++	}
++	for _, q := range res.Quarantined {
++		out[q.Key] += q.Reason + ": " + q.Detail
++	}
++	return out
++}
++
++// boSungTepRong ghi tệp hợp lệ không có bản ghi cho các tệp cố định của pack tham chiếu mà fixture chưa dựng: từ I1, nguồn đã khai mà
++// không có tệp nào thì lần nạp dừng, nên fixture chỉ dựng vài nguồn phải có mặt đủ tệp của các nguồn còn lại.
++func boSungTepRong(t *testing.T, dir string) {
++	t.Helper()
++	for name, body := range map[string]string{"warehouse.json": "[]", "erp.json": "[]", "sensor.csv": "record_id\n", "invoices.csv": "record_id\n", "messages.jsonl": ""} {
++		if _, err := os.Stat(filepath.Join(dir, name)); os.IsNotExist(err) {
++			write(t, dir, name, body)
++		}
++	}
++	for name, sheet := range map[string]string{"warehouse.xlsx": "PhieuXuat", "excel_summary.xlsx": "TongHop"} {
++		if _, err := os.Stat(filepath.Join(dir, name)); os.IsNotExist(err) {
++			xlsx(t, dir, name, sheet, "record_id")
++		}
++	}
++}
+diff --git a/data/ingestion/trung_khoa_test.go b/data/ingestion/trung_khoa_test.go
+index 1ee50eb..f75f6c1 100644
+--- a/data/ingestion/trung_khoa_test.go
++++ b/data/ingestion/trung_khoa_test.go
+@@ -16,6 +16,7 @@ func TestBanGhiTrungKhoaVaoCachLy(t *testing.T) {
+ 		",EX-03,2026-10-19,200,L\n"+
+ 		",EX-03,2026-10-19,300,L\n"+ // hai dòng cùng không có record_id
+ 		"R-2,EX-03,2026-10-19,50,L\n")
++	boSungTepRong(t, dir)
+ 	res := ingest(t, dir)
+ 	obs := map[string]string{}
+ 	for _, o := range res.Observations {
+diff --git a/data/sourceoftruth/du_hai_ve_test.go b/data/sourceoftruth/du_hai_ve_test.go
+new file mode 100644
+index 0000000..192a740
+--- /dev/null
++++ b/data/sourceoftruth/du_hai_ve_test.go
+@@ -0,0 +1,53 @@
++package sourceoftruth
++
++import (
++	"context"
++	"testing"
++)
++
++// I5: phép so / chênh lệch cấp nhóm chỉ có nghĩa khi MỌI thực thể có fact trong kỳ có đủ hai vế. Đo trên bộ audit: Cầu A hôm qua ra
++// 1.278 L chênh, trong đó 1.200 L là lượng kho xuất của RL-02 (không gắn cảm biến) — trong khi hỏi riêng RL-02 thì "chưa có dữ liệu".
++// Thiếu vế ở thực thể nào (vế trái hay vế phải) ⇒ báo thiếu như khi hỏi riêng thực thể đó; đủ hai vế ⇒ hiệu như cũ.
++func TestChenhLechCapNhomChiKhiDuHaiVe(t *testing.T) {
++	c := catalog(t)
++	s := MemoryStore{
++		fact("x3", "issued_fuel", "EX-03", lit("3850"), "warehouse_slip", 8),
++		fact("m3", "measured_consumption", "EX-03", lit("3782"), "fuel_sensor", 18),
++		fact("x7", "issued_fuel", "EX-07", lit("1500"), "warehouse_slip", 8),
++		fact("m7", "measured_consumption", "EX-07", lit("1490"), "fuel_sensor", 18),
++		fact("x2", "issued_fuel", "RL-02", lit("1200"), "warehouse_slip", 8),       // không có cảm biến
++		fact("m9", "measured_consumption", "EX-09", lit("700"), "fuel_sensor", 18), // không có phiếu kho
++	}
++	ctx := context.Background()
++	for _, k := range []struct {
++		name     string
++		entities []string
++		want     string // "" = báo thiếu (Total nil)
++	}{
++		{"đủ hai vế", []string{"EX-03", "EX-07"}, "78"},
++		{"một thực thể thiếu vế phải", []string{"EX-03", "EX-07", "RL-02"}, ""},
++		{"một thực thể thiếu vế trái", []string{"EX-03", "EX-09"}, ""},
++		{"hỏi riêng thực thể thiếu vế", []string{"RL-02"}, ""},
++	} {
++		for _, op := range []string{"derive", "compare"} {
++			var r Result
++			var err error
++			if op == "derive" {
++				r, err = c.Derive(ctx, s, "issue_vs_measured", k.entities, d19, d19)
++			} else {
++				r, err = c.Compare(ctx, s, "issued_fuel", "measured_consumption", k.entities, d19, d19)
++			}
++			if err != nil {
++				t.Fatal(err)
++			}
++			switch {
++			case k.want == "" && r.Total != nil:
++				t.Errorf("%s (%s): chênh lệch %s, muốn báo thiếu", k.name, op, r.Total.Number)
++			case k.want != "" && (r.Total == nil || r.Total.Number != k.want):
++				t.Errorf("%s (%s): chênh lệch %+v, muốn %s", k.name, op, r.Total, k.want)
++			case r.NeedsReview:
++				t.Errorf("%s (%s): thiếu vế không phải xung đột nguồn, NeedsReview phải false", k.name, op)
++			}
++		}
++	}
++}
+diff --git a/data/sourceoftruth/query.go b/data/sourceoftruth/query.go
+index fc3cb64..274ad6a 100644
+--- a/data/sourceoftruth/query.go
++++ b/data/sourceoftruth/query.go
+@@ -295,6 +295,11 @@ func (c *Catalog) combine(ctx context.Context, store Store, id, label, opName, l
+ 	if res.NeedsReview || left.Total == nil || right.Total == nil {
+ 		return res, nil // thiếu một vế thì không có chênh lệch nào để báo
+ 	}
++	// Cấp nhóm cũng vậy: thực thể chỉ có một vế mà vẫn cộng vào vế đó thì "chênh lệch" gồm cả phần thiếu dữ liệu (máy không gắn cảm biến
++	// làm cả lượng kho xuất của nó thành chênh lệch). Có thực thể thiếu một vế trong kỳ ⇒ báo thiếu như khi hỏi riêng thực thể đó.
++	if !slices.Equal(subjects(left.Evidence), subjects(right.Evidence)) {
++		return res, nil
++	}
+ 	op, sym := decimal.Sub, "−"
+ 	if opName == "add" {
+ 		op, sym = decimal.Add, "+"
+@@ -318,6 +323,18 @@ func (c *Catalog) combine(ctx context.Context, store Store, id, label, opName, l
+ 	return res, nil
+ }
+ 
++// subjects trả các thực thể có fact trong bằng chứng của một truy vấn chỉ số, sắp xếp, không trùng.
++func subjects(ev []contracts.Evidence) []string {
++	var out []string
++	for _, e := range ev {
++		if e.Kind == contracts.EvidenceFact {
++			out = append(out, e.Subject)
++		}
++	}
++	slices.Sort(out)
++	return slices.Compact(out)
++}
++
+ // MemoryStore là Store trong bộ nhớ — cho test và dữ liệu giả lập.
+ type MemoryStore []Fact
+ 
+diff --git a/tenants/construction/pack/sources.yaml b/tenants/construction/pack/sources.yaml
+index 1e96443..d36fb6b 100644
+--- a/tenants/construction/pack/sources.yaml
++++ b/tenants/construction/pack/sources.yaml
+@@ -17,7 +17,7 @@ sources:
+     files:
+       - {path: warehouse.csv, format: csv}
+       - {path: warehouse.xlsx, format: xlsx, sheet: PhieuXuat}
+-      - {path: warehouse.json, format: json}
++      - {path: warehouse.json, format: json, optional: true}  # dạng xuất chỉ có ở vài lần giao (CONTRACT §4)
+     fields: {record_id: record_id, entity: equipment_code, date: issue_date, quantity: quantity, unit: unit}
+     entity_namespace: warehouse_slip
+ 

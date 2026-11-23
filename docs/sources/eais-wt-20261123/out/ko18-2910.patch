@@ -1,0 +1,280 @@
+diff --git a/cmd/chatbridge/README.md b/cmd/chatbridge/README.md
+index 1a3fd5b..e9e00a0 100644
+--- a/cmd/chatbridge/README.md
++++ b/cmd/chatbridge/README.md
+@@ -36,18 +36,18 @@ Có hai bộ trả lời, chọn bằng `EAIS_CHATBRIDGE_MODE`:
+ |---|---|
+ | có ảnh, phòng KHÔNG trong `IMAGE_ROOMS` (hoặc `IMAGE_ROOMS` rỗng) | như không có `attachments`: mọi luật cũ giữ nguyên, 0 lần tải |
+ | chỉ có tệp `kind` = `file` (chưa đọc tệp) | như không có `attachments` |
+-| ảnh `relation` = `recent` mà câu hỏi (đã bỏ `@bot`) KHÔNG trỏ tới ảnh và không chỉ là lời gọi (vd. `@bot giá bao nhiêu`) | bỏ ảnh đó, đi đường thường (phòng EAIS hỏi EAIS): ảnh gửi gần trước chưa chắc là của câu hỏi, không để nó giành câu tra kho thuần |
+-| có ảnh, đã đủ `IMAGE_MAX_INFLIGHT` lượt có ảnh đang chạy | câu bận NGAY, 0 lần tải — không chờ chỗ (chờ là giữ worker, câu chữ của phòng khác kẹt sau) |
++| ảnh `relation` = `recent` mà câu hỏi (đã bỏ `@bot`) KHÔNG trỏ tới ảnh, không chỉ là lời gọi (vd. `@bot giá bao nhiêu`), VÀ không gửi trong 60 giây sau ảnh (hoặc câu hỏi thiếu `sent_at`) | bỏ ảnh đó, đi đường thường (phòng EAIS hỏi EAIS): ảnh gửi trước đó chưa chắc là của câu hỏi, không để nó giành câu tra kho thuần |
++| có ảnh, đã đủ `IMAGE_MAX_INFLIGHT` lượt có ảnh đang chạy | người hỏi nhận NGAY câu bận `Hệ thống AI đang bận, vui lòng thử lại sau.` (cùng câu bận của cầu), 0 lần tải — không chờ chỗ (chờ là giữ worker, câu chữ của phòng khác kẹt sau) |
+ | có ảnh, câu hỏi mang chuỗi giống bí mật (`looksSecret`, cùng bộ nhận diện với cầu lai, ở câu nguyên văn hoặc câu đã gắn nhãn người nói) | câu cố định "câu hỏi có chuỗi giống mật khẩu hoặc khoá truy cập…"; 0 lần tải, model 0 lời gọi |
+ | có ảnh, tải hỏng / sai loại / quá cỡ / host ngoài danh sách / IP bị chặn, hoặc model lỗi / rỗng | `IMAGE_FAIL_REPLY` (KHÔNG BAO GIỜ trả lời như thể không có ảnh, KHÔNG rơi về EAIS, không phải câu bận) |
+ | có ảnh, tải được | `IMAGE_LABEL` + xuống dòng + câu model |
+ 
+-- Ảnh tính cho câu hỏi: `relation` = `self` / `quoted` luôn; `recent` chỉ khi câu trỏ tới ảnh (luật "trỏ tới ảnh" ở mục Hợp đồng) hoặc chỉ là lời gọi. Giới hạn đã biết: câu hỏi về ảnh gửi ngay trước mà không có chữ "ảnh" / "hình" (vd. chỉ `nguyên nhân là gì`) thì ảnh `recent` bị bỏ và câu đi đường thường như trước KO-17.
++- Ảnh tính cho câu hỏi: `relation` = `self` / `quoted` luôn; `recent` khi câu trỏ tới ảnh (luật "trỏ tới ảnh" ở mục Hợp đồng), khi câu chỉ là lời gọi, hoặc khi câu hỏi có `sent_at` và ảnh có `sent_at` không sau câu hỏi và cách câu hỏi ≤ 60 giây (đo thật: người hỏi đăng ảnh rồi 13–17 giây sau mới gõ `nguyên nhân là gì`, không nhắc chữ "ảnh"). Áp cho mọi phòng trong `IMAGE_ROOMS`, kể cả phòng EAIS. Giới hạn đã biết: (1) câu hỏi về ảnh gửi hơn 60 giây trước mà không có chữ "ảnh" / "hình" thì ảnh `recent` bị bỏ và câu đi đường thường như trước KO-17; (2) câu tra kho thuần gửi trong 60 giây sau một ảnh `recent` đi đường ảnh (phòng EAIS: EAIS không được hỏi) — bên chat gửi ảnh của ai làm `recent` quyết định ca này hay gặp tới đâu.
+ - Lượt có ảnh đứng TRƯỚC mọi luật khác của phòng đó, kể cả câu cố định "chỉ lời gọi" và "trỏ tới ảnh" (hai câu đó nói "chưa xem được ảnh", sai khi đã có ảnh): `@bot` kèm ảnh thì model mô tả ảnh rồi hỏi lại.
+-- Lời gửi model: `LLM_SYSTEM_PROMPT` (giữ vai), rồi `IMAGE_SYSTEM_PROMPT` (mặc định viết chung: lượt này có ảnh, mô tả ngắn điều thấy trước, không chắc thì nói, ảnh không rõ thì nói và đề nghị chụp lại, không bịa số / mã / chữ không có trong ảnh), rồi câu giải thích nhãn người nói và định dạng như chế độ `llm`; lịch sử của phòng; rồi tin `user` nhiều phần: chữ câu hỏi (đã bỏ `@bot`, gắn nhãn người nói) và từng ảnh theo đúng thứ tự `attachments`. Chú thích (`caption`) chưa gửi model.
++- Lời gửi model: `LLM_SYSTEM_PROMPT` (giữ vai), rồi `IMAGE_SYSTEM_PROMPT` (mặc định viết chung: lượt này có ảnh, các ảnh theo thứ tự gửi, cũ trước, mô tả ngắn điều thấy trước, không chắc thì nói, ảnh không rõ thì nói và đề nghị chụp lại, không bịa số / mã / chữ không có trong ảnh), rồi câu giải thích nhãn người nói và định dạng như chế độ `llm`; lịch sử của phòng; rồi tin `user` nhiều phần: chữ câu hỏi (đã bỏ `@bot`, gắn nhãn người nói) và từng ảnh theo thứ tự THỜI GIAN, cũ → mới (theo `sent_at` của ảnh; cùng `sent_at` thì đảo thứ tự nhận — bên chat xếp mới nhất trước, mà câu "như hình trên" cần ảnh cũ đứng trước). Tải ảnh và dòng log cũng theo thứ tự đó. Chú thích (`caption`) chưa gửi model.
+ - Nhãn ở dòng đầu của tin đầu, như nhãn cầu lai.
+ - Tải ảnh (mục An ninh): tuần tự, trần byte và trần điểm ảnh tính chung cả lượt; một ảnh lỗi là cả lượt lỗi. Byte chỉ nằm trong bộ nhớ, không ghi đĩa.
+-- `IMAGE_MAX_INFLIGHT` (mặc định 2) lượt có ảnh chạy cùng lúc: mỗi lượt giữ ảnh, bản base64 và thân gửi model trong RAM. Đo 29/10 (test nháp ngoài repo, 3 lần như nhau): một ảnh đúng trần mặc định 20 MiB, tải + dựng thân JSON (26,7 MiB) ⇒ đỉnh `HeapInuse` tăng 126 MiB (lấy mẫu mỗi 1 ms, GC mặc định — là cận dưới), tổng cấp phát 208 MiB (= đỉnh khi tắt GC — cận trên). Hai chỗ ⇒ ~250 MiB, tối đa ~420 MiB. Chưa tính bộ đệm gửi HTTP và phản hồi model. Đo lại: `runtime.ReadMemStats` (`HeapInuse`, `TotalAlloc`) quanh `imageFetcher.fetch` + `marshalJSON`, hoặc `pprof` heap. Hết chỗ thì lượt có ảnh nhận câu bận ngay (bảng trên).
++- `IMAGE_MAX_INFLIGHT` (mặc định 2) lượt có ảnh chạy cùng lúc: mỗi lượt giữ ảnh, bản base64 và thân gửi model trong RAM. Đo 29/10 (test nháp ngoài repo, 3 lần như nhau): một ảnh đúng trần mặc định 20 MiB, tải + dựng thân JSON (26,7 MiB) ⇒ đỉnh `HeapInuse` tăng 126 MiB (lấy mẫu mỗi 1 ms, GC mặc định — là cận dưới), tổng cấp phát 208 MiB (= đỉnh khi tắt GC — cận trên). Hai chỗ ⇒ ~250 MiB, tối đa ~420 MiB. Chưa tính bộ đệm gửi HTTP và phản hồi model. Đo lại: `runtime.ReadMemStats` (`HeapInuse`, `TotalAlloc`) quanh `imageFetcher.fetch` + `marshalJSON`, hoặc `pprof` heap. Hết chỗ thì người hỏi nhận ngay câu bận `Hệ thống AI đang bận, vui lòng thử lại sau.` (bảng trên).
+ - Lịch sử: lượt ảnh đã giao vào lịch sử `llm` của phòng (kể cả phòng EAIS, dù `EAIS_FALLBACK_LLM` bật hay tắt): câu hỏi gắn nhãn + chữ đã giao bỏ nhãn đầu — KHÔNG ảnh, KHÔNG base64, KHÔNG URL. Lượt mà câu hỏi hoặc câu giao mang chuỗi giống bí mật (model có thể đọc ra từ ảnh) thì không vào. Câu cố định của đường ảnh không vào.
+ - Mỗi lượt có ảnh ở phòng đọc ảnh một dòng log `ảnh`: `"số ảnh"`, `host` (các host, ngăn bằng dấu phẩy — không đường dẫn), `"tổng byte"`, `"ms tải"`, `"kết quả"` (`dùng model`, `tải ảnh lỗi`, `model lỗi`, `model rỗng`, `bỏ qua: câu có chuỗi giống bí mật`, `hết chỗ tải ảnh`) và `lỗi`; không câu hỏi, không câu trả lời. Đếm: `grep -c 'msg=ảnh '`.
+ - Cố ý KHÔNG có cổng "cạnh ngắn ≥ 500 px" (đề xuất ở bản đo đường ảnh, suy ra từ MỘT ảnh): chặn ảnh nhỏ có thể chặn ảnh cắt cận hợp lệ; dựa vào lời dặn "ảnh không đủ rõ thì nói" của `IMAGE_SYSTEM_PROMPT`. Đã đo: ảnh nhỏ / nén nặng thì model có thể đọc sai mã mà không báo — nhãn "cần kiểm chứng" là chỗ chặn còn lại.
+@@ -68,7 +68,7 @@ Mọi tên trường và giới hạn nằm ở MỘT chỗ: `contract.go`. Hợ
+  "attachments": [{"message_id": "<chữ số>", "kind": "image", "relation": "recent", "url": "https://…", "sent_at": "<RFC3339>"}]}
+ ```
+ 
+-**`attachments`** (tuỳ chọn; vắng, `null` hay `[]` là như không có): tệp đi kèm câu hỏi, CHỈ tham chiếu URL — không byte. Tối đa 4 phần tử, mỗi phần tử một đối tượng phẳng theo bảng dưới. Sai khuôn KHÔNG bao giờ là `400` (400 thì bên chat thử 3 lần rồi bỏ CẢ câu hỏi, ở mọi phòng, kể cả khi đường ảnh tắt): phần tử sai — không phải đối tượng, khoá lạ / trùng, sai kiểu, thiếu khoá bắt buộc, vượt trần, `kind` / `relation` lạ, `url` không hợp luật — bị bỏ riêng; phần tử thứ 5 trở đi bị bỏ (giữ 4 phần tử đầu, bên chat xếp mới nhất trước); `attachments` không phải mảng thì bỏ cả. Phần tử bị bỏ không bao giờ được tải; câu hỏi vẫn `202` và đi như không có phần tử đó; mỗi câu có phần tử bị bỏ một dòng log `tệp bị bỏ` (`"số tệp giữ"`, `"lý do"` ngắn: chỉ số phần tử và luật bị phạm, khoá lạ cắt còn 64 byte, không URL). Đếm: `grep -c 'msg="tệp bị bỏ"'`. JSON hỏng (cú pháp) vẫn `400` như mọi thân hỏng:
++**`attachments`** (tuỳ chọn; vắng, `null` hay `[]` là như không có): tệp đi kèm câu hỏi, CHỈ tham chiếu URL — không byte. Tối đa 4 phần tử, mỗi phần tử một đối tượng phẳng theo bảng dưới. Sai khuôn KHÔNG bao giờ là `400` (400 thì bên chat thử 3 lần rồi bỏ CẢ câu hỏi, ở mọi phòng, kể cả khi đường ảnh tắt): phần tử sai — không phải đối tượng, khoá lạ / trùng, sai kiểu, thiếu khoá bắt buộc, vượt trần, `kind` / `relation` lạ, `url` không hợp luật — bị bỏ riêng; phần tử thứ 5 trở đi bị bỏ (giữ 4 phần tử đầu, bên chat xếp mới nhất trước; cầu ngừng đọc ở phần tử thứ 5 — cú pháp JSON của cả khối vẫn được kiểm —, nên mảng rất dài không tốn bộ nhớ theo số phần tử); `attachments` không phải mảng thì bỏ cả. Phần tử bị bỏ không bao giờ được tải; câu hỏi vẫn `202` và đi như không có phần tử đó; mỗi câu có phần tử bị bỏ một dòng log `tệp bị bỏ` (`"số tệp giữ"`, `"lý do"` ngắn: chỉ số phần tử và luật bị phạm, khoá lạ cắt còn 64 byte, không URL). Đếm: `grep -c 'msg="tệp bị bỏ"'`. JSON hỏng (cú pháp) vẫn `400` như mọi thân hỏng:
+ 
+ | khoá | bắt buộc | luật |
+ |---|---|---|
+@@ -170,7 +170,7 @@ Mọi biến có tiền tố `EAIS_CHATBRIDGE_`.
+ | `IMAGE_ROOMS` | | (rỗng = tắt) | các `conversation_id` đọc ảnh kèm theo (đường ảnh), kể cả phòng EAIS; ngăn bằng dấu phẩy; cần `IMAGE_HOSTS` và `MODE=llm` |
+ | `IMAGE_HOSTS` | khi có `IMAGE_ROOMS` | (không có mặc định trong mã) | hậu tố host được tải ảnh, ngăn bằng dấu phẩy (vd. `cdn.example.com`: nhận `cdn.example.com` và `*.cdn.example.com`); mỗi mục phải có ít nhất một dấu chấm |
+ | `IMAGE_MAX_BYTES` | | `20971520` (20 MiB) | trần byte ảnh của MỘT lượt (mọi ảnh cộng lại) |
+-| `IMAGE_MAX_INFLIGHT` | | `2` | số lượt có ảnh chạy cùng lúc (giữ RAM) |
++| `IMAGE_MAX_INFLIGHT` | | `2` | số lượt có ảnh chạy cùng lúc (giữ RAM); hết chỗ thì người hỏi nhận ngay câu bận `Hệ thống AI đang bận, vui lòng thử lại sau.` |
+ | `IMAGE_SYSTEM_PROMPT` | | câu viết chung | lời dặn nối sau `LLM_SYSTEM_PROMPT` ở lượt có ảnh |
+ | `IMAGE_LABEL` | | `Theo ảnh (không từ tài liệu đã nạp) — cần kiểm chứng:` | nhãn đứng đầu câu trả lời của lượt có ảnh |
+ | `IMAGE_FAIL_REPLY` | | `Em chưa đọc được ảnh, anh/chị gửi lại ảnh gốc hoặc mô tả giúp em nhé.` | câu cầu tự trả khi không đọc được ảnh hoặc model lỗi / rỗng |
+diff --git a/cmd/chatbridge/anh_test.go b/cmd/chatbridge/anh_test.go
+index 9a7402f..9c8fb43 100644
+--- a/cmd/chatbridge/anh_test.go
++++ b/cmd/chatbridge/anh_test.go
+@@ -97,12 +97,15 @@ func dataURI(mt string, b []byte) string {
+ 	return "data:" + mt + ";base64," + base64.StdEncoding.EncodeToString(b)
+ }
+ 
+-// anhKem dựng attachments[] kind=image (relation self — chính tin hỏi là ảnh) cho các URL.
++// anhKem dựng attachments[] kind=image (relation self — chính tin hỏi là ảnh) cho các URL. sent_at tăng 1 s mỗi phần tử, ảnh cuối = bây giờ: thứ tự
++// thời gian (cầu xếp ảnh cũ → mới, KO-18) trùng thứ tự danh sách; một mốc giờ cho cả lô nên không lật giây giữa vòng. Thứ tự bên chat thật (mới nhất
++// trước): TestAnhThuTuThoiGian.
+ func anhKem(urls ...string) []map[string]any {
+ 	var out []map[string]any
++	now := time.Now().UTC()
+ 	for i, u := range urls {
+ 		out = append(out, map[string]any{"message_id": fmt.Sprint(40 + i), "kind": "image", "relation": "self", "url": u,
+-			"sent_at": time.Now().UTC().Format(time.RFC3339)})
++			"sent_at": now.Add(time.Duration(i-len(urls)+1) * time.Second).Format(time.RFC3339)})
+ 	}
+ 	return out
+ }
+@@ -712,8 +715,9 @@ func TestAnhPhanTuSaiBiBo(t *testing.T) {
+ 	}
+ }
+ 
+-// relation=recent (ảnh gửi gần trước câu hỏi): chỉ đi đường ảnh khi câu (đã bỏ @bot) trỏ tới ảnh hoặc chỉ là lời gọi; câu tra kho thuần đi đường thường —
+-// phòng EAIS hỏi EAIS, phòng llm hỏi model dạng chữ —, 0 lần tải. self / quoted luôn đi đường ảnh.
++// relation=recent (ảnh gửi gần trước câu hỏi) mà ảnh cũ hơn câu hỏi quá recentWindow (luật giờ KO-18 không áp, xem TestAnhRecentTheoGio): chỉ đi đường
++// ảnh khi câu (đã bỏ @bot) trỏ tới ảnh hoặc chỉ là lời gọi; câu tra kho thuần đi đường thường — phòng EAIS hỏi EAIS, phòng llm hỏi model dạng chữ —, 0 lần
++// tải. self / quoted luôn đi đường ảnh.
+ func TestAnhRecent(t *testing.T) {
+ 	for _, c := range []struct {
+ 		room, rel, q string
+@@ -729,7 +733,7 @@ func TestAnhRecent(t *testing.T) {
+ 	} {
+ 		e, s, ea := anhEnv(t, traAnh(pngAnh(8, 6)), chatOK("đáp"), nil)
+ 		att := anhKem("https://anh.example.com/a.png")
+-		att[0]["relation"] = c.rel
++		att[0]["relation"], att[0]["sent_at"] = c.rel, time.Now().Add(-10*time.Minute).UTC().Format(time.RFC3339)
+ 		cbs := e.hoiAnh(c.room, "r-1", c.q, att)
+ 		gotAnh := s.hits.Load() == 1 && len(cbs) == 1 && strings.HasPrefix(cbs[0].text(), defaultImageLabel)
+ 		switch {
+@@ -745,6 +749,102 @@ func TestAnhRecent(t *testing.T) {
+ 	}
+ }
+ 
++// relation=recent theo GIỜ (KO-18): câu hỏi có sent_at và ảnh recent gửi trong ≤ recentWindow (60 s) TRƯỚC câu hỏi ⇒ đường ảnh dù câu không nhắc chữ
++// "ảnh" (ca thật: đăng ảnh rồi 13–17 s sau gõ "nguyên nhân là gì"). 61 s, ảnh SAU câu hỏi, hay câu hỏi thiếu sent_at ⇒ luật chữ cũ: câu tra kho thuần đi
++// đường thường — phòng EAIS hỏi EAIS —, 0 lần tải.
++func TestAnhRecentTheoGio(t *testing.T) {
++	q := time.Now().UTC().Truncate(time.Second)
++	for _, c := range []struct {
++		ten    string
++		cau    any // sent_at của câu hỏi; nil = vắng
++		anhLuc time.Time
++		anh    bool
++	}{
++		{"cùng giây", q.Format(time.RFC3339), q, true},
++		{"ảnh trước 13 s", q.Format(time.RFC3339), q.Add(-13 * time.Second), true},
++		{"ảnh trước đúng 60 s", q.Format(time.RFC3339), q.Add(-60 * time.Second), true},
++		{"ảnh trước 61 s", q.Format(time.RFC3339), q.Add(-61 * time.Second), false},
++		{"ảnh sau câu 1 s", q.Format(time.RFC3339), q.Add(time.Second), false},
++		{"câu thiếu sent_at", nil, q.Add(-13 * time.Second), false},
++	} {
++		for _, room := range []string{"2", "5"} {
++			e, s, ea := anhEnv(t, traAnh(pngAnh(8, 6)), chatOK("đáp"), nil)
++			att := anhKem("https://anh.example.com/a.png")
++			att[0]["relation"], att[0]["sent_at"] = "recent", c.anhLuc.Format(time.RFC3339)
++			over := map[string]any{"conversation_id": room, "request_id": "r-1", "question": "@bot nguyên nhân là gì", "sent_at": c.cau, "attachments": att}
++			if code := e.post(e.body(over)); code != http.StatusAccepted {
++				t.Fatalf("%s, phòng %s: webhook %d", c.ten, room, code)
++			}
++			e.b.wg.Wait()
++			gotAnh := s.hits.Load() == 1 && e.chat.hits() == 1 && strings.HasPrefix(e.callbackN(0).text(), defaultImageLabel)
++			switch {
++			case gotAnh != c.anh:
++				t.Errorf("%s, phòng %s: đường ảnh %v (tải %d), muốn %v", c.ten, room, gotAnh, s.hits.Load(), c.anh)
++			case !c.anh && (s.hits.Load() != 0 || room == "2" && (ea.hits() != 1 || e.up.hits() != 0)):
++				t.Errorf("%s, phòng %s: tải %d, EAIS %d, model %d; muốn đường thường", c.ten, room, s.hits.Load(), ea.hits(), e.up.hits())
++			}
++		}
++	}
++}
++
++// Ảnh gửi model theo thứ tự THỜI GIAN, cũ → mới (KO-18): bên chat xếp mới nhất trước, mà câu "như hình trên" cần ảnh cũ đứng trước. Xếp theo sent_at của
++// từng ảnh; cùng sent_at thì đảo thứ tự nhận. Thứ tự nhận ở đây cố ý KHÔNG đơn điệu, để chỉ đảo thứ tự nhận, chỉ xếp theo sent_at hay giữ nguyên đều ra sai.
++// Máy chủ ảnh trả byte theo đường dẫn, nên phần ảnh gửi model buộc đúng với URL. Lời dặn ảnh mặc định nói thứ tự.
++func TestAnhThuTuThoiGian(t *testing.T) {
++	anh := map[string][]byte{"/a.png": pngAnh(1, 1), "/b.png": pngAnh(2, 1), "/c.png": pngAnh(3, 1), "/d.png": pngAnh(4, 1)}
++	e, _, _ := anhEnv(t, func(_ int, w http.ResponseWriter, r *http.Request) { _, _ = w.Write(anh[r.URL.Path]) }, chatOK("đáp"), nil)
++	att := anhKem("https://anh.example.com/c.png", "https://anh.example.com/d.png", "https://anh.example.com/b.png", "https://anh.example.com/a.png")
++	q := time.Now().UTC()
++	for i, lui := range []time.Duration{10 * time.Second, 0, 10 * time.Second, 30 * time.Second} { // nhận c, d (mới nhất), b (cùng giây với c), a (cũ nhất)
++		att[i]["sent_at"] = q.Add(-lui).Format(time.RFC3339)
++	}
++	e.hoiAnh("5", "r-1", "@bot như hình trên bị gì", att)
++	_, _, last := anhReq(t, e.up.bodyN(t, 0))
++	var got, want []string
++	for _, p := range last[1:] {
++		got = append(got, p.ImageURL.URL)
++	}
++	for _, k := range []string{"/a.png", "/b.png", "/c.png", "/d.png"} {
++		want = append(want, dataURI("image/png", anh[k]))
++	}
++	if !slices.Equal(got, want) {
++		t.Errorf("thứ tự ảnh gửi model sai: %d phần, muốn a, b, c, d", len(got))
++	}
++	if !strings.Contains(defaultImagePrompt, "theo thứ tự gửi, cũ trước") {
++		t.Error("lời dặn ảnh mặc định không nói thứ tự ảnh")
++	}
++}
++
++// attachments rất dài (KO-18): phần tử thứ maxAttachments+1 trở đi bị bỏ mà không cấp phát theo số phần tử — ~100 nghìn phần tử SỐ (ca xấu nhất: đọc-bỏ
++// phần tử số bằng json.Decoder cấp phát mỗi phần tử) trong trần thân thì số lần cấp phát của decodeInbound chỉ hơn mảng 5 phần tử một hằng nhỏ (bộ đệm bộ
++// giải mã nhân đôi: ~log₂ cỡ thân), không phải ~100 nghìn. Ngữ nghĩa giữ: giữ 4 phần tử đầu, một lý do bỏ "quá 4 phần tử".
++func TestAnhMangLonKhongCapPhatTuyenTinh(t *testing.T) {
++	js, _ := json.Marshal(map[string]any{"attachments": anhKem("https://a.example.com/1", "https://a.example.com/2", "https://a.example.com/3",
++		"https://a.example.com/4")})
++	body := func(extra int) []byte {
++		return []byte(strings.TrimSuffix(string(js), "]}") + strings.Repeat(",1", extra) + "]}")
++	}
++	nho, lon := body(1), body(100_000)
++	if len(lon) > maxBody {
++		t.Fatalf("thân %d byte vượt trần %d", len(lon), maxBody)
++	}
++	for extra, b := range map[int][]byte{1: nho, 100_000: lon} {
++		in, err := decodeInbound(b)
++		if err != nil || len(in.Attachments) != 4 || len(in.Dropped) != 1 || !strings.Contains(in.Dropped[0], "quá 4 phần tử") {
++			t.Errorf("%d phần tử thừa: lỗi %v, giữ %d, lý do %q", extra, err, len(in.Attachments), in.Dropped)
++		}
++	}
++	if _, err := decodeInbound([]byte(strings.TrimSuffix(string(lon), "]}") + ",{]}")); err == nil {
++		t.Error("JSON hỏng sau phần tử thứ 5 mà không lỗi: phần không đọc vẫn phải được kiểm cú pháp")
++	}
++	a := testing.AllocsPerRun(5, func() { _, _ = decodeInbound(nho) })
++	b := testing.AllocsPerRun(5, func() { _, _ = decodeInbound(lon) })
++	t.Logf("cấp phát: 5 phần tử %.0f, 100 004 phần tử %.0f", a, b)
++	if b > a+64 {
++		t.Errorf("cấp phát tăng theo số phần tử: 5 phần tử %.0f lần, 100 004 phần tử %.0f lần", a, b)
++	}
++}
++
+ // Lịch sử: lượt ảnh đã giao ghi [câu hỏi gắn nhãn, chữ đã giao bỏ IMAGE_LABEL] — không ảnh, không base64, không URL; lượt sau (chữ) gửi model lịch sử đó.
+ // Câu giao có chuỗi giống bí mật (đọc từ ảnh) thì không vào lịch sử.
+ func TestAnhLichSuKhongCoAnh(t *testing.T) {
+diff --git a/cmd/chatbridge/contract.go b/cmd/chatbridge/contract.go
+index 523f4a3..59bb7c2 100644
+--- a/cmd/chatbridge/contract.go
++++ b/cmd/chatbridge/contract.go
+@@ -83,17 +83,34 @@ type attachment struct {
+ var attachmentFields = map[string]bool{"message_id": false, "kind": false, "relation": false, "url": false, "mime_type": false,
+ 	"size_bytes": true, "width": true, "height": true, "file_name": false, "caption": false, "sent_at": false}
+ 
+-// imageURLs: url của các tệp kind = "image", đúng thứ tự. relation "recent" (ảnh gửi gần trước câu hỏi, chưa chắc là của câu hỏi) chỉ tính khi câu hỏi
+-// (đã bỏ dấu gọi) trỏ tới ảnh (refersToImage) hoặc chỉ là lời gọi (callOnly); không thì câu tra kho thuần sẽ bị đường ảnh giành mất. "self" / "quoted"
+-// luôn tính.
++// recentWindow: ảnh relation "recent" gửi trong chừng này TRƯỚC câu hỏi thì tính cho câu hỏi dù câu không nhắc tới ảnh — đo thật 29/10: người hỏi đăng ảnh
++// rồi 13–17 s sau mới gõ "nguyên nhân là gì".
++const recentWindow = 60 * time.Second
++
++// imageURLs: url của các tệp kind = "image", xếp theo THỜI GIAN cũ → mới (bên chat xếp mới nhất trước; câu "như hình trên" cần ảnh cũ đứng trước): theo
++// sent_at, cùng sent_at thì đảo thứ tự nhận. relation "recent" (ảnh gửi gần trước câu hỏi, chưa chắc là của câu hỏi) chỉ tính khi câu hỏi (đã bỏ dấu gọi)
++// trỏ tới ảnh (refersToImage), chỉ là lời gọi (callOnly), hoặc câu hỏi có sent_at mà ảnh gửi trong ≤ recentWindow trước nó (ảnh không sau câu hỏi); không
++// thì câu tra kho thuần sẽ bị đường ảnh giành mất. "self" / "quoted" luôn tính.
+ func (in inbound) imageURLs() []string {
+ 	recentOK := refersToImage(in.Question) || callOnly(in.Question)
+-	var out []string
++	type img struct {
++		url string
++		at  time.Time
++	}
++	var imgs []img
+ 	for _, a := range in.Attachments {
+-		if a.Kind == "image" && (a.Relation != "recent" || recentOK) {
+-			out = append(out, a.URL)
++		at, _ := time.Parse(time.RFC3339, a.SentAt) // attachment.validate đã kiểm
++		d := in.SentAt.Sub(at)
++		if a.Kind == "image" && (a.Relation != "recent" || recentOK || !in.SentAt.IsZero() && d >= 0 && d <= recentWindow) {
++			imgs = append(imgs, img{a.URL, at})
+ 		}
+ 	}
++	slices.Reverse(imgs)
++	slices.SortStableFunc(imgs, func(x, y img) int { return x.at.Compare(y.at) })
++	var out []string
++	for _, i := range imgs {
++		out = append(out, i.url)
++	}
+ 	return out
+ }
+ 
+@@ -176,18 +193,24 @@ func decodeInbound(b []byte) (inbound, error) {
+ // parseAttachments đọc giá trị (đã tách nguyên khối) của khoá attachments. Sai khuôn KHÔNG làm hỏng câu hỏi: 400 thì bên chat bỏ CẢ câu hỏi ở mọi phòng,
+ // kể cả khi đường ảnh tắt. Vì vậy: null = vắng; không phải mảng ⇒ bỏ cả attachments; phần tử thứ maxAttachments+1 trở đi bị bỏ; phần tử sai (không phải
+ // đối tượng, khoá lạ / trùng, sai kiểu, thiếu khoá bắt buộc, vượt trần — attachment.validate) bị bỏ riêng. Phần tử bị bỏ không bao giờ được tải. dropped:
+-// lý do ngắn (≤ maxAttachments+1 mục, không URL) để cầu log.
++// lý do ngắn (≤ maxAttachments+1 mục, không URL) để cầu log. Duyệt từng phần tử và DỪNG ở phần tử thứ maxAttachments+1: raw đã là JSON hợp lệ (decodeInbound
++// kiểm cả khối), nên phần thừa không cần đọc — mảng ~100 nghìn phần tử trong trần thân không cấp phát theo số phần tử (giải mã cả mảng thì có; đọc-bỏ từng
++// phần tử số bằng Decoder cũng cấp phát mỗi phần tử).
+ func parseAttachments(raw json.RawMessage) (kept []attachment, dropped []string) {
+ 	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+ 		return nil, nil
+ 	}
+-	var elems []json.RawMessage
+-	if err := json.Unmarshal(raw, &elems); err != nil {
++	dec := json.NewDecoder(bytes.NewReader(raw))
++	if t, _ := dec.Token(); t != json.Delim('[') {
+ 		return nil, []string{"attachments không phải mảng: bỏ cả"}
+ 	}
+-	for i, e := range elems {
++	for i := 0; dec.More(); i++ {
+ 		if i == maxAttachments {
+-			return kept, append(dropped, fmt.Sprintf("quá %d phần tử: bỏ %d phần tử cuối", maxAttachments, len(elems)-maxAttachments))
++			return kept, append(dropped, fmt.Sprintf("quá %d phần tử: bỏ từ phần tử thứ %d", maxAttachments, maxAttachments+1))
++		}
++		var e json.RawMessage
++		if dec.Decode(&e) != nil { // không xảy ra: raw đã là JSON hợp lệ; thôi để không lặp mãi
++			break
+ 		}
+ 		a, err := decodeAttachment(e)
+ 		if err == nil {
+diff --git a/cmd/chatbridge/main.go b/cmd/chatbridge/main.go
+index ba1df2c..a79d113 100644
+--- a/cmd/chatbridge/main.go
++++ b/cmd/chatbridge/main.go
+@@ -55,7 +55,7 @@ const defaultImageRefReply = "Em chưa xem được ảnh trong tin nhắn nên
+ 	"(ví dụ nhăn, rỗ, hố, chảy, nứt…) và xuất hiện lúc nào nhé."
+ 
+ // defaultImagePrompt nối SAU lời dặn hệ thống (LLM_SYSTEM_PROMPT) ở lượt có ảnh. Viết chung: không tên khách, không ngành.
+-const defaultImagePrompt = "Lượt này có kèm ảnh. Trước hết mô tả ngắn điều thật sự nhìn thấy trong ảnh, rồi mới trả lời câu hỏi. " +
++const defaultImagePrompt = "Lượt này có kèm ảnh; các ảnh theo thứ tự gửi, cũ trước. Trước hết mô tả ngắn điều thật sự nhìn thấy trong ảnh, rồi mới trả lời câu hỏi. " +
+ 	"Chỉ nói điều thấy được; không chắc vật gì thì nói là không chắc. Ảnh không đủ rõ để trả lời thì nói ảnh chưa đủ rõ và đề nghị chụp lại. " +
+ 	"Không bịa số, mã hay chữ không có trong ảnh; chỗ không đọc rõ thì ghi [không rõ]. Không có câu hỏi thì mô tả ảnh rồi hỏi lại cần giúp gì."
+ 

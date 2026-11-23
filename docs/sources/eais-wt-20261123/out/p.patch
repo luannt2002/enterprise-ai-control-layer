@@ -1,0 +1,419 @@
+diff --git a/core/pipeline/ask.go b/core/pipeline/ask.go
+index 20c566b..f8247df 100644
+--- a/core/pipeline/ask.go
++++ b/core/pipeline/ask.go
+@@ -285,7 +285,12 @@ func (a *Ask) Handle(ctx context.Context, pr contracts.Principal, req contracts.
+ 		// được câu trả lời thì không nối thêm tài liệu vào.
+ 		if plan.Route == contracts.RouteHybrid && resp.Outcome == contracts.OutcomeResolved {
+ 			kdef, _ := a.RT.Intents.Def(cls.Knowledge)
+-			if err := a.answerKnowledge(ctx, tr, now, a.RT.Policy.Holding(pr, kdef.Capability), in, kdef.Template, &resp, true, "", &why); err != nil {
++			kin := in // phần tri thức chỉ gồm vế mang ý định tri thức (knowledgePart); không tách được thì cả câu
++			if part := knowledgePart(in.Raw, kdef.Keywords); part != "" {
++				kin = a.RT.Normalizer.Normalize(part, normalization.Options{Now: now})
++				why.Execute.Reason("tri thức: chỉ vế mang từ khoá của ý định %s đi truy xuất: %s", kdef.Name, contracts.Quote(part))
++			}
++			if err := a.answerKnowledge(ctx, tr, now, a.RT.Policy.Holding(pr, kdef.Capability), kin, kdef.Template, &resp, true, "", &why); err != nil {
+ 				return Outcome{}, err
+ 			}
+ 		} else if plan.Route == contracts.RouteHybrid {
+@@ -296,7 +301,7 @@ func (a *Ask) Handle(ctx context.Context, pr contracts.Principal, req contracts.
+ 		kpr := a.RT.Policy.Holding(pr, def.Capability)
+ 		if len(rw.parts) > 1 {
+ 			err = a.answerParts(ctx, tr, now, kpr, rw.parts, "câu viết lại của model ở S4", plan.Template, &resp, &why)
+-		} else if parts := normalization.SplitQuestions(in.Raw); len(parts) > 1 {
++		} else if parts := normalization.SplitQuestions(in.Raw); len(parts) > 1 && !a.sameLead(ctx, tr, now, kpr, parts, &why) {
+ 			err = a.answerParts(ctx, tr, now, kpr, parts, "tách tất định: các vế nối bằng “và” / “,” / “?”, mỗi vế có chữ hỏi", plan.Template, &resp, &why)
+ 		} else {
+ 			err = a.answerKnowledge(ctx, tr, now, kpr, in, plan.Template, &resp, false, "", &why)
+@@ -703,14 +708,18 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
+ 		asOf, mark = knowledgeAsOf(in, now, askedText(ctx))
+ 	}
+ 	var rep contracts.RetrievalReport
++	qin := a.expandAbbr(in, now) // truy xuất bằng câu đã mở viết tắt của pack
+ 	ev, err := traces.Measure(tr, "retrieve", func() ([]contracts.Evidence, error) {
+-		kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: asOf, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(in), Report: &rep})
+-		return a.Deps.Knowledge.Retrieve(kctx, pr, in.Raw, knowledgeK)
++		kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: asOf, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(qin), Report: &rep})
++		return a.Deps.Knowledge.Retrieve(kctx, pr, qin.Raw, knowledgeK)
+ 	})
+ 	prefix := part
+ 	if hybrid {
+ 		prefix = "tri thức: "
+ 	}
++	if qin.Raw != in.Raw {
++		why.Execute.Reason("%struy xuất bằng câu đã mở viết tắt của pack: %s", prefix, contracts.Quote(qin.Raw))
++	}
+ 	if mark != "" {
+ 		why.Execute.Reason("%sngày hỏi tài liệu: %s — cuối mốc %s của câu hỏi, không phải hôm nay", prefix, asOf.Format("02/01/2006"), contracts.Quote(mark))
+ 	}
+@@ -794,10 +803,17 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
+ 		return nil
+ 	}
+ 	a.noteModelDraft(ctx, why, prefix, draft.Model, draft.Text)
+-	// S9 — kiểm
++	// S9 — kiểm. Số / mã người hỏi GÕ ("Điều 11", "khoản 2") mà câu trả lời nhắc lại không phải số thiếu bằng chứng — như số của người hỏi ở đường số liệu
++	// (answerMetric). Chỉ lấy span của câu đang trả lời mà có nguyên văn trong câu người hỏi gõ: câu model viết lại mang được số của lịch sử, không phải câu hỏi.
++	var asked []string
++	for _, sp := range in.SpansOf(contracts.ValueQuantity, contracts.ValueMoney, contracts.ValueNumber, contracts.ValueCode) {
++		if strings.Contains(askedText(ctx), sp.Raw) {
++			asked = append(asked, sp.Raw)
++		}
++	}
+ 	violations, _ := traces.Measure(tr, "validate", func() ([]contracts.Violation, error) {
+ 		v := validation.Bound(draft, ev)
+-		v = append(v, validation.Fidelity(a.RT.Normalizer, draft, contracts.ContextPackage{Evidence: ev}, nil, now)...)
++		v = append(v, validation.Fidelity(a.RT.Normalizer, draft, contracts.ContextPackage{Evidence: ev}, asked, now)...)
+ 		v = append(v, validation.ForbidDimensions(a.RT.Normalizer, draft, a.factDimensions(), now)...)
+ 		return append(v, validation.ForbidUnitWords(draft.Text, a.factUnitWords())...), nil
+ 	})
+@@ -878,6 +894,37 @@ func (a *Ask) answerParts(ctx context.Context, tr *traces.Trace, now time.Time,
+ 	return nil
+ }
+ 
++// sameLead báo mọi ý của câu nhiều ý có CÙNG đoạn dẫn đầu — đoạn đầu tiên mang đủ điều ý đó đòi (S7, normalization.AsksOf), truy xuất bằng đúng quyền, ngày
++// hỏi, chủ đề mà answerKnowledge dùng cho ý đó — và ghi vết khi có. Cùng đoạn thì các ý không cần bằng chứng khác nhau: tách chỉ tốn thêm lời gọi model
++// (WIN-I-857: hai ý cùng đoạn dẫn đầu → 2 lời gọi), nên trả lời một lượt cho cả câu. Không gộp khi một ý hỏi lượng nghiệp vụ, không có đoạn, lỗi / thông báo
++// phiên bản (đường từng ý nói rõ ý đó), hay ý "bao lâu" mà đoạn dẫn đầu không nêu thời gian (answerKnowledge có thể xếp đoạn khác lên trước).
++func (a *Ask) sameLead(ctx context.Context, tr *traces.Trace, now time.Time, pr contracts.Principal, parts []string, why *traces.Why) bool {
++	if a.Deps.Knowledge == nil {
++		return false
++	}
++	lead := ""
++	for _, p := range parts {
++		in := a.RT.Normalizer.Normalize(p, normalization.Options{Now: now})
++		if a.asksFactQuantity(in, now) {
++			return false
++		}
++		asOf, _ := knowledgeAsOf(in, now, askedText(ctx))
++		qin := a.expandAbbr(in, now) // như answerKnowledge
++		kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: asOf, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(qin)})
++		ev, err := traces.Measure(tr, "retrieve", func() ([]contracts.Evidence, error) {
++			return a.Deps.Knowledge.Retrieve(kctx, pr, qin.Raw, knowledgeK)
++		})
++		need := normalization.AsksOf(in.Raw)
++		i := slices.IndexFunc(ev, func(e contracts.Evidence) bool { return len(need.Missing(e.Text)) == 0 })
++		if err != nil || i < 0 || (need.HowLong && !normalization.Timed(ev[i].Text)) || (lead != "" && ev[i].ID != lead) {
++			return false
++		}
++		lead = ev[i].ID
++	}
++	why.Execute.Reason("câu tách được %d ý nhưng mọi ý cùng đoạn dẫn đầu %s: không cần bằng chứng khác nhau, trả lời một lượt cho cả câu", len(parts), lead)
++	return true
++}
++
+ // knowledgeAsOf trả ngày hỏi tài liệu của câu tri thức: câu nêu ĐÚNG MỘT mốc thời gian đã qua — kỳ / ngày S2 đọc được ("tháng 3/2025", "hôm qua") hay
+ // "năm <số>" (normalization.PeriodQualifier) — thì là ngày cuối của mốc đó, kèm chữ của mốc; không mốc, nhiều mốc (không đoán mốc nào), mốc chưa qua: hôm nay.
+ // shortcut: lấy bản hiệu lực ở CUỐI mốc — tài liệu đổi bản giữa mốc thì bản đầu mốc không được nhắc; nâng thành thông báo nhiều bản khi gặp ca thật.
+diff --git a/core/pipeline/chu_de.go b/core/pipeline/chu_de.go
+index d158411..c985270 100644
+--- a/core/pipeline/chu_de.go
++++ b/core/pipeline/chu_de.go
+@@ -1,6 +1,44 @@
+ package pipeline
+ 
+-import "github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
++import (
++	"slices"
++	"strings"
++	"time"
++
++	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
++	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
++)
++
++// knowledgePart trả phần TRI THỨC của câu HYBRID: các vế mang từ khoá của ý định tri thức, nối lại theo thứ tự; "" khi không tách được (không vế nào,
++// hay mọi vế đều mang từ khoá) — khi đó dùng cả câu như cũ. Vế cắt ở dấu , ; . ? ! có khoảng trắng hay hết câu theo sau ("1,5 lít" không bị cắt). Vế
++// số liệu (máy nào, hôm nào, bao nhiêu lít) không phải điều tài liệu được hỏi: để nó trong chủ đề thì chữ của nửa số liệu bị chỉ mục đếm là "từ
++// ngoài kho" và phần quy trình bị im oan (WIN-I-659: cả câu 7 / 13 từ ngoài kho, vế tri thức 0).
++func knowledgePart(raw string, keywords []string) string {
++	var clauses []string
++	start := 0
++	for i := 0; i < len(raw); i++ {
++		if strings.IndexByte(",;.?!", raw[i]) >= 0 && (i+1 == len(raw) || raw[i+1] == ' ' || raw[i+1] == '\n') {
++			clauses = append(clauses, raw[start:i+1])
++			start = i + 1
++		}
++	}
++	clauses = append(clauses, raw[start:])
++	var kept []string
++	n := 0
++	for _, c := range clauses {
++		if c = strings.TrimSpace(c); c == "" {
++			continue
++		}
++		n++
++		if slices.ContainsFunc(keywords, func(k string) bool { return normalization.ContainsPhrase(c, k) }) {
++			kept = append(kept, c)
++		}
++	}
++	if len(kept) == 0 || len(kept) == n {
++		return ""
++	}
++	return strings.Join(kept, " ")
++}
+ 
+ // KnowledgeTopic là phần câu hỏi nói về CHỦ ĐỀ, đưa cho chỉ mục tri thức (contracts.KnowledgeQuery.Topic): câu gốc bỏ các span con
+ // số, lượng, tiền, ngày, kỳ, giờ, mã mà S2 đã chuẩn hoá — đó là đối tượng của câu (máy nào, hôm nào, bao nhiêu), không phải điều tài
+@@ -17,3 +55,23 @@ func KnowledgeTopic(in contracts.NormalizedInput) string {
+ 	}
+ 	return string(b)
+ }
++
++// expandAbbr trả câu hỏi với mỗi viết tắt S2 đã phân định (span luật "abbr:…") thay bằng nhãn thuật ngữ của pack ("Đ 5 K 1" → "Điều 5 khoản 1"), đã
++// chuẩn hoá lại; không có viết tắt nào thì trả nguyên in. Chỉ mục tri thức so chữ của TÀI LIỆU, không biết viết tắt của tenant (abbr-001 bộ phát triển:
++// "Đ 5 K 1" truy ra Điều 6). Bí danh của thuật ngữ không bị đổi: "nhiên liệu" vẫn là "nhiên liệu" — chữ tài liệu dùng.
++func (a *Ask) expandAbbr(in contracts.NormalizedInput, now time.Time) contracts.NormalizedInput {
++	var b strings.Builder
++	last := 0
++	for _, sp := range in.Spans {
++		def, ok := a.RT.Normalizer.Term(sp.Value.Text)
++		if sp.Kind != contracts.ValueTerm || !strings.HasPrefix(sp.Rule, "abbr:") || !ok || def.Label == "" || sp.Start < last || sp.End > len(in.Raw) {
++			continue
++		}
++		b.WriteString(in.Raw[last:sp.Start] + def.Label)
++		last = sp.End
++	}
++	if last == 0 {
++		return in
++	}
++	return a.RT.Normalizer.Normalize(b.String()+in.Raw[last:], normalization.Options{Now: now})
++}
+diff --git a/core/pipeline/chu_de_test.go b/core/pipeline/chu_de_test.go
+index 85cfdef..b3d7491 100644
+--- a/core/pipeline/chu_de_test.go
++++ b/core/pipeline/chu_de_test.go
+@@ -34,3 +34,21 @@ func TestKnowledgeTopic(t *testing.T) {
+ 	in.Spans = append(in.Spans, contracts.Span{Kind: contracts.ValueNumber, Start: 3, End: 1}, contracts.Span{Kind: contracts.ValueNumber, Start: 0, End: 999})
+ 	_ = KnowledgeTopic(in)
+ }
++
++// knowledgePart: phần tri thức của câu HYBRID chỉ gồm vế mang từ khoá của ý định tri thức; không tách được (không vế nào / mọi vế) thì "" (dùng cả câu).
++func TestKnowledgePart(t *testing.T) {
++	kw := []string{"quy trình", "khi lệch", "bao lâu"}
++	for _, c := range []struct{ raw, want string }{
++		{"Cầu A tháng 9 kho xuất tổng cộng bao nhiêu lít, rồi quy trình đối soát khi lệch là gì?", "rồi quy trình đối soát khi lệch là gì?"},
++		{"EX-03 hôm qua lệch 1,5 lít; theo quy trình thì sao?", "theo quy trình thì sao?"}, // "1,5" không phải chỗ cắt vế
++		{"Theo quy trình, EX-03 hôm nay cấp bao nhiêu? Lập biên bản trong bao lâu?", "Theo quy trình, Lập biên bản trong bao lâu?"},
++		{"EX-03 hôm nay được cấp bao nhiêu dầu?", ""},                    // không vế nào
++		{"Theo quy trình thì khi lệch phải làm gì?", ""},                 // một vế, có từ khoá: cả câu
++		{"Quy trình đối soát, khi lệch thì sao?", ""},                    // mọi vế đều có từ khoá
++		{"EX-03 hôm nay được cấp bao nhiêu dầu và quy trình là gì?", ""}, // không dấu cắt vế: giữ cả câu (thà như cũ còn hơn cắt sai)
++	} {
++		if got := knowledgePart(c.raw, kw); got != c.want {
++			t.Errorf("knowledgePart(%q) = %q, muốn %q", c.raw, got, c.want)
++		}
++	}
++}
+diff --git a/core/pipeline/hybrid_tri_thuc_test.go b/core/pipeline/hybrid_tri_thuc_test.go
+new file mode 100644
+index 0000000..247af0d
+--- /dev/null
++++ b/core/pipeline/hybrid_tri_thuc_test.go
+@@ -0,0 +1,51 @@
++package pipeline
++
++import (
++	"context"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
++	"github.com/luannt2002/enterprise-ai-control-layer/core/tenant"
++	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/models"
++	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
++	"github.com/luannt2002/enterprise-ai-control-layer/simulations/fixtures"
++)
++
++// WIN-I-659 thu nhỏ: phần tri thức của câu HYBRID chỉ gồm vế mang ý định tri thức. Đưa cả câu làm chủ đề thì chữ của vế số liệu ("tổng cộng", "lít",
++// "cấp"…) bị chỉ mục đếm là từ ngoài kho, phần quy trình im oan ("Chưa có tài liệu…") dù tài liệu nói đúng điều được hỏi.
++func TestHybridTriThucChiVeTriThuc(t *testing.T) {
++	rt, err := tenant.Load("../../tenants/construction/pack")
++	if err != nil {
++		t.Fatal(err)
++	}
++	dir, err := fixtures.LoadDirectory("../../tenants/construction/seed/entities.yaml")
++	if err != nil {
++		t.Fatal(err)
++	}
++	facts, err := fixtures.LoadFacts("../../tenants/construction/seed/facts.yaml", rt, dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	sop := rag.Document{ID: "SOP-FUEL-01", Tenant: "abc-infra", Title: "Quy trình xử lý chênh lệch nhiên liệu", ACL: []string{"director"}, Version: 1,
++		Status: rag.StatusApproved, EffectiveFrom: "2025-01-01",
++		Body: "1. Khi lượng xuất kho và lượng tiêu thụ đo được của một máy lệch nhau quá dung sai trong một ngày, tổ trưởng kho lập biên bản đối soát trong vòng 24 giờ.\n" +
++			"2. Phiếu xuất kho là chứng từ có thẩm quyền cho lượng xuất; số báo cáo hiện trường chỉ dùng để tham khảo.\n" +
++			"4. Kế toán chỉ đối chiếu hoá đơn sau khi biên bản đối soát được ký."}
++	m := &models.Extractive{}
++	now := time.Date(2026, 10, 19, 10, 0, 0, 0, time.FixedZone("ICT", 7*3600))
++	a := &Ask{RT: rt, Deps: Deps{Directory: dir, Facts: facts, Knowledge: rag.NewMemoryIndex("abc-infra", []rag.Document{sop}), Model: m, Now: func() time.Time { return now }}}
++	pr := contracts.Principal{ID: "u-director", TenantID: "abc-infra", Kind: contracts.PrincipalUser, Roles: []string{"director"}}
++	out, err := a.Handle(context.Background(), pr, contracts.AskRequest{ConversationID: "c1", MessageID: "m1", Text: "EX-03 hôm nay được cấp tổng cộng bao nhiêu lít dầu, rồi quy trình đối soát khi lệch là gì?"})
++	if err != nil {
++		t.Fatal(err)
++	}
++	r := out.Response
++	if r.Route != contracts.RouteHybrid || r.Outcome != contracts.OutcomeResolved || !strings.Contains(r.Answer, "3.850") || !strings.Contains(r.Answer, "biên bản đối soát") || m.Calls() != 1 {
++		t.Fatalf("muốn HYBRID: số 3.850 + đoạn quy trình, 1 lời gọi model; được %s/%s, %d lời gọi → %q", r.Route, r.Outcome, m.Calls(), r.Answer)
++	}
++	if ex := strings.Join(out.Decision.Why.Execute.Reasons, "\n"); !strings.Contains(ex, "chỉ vế mang từ khoá của ý định sop_question") {
++		t.Errorf("vết S6 phải nói phần tri thức chỉ lấy vế nào: %q", ex)
++	}
++}
+diff --git a/core/pipeline/nhieu_y_test.go b/core/pipeline/nhieu_y_test.go
+index b1f9ab6..758f8b1 100644
+--- a/core/pipeline/nhieu_y_test.go
++++ b/core/pipeline/nhieu_y_test.go
+@@ -87,3 +87,17 @@ func TestKnowledgeNhieuYCungDoan(t *testing.T) {
+ 		t.Errorf("muốn một lần đoạn mật khẩu, được %s %q", r.Outcome, r.Answer)
+ 	}
+ }
++
++// WIN-I-857 thu nhỏ: hai ý cùng đoạn dẫn đầu thì không cần bằng chứng khác nhau — một lượt trả lời cho cả câu, MỘT lời gọi model, vết S6 nói vì sao
++// không tách. Hai ý khác đoạn (TestKnowledgeNhieuY) vẫn mỗi ý một lời gọi.
++func TestKnowledgeNhieuYCungDoanMotLoiGoi(t *testing.T) {
++	a, m := soTayAsk(t)
++	out := hoiSoTay(t, a, "quan-tri", "c1", "Mật khẩu quản trị dài bao nhiêu ký tự và mật khẩu quản trị đổi sau bao nhiêu ngày?")
++	r := out.Response
++	if r.Outcome != contracts.OutcomeResolved || !strings.Contains(r.Answer, "16 ký tự") || !strings.Contains(r.Answer, "90 ngày") || m.Calls() != 1 {
++		t.Errorf("muốn RESOLVED, đủ hai ý, 1 lời gọi model; được %s, %d lời gọi → %q", r.Outcome, m.Calls(), r.Answer)
++	}
++	if ex := strings.Join(out.Decision.Why.Execute.Reasons, "\n"); !strings.Contains(ex, "cùng đoạn dẫn đầu") || strings.Contains(ex, "ý 2: ") {
++		t.Errorf("vết S6 phải nói các ý cùng đoạn dẫn đầu và không truy xuất từng ý để trả lời: %q", ex)
++	}
++}
+diff --git a/core/pipeline/so_cau_hoi_test.go b/core/pipeline/so_cau_hoi_test.go
+new file mode 100644
+index 0000000..0a430f0
+--- /dev/null
++++ b/core/pipeline/so_cau_hoi_test.go
+@@ -0,0 +1,58 @@
++package pipeline
++
++import (
++	"context"
++	"testing"
++
++	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
++	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/models"
++)
++
++// modelNhacSo diễn đạt bằng đoạn đầu và mở câu bằng dau — như model thật hay nhắc lại "Theo khoản 2 Điều 11" của câu hỏi.
++type modelNhacSo struct{ dau string }
++
++func (m modelNhacSo) Generate(_ context.Context, req models.Request) (contracts.Draft, error) {
++	e := req.Evidence[0]
++	return contracts.Draft{Text: m.dau + e.Text, Model: "gia", Claims: []contracts.Claim{{Text: e.Text, EvidenceIDs: []string{e.ID}}}}, nil
++}
++
++// S9 đường tri thức: số người hỏi gõ ("khoản 2", "Điều 11") mà câu trả lời nhắc lại không phải số thiếu bằng chứng — không chặn oan. Số không có trong câu
++// hỏi lẫn bằng chứng vẫn bị chặn (fallback_unverified), kể cả khi nó đứng cạnh số của câu hỏi.
++func TestKnowledgeSoCauHoi(t *testing.T) {
++	a, _ := soTayAsk(t)
++	const cau = "Theo khoản 2 Điều 11 của quy định nghỉ phép, phải báo trước bao lâu?"
++	for _, c := range []struct {
++		dau  string
++		want contracts.Outcome
++	}{
++		{"Theo khoản 2 Điều 11: ", contracts.OutcomeResolved},
++		{"Theo khoản 2 Điều 77: ", contracts.OutcomeSystemFailure},  // 77 không có trong câu hỏi lẫn bằng chứng
++		{"Theo khoản 2 Điều 211: ", contracts.OutcomeSystemFailure}, // "11" của câu hỏi không che được đuôi của số lớn hơn
++	} {
++		a.Deps.Model = modelNhacSo{c.dau}
++		r := hoiSoTay(t, a, "nhan-vien", "c1", cau).Response
++		if r.Outcome != c.want {
++			t.Errorf("model mở câu %q: muốn %s, được %s %+v → %q", c.dau, c.want, r.Outcome, r.Verdict.Violations, r.Answer)
++		}
++	}
++}
++
++// Số được miễn chỉ là số người hỏi GÕ ở lượt này: câu model viết lại mang được "11" từ lượt trước (rào checkRewrite cho phép số của lịch sử), nhưng câu trả lời
++// nhắc "Điều 11" mà bằng chứng không có thì vẫn bị chặn.
++func TestKnowledgeSoCauHoiChiSoNguoiGo(t *testing.T) {
++	a, _ := soTayAsk(t)
++	a.Deps.History = NewMemoryHistory(5)
++	a.Deps.Rewriter = &vietLaiGia{bang: map[string]RewriteResult{
++		"Còn khoản 2 thì sao?": viet("Theo khoản 2 Điều 11 của quy định nghỉ phép, phải báo trước bao lâu?"),
++	}}
++	a.Deps.Model = modelNhacSo{"Theo Điều 11: "}
++	if r := hoiSoTay(t, a, "nhan-vien", "c-so", "Theo Điều 11 của quy định nghỉ phép, phải báo trước bao lâu?").Response; r.Outcome != contracts.OutcomeResolved {
++		t.Fatalf("lượt 1 (người hỏi gõ Điều 11): muốn RESOLVED, được %s %q", r.Outcome, r.Answer)
++	}
++	a.Deps.Model = modelNhacSo{"Theo khoản 2 Điều 11: "}
++	out := hoiSoTay(t, a, "nhan-vien", "c-so", "Còn khoản 2 thì sao?")
++	s4Co(t, out, "→ dùng:")
++	if r := out.Response; r.Outcome != contracts.OutcomeSystemFailure {
++		t.Errorf("lượt 2: \"11\" chỉ có trong lịch sử — muốn bị chặn (SYSTEM_FAILURE), được %s %q", r.Outcome, r.Answer)
++	}
++}
+diff --git a/core/pipeline/viet_tat_test.go b/core/pipeline/viet_tat_test.go
+new file mode 100644
+index 0000000..11e2ad9
+--- /dev/null
++++ b/core/pipeline/viet_tat_test.go
+@@ -0,0 +1,47 @@
++package pipeline
++
++import (
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
++	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
++)
++
++// expandAbbr: viết tắt pack khai ("Đ", "K" — lexicon ví dụ kho tri thức) mở thành nhãn thuật ngữ; chữ thường "đ", "k" không phải viết tắt; câu không có viết
++// tắt giữ nguyên (cùng giá trị, không chuẩn hoá lại).
++func TestExpandAbbr(t *testing.T) {
++	a, _ := soTayAsk(t)
++	now := time.Date(2026, 10, 20, 10, 0, 0, 0, time.UTC)
++	for q, want := range map[string]string{
++		"Đ 5 K 1 quy định gì?":             "Điều 5 khoản 1 quy định gì?",
++		"Theo Đ 30, K 2 thì sao?":          "Theo Điều 30, khoản 2 thì sao?",
++		"nghỉ 3 đ k được không?":           "nghỉ 3 đ k được không?",
++		"Quy trình xin nghỉ phép thế nào?": "Quy trình xin nghỉ phép thế nào?",
++		"Điều 5 khoản 1 quy định gì?":      "Điều 5 khoản 1 quy định gì?",
++	} {
++		in := a.RT.Normalizer.Normalize(q, normalization.Options{Now: now})
++		if got := a.expandAbbr(in, now).Raw; got != want {
++			t.Errorf("expandAbbr(%q) = %q, muốn %q", q, got, want)
++		}
++	}
++}
++
++// abbr-001 bộ phát triển thu nhỏ: "Đ 5 K 1 quy định gì?" phải truy ra khoản 1 Điều 5, không phải điều khác nhiều chữ "quy định" hơn; vết S6 nói câu đã mở.
++func TestVietTatTruyXuat(t *testing.T) {
++	a, m := soTayAsk(t)
++	a.Deps.Knowledge = rag.NewMemoryIndex(a.RT.Meta.Tenant, []rag.Document{{ID: "TT-MAU", Tenant: a.RT.Meta.Tenant, Title: "Thông tư mẫu",
++		ACL: []string{"nhan-vien"}, Version: 1, Status: rag.StatusApproved, EffectiveFrom: "2021-01-01",
++		Body: "## Điều 5. Phân loại hệ thống thông tin\n1. Hệ thống thông tin được phân loại theo năm cấp độ.\n2. Tổ chức tự xác định cấp độ.\n" +
++			"## Điều 6. Quy chế an toàn thông tin\n1. Quy chế quy định việc quản lý tài sản theo quy định của tổ chức.\n2. Quy chế quy định chế độ báo cáo.\n" +
++			"## Điều 7. Quản lý tài sản\n1. Tổ chức quy định việc kiểm kê tài sản.\n2. Tổ chức quy định việc thanh lý tài sản.\n" +
++			"## Điều 8. Quản lý nhân sự\n1. Tổ chức quy định trách nhiệm của cá nhân.\n2. Tổ chức quy định việc đào tạo.\n"}})
++	out := hoiSoTay(t, a, "nhan-vien", "c1", "Đ 5 K 1 quy định gì?")
++	if r := out.Response; !strings.Contains(r.Answer, "năm cấp độ") || m.Calls() != 1 {
++		t.Errorf("muốn trích khoản 1 Điều 5 (năm cấp độ), được %s → %q", r.Outcome, r.Answer)
++	}
++	if ex := strings.Join(out.Decision.Why.Execute.Reasons, "\n"); !strings.Contains(ex, "“Điều 5 khoản 1 quy định gì?”") {
++		t.Errorf("vết S6 phải kể câu đã mở viết tắt: %q", ex)
++	}
++}
+diff --git a/examples/01-knowledge-base/pack/lexicon.yaml b/examples/01-knowledge-base/pack/lexicon.yaml
+index 60b185b..8bdd503 100644
+--- a/examples/01-knowledge-base/pack/lexicon.yaml
++++ b/examples/01-knowledge-base/pack/lexicon.yaml
+@@ -1,2 +1,11 @@
+-# Không có đơn vị, thuật ngữ hay mã nào: kho chỉ có tài liệu.
++# Không có đơn vị hay mã nào: kho chỉ có tài liệu.
+ units: []
++
++# Viết tắt điều / khoản của văn bản quy định ("Đ 5 K 1" = Điều 5 khoản 1). Pack chỉ khai nghĩa; mã mở viết tắt thành nhãn thuật ngữ khi truy xuất
++# tài liệu (chỉ mục so chữ của tài liệu, không biết viết tắt của tenant). Viết tắt so khớp đúng chữ hoa: "k", "đ" thường không bị mở.
++terms:
++  - {term: dieu, label: Điều, aliases: [điều]}
++  - {term: khoan, label: khoản, aliases: [khoản]}
++abbreviations:
++  - {abbr: Đ, meanings: [{term: dieu}]}
++  - {abbr: K, meanings: [{term: khoan}]}

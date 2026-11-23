@@ -1,0 +1,15 @@
+build eais-nap từ /tmp/claude-1000/-home-luannt-application/477a7da9-11cb-4a8e-ad01-6f9902c41f60/scratchpad/wt/ko-lai (f24c0e9, 0 tệp chưa commit)
+time=2026-10-30T15:55:20.512+07:00 level=INFO msg="pack chỉ tài liệu (không có sources.yaml): chỉ nạp docs/" pack=/home/luannt/application/notes/eais/z-luannt-eais-case-kieu-oanh/eais/pack
+time=2026-10-30T15:55:20.512+07:00 level=WARN msg="BẬT truy hồi lai: chữ đoạn tài liệu của tenant + câu hỏi gửi ra dịch vụ nhúng; câu hỏi + đoạn ứng viên gửi ra dịch vụ xếp lại (nếu bật)" không_gian=jina-embeddings-v5-text-small/1024/retrieval.passage xếp_lại=true min_score=0.175
+time=2026-10-30T15:55:20.512+07:00 level=WARN msg="pack không có tool lệnh nào (tools.yaml vắng, đổi tên hay rỗng): không có route /v1/commands/<tool>" pack=/home/luannt/application/notes/eais/z-luannt-eais-case-kieu-oanh/eais/pack
+time=2026-10-30T16:04:18.555+07:00 level=INFO msg="đã đồng bộ vector kho tri thức" tenant=kieu-oanh-son vector="jina-embeddings-v5-text-small/1024/retrieval.passage: 6314 vector mới, 0 xoá"
+NẠP kieu-oanh-son: 0 quan sát, 0 cách ly (0 ghi mới, 0 đã có từ lần nạp cùng mã), 0 bản tài liệu bị giữ (không công bố), 0 bản giữ nguyên công bố
+tài liệu đã nạp: 818 bản
+mã lần nạp: load-fec4849e2e5915a4
+phiên bản dữ liệu: b4ee60c323207b6639a3353c6a81d1c79c67879ef15e238626230936f923506a
+phiên bản pack: e87d7ab2b9ec0535
+thời gian: 537867 ms
+xem cách ly: eais quarantine -tenant kieu-oanh-son load-fec4849e2e5915a4
+vector: jina-embeddings-v5-text-small/1024/retrieval.passage: 6314 vector mới, 0 xoá
+nap rc=0
+16:04:18

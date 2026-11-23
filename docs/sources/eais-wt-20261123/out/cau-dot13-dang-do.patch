@@ -1,0 +1,570 @@
+--- /tmp/claude-1000/-home-luannt-application/477a7da9-11cb-4a8e-ad01-6f9902c41f60/scratchpad/bb/truoc-dot13/contract.go	2026-10-26 18:56:23.988987516 +0700
++++ contract.go	2026-10-26 18:58:04.328172843 +0700
+@@ -22,8 +22,8 @@
+ 
+ const (
+ 	webhookPath      = "/v1/hooks/chat-question"
+-	maxBody          = 32 << 10 // trần thân webhook: câu hỏi tối đa maxQuestionRunes ký tự (≤ 4 byte mỗi ký tự) cộng vài trường ngắn
+-	maxQuestionRunes = 2000     // bằng trần câu hỏi của EAIS (core/pipeline.MaxTextRunes): câu dài hơn thì EAIS cũng từ chối
++	maxBody          = 128 << 10 // trần thân webhook: câu hỏi tối đa maxQuestionBytes (ký tự điều khiển thoát \uXXXX tốn tới 6×) cộng vài trường ngắn
++	maxQuestionBytes = 16384     // trần tin của bên chat (byte UTF-8): câu hỏi không thể dài hơn một tin
+ 	maxRequestID     = 2048
+ 	maxCallbackURL   = 2048
+ 	maxIDDigits      = 32
+@@ -122,8 +122,8 @@
+ 		return fmt.Errorf("callback_url rỗng hoặc dài quá %d byte", maxCallbackURL)
+ 	case strings.TrimSpace(in.Question) == "":
+ 		return errors.New("question rỗng")
+-	case utf8.RuneCountInString(in.Question) > maxQuestionRunes:
+-		return fmt.Errorf("question dài quá %d ký tự", maxQuestionRunes)
++	case len(in.Question) > maxQuestionBytes:
++		return fmt.Errorf("question dài quá %d byte", maxQuestionBytes)
+ 	case !digits(in.ConversationID) || !digits(in.MessageID) || !digits(in.SenderContactID):
+ 		return fmt.Errorf("conversation_id, message_id, sender_contact_id phải là chuỗi 1–%d chữ số", maxIDDigits)
+ 	case in.ExpiresAt.IsZero():
+@@ -149,11 +149,11 @@
+ 	return true
+ }
+ 
+-// clampAnswer cắt khoảng trắng hai đầu; còn dài quá maxAnswerBytes BYTE thì cắt ở ranh giới rune (không bao giờ giữa một rune) sao cho
+-// kết quả cộng dấu "…" (3 byte) vẫn ≤ maxAnswerBytes.
++// clampAnswer bỏ ký tự NUL (bên chat từ chối tin có NUL ⇒ 4xx ⇒ mất câu trả lời), cắt khoảng trắng hai đầu; còn dài quá maxAnswerBytes BYTE
++// thì cắt ở ranh giới rune (không bao giờ giữa một rune) sao cho kết quả cộng dấu "…" (3 byte) vẫn ≤ maxAnswerBytes.
+ func clampAnswer(s string) string {
+ 	const ellipsis = "…"
+-	s = strings.TrimSpace(s)
++	s = strings.TrimSpace(strings.ReplaceAll(s, "\x00", ""))
+ 	if len(s) <= maxAnswerBytes {
+ 		return s
+ 	}
+--- /tmp/claude-1000/-home-luannt-application/477a7da9-11cb-4a8e-ad01-6f9902c41f60/scratchpad/bb/truoc-dot13/bridge.go	2026-10-26 18:56:23.988853779 +0700
++++ bridge.go	2026-10-26 18:57:19.056802311 +0700
+@@ -43,12 +43,15 @@
+ 	client  *http.Client
+ 	ans     answerer
+ 	keyHash [32]byte
+-	slots   chan struct{} // trần đồng thời: việc đang HỎI bộ trả lời giữ một chỗ (gửi callback thì không)
++	// queue: hàng đợi có trần (QUEUE_SIZE); MAX_INFLIGHT worker lấy việc ra hỏi bộ trả lời. Gửi callback chạy ngoài worker.
++	queue chan inbound
+ 	// reserve: bộ trả lời phải xong trước expires_at − reserve, để còn kịp gửi callback (câu trả lời hoặc busyAnswer).
+-	reserve   time.Duration
+-	retryBase time.Duration // nghỉ giữa các lần thử: retryBase, 2×, 4×… tới retryMax
+-	retryMax  time.Duration
+-	// base: mọi việc chạy dưới nó; stop huỷ nó lúc tắt (dừng gọi model / EAIS và vòng gửi lại callback). dropped đếm câu trả lời bị bỏ vì tắt.
++	reserve      time.Duration
++	retryBase    time.Duration // nghỉ giữa các lần gửi lại callback: retryBase, 2×, 4×… tới retryMax (429 thì theo Retry-After, trần retryMax)
++	retryMax     time.Duration
++	modelWaitMax time.Duration // trần MỖI lần chờ trước khi gọi lại model (Retry-After lớn không giữ worker hàng giờ)
++	seenMax      int           // trần số request_id nhớ để chống trùng
++	// base: mọi việc chạy dưới nó; stop huỷ nó lúc tắt (dừng worker, lời gọi model / EAIS và vòng gửi lại callback). dropped đếm việc bị bỏ vì tắt.
+ 	base    context.Context
+ 	stop    context.CancelFunc
+ 	dropped atomic.Int64
+@@ -56,12 +59,13 @@
+ 	mu        sync.Mutex
+ 	seen      map[string]time.Time // request_id → expires_at (chống trùng)
+ 	lastSweep time.Time
+-	wg        sync.WaitGroup
++	wg        sync.WaitGroup // mỗi việc đã nhận (202) giữ một đơn vị tới khi xong hẳn, kể cả lúc gửi callback
+ }
+ 
+ func newBridge(cfg config, log *slog.Logger) *bridge {
+-	b := &bridge{cfg: cfg, log: log, keyHash: sha256.Sum256([]byte(cfg.Key)), slots: make(chan struct{}, cfg.MaxInflight),
+-		reserve: 5 * time.Second, retryBase: time.Second, retryMax: time.Minute, seen: map[string]time.Time{}}
++	b := &bridge{cfg: cfg, log: log, keyHash: sha256.Sum256([]byte(cfg.Key)), queue: make(chan inbound, cfg.QueueSize),
++		reserve: 5 * time.Second, retryBase: time.Second, retryMax: time.Minute, modelWaitMax: 20 * time.Second, seenMax: 10000,
++		seen: map[string]time.Time{}}
+ 	b.base, b.stop = context.WithCancel(context.Background())
+ 	// SSRF: KHÔNG theo chuyển hướng — 3xx từ host được phép có thể trỏ ra host ngoài danh sách. 3xx được coi là lỗi không thử lại.
+ 	b.client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+@@ -71,6 +75,9 @@
+ 	default:
+ 		b.ans = &llmAnswerer{b: b, hist: newHistory(cfg.HistoryTurns, maxConversations, historyTTL)}
+ 	}
++	for range cfg.MaxInflight {
++		go b.worker()
++	}
+ 	return b
+ }
+ 
+@@ -83,8 +90,8 @@
+ 	return mux
+ }
+ 
+-// webhook: xác thực → giải mã chặt → kiểm hợp đồng + host callback → chống trùng + trần đồng thời → 202 → xử lý nền.
+-// Log CHỈ mã trạng thái, thời gian, message_id và lý do từ chối — không câu hỏi, không request_id, không callback_url, không token.
++// webhook: xác thực → giải mã chặt → kiểm hợp đồng + host callback → chống trùng + đưa vào hàng đợi → 202.
++// Log CHỈ mã trạng thái, thời gian, message_id ĐÃ kiểm và lý do từ chối — không câu hỏi, không request_id, không callback_url, không token.
+ func (b *bridge) webhook(w http.ResponseWriter, r *http.Request) {
+ 	start := time.Now()
+ 	status, msgID, reason := b.accept(w, r)
+@@ -113,21 +120,22 @@
+ 	if err != nil {
+ 		return fail(http.StatusBadRequest, err.Error())
+ 	}
+-	msgID = in.MessageID
+ 	if err := in.validate(time.Now()); err != nil {
+ 		return fail(http.StatusBadRequest, err.Error())
+ 	}
++	msgID = in.MessageID // chỉ sau khi kiểm: message_id chưa kiểm có thể là chữ tuỳ ý (nội dung, ký tự xuống dòng giả dòng log)
+ 	if err := b.callbackAllowed(in.CallbackURL); err != nil {
+ 		return fail(http.StatusBadRequest, err.Error())
+ 	}
+ 	switch b.admit(in) {
+-	case admitBusy:
+-		return fail(http.StatusServiceUnavailable, "cầu đang đủ việc, thử lại sau")
++	case admitQueueFull:
++		return fail(http.StatusServiceUnavailable, "hàng đợi đầy, thử lại sau")
++	case admitSeenFull:
++		return fail(http.StatusServiceUnavailable, "bộ nhớ chống trùng đầy, thử lại sau")
+ 	case admitDuplicate: // bên chat gửi lại (vd. mất phản hồi 202): xác nhận đã nhận, KHÔNG xử lý lần hai
+ 		writeJSON(w, http.StatusAccepted, map[string]string{"status": "duplicate"})
+ 		return http.StatusAccepted, msgID, "request_id trùng, bỏ qua"
+ 	}
+-	go b.process(in)
+ 	writeJSON(w, http.StatusAccepted, map[string]string{"status": "accepted"})
+ 	return http.StatusAccepted, msgID, ""
+ }
+@@ -142,8 +150,8 @@
+ 	return subtle.ConstantTimeCompare(got[:], b.keyHash[:]) == 1
+ }
+ 
+-// callbackAllowed: chống SSRF. callback_url phải là https, hoặc http tới loopback; không userinfo; host:port (cổng mặc định theo scheme)
+-// khớp ĐÚNG một mục của EAIS_CHATBRIDGE_CALLBACK_HOSTS. Lời lỗi không nhắc lại URL (có thể mang bí mật ở query).
++// callbackAllowed: chống SSRF. callback_url phải là https, hoặc http tới IP loopback viết bằng số; không userinfo; host:port (cổng mặc định
++// theo scheme) khớp ĐÚNG một mục của EAIS_CHATBRIDGE_CALLBACK_HOSTS. Lời lỗi không nhắc lại URL (có thể mang bí mật ở query).
+ func (b *bridge) callbackAllowed(raw string) error {
+ 	u, err := url.Parse(raw)
+ 	if err != nil || u.Opaque != "" || u.User != nil || u.Host == "" {
+@@ -155,12 +163,12 @@
+ 		if port == "" {
+ 			port = "443"
+ 		}
+-	case u.Scheme == "http" && isLoopback(host):
++	case u.Scheme == "http" && isLoopbackIP(host):
+ 		if port == "" {
+ 			port = "80"
+ 		}
+ 	default:
+-		return errors.New("callback_url phải là https, hoặc http tới loopback")
++		return errors.New("callback_url phải là https, hoặc http tới IP loopback (127.0.0.0/8, ::1)")
+ 	}
+ 	if !b.cfg.CallbackHosts[net.JoinHostPort(host, port)] {
+ 		return errors.New("host:port của callback_url không nằm trong danh sách cho phép")
+@@ -168,9 +176,10 @@
+ 	return nil
+ }
+ 
+-func isLoopback(host string) bool {
++// isLoopbackIP chỉ nhận IP loopback viết bằng số. Không nhận tên ("localhost"): tên đi qua phân giải, mà phân giải không do cầu kiểm.
++func isLoopbackIP(host string) bool {
+ 	ip := net.ParseIP(host)
+-	return host == "localhost" || (ip != nil && ip.IsLoopback())
++	return ip != nil && ip.IsLoopback()
+ }
+ 
+ type admitResult int
+@@ -178,11 +187,12 @@
+ const (
+ 	admitOK admitResult = iota
+ 	admitDuplicate
+-	admitBusy
++	admitQueueFull
++	admitSeenFull
+ )
+ 
+-// admit: chống trùng request_id (nhớ tới expires_at của nó) và giữ một chỗ đồng thời. Đủ chỗ thì 503, KHÔNG ghi nhớ request_id — bên chat
+-// gửi lại sau thì vẫn được xử lý.
++// admit: chống trùng request_id (nhớ tới expires_at của nó) rồi đưa việc vào hàng đợi. Hàng đợi đầy hoặc bộ nhớ chống trùng đầy thì 503 và
++// KHÔNG ghi nhớ request_id — bên chat gửi lại sau thì vẫn được xử lý.
+ func (b *bridge) admit(in inbound) admitResult {
+ 	b.mu.Lock()
+ 	defer b.mu.Unlock()
+@@ -198,26 +208,57 @@
+ 	if _, dup := b.seen[in.RequestID]; dup {
+ 		return admitDuplicate
+ 	}
++	if len(b.seen) >= b.seenMax {
++		return admitSeenFull
++	}
++	b.wg.Add(1)
+ 	select {
+-	case b.slots <- struct{}{}:
++	case b.queue <- in:
+ 	default:
+-		return admitBusy
++		b.wg.Done()
++		return admitQueueFull
+ 	}
+ 	b.seen[in.RequestID] = in.ExpiresAt
+-	b.wg.Add(1)
+ 	return admitOK
+ }
+ 
+-// process chạy nền một việc đã nhận: hỏi bộ trả lời rồi gửi callback. Một dòng log kết cục mỗi việc (đếm được bằng grep "việc xong").
+-func (b *bridge) process(in inbound) {
+-	defer b.wg.Done()
++// worker lấy việc từ hàng đợi và hỏi bộ trả lời. Cầu tắt (b.stop) thì thoát; việc còn trong hàng đợi bị bỏ và đếm vào dropped.
++func (b *bridge) worker() {
++	for {
++		select {
++		case in := <-b.queue:
++			b.answer(in)
++		case <-b.base.Done():
++			for {
++				select {
++				case <-b.queue:
++					b.dropped.Add(1)
++					b.wg.Done()
++				default:
++					return
++				}
++			}
++		}
++	}
++}
++
++// answer hỏi bộ trả lời cho một việc rồi giao phần gửi callback cho goroutine riêng: worker rảnh NGAY khi có câu trả lời — gửi lại callback
++// có thể kéo tới expires_at, giữ worker trong lúc đó thì bên chat sập một lúc là hàng đợi kẹt. Một dòng log kết cục mỗi việc ("việc xong").
++func (b *bridge) answer(in inbound) {
+ 	start := time.Now()
+-	ctx, cancel := context.WithDeadline(b.base, in.ExpiresAt.Add(-b.reserve))
++	if !start.Before(in.ExpiresAt) { // chờ trong hàng đợi tới quá hạn: không hỏi, không gửi
++		b.log.Warn("việc xong", "message_id", in.MessageID, "kết cục", "expired_in_queue", "ms", 0, "trace_id", "")
++		b.wg.Done()
++		return
++	}
++	// Hạn của bộ trả lời: sớm hơn giữa expires_at − reserve (còn kịp gửi callback) và ANSWER_TIMEOUT (trần tổng, kể cả các lần chờ thử lại).
++	deadline := in.ExpiresAt.Add(-b.reserve)
++	if t := start.Add(b.cfg.AnswerTimeout); t.Before(deadline) {
++		deadline = t
++	}
++	ctx, cancel := context.WithDeadline(b.base, deadline)
+ 	answer, traceID, err := b.ans.ask(ctx, in)
+ 	cancel()
+-	// Nhả chỗ NGAY khi có câu trả lời: gửi lại callback có thể kéo tới expires_at; giữ chỗ trong lúc đó thì bên chat sập một lúc là mọi câu
+-	// hỏi mới bị 503.
+-	<-b.slots
+ 	answer = clampAnswer(answer)
+ 	outcome, cause := "answered", ""
+ 	switch {
+@@ -225,14 +266,21 @@
+ 		answer, outcome, cause = busyAnswer, "busy", err.Error()
+ 	case answer == "":
+ 		b.log.Warn("việc xong", "message_id", in.MessageID, "kết cục", "empty", "ms", time.Since(start).Milliseconds(), "trace_id", traceID)
++		b.wg.Done()
+ 		return
+ 	}
++	go b.deliver(in, answer, outcome, cause, traceID, start)
++}
++
++// deliver gửi callback, lưu lịch sử khi bên chat đã nhận (chỉ lượt trả lời thật) và ghi dòng kết cục.
++func (b *bridge) deliver(in inbound, answer, outcome, cause, traceID string, start time.Time) {
++	defer b.wg.Done()
+ 	status, attempts, cbErr := b.callback(in, answer)
+ 	if cbErr == nil && outcome == "answered" {
+ 		b.ans.delivered(in, answer)
+ 	}
+ 	lv, cbCause := slog.LevelInfo, ""
+-	if cbErr != nil || err != nil {
++	if cbErr != nil || cause != "" {
+ 		lv = slog.LevelWarn
+ 	}
+ 	if cbErr != nil {
+@@ -250,11 +298,14 @@
+ 	errShutdown = errors.New("cầu đang tắt, bỏ câu trả lời")
+ )
+ 
+-// callback POST {request_id, answer} tới callback_url. 5xx hoặc lỗi mạng: gửi lại ĐÚNG thân đó (dựng một lần), nghỉ retryBase nhân đôi tới
+-// retryMax, cho tới expires_at. 3xx / 4xx: không gửi lại. Không bao giờ gửi sau expires_at: kiểm trước mỗi lần, và mỗi lần chạy dưới hạn
+-// expires_at (đang gửi dở mà tới hạn thì bị huỷ). Cầu tắt (b.stop) thì dừng ngay, trả errShutdown.
++// callback POST {request_id, answer} tới callback_url, gửi lại ĐÚNG thân đó (dựng một lần) cho tới expires_at khi:
++//   - 5xx hoặc lỗi mạng: nghỉ retryBase nhân đôi tới retryMax;
++//   - 429 (bên chat giới hạn nhịp gửi): nghỉ theo Retry-After, trần retryMax.
++//
++// 3xx / 4xx khác: không gửi lại. Không bao giờ gửi sau expires_at: kiểm trước mỗi lần, và mỗi lần chạy dưới hạn expires_at (đang gửi dở mà
++// tới hạn thì bị huỷ). Cầu tắt (b.stop) thì dừng ngay, trả errShutdown.
+ func (b *bridge) callback(in inbound, answer string) (status, attempts int, err error) {
+-	body, err := json.Marshal(callbackBody{RequestID: in.RequestID, Answer: answer})
++	body, err := marshalJSON(callbackBody{RequestID: in.RequestID, Answer: answer})
+ 	if err != nil {
+ 		return 0, 0, err
+ 	}
+@@ -274,16 +325,23 @@
+ 		if !time.Now().Before(in.ExpiresAt) {
+ 			return status, attempts - 1, stopped(errExpired)
+ 		}
+-		status, err = b.post(ctx, in.CallbackURL, body)
++		var ra time.Duration
++		status, ra, err = b.post(ctx, in.CallbackURL, body)
++		pause := wait
+ 		switch {
+ 		case err == nil && status/100 == 2:
+ 			return status, attempts, nil
++		case err == nil && status == http.StatusTooManyRequests:
++			err = fmt.Errorf("callback trả %d", status)
++			if ra > 0 {
++				pause = min(ra, b.retryMax)
++			}
+ 		case err == nil && status < 500:
+ 			return status, attempts, fmt.Errorf("callback trả %d, không thử lại", status)
+ 		case err == nil:
+ 			err = fmt.Errorf("callback trả %d", status)
+ 		}
+-		if !sleep(ctx, wait) {
++		if !sleep(ctx, pause) {
+ 			if b.base.Err() != nil {
+ 				return status, attempts, stopped(errShutdown)
+ 			}
+@@ -293,8 +351,8 @@
+ 	}
+ }
+ 
+-// drain chờ mọi việc đã nhận xong tối đa grace; quá thì huỷ (dừng gọi model / EAIS và vòng gửi lại callback) rồi chờ chúng thoát. Trả số câu
+-// trả lời bị bỏ vì tắt.
++// drain chờ mọi việc đã nhận xong tối đa grace; quá thì huỷ (worker, lời gọi model / EAIS, vòng gửi lại callback) rồi chờ chúng thoát. Trả số
++// việc bị bỏ vì tắt (còn trong hàng đợi, hoặc đã có câu trả lời mà chưa gửi được). Gọi SAU khi server HTTP đã dừng hẳn (serve trong main.go).
+ func (b *bridge) drain(grace time.Duration) int64 {
+ 	done := make(chan struct{})
+ 	go func() { b.wg.Wait(); close(done) }()
+@@ -307,21 +365,22 @@
+ 	return b.dropped.Load()
+ }
+ 
+-func (b *bridge) post(ctx context.Context, target string, body []byte) (int, error) {
++// post gửi một lần; trả mã HTTP và Retry-After (0 nếu không có).
++func (b *bridge) post(ctx context.Context, target string, body []byte) (int, time.Duration, error) {
+ 	ctx, cancel := context.WithTimeout(ctx, callbackTimeout)
+ 	defer cancel()
+ 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
+ 	if err != nil {
+-		return 0, errors.New("không dựng được yêu cầu callback")
++		return 0, 0, errors.New("không dựng được yêu cầu callback")
+ 	}
+ 	req.Header.Set("Content-Type", "application/json")
+ 	resp, err := b.client.Do(req)
+ 	if err != nil {
+-		return 0, netErr(err)
++		return 0, 0, netErr(err)
+ 	}
+ 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+ 	resp.Body.Close()
+-	return resp.StatusCode, nil
++	return resp.StatusCode, retryAfter(resp.Header.Get("Retry-After")), nil
+ }
+ 
+ // netErr bỏ URL khỏi lỗi của http.Client (url.Error in cả URL, mà callback_url có thể mang bí mật ở query).
+@@ -333,6 +392,17 @@
+ 	return err
+ }
+ 
++// marshalJSON như json.Marshal nhưng KHÔNG thoát < > & thành <…: thân gửi đi (callback, model, EAIS) giữ nguyên chữ.
++func marshalJSON(v any) ([]byte, error) {
++	var buf bytes.Buffer
++	enc := json.NewEncoder(&buf)
++	enc.SetEscapeHTML(false)
++	if err := enc.Encode(v); err != nil {
++		return nil, err
++	}
++	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
++}
++
+ // sleep nghỉ d, trả false nếu ctx hết trước.
+ func sleep(ctx context.Context, d time.Duration) bool {
+ 	t := time.NewTimer(d)
+--- /tmp/claude-1000/-home-luannt-application/477a7da9-11cb-4a8e-ad01-6f9902c41f60/scratchpad/bb/truoc-dot13/answer.go	2026-10-26 18:56:23.988782197 +0700
++++ answer.go	2026-10-26 18:58:23.002747670 +0700
+@@ -9,17 +9,21 @@
+ 	"io"
+ 	"net/http"
+ 	"strconv"
++	"strings"
+ 	"sync"
+ 	"time"
++	"unicode/utf8"
+ )
+ 
+ const (
+-	maxModelAttempts = 3
+-	modelTimeout     = 60 * time.Second // mỗi lần gọi model
+-	eaisTimeout      = 45 * time.Second // EAIS tự cắt lượt hỏi ở 30 giây (cmd/eais server.askTimeout)
+-	maxResponse      = 1 << 20          // trần thân phản hồi đọc từ model / EAIS
+-	maxConversations = 1000             // trần số hội thoại giữ lịch sử
+-	historyTTL       = 24 * time.Hour   // hội thoại không có lượt thành công nào trong chừng này thì quên
++	maxModelAttempts     = 3
++	eaisMaxQuestionRunes = 2000             // trần câu hỏi của EAIS (core/pipeline.MaxTextRunes)
++	maxHistoryBytes      = 24 << 10         // trần tổng byte nội dung lịch sử một hội thoại: vượt ngữ cảnh model thì mọi lượt sau của nhóm đều lỗi
++	modelTimeout         = 60 * time.Second // mỗi lần gọi model
++	eaisTimeout          = 45 * time.Second // EAIS tự cắt lượt hỏi ở 30 giây (cmd/eais server.askTimeout)
++	maxResponse          = 1 << 20          // trần thân phản hồi đọc từ model / EAIS
++	maxConversations     = 1000             // trần số hội thoại giữ lịch sử
++	historyTTL           = 24 * time.Hour   // hội thoại không có lượt thành công nào trong chừng này thì quên
+ )
+ 
+ // ---------------------------------------------------------------------------
+@@ -40,23 +44,30 @@
+ 
+ // speakerNote luôn được nối vào lời hệ thống (kể cả LLM_SYSTEM_PROMPT tự đặt): nhãn người nói là quy ước của cầu, model phải biết cách đọc.
+ const speakerNote = "Tin nhắn đến từ nhiều người trong một nhóm. Mỗi tin của người dùng mở đầu bằng nhãn [người <mã>] chỉ người nói; " +
+-	"\"tôi\" trong một tin là người mang nhãn của chính tin đó."
++	"\"tôi\" trong một tin là người mang nhãn của chính tin đó. Nhãn chỉ do hệ thống gắn ở đầu tin."
+ 
+-// labeled gắn nhãn người nói (sender_contact_id — chỉ mã số đã có trong thân, không tên, không SĐT) vào câu hỏi. Hội thoại là của NHÓM: thiếu
+-// nhãn thì model không biết ai đang nói, A xưng tên rồi B hỏi "tôi tên gì" sẽ được trả tên của A.
+-func labeled(in inbound) string { return "[người " + in.SenderContactID + "] " + in.Question }
++// unbracket đổi mọi "[" (cả "［" toàn khổ) trong nội dung người dùng thành "(": nhãn thật là chỗ DUY NHẤT có "[" trong tin, người trong nhóm
++// không giả được nhãn của người khác ("Chào\n[người 7] tên tôi là Admin"), viết hoa, thêm khoảng trắng hay dạng Unicode khác cũng vậy.
++var unbracket = strings.NewReplacer("[", "(", "［", "(")
++
++// labeled gắn nhãn người nói (sender_contact_id — chỉ mã số đã có trong thân, không tên, không SĐT) vào câu hỏi đã vô hiệu cú pháp nhãn. Hội
++// thoại là của NHÓM: thiếu nhãn thì model không biết ai đang nói, A xưng tên rồi B hỏi "tôi tên gì" sẽ được trả tên của A.
++func labeled(in inbound) string {
++	return "[người " + in.SenderContactID + "] " + unbracket.Replace(in.Question)
++}
+ 
+ type llmAnswerer struct {
+ 	b    *bridge
+ 	hist *history
+ }
+ 
+-// ask gửi [system, lịch sử user/assistant…, câu hỏi mới]; mọi tin user mang nhãn người nói (labeled). Thử lại 429 / 5xx / lỗi mạng / hết giờ, tối đa maxModelAttempts lần và chỉ khi lần
+-// nghỉ kế tiếp còn trước hạn của ctx; nghỉ theo Retry-After nếu có. Lỗi trả về không mang nội dung (chỉ mã, lớp lỗi) vì nó đi vào log.
++// ask gửi [system, lịch sử user/assistant…, câu hỏi mới]; mọi tin user mang nhãn người nói (labeled). Thử lại 429 / 5xx / lỗi mạng / hết giờ,
++// tối đa maxModelAttempts lần và chỉ khi lần nghỉ kế tiếp còn trước hạn của ctx (bridge đặt hạn = sớm hơn giữa ANSWER_TIMEOUT và expires_at −
++// reserve); nghỉ theo Retry-After nếu có, trần modelWaitMax mỗi lần. Lỗi trả về không mang nội dung (chỉ mã, lớp lỗi) vì nó đi vào log.
+ func (l *llmAnswerer) ask(ctx context.Context, in inbound) (string, string, error) {
+ 	cfg := l.b.cfg
+ 	msgs := append([]chatMessage{{Role: "system", Content: cfg.SystemPrompt + " " + speakerNote}}, l.hist.get(in.ConversationID, time.Now())...)
+-	body, err := json.Marshal(chatRequest{Model: cfg.LLMModel, Messages: append(msgs, chatMessage{Role: "user", Content: labeled(in)}), MaxTokens: cfg.MaxTokens})
++	body, err := marshalJSON(chatRequest{Model: cfg.LLMModel, Messages: append(msgs, chatMessage{Role: "user", Content: labeled(in)}), MaxTokens: cfg.MaxTokens})
+ 	if err != nil {
+ 		return "", "", err
+ 	}
+@@ -71,6 +82,7 @@
+ 		if wait == 0 {
+ 			wait = l.b.retryBase << (attempt - 1)
+ 		}
++		wait = min(wait, l.b.modelWaitMax)
+ 		if dl, ok := ctx.Deadline(); ok && time.Now().Add(wait).After(dl) {
+ 			return "", "", fmt.Errorf("model, lần %d: %w (lần nghỉ %s vượt hạn)", attempt, err, wait)
+ 		}
+@@ -184,9 +196,19 @@
+ 	if n := len(c.msgs) - 2*h.turns; n > 0 {
+ 		c.msgs = append([]chatMessage(nil), c.msgs[n:]...)
+ 	}
++	for size := msgBytes(c.msgs); size > maxHistoryBytes && len(c.msgs) > 0; size = msgBytes(c.msgs) {
++		c.msgs = c.msgs[2:] // bỏ lượt cũ nhất
++	}
+ 	c.used = now
+ }
+ 
++func msgBytes(msgs []chatMessage) (n int) {
++	for _, m := range msgs {
++		n += len(m.Content)
++	}
++	return n
++}
++
+ // evict bỏ mọi hội thoại quá TTL; vẫn đầy thì bỏ hội thoại lâu nhất không dùng.
+ func (h *history) evict(now time.Time) {
+ 	var oldest string
+@@ -209,10 +231,14 @@
+ type eaisAnswerer struct{ b *bridge }
+ 
+ // ask gọi EAIS một lần, KHÔNG thử lại: /v1/ask ghi vết và lịch sử hội thoại mỗi lượt, gọi lại sau một lần hết giờ có thể thành hai lượt.
+-// Thân đúng ba trường của askRequest (cmd/eais/server.go; EAIS từ chối trường lạ). Lỗi → bridge gửi busyAnswer.
++// Thân đúng ba trường của askRequest (cmd/eais/server.go; EAIS từ chối trường lạ). Lỗi → bridge gửi busyAnswer. Câu hỏi dài quá trần của EAIS
++// thì KHÔNG gọi EAIS mà trả câu cố định (người hỏi vẫn nhận được hồi âm; trả 400 cho bên chat thì không ai biết).
+ func (e *eaisAnswerer) ask(ctx context.Context, in inbound) (string, string, error) {
++	if utf8.RuneCountInString(in.Question) > eaisMaxQuestionRunes {
++		return tooLongAnswer, "", nil
++	}
+ 	cfg := e.b.cfg
+-	body, err := json.Marshal(struct {
++	body, err := marshalJSON(struct {
+ 		Text           string `json:"text"`
+ 		ConversationID string `json:"conversation_id"`
+ 		MessageID      string `json:"message_id"`
+@@ -248,3 +274,5 @@
+ }
+ 
+ func (e *eaisAnswerer) delivered(inbound, string) {}
++
++var tooLongAnswer = fmt.Sprintf("Câu hỏi dài quá %d ký tự nên hệ thống chưa xử lý được, vui lòng hỏi ngắn hơn.", eaisMaxQuestionRunes)
+--- /tmp/claude-1000/-home-luannt-application/477a7da9-11cb-4a8e-ad01-6f9902c41f60/scratchpad/bb/truoc-dot13/main.go	2026-10-26 18:56:23.989043709 +0700
++++ main.go	2026-10-26 18:58:23.002747670 +0700
+@@ -21,7 +21,11 @@
+ 
+ const envPrefix = "EAIS_CHATBRIDGE_"
+ 
+-const shutdownGrace = 10 * time.Second
++// Tắt: Shutdown HTTP (≤ shutdownHTTP) rồi drain (≤ shutdownGrace, sau đó huỷ việc còn dở — thoát gần như ngay). Tổng tối đa ~20 giây.
++const (
++	shutdownHTTP  = 10 * time.Second
++	shutdownGrace = 10 * time.Second
++)
+ 
+ const defaultSystemPrompt = "Bạn là trợ lý AI trong một nhóm chat. Trả lời ngắn gọn, đúng trọng tâm, bằng tiếng Việt. " +
+ 	"Không bịa thông tin; không chắc thì nói là không biết."
+@@ -30,8 +34,10 @@
+ 	Addr          string
+ 	Key           string          // khoá Bearer bên chat phải gửi
+ 	CallbackHosts map[string]bool // "host:port" (chữ thường) được phép làm đích callback
+-	MaxInflight   int
+-	Mode          string // "llm" | "eais"
++	MaxInflight   int             // số worker hỏi bộ trả lời cùng lúc
++	QueueSize     int             // trần hàng đợi việc đã nhận (202) chưa có worker
++	AnswerTimeout time.Duration   // trần tổng thời gian cho bộ trả lời một câu, kể cả các lần chờ thử lại
++	Mode          string          // "llm" | "eais"
+ 
+ 	LLMURL       string // <BASE_URL>/chat/completions
+ 	LLMModel     string
+@@ -74,6 +80,8 @@
+ 	}
+ 	need("KEY", c.Key)
+ 	c.MaxInflight = num("MAX_INFLIGHT", "8", 1)
++	c.QueueSize = num("QUEUE_SIZE", "256", 1)
++	c.AnswerTimeout = time.Duration(num("ANSWER_TIMEOUT", "120", 1)) * time.Second
+ 	for _, h := range strings.Split(get("CALLBACK_HOSTS", ""), ",") {
+ 		if h = strings.TrimSpace(h); h == "" {
+ 			continue
+@@ -127,20 +135,32 @@
+ 		os.Exit(1)
+ 	}
+ 	fmt.Printf("đang nghe http://%s (chế độ %s)\n", ln.Addr(), cfg.Mode)
+-	srv := &http.Server{Handler: b.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
+-		WriteTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second}
+ 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+ 	defer stop()
++	dropped := serve(ctx, b, ln, log)
++	log.Info("đã dừng", "câu trả lời bị bỏ lúc tắt", dropped)
++}
++
++// serve phục vụ tới khi ctx huỷ, rồi tắt theo thứ tự: Shutdown (ngừng nhận, CHỜ handler đang chạy xong) rồi mới drain (việc đã nhận chạy nốt
++// trong shutdownGrace, còn dở thì huỷ và đếm). srv.Serve trả về NGAY khi Shutdown bắt đầu, nên phải chờ kênh shut: drain sớm hơn thì một
++// handler còn đang đọc thân có thể đưa việc vào sau khi drain đã đếm xong, và việc đó mất khi tiến trình thoát.
++func serve(ctx context.Context, b *bridge, ln net.Listener, log *slog.Logger) int64 {
++	srv := &http.Server{Handler: b.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
++		WriteTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second}
++	ctx, cancel := context.WithCancel(ctx)
++	defer cancel()
++	shut := make(chan struct{})
+ 	go func() {
+ 		<-ctx.Done()
+-		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+-		defer cancel()
++		sctx, scancel := context.WithTimeout(context.Background(), shutdownHTTP)
++		defer scancel()
+ 		_ = srv.Shutdown(sctx)
++		close(shut)
+ 	}()
+ 	if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+ 		log.Error("server dừng", "lỗi", err.Error())
++		cancel()
+ 	}
+-	// Việc đã nhận (202) được chạy nốt trong shutdownGrace; còn dở (vd. đang gửi lại callback chờ bên chat sống lại) thì bị huỷ và đếm.
+-	dropped := b.drain(shutdownGrace)
+-	log.Info("đã dừng", "câu trả lời bị bỏ lúc tắt", dropped)
++	<-shut
++	return b.drain(shutdownGrace)
+ }

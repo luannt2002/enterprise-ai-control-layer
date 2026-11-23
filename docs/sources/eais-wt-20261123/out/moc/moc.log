@@ -1,0 +1,10 @@
+cases-independent: TỔNG 117/117 · đỏ 0
+h1: TỔNG 96/104 · đỏ 8
+h3: TỔNG 122/134 · đỏ 12
+h4: TỔNG 109/119 · đỏ 10
+cases-independent: TỔNG 117/117 · đỏ 0
+h1: TỔNG 95/104 · đỏ 9
+h3: TỔNG 121/134 · đỏ 13
+h4: TỔNG 108/119 · đỏ 11
+rc=0 DAT=0 TRUOT=0 / 0
+go test rc=1 (log /home/luannt/application/z-luannt-eais-case-tt09/run-v6-luat.log)

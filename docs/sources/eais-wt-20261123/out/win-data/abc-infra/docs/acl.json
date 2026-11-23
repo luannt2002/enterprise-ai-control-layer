@@ -1,0 +1,12 @@
+{
+  "SOP-FUEL-01": [
+    "director",
+    "accountant",
+    "site_engineer"
+  ],
+  "SOP-INJ": [
+    "director",
+    "accountant",
+    "site_engineer"
+  ]
+}

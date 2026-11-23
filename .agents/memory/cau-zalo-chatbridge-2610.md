@@ -8,6 +8,8 @@ metadata:
   modified: 2026-10-28T12:51:41.161Z
 ---
 
+> **23/11/2026:** thư mục `eais-wt` (script `bin/`, kết quả `out/`, các worktree) đã gom vào `docs/sources/eais-wt-20261123/` (đọc README ở đó) rồi chuyển vào thùng rác. Mọi đường dẫn `eais-wt/...` dưới đây là lịch sử. Cầu và EAIS KO không còn chạy.
+
 Cầu `cmd/chatbridge` chạy ở `127.0.0.1:18190` từ 26/10/2026. Chat-crm gọi `POST /v1/hooks/chat-question`, cầu trả lời qua callback về chat-crm 18081.
 
 - **TỪ 30/10 16:35:** khoá Jina chính 7f28fb70 CẠN SỐ DƯ (403) sau nhúng 33k đoạn + mock ⇒ EMBED/RERANK dùng khoá dự phòng 3b36bab5 (`.env.truoc-doi-khoa-jina`), EAIS pid 2678213. Hạn mức rerank theo phút: hỏi dồn ~27 lượt/phút ⇒ 429 (mỗi câu gọi rerank ở cả dự phòng S4 lẫn S6). Mock 108 câu + audit độc lập: DEMO-CO-DIEU-KIEN (`GÓI/audit-uc-2026-10-30/AUDIT-MOCK-108-3010.md`).

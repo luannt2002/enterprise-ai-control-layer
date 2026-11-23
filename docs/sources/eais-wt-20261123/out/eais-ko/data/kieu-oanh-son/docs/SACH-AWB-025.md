@@ -1,0 +1,42 @@
+---
+id: SACH-AWB-025
+version: 1
+status: approved
+---
+# Additives for Water-borne Coatings — 12 Hydrophobing agents › 12.5 Appendix … 12.6 Literature
+Nguồn: tệp «Additives for water-borne coatings.pdf»; chữ trích bằng pdftotext, đầu/chân trang lặp đã bỏ; [tr. N] ở đầu mỗi đoạn = số trang PDF; trang PDF 451–459.
+
+
+## 12.5 Appendix
+
+### 12.5.1 Façade protection theory according to Künzel
+[tr. 451] In Künzel’s façade protection theory formulated in the 1960s, two properties play an important role: the water absorption capacity of the substrate and the water vapour permeability of the coating. Künzel noted the importance of a protective coating which is both moisture resistant and breathable in the sense of allowing water vapour to pass through. Two parameters are of crucial significance in this theory. The first is the water absorption coefficient (wvalue). The second is the water vapour diffusion resistance (sd-value). The w-value is a measure of the time-dependent capillary water absorption of a porous building material in kg/m2 √h. The water vapour diffusion resistance or sd-value of the coating is expressed in metres. The greater the value, the higher the resistance and the less the diffusion of the paint film. For an optimal coating, both values should approach zero. Künzel proposed the ideal values for coatings at that time to be:
+[tr. 451] – Capillary water up-take w-value ≤ 0.5 kg/m2 √h – Water vapour diffusion sd-value ≤ 2 m Thus, the product w * sd should be ≤0.1 kg/m√h (shown as a striped area on the graph, Figure 12.12). Figure 12.12: Façade Protection Theory according to Künzel
+[tr. 453] Coatings whose values lie inside the yellow area offered the greatest protection at that time (c. 1960). Künzel’s work and the increasing quality demands on exterior coatings have resulted in the further optimisation of products in the past decade. Silicone resin architectural coatings can now attain w-values under 0.1 kg/m2 √h and sd-values under 0.14 m.
+
+### 12.5.2 Measurement of capillary water absorption (w-value)
+[tr. 453] Capillary water absorption is measured according to EN 1062-3. The substrate used for this test is calcareous sandstone. DIN EN 1062-3 calls for the coated testing-blocks to be exposed to water three times. This allows the water-soluble components of the paint to wash out. A fourth exposure to water is then used for the determination of the w24-value.
+[tr. 453] The w-value is defined as the amount of water absorbed in kg per surface area in m2 and the square root of the test time. Example: Water absorption 0.5 kg/m2 after 24 hours’ water exposure: The accuracy of the determined w-value becomes less with increasing film thickness. The w-value itself is therefore not dependent on the film thickness, as the ability of the substrate to absorb decreases as long as the barrier-effect of the coating remains intact. Table 12.5: Classification of water-pickup to EN 1062-3 Class Water absorption w-value
+
+### 12.5.3 Water vapour diffusion (s-value)
+[tr. 454] Table 12.5: Classification of water-pickup to EN 1062-3 Class Water absorption w-value III low <0.1 II medium 0.1 to 0.5 I high >0.5 Figure 12.13: Testing for water-pickup to EN 1062-3 12.5.3 Water vapour diffusion (sd-value)
+[tr. 455] According to Künzel, a quantitive relationship can be given between the water-repellency of a coating and its breathability, i.e. its water vapour diffusion characteristics. The water vapour diffusion rate (V-value) and the diffusionequivalent air layer thickness (sd-value) for exterior coatings on mineral surfaces and concrete are determined according to DIN EN ISO 7783–2.
+[tr. 455] The sd-value is given in metres [m] and describes an equivalent thickness of an air layer at rest which has the same water vapour diffusion rate as that of the coating. The diffusion capability is classified as shown in Table 12.6. The value depends on the coating thickness and the PVC. The higher the PVC (always greater than the CPVC), the more porous the film and therefore the more breathable the coating. Coatings which have water vapour permeable films similar to those of silicate paints give sd-values <0.14 m.
+[tr. 455] Films impermeable to water vapour such as solvent-based acrylic enamels whose microporosity is extremely small, have values in the range of 2 m. The sd-value can be determined by the wet- or the dry-cup method.
+[tr. 455] Table 12.6: Differentiation by the water vapour transmission rate Class Water vapour transmission rate V sd [g/(m2·d)] [g/(m2·h)] [m] I (high*) 150 >6 <0.14 II (medium*) 15 to 150 0.6 to 6 0.14 to 1.4
+[tr. 455] III (low*) <15 <0.6 >1.4 * Classification according to EN 1062-1 Figure 12.14: Wet-cup and dry-cup methods Comparison of the wet-cup and dry-cup methods In the wet-cup method there is a diffusion gradient of 100 % relative humidity within a glass container to 50 % relative humidity in a climatic chamber. The conditions in the drycup method involve the opposite diffusion direction: from a
+[tr. 456] 50 % relative humidity in the climatic chamber to 0 % relative humidity within a glass container. 0 % relative humidity is reached by using phosphorus pentoxide (P2O5). The resulting amount of water in the wet-cup method is greater by a factor of 10 than that in the dry-cup method. This reduces the errors in weighing and the wet-cup method is therefore more accurate and is preferred in practice.
+
+### 12.5.4 Simulated dirt pick-up
+[tr. 457] The effects of natural weathering on dirt pick-up can be simulated using a soiling machine in which panels are sprayed with a 0.1 % dirt solution and then dried. Depending on the tendency of the coating to pick up dirt, the test can be extended for a number of cycles.
+[tr. 457] The dirt pick-up value VG is determined by measurement of the differences in lightness (L*-values) before and after contamination and is calculated from the following formula: Figure 12.15: Simulated dirt pick-up using a soiling machine
+
+### 12.5.5 Pigment-volume concentration (PVC):
+[tr. 458] An important parameter for the formulation and the properties of coatings is the PVC. According to DIN ISO 4618/1 the PVC is defined as the relationship between the volume of all pigments and fillers to the total non-volatile volume of the paint, quoted as a percentage. The PVC is calculated from the following formula:
+[tr. 458] Additives have a negligible influence on the total calculation and are therefore not included. The PVC helps to systematise many relationships in a coating and many properties depend on it [5] . Glossy systems have PVC in the range 17 to 23 %. They have high binder content and are not over-critical formulated. Besides the gloss, the durability of this type of coating is also higher as a rule.
+[tr. 458] A very important value of the PVC is the CPVC or critical pigment volume concentration. It is the condition when exactly all the space between the pigment and filler particles is just filled with binder. If this point is exceeded, the properties of the coating change drastically. At the CPVC the solid particles in the coating are in such close contact that the maximum packing density is reached, and the coating possesses the greatest film tension. Paints which are formulated very close to the CPVC have a tendency to develop cracks. When a coating is formulated below the CPVC it is said to be “under-critical”; when above the CPVC, the term is “over-critical”.
+[tr. 459] Matt coatings fall within a very broad PVC spectrum, which can range from 40 to 85 %. Certain of these coatings are in the over-critical range and are characterised by a breathability and high dry hiding power. They are less durable than glossy systems. Figure 12.16: Dependence of coating properties on PVC
+
+## 12.6 Literature
+[tr. 459] [1] Evonik TEGO Chemie GmbH, TEGO Journal, 3rd Edition, Essen, 2007 [2] Noll, Walter, Chemie und Technologie der Silicone, 2nd Edition, Verlag Chemie GmbH, Weinheim/Bergstr., 1968 [3] Symposium, Silicone Chemie und Technologie, Vulkan-Verlag, Essen,
+[tr. 459] Heilen, Wernfried, Silicone resins and their combinations, Vincentz Network, Hanover, 2005 Brock/Groteklaes/Mischke, European Coatings Handbook, Vincentz Network, Hanover, 2000 [6] Symposium, Grundlagen zur Formulierung von Dispersions-SilikatSystemen, Viernheim, 1988 [7] Heilen, Wernfried, Herwerth, Sascha, Silicone resins and their combinations, 2nd Ed., Vincentz Network, Hanover, 2015 Wernfried Heilen et al.: Additives for Water-borne Coatings

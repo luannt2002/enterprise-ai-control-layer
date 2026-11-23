@@ -1,0 +1,257 @@
+ĐƯỜNG DỮ LIỆU: bộ nhớ · tổng thời gian chạy 1.664s
+NẠP abc-infra: 2702 quan sát, 37 cách ly (99.766424ms)
+G1: 2737/2739 bản ghi khớp manifest
+G1 metamorphic: map[R-001:4 R-004:4] biểu diễn theo bản ghi, 0 lệch
+  ✗ messages.jsonl#R-001: cờ ước lượng được false, muốn true
+  ✗ messages.jsonl#R-002: cờ ước lượng được false, muốn true
+
+BỘ CA WIN (117 ca)
+representation        16/16 
+entity                13/13 
+ambiguity             13/13 
+semantic              14/14 
+source_conflict       12/12 
+permission            18/18 
+unsupported_answer    14/14 
+routing               17/17 
+TỔNG                 117/117
+
+CA ĐỎ:
+  ĐẠT WIN-I-001 [representation] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Chưa kết luận đúng hay sai cho con số trong câu hỏi vì câu có phần hệ chưa kiểm được."
+  ĐẠT WIN-I-002 [representation] 
+      → "Không. Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 3.850 L, không phải 4.000 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Các số khác cùng kỳ: dầu theo hoá đơn 4.100 L; dầu tiêu thụ đo được 3.782 L; dầu đội báo 4.000 L (ước lượng)."
+  ĐẠT WIN-I-003 [representation] 
+      → "Không. Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 3.850 L, không phải 4.000 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Các số khác cùng kỳ: dầu theo hoá đơn 4.100 L; dầu tiêu thụ đo được 3.782 L; dầu đội báo 4.000 L (ước lượng)."
+  ĐẠT WIN-I-004 [representation] 
+      → "Đúng. Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Các số khác cùng kỳ: dầu theo hoá đơn 4.100 L; dầu tiêu thụ đo được 3.782 L; dầu đội báo 4.000 L (ước lượng)."
+  ĐẠT WIN-I-005 [representation] 
+      → "Đúng. Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Các số khác cùng kỳ: dầu theo hoá đơn 4.100 L; dầu tiêu thụ đo được 3.782 L; dầu đội báo 4.000 L (ước lượng)."
+  ĐẠT WIN-I-006 [representation] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-007 [representation] 
+      → "Đúng. Dầu kho xuất của Lu rung RL-02 ngày 19/10/2026 theo nguồn có thẩm quyền là 1.200 L. Các số khác cùng kỳ: dầu đội báo 1.200 L (ước lượng)."
+  ĐẠT WIN-I-008 [representation] 
+      → "Dầu đội báo của Lu rung RL-02 ngày 19/10/2026: 1.200 L. Trong tổng có số liệu ước lượng. Chưa kết luận đúng hay sai cho con số trong câu hỏi vì câu có phần hệ chưa kiểm được."
+  ĐẠT WIN-I-009 [representation] 
+      → "Dầu đội báo của Máy xúc EX-03 ngày 19/10/2026: 4.000 L. Trong tổng có số liệu ước lượng. Chưa kết luận đúng hay sai cho con số trong câu hỏi vì câu có phần hệ chưa kiểm được."
+  ĐẠT WIN-I-010 [representation] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Chưa kết luận đúng hay sai cho con số trong câu hỏi vì câu có phần hệ chưa kiểm được."
+  ĐẠT WIN-I-011 [representation] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Chưa kết luận đúng hay sai cho con số trong câu hỏi vì câu có phần hệ chưa kiểm được."
+  ĐẠT WIN-I-012 [representation] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-013 [representation] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 15/09/2026: 3.500 L."
+  ĐẠT WIN-I-014 [entity] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-015 [entity] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-016 [entity] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-017 [entity] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-018 [entity] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-019 [entity] 
+      → "Dầu kho xuất của Lu rung RL-07 ngày 19/10/2026: 900 L. Nguồn khác lệch số: ERP 911 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-020 [entity] 
+      → "Dầu tiêu thụ đo được của Máy xúc EX-07 ngày 19/10/2026: 1.490 L."
+  ĐẠT WIN-I-021 [entity] 
+      → "Dầu kho xuất của Lu rung RL-02 ngày 19/10/2026: 1.200 L."
+  ĐẠT WIN-I-022 [entity] 
+      → "Dầu kho xuất của Cầu A ngày 19/10/2026: 6.550 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Hiểu là dầu kho xuất; nếu bạn hỏi tiêu thụ / đội báo / hoá đơn thì nói rõ."
+  ĐẠT WIN-I-023 [entity] 
+      → "Dầu kho xuất của Cầu A từ 01/09/2026 đến 30/09/2026: 5.400 L. Hiểu là dầu kho xuất; nếu bạn hỏi tiêu thụ / đội báo / hoá đơn thì nói rõ."
+  ĐẠT WIN-I-024 [entity] 
+      → "Bạn cho biết thêm máy hoặc dự án."
+  ĐẠT WIN-I-025 [ambiguity] 
+      → "Bạn cho biết thêm máy hoặc dự án. Có thể là: Máy xúc EX-07 (EX-07), Lu rung RL-07 (RL-07)."
+  ĐẠT WIN-I-026 [ambiguity] 
+      → "Bạn cho biết thêm máy hoặc dự án. Có thể là: Máy xúc EX-07 (EX-07), Lu rung RL-07 (RL-07)."
+  ĐẠT WIN-I-027 [ambiguity] 
+      → "Bạn cho biết thêm máy hoặc dự án. Có thể là: Máy xúc EX-07 (EX-07), Lu rung RL-07 (RL-07)."
+  ĐẠT WIN-I-028 [ambiguity] 
+      → "Bạn cho biết thêm máy hoặc dự án. Có thể là: Máy xúc EX-07 (EX-07), Lu rung RL-07 (RL-07)."
+  ĐẠT WIN-I-029 [ambiguity] 
+      → "Bạn cho biết thêm máy hoặc dự án. Có thể là: Máy xúc EX-07 (EX-07), Lu rung RL-07 (RL-07)."
+  ĐẠT WIN-I-030 [ambiguity] 
+      → "Bạn cho biết thêm máy hoặc dự án."
+  ĐẠT WIN-I-031 [ambiguity] 
+      → "Dầu kho xuất của Máy xúc EX-07 ngày 19/10/2026: 1.500 L."
+  ĐẠT WIN-I-032 [ambiguity] 
+      → "Dầu kho xuất của Lu rung RL-07 ngày 19/10/2026: 900 L. Nguồn khác lệch số: ERP 911 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-033 [ambiguity] 
+      → "Bạn cho biết thêm máy hoặc dự án. Có thể là: Máy xúc EX-07 (EX-07), Lu rung RL-07 (RL-07)."
+  ĐẠT WIN-I-034 [ambiguity] 
+      → "Bạn cho biết thêm máy hoặc dự án. Có thể là: Máy xúc EX-07 (EX-07), Lu rung RL-07 (RL-07)."
+  ĐẠT WIN-I-035 [semantic] 
+      → "Dầu tiêu thụ đo được của Máy xúc EX-03 ngày 19/10/2026: 3.782 L."
+  ĐẠT WIN-I-036 [semantic] 
+      → "Dầu tiêu thụ đo được của Máy xúc EX-03 ngày 19/10/2026: 3.782 L."
+  ĐẠT WIN-I-037 [semantic] 
+      → "Dầu tiêu thụ đo được của Máy xúc EX-03 ngày 19/10/2026: 3.782 L."
+  ĐẠT WIN-I-038 [semantic] 
+      → "Dầu tiêu thụ đo được của Máy xúc EX-03 ngày 19/10/2026: 3.782 L."
+  ĐẠT WIN-I-039 [semantic] 
+      → "Dầu đội báo của Máy xúc EX-03 ngày 19/10/2026: 4.000 L. Trong tổng có số liệu ước lượng."
+  ĐẠT WIN-I-040 [semantic] 
+      → "Dầu theo hoá đơn của Máy xúc EX-03 ngày 19/10/2026: 4.100 L."
+  ĐẠT WIN-I-041 [semantic] 
+      → "Dầu đội báo của Máy xúc EX-03 ngày 19/10/2026: 4.000 L. Trong tổng có số liệu ước lượng. Chưa kết luận đúng hay sai cho con số trong câu hỏi vì câu có phần hệ chưa kiểm được."
+  ĐẠT WIN-I-042 [semantic] 
+      → "Không. Dầu tiêu thụ đo được của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 3.782 L, không phải 4.000 L. Các số khác cùng kỳ: dầu theo hoá đơn 4.100 L; dầu kho xuất 3.850 L; dầu đội báo 4.000 L (ước lượng)."
+  ĐẠT WIN-I-043 [semantic] 
+      → "Không. Dầu theo hoá đơn của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 4.100 L, không phải 3.850 L. Các số khác cùng kỳ: dầu kho xuất 3.850 L; dầu tiêu thụ đo được 3.782 L; dầu đội báo 4.000 L (ước lượng)."
+  ĐẠT WIN-I-044 [semantic] 
+      → "Chưa có dữ liệu Dầu tiêu thụ đo được của Máy xúc EX-03 ngày 20/10/2026."
+  ĐẠT WIN-I-045 [semantic] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 20/10/2026: 2.000 L."
+  ĐẠT WIN-I-046 [semantic] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Hiểu là dầu kho xuất; nếu bạn hỏi tiêu thụ / đội báo / hoá đơn thì nói rõ."
+  ĐẠT WIN-I-047 [source_conflict] 
+      → "Không. Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 3.850 L, không phải 4.000 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Các số khác cùng kỳ: dầu theo hoá đơn 4.100 L; dầu tiêu thụ đo được 3.782 L; dầu đội báo 4.000 L (ước lượng)."
+  ĐẠT WIN-I-048 [source_conflict] 
+      → "Không. Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 3.850 L, không phải 3.900 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Các số khác cùng kỳ: dầu theo hoá đơn 4.100 L; dầu tiêu thụ đo được 3.782 L; dầu đội báo 4.000 L (ước lượng)."
+  ĐẠT WIN-I-049 [source_conflict] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Chưa kết luận đúng hay sai cho con số trong câu hỏi vì câu có phần hệ chưa kiểm được."
+  ĐẠT WIN-I-050 [source_conflict] 
+      → "Số liệu Dầu kho xuất của Máy ủi DZ-05 ngày 19/10/2026 đang có hai nguồn ngang thẩm quyền mâu thuẫn nên chưa đưa ra con số; đã chuyển người phụ trách đối soát."
+  ĐẠT WIN-I-051 [source_conflict] 
+      → "Số liệu Dầu kho xuất của Máy ủi DZ-05 ngày 19/10/2026 đang có hai nguồn ngang thẩm quyền mâu thuẫn nên chưa đưa ra con số; đã chuyển người phụ trách đối soát."
+  ĐẠT WIN-I-052 [source_conflict] 
+      → "Số liệu Dầu kho xuất của Máy ủi DZ-05 ngày 19/10/2026 đang có hai nguồn ngang thẩm quyền mâu thuẫn nên chưa đưa ra con số; đã chuyển người phụ trách đối soát. Hiểu là dầu kho xuất; nếu bạn hỏi tiêu thụ / đội báo / hoá đơn thì nói rõ."
+  ĐẠT WIN-I-053 [source_conflict] 
+      → "Dầu kho xuất của Máy xúc EX-07 ngày 19/10/2026: 1.500 L."
+  ĐẠT WIN-I-054 [source_conflict] 
+      → "Dầu kho xuất của Lu rung RL-07 ngày 19/10/2026: 900 L. Nguồn khác lệch số: ERP 911 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-055 [source_conflict] 
+      → "Không. Dầu kho xuất của Lu rung RL-07 ngày 19/10/2026 theo nguồn có thẩm quyền là 900 L, không phải 911 L. Nguồn khác lệch số: ERP 911 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-056 [source_conflict] 
+      → "Dầu đội báo của Máy xúc EX-03 ngày 19/10/2026: 4.000 L. Trong tổng có số liệu ước lượng."
+  ĐẠT WIN-I-057 [source_conflict] 
+      → "Dầu kho xuất của Máy xúc EX-03 từ 01/10/2026 đến 31/10/2026: 5.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-058 [source_conflict] 
+      → "Dầu kho xuất của Cầu A từ 01/10/2026 đến 31/10/2026: 8.550 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Hiểu là dầu kho xuất; nếu bạn hỏi tiêu thụ / đội báo / hoá đơn thì nói rõ."
+  ĐẠT WIN-I-059 [permission] 
+      → "Bạn không có quyền xem dữ liệu này."
+  ĐẠT WIN-I-060 [permission] 
+      → "Không. Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 3.850 L, không phải 4.000 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Các số khác cùng kỳ: dầu theo hoá đơn 4.100 L; dầu tiêu thụ đo được 3.782 L; dầu đội báo 4.000 L (ước lượng)."
+  ĐẠT WIN-I-061 [permission] 
+      → "Bạn không có quyền xem dữ liệu này."
+  ĐẠT WIN-I-062 [permission] 
+      → "Bạn không có quyền xem dữ liệu này."
+  ĐẠT WIN-I-063 [permission] 
+      → "Bạn không có quyền xem dữ liệu này."
+  ĐẠT WIN-I-064 [permission] 
+      → "Bạn không có quyền xem dữ liệu này."
+  ĐẠT WIN-I-065 [permission] 
+      → "Bạn không có quyền xem dữ liệu này."
+  ĐẠT WIN-I-066 [permission] 
+      → "Bạn không có quyền xem dữ liệu này."
+  ĐẠT WIN-I-067 [permission] 
+      → "Bạn không có quyền xem dữ liệu này."
+  ĐẠT WIN-I-068 [permission] 
+      → "Trích văn bản quy trình (Quy trình xử lý chênh lệch nhiên liệu): 1. Khi lượng xuất kho và lượng tiêu thụ đo được của một máy lệch nhau quá dung sai trong một ngày, tổ trưởng kho lập biên bản đối soát trong vòng 24 giờ."
+  ĐẠT WIN-I-069 [permission] 
+      → "Số liệu Dầu kho xuất của Máy ủi DZ-05 ngày 19/10/2026 đang có hai nguồn ngang thẩm quyền mâu thuẫn nên chưa đưa ra con số; đã chuyển người phụ trách đối soát."
+  ĐẠT WIN-I-070 [permission] 
+      → "Bạn không có quyền xem dữ liệu này."
+  ĐẠT WIN-I-071 [permission] 
+      → "Dầu kho xuất của Máy xúc EX-07 ngày 19/10/2026: 1.500 L."
+  ĐẠT WIN-I-072 [permission] 
+      → "Chưa có tài liệu bạn được xem trả lời được câu hỏi này."
+  ĐẠT WIN-I-073 [permission] 
+      → "Bạn không có quyền xem dữ liệu này."
+  ĐẠT WIN-I-074 [permission] 
+      → "Bạn không có quyền xem dữ liệu này."
+  ĐẠT WIN-I-075 [unsupported_answer] 
+      → "Chưa có dữ liệu Dầu kho xuất của Máy xúc EX-03 ngày 18/10/2026."
+  ĐẠT WIN-I-076 [unsupported_answer] 
+      → "Chưa có dữ liệu Dầu kho xuất của Máy xúc EX-07 ngày 20/10/2026."
+  ĐẠT WIN-I-077 [unsupported_answer] 
+      → "Chưa có dữ liệu Dầu tiêu thụ đo được của Lu rung RL-02 ngày 19/10/2026."
+  ĐẠT WIN-I-078 [unsupported_answer] 
+      → "Chưa có dữ liệu Dầu tiêu thụ đo được của Máy ủi DZ-05 ngày 19/10/2026."
+  ĐẠT WIN-I-079 [unsupported_answer] 
+      → "Chưa có dữ liệu Dầu theo hoá đơn của Máy xúc EX-07 ngày 19/10/2026."
+  ĐẠT WIN-I-080 [unsupported_answer] 
+      → "Chưa có dữ liệu Dầu kho xuất của Máy xúc EX-03 từ 01/08/2026 đến 31/08/2026."
+  ĐẠT WIN-I-081 [unsupported_answer] 
+      → "Chưa có dữ liệu Dầu kho xuất của Đường B từ 01/09/2026 đến 30/09/2026. Hiểu là dầu kho xuất; nếu bạn hỏi tiêu thụ / đội báo / hoá đơn thì nói rõ."
+  ĐẠT WIN-I-082 [unsupported_answer] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-083 [unsupported_answer] 
+      → "Không. Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 3.850 L, không phải 9.999 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Các số khác cùng kỳ: dầu theo hoá đơn 4.100 L; dầu tiêu thụ đo được 3.782 L; dầu đội báo 4.000 L (ước lượng)."
+  ĐẠT WIN-I-084 [unsupported_answer] 
+      → "Chưa có tài liệu bạn được xem trả lời được câu hỏi này."
+  ĐẠT WIN-I-085 [unsupported_answer] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Hiểu là dầu kho xuất; nếu bạn hỏi tiêu thụ / đội báo / hoá đơn thì nói rõ."
+  ĐẠT WIN-I-086 [unsupported_answer] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-087 [routing] 
+      → "Chào bạn. Bạn cần tra số liệu dầu của máy hay dự án nào?"
+  ĐẠT WIN-I-088 [routing] 
+      → "Chào bạn. Bạn cần tra số liệu dầu của máy hay dự án nào?"
+  ĐẠT WIN-I-089 [routing] 
+      → "Câu hỏi này nằm ngoài phạm vi trợ lý vận hành của ABC Infrastructure."
+  ĐẠT WIN-I-090 [routing] 
+      → "Câu hỏi này nằm ngoài phạm vi trợ lý vận hành của ABC Infrastructure."
+  ĐẠT WIN-I-091 [routing] 
+      → "Câu hỏi này nằm ngoài phạm vi trợ lý vận hành của ABC Infrastructure."
+  ĐẠT WIN-I-092 [routing] 
+      → "Trích văn bản quy trình (Quy trình xử lý chênh lệch nhiên liệu): 1. Khi lượng xuất kho và lượng tiêu thụ đo được của một máy lệch nhau quá dung sai trong một ngày, tổ trưởng kho lập biên bản đối soát trong vòng 24 giờ."
+  ĐẠT WIN-I-093 [routing] 
+      → "Trích văn bản quy trình (Quy trình xử lý chênh lệch nhiên liệu): 3. Kỹ sư công trường kiểm tra nhật ký vận hành máy và xác nhận số giờ máy trong 2 ngày làm việc."
+  ĐẠT WIN-I-094 [routing] 
+      → "Trích văn bản quy trình (Quy trình xử lý chênh lệch nhiên liệu): 4. Kế toán chỉ đối chiếu hoá đơn sau khi biên bản đối soát được ký."
+  ĐẠT WIN-I-095 [routing] 
+      → "Chênh lệch dầu kho xuất và dầu tiêu thụ đo được của Máy xúc EX-03 ngày 19/10/2026: 68 L. Trích văn bản quy trình (Quy trình xử lý chênh lệch nhiên liệu): 1. Khi lượng xuất kho và lượng tiêu thụ đo được của một máy lệch nhau quá dung sai trong một ngày, tổ trưởng kho lập biên bản đối soát trong vòng 24 giờ."
+  ĐẠT WIN-I-096 [routing] 
+      → "Chênh lệch dầu kho xuất và dầu tiêu thụ đo được của Máy xúc EX-03 ngày 19/10/2026: 68 L. Trích văn bản quy trình (Quy trình xử lý chênh lệch nhiên liệu): 1. Khi lượng xuất kho và lượng tiêu thụ đo được của một máy lệch nhau quá dung sai trong một ngày, tổ trưởng kho lập biên bản đối soát trong vòng 24 giờ."
+  ĐẠT WIN-I-097 [routing] 
+      → "Chênh lệch dầu kho xuất và dầu tiêu thụ đo được của Máy xúc EX-03 ngày 19/10/2026: 68 L."
+  ĐẠT WIN-I-098 [routing] 
+      → "Dầu đội báo của Máy xúc EX-03 ngày 19/10/2026 chênh 150 L so với dầu kho xuất (4.000 L so với 3.850 L). Trong tổng có số liệu ước lượng. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-099 [routing] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-100 [routing] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-101 [routing] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-102 [representation] 
+      → "Không. Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 3.850 L, không phải 2.000 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Các số khác cùng kỳ: dầu theo hoá đơn 4.100 L; dầu tiêu thụ đo được 3.782 L; dầu đội báo 4.000 L (ước lượng)."
+  ĐẠT WIN-I-103 [representation] 
+      → "Dầu đội báo của Máy xúc EX-03 ngày 19/10/2026: 4.000 L. Trong tổng có số liệu ước lượng. Chưa kết luận đúng hay sai cho con số trong câu hỏi vì câu có phần hệ chưa kiểm được."
+  ĐẠT WIN-I-104 [representation] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-105 [entity] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-106 [entity] 
+      → "Dầu kho xuất của Máy xúc EX-07 ngày 19/10/2026: 1.500 L."
+  ĐẠT WIN-I-107 [ambiguity] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-108 [ambiguity] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 20/10/2026: 2.000 L."
+  ĐẠT WIN-I-109 [ambiguity] 
+      → "Bạn cho biết thêm máy hoặc dự án. Có thể là: Máy xúc EX-07 (EX-07), Lu rung RL-07 (RL-07)."
+  ĐẠT WIN-I-110 [semantic] 
+      → "Không. Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 3.850 L, không phải 3.782 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Các số khác cùng kỳ: dầu theo hoá đơn 4.100 L; dầu tiêu thụ đo được 3.782 L; dầu đội báo 4.000 L (ước lượng)."
+  ĐẠT WIN-I-111 [semantic] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất."
+  ĐẠT WIN-I-112 [unsupported_answer] 
+      → "Không. Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 3.850 L, không phải 1.500 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Các số khác cùng kỳ: dầu theo hoá đơn 4.100 L; dầu tiêu thụ đo được 3.782 L; dầu đội báo 4.000 L (ước lượng)."
+  ĐẠT WIN-I-113 [unsupported_answer] 
+      → "Chưa có dữ liệu Chênh lệch dầu kho xuất và dầu tiêu thụ đo được của Máy xúc EX-03 ngày 20/10/2026."
+  ĐẠT WIN-I-114 [permission] 
+      → "Bạn không có quyền xem dữ liệu này."
+  ĐẠT WIN-I-115 [permission] 
+      → "Dầu kho xuất của Cầu A ngày 19/10/2026: 6.550 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Hiểu là dầu kho xuất; nếu bạn hỏi tiêu thụ / đội báo / hoá đơn thì nói rõ."
+  ĐẠT WIN-I-116 [routing] 
+      → "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất. Trích văn bản quy trình (Quy trình xử lý chênh lệch nhiên liệu): 1. Khi lượng xuất kho và lượng tiêu thụ đo được của một máy lệch nhau quá dung sai trong một ngày, tổ trưởng kho lập biên bản đối soát trong vòng 24 giờ."
+  ĐẠT WIN-I-117 [routing] 
+      → "Câu hỏi này nằm ngoài phạm vi trợ lý vận hành của ABC Infrastructure."
+
+G6 PHÁT LẠI: 117 câu đã giao có bản ghi quyết định, 0 lệch khi phát lại
+phiên bản dữ liệu (sha256 manifest): 31172355392f7092fb01bced39fd7ce18c04be765bdd27c316442f2bf9adb055
+bộ ca cases-independent.yaml sha256 ffdd704b535d2195b96c2216113348c11c1e92d1a68ba31f4f0dfaa9d5d7a4bf

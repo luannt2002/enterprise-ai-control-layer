@@ -1,0 +1,18 @@
+---
+id: SACH-NBS-036
+version: 1
+status: approved
+---
+# Organic Coatings: Properties, Selection, and Use (NBS, 1968) — 7 Consolidation of coatings information › 7.1 A glance backward and forward
+Nguồn: tệp «Lớp phủ hữu cơ-Tính chất-Lựa chọn-Sử dụng-EL.pdf» (tên tệp tiếng Việt nhưng nội dung là sách tiếng Anh (bản quét có lớp chữ OCR, hai cột) — xếp vào nhóm sách); chữ trích bằng pdftotext, đầu/chân trang lặp đã bỏ; [tr. N] ở đầu mỗi đoạn = số trang PDF; trang PDF 157–157.
+
+
+## 7.1 A glance backward and forward
+[tr. 157] Previous chapters of this publication have dealt with major areas of the organic coatings description of the types of field, including: coatings that are available (chapter 2) a detailed discussion of the properties of synthetic resins on v^^hich most modern coatings are based (chapter 3) presentation of a basis for the selection of coating systems for specific purposes (chapter 4) instructions for the storage, safe handling, and efficient application of organic coating materials (chapter 5) and detailed information on the preparation and pretreatment of surfaces that are to receive organic coatings (chapter 6).
+[tr. 157] A ; ; ; ; Subsequent chapters present a tabular summary of Federal Specifications for organic coating materials (chapter 8), and a selected bibliography of v^orks in the coatings field (chapter 9). Finally, a comprehensive Index is provided.
+[tr. 157] The aforementioned tabular sum- 7.2. Painting Conditions The ideal time for painting is during warm, dry weather. In any case, the painting should be done under favorable atmospheric conditions that will promote proper drying and avoid condensation of moisture on the uncured film. As a rule, exterior painting should be done only in clear, dry weather at moderate temperatures (45 to 95 °F [7 to 85 °C] are the nominal limits usually specified) When the surface and the paint are cold, there is a greater possibility of condensation, drying is slower, the tendency to run or sag is greater, and the extra thinner required to reduce the paint viscosity for proper application may unbalance the formulation with adverse ejffects on spreading rate and film properties (see sec. 5.3.2 for a discussion of the principles of Iproper thinning)
+[tr. 157] Under high humidity conditions, even in warm weather, again drying is slowed, condensation is very likely to occur, and the addition of blush-retardant thinner may adversely effect the film properties.
+[tr. 157] Outside painting should never be done in rain or snow, or when dew or frost is present on the surface. On days when a sharp drop in temperature of 20 degrees Fahrenheit or more is expected, it is inadvisable to do any painting later than mid-afternoon.
+[tr. 157] Such a temperature drop will frequently chill the air . . vides a key to the information in the tables; together, they constitute a comprehensive source of information relating to Federal Specifications for organic coating materials.
+[tr. 157] Considerable information relating to the nature and arrangement of the subject matter presented in this publication, and guidance in its effective utilization, is given in the Preface and in Chapter 1. A careful reading of these sections will prove very worthwhile.
+[tr. 157] In section 1.3 is given a description, with examples, of the manner in which the Index has been or- ganized to provide maximum coverage and utility with a minimum number of entries. The present chapter rounds out the material presented by providing important supplementary information and by furnishing examples of use of the monograph in solving typical coat- ing problems.

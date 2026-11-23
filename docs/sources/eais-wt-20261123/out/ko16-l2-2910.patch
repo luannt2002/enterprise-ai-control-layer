@@ -1,0 +1,368 @@
+diff --git a/cmd/chatbridge/README.md b/cmd/chatbridge/README.md
+index 16d1573..6645d8c 100644
+--- a/cmd/chatbridge/README.md
++++ b/cmd/chatbridge/README.md
+@@ -9,7 +9,7 @@ Có hai bộ trả lời, chọn bằng `EAIS_CHATBRIDGE_MODE`:
+ | `llm` (mặc định) | gọi model qua giao thức chat completions: `POST <LLM_BASE_URL>/chat/completions`. Thân chỉ có `model`, `messages` và `max_tokens` (khi đặt). Lịch sử hội thoại giữ trong bộ nhớ. |
+ | `eais` | gọi `POST <EAIS_URL>/v1/ask` của EAIS: `{"text", "conversation_id": "<tiền tố>/<conversation_id>", "message_id"}`. |
+ 
+-**Định tuyến theo phòng.** `EAIS_CHATBRIDGE_EAIS_ROOMS` (danh sách `conversation_id`, ngăn bằng dấu phẩy) là các phòng LUÔN đi `eais`; phòng khác đi `llm` (`MODE` phải là `llm`, xem dưới). Một tiến trình phục vụ cả hai. Phòng EAIS mà EAIS lỗi, hết giờ, trả không phải JSON hay trả câu rỗng thì nhận câu bận (rỗng: không gửi gì), KHÔNG BAO GIỜ rơi về model. Phòng EAIS chỉ rơi về model khi EAIS trả lời được mà nói "không có tài liệu / ngoài phạm vi" VÀ cờ `EAIS_FALLBACK_LLM=1` bật (cầu lai, mục dưới). Lịch sử `llm` chỉ có lượt của phòng EAIS khi đó (chỉ lượt dự phòng). Mục không phải `conversation_id` dạng chuẩn (1–32 chữ số, không bắt đầu bằng `0`) là lỗi khởi động. Id đến được tra sau khi bỏ số 0 đứng đầu: bên chat dùng id số, `02` là phòng `2` và đi EAIS như phòng `2`. Dòng `đang nghe` in danh sách phòng đi EAIS để người chạy soát.
++**Định tuyến theo phòng.** `EAIS_CHATBRIDGE_EAIS_ROOMS` (danh sách `conversation_id`, ngăn bằng dấu phẩy) là các phòng LUÔN đi `eais`; phòng khác đi `llm` (`MODE` phải là `llm`, xem dưới). Một tiến trình phục vụ cả hai. Phòng EAIS mà EAIS lỗi, hết giờ, trả không phải JSON hay trả câu rỗng thì nhận câu bận (rỗng: không gửi gì), KHÔNG BAO GIỜ rơi về model. Phòng EAIS chỉ rơi về model khi EAIS trả lời được mà nói "không có tài liệu / ngoài phạm vi" VÀ cờ `EAIS_FALLBACK_LLM=1` bật (cầu lai, mục dưới). Khi cờ đó bật, lịch sử `llm` có cả lượt của phòng EAIS (mục lịch sử dưới). Mục không phải `conversation_id` dạng chuẩn (1–32 chữ số, không bắt đầu bằng `0`) là lỗi khởi động. Id đến được tra sau khi bỏ số 0 đứng đầu: bên chat dùng id số, `02` là phòng `2` và đi EAIS như phòng `2`. Dòng `đang nghe` in danh sách phòng đi EAIS để người chạy soát.
+ 
+ **Cầu lai (`EAIS_FALLBACK_LLM=1`, mặc định tắt).** Chỉ cho phòng trong `EAIS_ROOMS` (cờ bật mà không có phòng EAIS là lỗi khởi động), dùng cấu hình model sẵn có của cầu (`MODE=llm`). Cầu đọc thêm `outcome`, `route`, `verdict.pass` của phản hồi `/v1/ask`:
+ 
+@@ -26,7 +26,8 @@ Có hai bộ trả lời, chọn bằng `EAIS_CHATBRIDGE_MODE`:
+ 
+ - Lời dặn hệ thống của lượt dự phòng: `LLM_SYSTEM_PROMPT` (giữ vai), rồi `FALLBACK_SYSTEM_PROMPT` (mặc định viết chung, không tên khách hay ngành: trả lời đúng chuyên môn, nêu cơ chế và cách tự kiểm chứng, không bịa số liệu hay dữ kiện riêng của người hỏi, câu thiếu ngữ cảnh thì hỏi lại), rồi câu giải thích nhãn người nói và định dạng như chế độ `llm`.
+ - Nhãn ở dòng đầu của tin đầu. Cầu chia / gộp / cắt tin từ CUỐI nên nhãn không mất. Nhãn không nên có ký tự markdown (`**`, `` ` ``, `#` đầu dòng): cầu bỏ chúng như với mọi câu trả lời.
+-- Lượt dự phòng dùng lịch sử `llm` của chính phòng đó. Lịch sử chỉ ghi lượt dự phòng đã giao, đúng chữ đã giao (sau chia / cắt tin, như chế độ `llm`), bỏ nhãn; lượt EAIS trả lời có căn cứ không vào lịch sử, nên model không thấy tài liệu EAIS đã trích. Dữ liệu ra model: câu hỏi của lượt dự phòng và các lượt dự phòng trước đó của phòng; câu mang chuỗi giống bí mật không bao giờ là lượt dự phòng nên không vào lịch sử.
++- Lượt dự phòng dùng lịch sử `llm` của chính phòng đó. Lịch sử ghi mọi lượt ĐÃ GIAO của phòng — lượt dự phòng (bỏ nhãn) và lượt giữ câu EAIS — đúng chữ đã giao (sau chia / cắt tin, như chế độ `llm`), câu hỏi đã bỏ `@bot`. Nhờ vậy câu nối tiếp ("tiếp", "còn loại kia thì sao") sau một lượt trả từ tài liệu mà rơi xuống model vẫn thấy lượt trước. Không vào lịch sử: lượt EAIS ở route ngoài `RAG` / `REJECT` / `CLARIFICATION` (route số liệu `SQL_QUERY`, `CALCULATION`, `HYBRID_RETRIEVAL`, `HUMAN_ESCALATION`, route lạ / vắng — số liệu nghiệp vụ không ra model, D-RAG-08); lượt mà câu hỏi hoặc câu giao mang chuỗi giống bí mật (cùng bộ nhận diện với dòng bí mật ở bảng trên, xét cả dạng nguyên văn lẫn dạng lưu); câu bận; câu cố định của cầu (lời gọi, trỏ tới ảnh, câu "quá dài"). Dữ liệu ra model ở lượt dự phòng: câu hỏi của lượt đó và các lượt đã giao trước đó của phòng, gồm chữ trích từ tài liệu mà người trong phòng đã được giao.
++- Giới hạn đã biết của lịch sử phòng EAIS: (1) lượt `CLARIFICATION` vào lịch sử, mà câu hỏi lại của một câu xác nhận số liệu có thể nhắc lại con số người hỏi đã gõ hoặc kể tên thực thể ứng viên — chấp nhận vì pack hiện không có khe số liệu; pack có khe số liệu thì xét lại `historyRoutes`. (2) Chữ trích từ tài liệu vào lịch sử ở vai `assistant`, không được bọc là dữ liệu không tin cậy như gói bằng chứng của S8: tài liệu có câu dạng lệnh thì model dự phòng có thể làm theo như lời chính nó đã nói.
+ - Mỗi lần xét dự phòng (kết cục `OUT_OF_SCOPE` / `INSUFFICIENT_EVIDENCE`, cờ bật, câu EAIS không rỗng) có một dòng log `dự phòng` với `eais_outcome`, `route`, `"kết quả"` (`dùng model`, `model lỗi, giữ EAIS`, `model rỗng, giữ EAIS`, `dự phòng bỏ qua: câu có chuỗi giống bí mật`, `giữ EAIS: S9 không thông qua`, `giữ EAIS: route không được dự phòng`), `lỗi` và `trace_id`; không câu hỏi, không câu trả lời. Đếm: `grep -c 'msg="dự phòng"'`.
+ 
+ **Mọi phòng EAIS dùng chung MỘT token, tức một principal của MỘT tenant EAIS**: các phòng trong danh sách cùng đọc kho của tenant đó. Vì vậy `EAIS_ROOMS` chỉ đi với `MODE=llm`; `MODE=eais` kèm `EAIS_ROOMS` là lỗi khởi động, vì mọi phòng ngoài danh sách cũng sẽ hỏi kho của tenant đó.
+@@ -81,15 +82,15 @@ Chế độ `eais`: EAIS nhận câu hỏi tối đa 2000 ký tự. Câu dài h
+ 
+ Hết lượt thử mà vẫn lỗi, cầu gửi câu cố định `Hệ thống AI đang bận, vui lòng thử lại sau.` Câu này không bịa nội dung, và người hỏi không phải chờ trong im lặng. Câu trả lời rỗng thì cầu không gửi callback.
+ 
+-**Lịch sử (chế độ `llm` và lượt dự phòng của cầu lai).**
++**Lịch sử (chế độ `llm` và phòng EAIS khi cầu lai bật).**
+ 
+ - Cầu nhớ `HISTORY_TURNS` lượt gần nhất của mỗi `conversation_id`, xếp `user` / `assistant` trước câu hỏi mới.
+ - Hội thoại là của cả NHÓM. Vì vậy mọi tin `user`, cả trong lịch sử lẫn lượt hiện tại, mở đầu bằng nhãn người nói `[người <sender_contact_id>]`. Lời hệ thống luôn được nối thêm một câu giải thích nhãn, kể cả khi đặt `LLM_SYSTEM_PROMPT` riêng: "tôi" là người mang nhãn của chính tin đó. Cầu chỉ gửi mã số có sẵn trong thân, không gửi tên hay số điện thoại.
+ - Nhãn giả bị vô hiệu: mọi chuỗi con có dạng nhãn — một ký tự mở (ngoặc hay ngoặc kép mở Unicode, `<`, `(`) + khoảng trắng tuỳ chọn + "người" (có / không dấu, hoa / thường) + số + ký tự đóng — bị bỏ hai ký tự bao (`【người 7】` thành `người 7`). Ngoặc khác giữ nguyên (`arr[0]`, `{"a":1}`, `⌊x⌋`). Áp cho câu hỏi và cho câu trả lời trước khi lưu vào lịch sử (model có thể chép nhãn giả). Nhãn thật là chỗ duy nhất có dạng nhãn trong tin.
+ - Nó chỉ lưu lượt mà callback đã nhận `2xx`.
+-- Trần là 1000 hội thoại, và 24 KiB nội dung mỗi hội thoại (vượt thì bỏ lượt cũ nhất). Hội thoại im quá 24 giờ thì bị quên.
++- Trần là 1000 hội thoại, và 24 KiB nội dung mỗi hội thoại (vượt thì bỏ lượt cũ nhất). Một lượt (câu hỏi + câu trả lời) tự nó dài quá 24 KiB thì không vào lịch sử, lịch sử cũ giữ nguyên. Hội thoại im quá 24 giờ thì bị quên.
+ - Lịch sử mất khi khởi động lại. Nó cũng không chia sẻ giữa nhiều bản cầu chạy song song.
+-- Phòng EAIS: lịch sử chỉ có lượt dự phòng của cầu lai (xem trên); cờ tắt thì không có lượt nào.
++- Phòng EAIS: cờ cầu lai bật thì lịch sử có các lượt đã giao của phòng, trừ các lượt loại ở mục cầu lai (xem trên); cờ tắt thì không có lượt nào.
+ 
+ ## An ninh
+ 
+diff --git a/cmd/chatbridge/answer.go b/cmd/chatbridge/answer.go
+index 0153401..26e3e19 100644
+--- a/cmd/chatbridge/answer.go
++++ b/cmd/chatbridge/answer.go
+@@ -173,7 +173,7 @@ func (l *llmAnswerer) delivered(in inbound, answer string) {
+ }
+ 
+ // history giữ N lượt hỏi–đáp gần nhất theo conversation_id, trong bộ nhớ: trần số hội thoại (đầy thì bỏ hội thoại lâu nhất không dùng), trần
+-// tổng byte mỗi hội thoại (maxHistoryBytes, bỏ lượt cũ nhất) và TTL.
++// tổng byte mỗi hội thoại (maxHistoryBytes, bỏ lượt cũ nhất; một lượt tự nó vượt trần thì không lưu) và TTL.
+ // shortcut: mất khi khởi động lại và không chia sẻ giữa nhiều bản cầu chạy song song — chuyển sang kho bền khi cần nhiều bản hoặc giữ qua khởi động lại.
+ type history struct {
+ 	mu    sync.Mutex
+@@ -207,7 +207,9 @@ func (h *history) get(id string, now time.Time) []chatMessage {
+ }
+ 
+ func (h *history) add(id, question, answer string, now time.Time) {
+-	if h.turns == 0 {
++	// Lượt tự nó vượt trần byte thì bỏ riêng lượt đó: thêm vào rồi cắt từ đầu (vòng dưới) sẽ xoá sạch lịch sử cũ lẫn chính nó. Không lưu bản cắt
++	// ngắn: muốn giữ lịch sử cũ thì cần thêm một trần riêng cho mỗi lượt, và đoạn tài liệu cắt dở mời model "viết tiếp" bằng chữ bịa.
++	if h.turns == 0 || len(question)+len(answer) > maxHistoryBytes {
+ 		return
+ 	}
+ 	h.mu.Lock()
+@@ -257,11 +259,13 @@ func (h *history) evict(now time.Time) {
+ // ---------------------------------------------------------------------------
+ 
+ // eaisAnswerer hỏi EAIS. llm khác nil = cầu lai (EAIS_FALLBACK_LLM=1, chỉ phòng trong EAIS_ROOMS; xem fallback). fellBack = câu model của lượt
+-// dự phòng (khác rỗng = lượt này đã dự phòng; lịch sử lưu chữ đã giao, không phải câu thô này); answererFor dựng một eaisAnswerer cho MỖI việc nên hai việc không dùng chung trường này.
++// dự phòng (khác rỗng = lượt này đã dự phòng; lịch sử lưu chữ đã giao, không phải câu thô này); route = route trong phản hồi EAIS (rỗng = EAIS không
++// trả lời được, hoặc không được hỏi: câu "quá dài"); answererFor dựng một eaisAnswerer cho MỖI việc nên hai việc không dùng chung các trường này.
+ type eaisAnswerer struct {
+ 	b        *bridge
+ 	llm      *llmAnswerer
+ 	fellBack string
++	route    string
+ }
+ 
+ // fallbackOutcomes: kết cục EAIS mà cầu lai hỏi tiếp model — EAIS chạy xong và nói "không có tài liệu" / "ngoài phạm vi". Mọi kết cục khác giữ
+@@ -274,6 +278,11 @@ var fallbackOutcomes = map[string]bool{"OUT_OF_SCOPE": true, "INSUFFICIENT_EVIDE
+ // không bao giờ (D-RAG-08: câu hỏi số liệu nghiệp vụ giữ nguyên, 0 lời gọi model); route lạ hay vắng cũng không.
+ var fallbackRoutes = map[string]bool{"RAG": true, "REJECT": true}
+ 
++// historyRoutes: route của lượt EAIS được vào lịch sử llm — tức được gửi model ở các lượt dự phòng sau. Chỉ chữ mà D-RAG-08 đã cho ra model: RAG (đoạn
++// người hỏi được xem), REJECT và CLARIFICATION (câu mẫu của pack, câu hỏi lại). Route số liệu (SQL_QUERY, CALCULATION, HYBRID_RETRIEVAL) và
++// HUMAN_ESCALATION thì không bao giờ (số liệu nghiệp vụ 0 lời gọi model); route lạ hay vắng cũng không.
++var historyRoutes = map[string]bool{"RAG": true, "REJECT": true, "CLARIFICATION": true}
++
+ // ask gọi EAIS một lần, KHÔNG thử lại: /v1/ask ghi vết và lịch sử hội thoại mỗi lượt, gọi lại sau một lần hết giờ có thể thành hai lượt.
+ // Thân đúng ba trường của askRequest (cmd/eais/server.go; EAIS từ chối trường lạ). Lỗi → bridge gửi busyAnswer, KHÔNG bao giờ hỏi model. Câu hỏi dài quá trần của
+ // EAIS thì KHÔNG gọi EAIS mà trả câu cố định: người hỏi vẫn nhận hồi âm (trả 400 cho bên chat thì không ai biết).
+@@ -311,6 +320,9 @@ func (e *eaisAnswerer) ask(ctx context.Context, in inbound) (string, string, err
+ 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponse)).Decode(&out); err != nil {
+ 		return "", traceID, errors.New("phản hồi của EAIS không phải JSON")
+ 	}
++	if e.llm != nil { // chỉ bộ của cầu lai (mỗi việc một bộ, answererFor); bộ của MODE=eais dùng chung giữa các worker: ghi trường là đua dữ liệu
++		e.route = out.Route
++	}
+ 	if e.llm != nil && fallbackOutcomes[out.Outcome] && strings.TrimSpace(out.Answer) != "" { // câu rỗng là EAIS hỏng, không phải "không có"
+ 		return e.fallback(ctx, in, out), out.TraceID, nil
+ 	}
+@@ -371,12 +383,23 @@ func looksSecret(s string) bool {
+ 	return false
+ }
+ 
+-// delivered: lượt dự phòng vào lịch sử llm của phòng — đúng chữ ĐÃ GIAO (sau chia / cắt tin, như chế độ llm), bỏ nhãn đầu tin; lượt EAIS giữ nguyên
+-// thì không. Nhãn đã qua cùng bước chia tin (splitAnswer) nên so được với dòng đầu của chữ đã giao.
++// delivered (cầu lai bật): lượt đã giao vào lịch sử llm của phòng — lượt EAIS lẫn lượt dự phòng —, đúng chữ ĐÃ GIAO (sau chia / cắt tin, như chế độ
++// llm); lượt dự phòng bỏ nhãn đầu tin (nhãn đã qua cùng bước chia tin splitAnswer nên so được với dòng đầu của chữ đã giao). Không vào: route ngoài
++// historyRoutes (gồm câu "quá dài": EAIS không được hỏi, route rỗng), và lượt mà câu hỏi hay câu giao có chuỗi giống bí mật (looksSecret; xét cả dạng
++// nguyên văn lẫn dạng lưu — labeled / defuse — như fallback). Câu bận và câu cố định của cầu không tới đây (bridge.deliver, fixedAnswer).
+ func (e *eaisAnswerer) delivered(in inbound, answer string) {
++	if e.llm == nil || !historyRoutes[e.route] {
++		return
++	}
+ 	if e.fellBack != "" {
+-		e.llm.delivered(in, strings.TrimPrefix(answer, strings.Join(splitAnswer(e.b.cfg.FallbackLabel), "\n\n")+"\n"))
++		answer = strings.TrimPrefix(answer, strings.Join(splitAnswer(e.b.cfg.FallbackLabel), "\n\n")+"\n")
++	}
++	for _, s := range []string{in.Question, labeled(in), answer, defuse(answer)} {
++		if looksSecret(s) {
++			return
++		}
+ 	}
++	e.llm.delivered(in, answer)
+ }
+ 
+ var tooLongAnswer = fmt.Sprintf("Câu hỏi dài quá %d ký tự nên hệ thống chưa xử lý được, vui lòng hỏi ngắn hơn.", eaisMaxQuestion)
+diff --git a/cmd/chatbridge/bridge.go b/cmd/chatbridge/bridge.go
+index d69f1ae..a411083 100644
+--- a/cmd/chatbridge/bridge.go
++++ b/cmd/chatbridge/bridge.go
+@@ -101,7 +101,7 @@ func newBridge(cfg config, log *slog.Logger) *bridge {
+ 
+ // answererFor chọn bộ trả lời theo phòng: phòng trong EAIS_ROOMS luôn hỏi EAIS trước — EAIS lỗi thì process gửi câu bận, KHÔNG BAO GIỜ rơi về
+ // model. Chỉ khi EAIS_FALLBACK_LLM=1 và EAIS trả lời "không có tài liệu / ngoài phạm vi" thì phòng đó hỏi tiếp model (eaisAnswerer.fallback);
+-// lịch sử llm vì vậy có lượt của phòng EAIS, nhưng CHỈ lượt dự phòng. Phòng khác dùng bộ của MODE. Mỗi việc một eaisAnswerer (giữ trạng thái
++// lịch sử llm vì vậy có lượt của phòng EAIS (lượt đã giao, xem eaisAnswerer.delivered). Phòng khác dùng bộ của MODE. Mỗi việc một eaisAnswerer (giữ trạng thái
+ // dự phòng của việc đó). Tra theo id đã bỏ số 0 đứng đầu: bên chat dùng id số (int64), "02" là phòng 2 — tra nguyên văn thì câu đó đi model.
+ func (b *bridge) answererFor(in inbound) answerer {
+ 	if callOnly(in.Question) { // chỉ là lời gọi bot (mọi phòng, mọi chế độ): không hỏi EAIS hay model
+diff --git a/cmd/chatbridge/cau_lai_test.go b/cmd/chatbridge/cau_lai_test.go
+index 64cf1b1..c8f4a52 100644
+--- a/cmd/chatbridge/cau_lai_test.go
++++ b/cmd/chatbridge/cau_lai_test.go
+@@ -165,7 +165,7 @@ func TestCauLaiEAISLoiKhongGoiModel(t *testing.T) {
+ }
+ 
+ // Dự phòng mà model lỗi (5xx hết lượt thử, 4xx, không phải JSON) hoặc rỗng (chuỗi rỗng, chỉ khoảng trắng, chỉ ký tự markdown, không có lựa chọn nào): gửi ĐÚNG câu
+-// "không có" của EAIS — không câu bận, không nhãn; lịch sử llm không ghi gì; dòng log nói model lỗi / rỗng.
++// "không có" của EAIS — không câu bận, không nhãn; lịch sử llm ghi lượt đó với đúng câu EAIS đã giao (KO-16), không có câu model; dòng log nói model lỗi / rỗng.
+ func TestCauLaiModelLoiGuiCauEAIS(t *testing.T) {
+ 	for name, tc := range map[string]struct {
+ 		model func(int, http.ResponseWriter, *http.Request)
+@@ -185,8 +185,8 @@ func TestCauLaiModelLoiGuiCauEAIS(t *testing.T) {
+ 		if e.up.hits() == 0 || len(cbs) != 1 || !slices.Equal(cbs[0].Answers, []string{khongCo}) {
+ 			t.Errorf("%s: model %d lần, callback %+v; muốn câu EAIS nguyên văn", name, e.up.hits(), cbs)
+ 		}
+-		if h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now()); len(h) != 0 {
+-			t.Errorf("%s: model không trả lời mà lịch sử có %+v", name, h)
++		if h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now()); len(h) != 2 || h[1].Content != khongCo {
++			t.Errorf("%s: model không trả lời; lịch sử %+v, muốn đúng lượt câu EAIS đã giao", name, h)
+ 		}
+ 		if !strings.Contains(e.logs.String(), tc.log) || !strings.Contains(e.logs.String(), `"kết cục"=answered`) {
+ 			t.Errorf("%s: log thiếu %q hoặc kết cục answered:\n%s", name, tc.log, e.logs)
+@@ -228,8 +228,8 @@ func TestCauLaiNhanOTinDau(t *testing.T) {
+ 	}
+ }
+ 
+-// Lịch sử: nhánh dự phòng dùng lịch sử llm của chính phòng đó, CHỈ có lượt dự phòng (lượt EAIS trả lời có căn cứ không vào), câu model lưu không
+-// nhãn; lời dặn hệ thống = LLM_SYSTEM_PROMPT + FALLBACK_SYSTEM_PROMPT (mặc định) + ghi chú nhãn người nói / định dạng.
++// Lịch sử: nhánh dự phòng dùng lịch sử llm của chính phòng đó, có lượt dự phòng VÀ lượt EAIS đã giao (KO-16: trước đây lượt RESOLVED không vào —
++// tên test giữ cho so_ten), câu model lưu không nhãn; lời dặn hệ thống = LLM_SYSTEM_PROMPT + FALLBACK_SYSTEM_PROMPT (mặc định) + ghi chú nhãn người nói / định dạng.
+ func TestCauLaiLichSuChiLuotDuPhong(t *testing.T) {
+ 	ea := func(n int, w http.ResponseWriter, r *http.Request) {
+ 		switch n {
+@@ -257,12 +257,13 @@ func TestCauLaiLichSuChiLuotDuPhong(t *testing.T) {
+ 		t.Errorf("lời gửi model lượt 1: %+v", first)
+ 	}
+ 	_, third := chatReq(t, e.up.bodyN(t, 1))
+-	want := []chatMessage{{"system", wantSys}, {"user", "[người 300] hỏi một"}, {"assistant", "đáp chung 1"}, {"user", "[người 300] hỏi ba"}}
++	want := []chatMessage{{"system", wantSys}, {"user", "[người 300] hỏi một"}, {"assistant", "đáp chung 1"},
++		{"user", "[người 300] hỏi hai"}, {"assistant", "đáp kho có căn cứ"}, {"user", "[người 300] hỏi ba"}}
+ 	if !slices.Equal(third, want) {
+-		t.Errorf("lời gửi model lượt 3 = %+v\nmuốn %+v (không có lượt RESOLVED, câu model không nhãn)", third, want)
++		t.Errorf("lời gửi model lượt 3 = %+v\nmuốn %+v (có lượt RESOLVED, câu model không nhãn)", third, want)
+ 	}
+-	if h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now()); len(h) != 4 || h[3].Content != "đáp chung 2" {
+-		t.Errorf("lịch sử phòng 2 = %+v, muốn 2 lượt dự phòng", h)
++	if h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now()); len(h) != 6 || h[5].Content != "đáp chung 2" {
++		t.Errorf("lịch sử phòng 2 = %+v, muốn 2 lượt dự phòng và lượt RESOLVED giữa", h)
+ 	}
+ }
+ 
+@@ -367,6 +368,9 @@ func TestCauLaiCauCoBiMatKhongRaModel(t *testing.T) {
+ 		if e.up.hits() != 0 || len(cbs) != 1 || !slices.Equal(cbs[0].Answers, []string{khongCo}) {
+ 			t.Errorf("%s: model %d lần, callback %+v; muốn 0 và đúng câu EAIS", name, e.up.hits(), cbs)
+ 		}
++		if h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now()); len(h) != 0 { // KO-16: lượt EAIS đã giao vào lịch sử, trừ lượt có bí mật
++			t.Errorf("%s: câu có bí mật mà lịch sử có %d tin", name, len(h))
++		}
+ 		if !strings.Contains(logs, `"kết quả"="dự phòng bỏ qua: câu có chuỗi giống bí mật"`) || strings.Contains(logs, "abcdefghij") || strings.Contains(logs, "Abcd1234") {
+ 			t.Errorf("%s: log thiếu lý do hoặc lộ khoá:\n%s", name, logs)
+ 		}
+diff --git a/cmd/chatbridge/lich_su_kho_test.go b/cmd/chatbridge/lich_su_kho_test.go
+new file mode 100644
+index 0000000..63f7ac1
+--- /dev/null
++++ b/cmd/chatbridge/lich_su_kho_test.go
+@@ -0,0 +1,144 @@
++package main
++
++import (
++	"net/http"
++	"slices"
++	"strings"
++	"testing"
++	"time"
++)
++
++// Lịch sử có lượt kho (KO-16): phòng EAIS, cầu lai bật — lượt EAIS đã giao cũng vào lịch sử llm của phòng, để câu nối tiếp ("tiếp", "còn sơn mờ
++// thì sao") rơi xuống model dự phòng vẫn thấy lượt trước.
++
++// Lượt 1 EAIS RESOLVED (route RAG) đã giao, lượt 2 câu nối tiếp EAIS REJECT ⇒ dự phòng: model nhận lượt 1 — câu hỏi đã bỏ @bot, gắn nhãn người nói,
++// và ĐÚNG chữ đã giao (sau chia tin, bỏ markdown) — rồi câu hỏi mới. Lịch sử phòng sau hai lượt có cả hai lượt.
++func TestLichSuKhoCoLuotEAIS(t *testing.T) {
++	ea := func(n int, w http.ResponseWriter, r *http.Request) {
++		if n == 1 {
++			eaisWith("**Theo tài liệu A:** dùng chất chống lắng X.\n\nLiều theo phiếu kỹ thuật.", "RESOLVED", "RAG", true)(n, w, r)
++			return
++		}
++		eaisWith("Câu này nằm ngoài tài liệu đã nạp.", "OUT_OF_SCOPE", "REJECT", true)(n, w, r)
++	}
++	e, _ := cauLai(t, ea, chatOK("đáp chung"), map[string]string{"EAIS_FALLBACK_LLM": "1"})
++	cbs := e.hoi("2", "r-1", "@bot chống lắng dùng gì")
++	if len(cbs) != 1 || e.up.hits() != 0 {
++		t.Fatalf("lượt 1: %d callback, model %d lần; muốn 1 và 0", len(cbs), e.up.hits())
++	}
++	giao := cbs[0].text()
++	if giao != "Theo tài liệu A: dùng chất chống lắng X.\n\nLiều theo phiếu kỹ thuật." {
++		t.Fatalf("tiền đề: chữ đã giao %q", giao)
++	}
++	e.hoi("2", "r-2", "@bot tiếp")
++	if e.up.hits() != 1 {
++		t.Fatalf("lượt 2 phải dự phòng: model %d lần", e.up.hits())
++	}
++	_, msgs := chatReq(t, e.up.bodyN(t, 0))
++	want := []chatMessage{{"system", "sys " + defaultFallbackPrompt + " " + speakerNote + " " + formatNote},
++		{"user", "[người 300] chống lắng dùng gì"}, {"assistant", giao}, {"user", "[người 300] tiếp"}}
++	if !slices.Equal(msgs, want) {
++		t.Errorf("lời gửi model lượt 2 = %+v\nmuốn %+v", msgs, want)
++	}
++	h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now())
++	if len(h) != 4 || h[1].Content != giao || h[2].Content != "[người 300] tiếp" || h[3].Content != "đáp chung" {
++		t.Errorf("lịch sử phòng 2 = %+v, muốn lượt kho rồi lượt dự phòng", h)
++	}
++}
++
++// MODE=eais: answererFor trả MỘT eaisAnswerer dùng chung cho mọi worker, nên ask không được ghi trường nào của nó (ghi là đua dữ liệu giữa các worker,
++// chỉ go test -race thấy). Kiểm thẳng, không cần -race: sau một lượt, các trường theo việc của bộ dùng chung vẫn rỗng.
++func TestLichSuKhoBoDungChungKhongGhi(t *testing.T) {
++	ea := newRecorder(t, eaisWith("đáp kho", "RESOLVED", "RAG", true))
++	e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"MODE": "eais", "EAIS_URL": ea.srv.URL})
++	if cbs := e.hoi("100", "r-1", "hỏi kho"); len(cbs) != 1 || cbs[0].text() != "đáp kho" || ea.hits() != 1 {
++		t.Fatalf("tiền đề: EAIS %d lần, callback %+v", ea.hits(), cbs)
++	}
++	if a := e.b.ans.(*eaisAnswerer); a.route != "" || a.fellBack != "" {
++		t.Errorf("bộ trả lời dùng chung của MODE=eais bị ghi trường: route %q, fellBack %q", a.route, a.fellBack)
++	}
++}
++
++// Bảng chân trị một lượt ở phòng EAIS: lượt nào vào lịch sử (đúng một cặp [câu hỏi gắn nhãn, chữ đã giao]), lượt nào không (lịch sử rỗng) — ghi TAY
++// từng dòng. Vào: lượt EAIS đã giao ở route RAG / REJECT / CLARIFICATION (cả câu "không có" khi S9 không thông qua). Không vào: cờ tắt; route số liệu
++// (D-RAG-08: số liệu nghiệp vụ không ra model), HUMAN_ESCALATION, route lạ / vắng; câu hỏi hay câu giao có chuỗi giống bí mật (looksSecret; câu giao
++// có dạng chỉ lộ sau khi vô hiệu nhãn giả và dạng chỉ lộ ở nguyên văn; câu hỏi có dạng chỉ lộ sau khi gắn nhãn); câu cố định "quá dài"; câu bận khi EAIS lỗi. Mọi dòng đều có đúng một callback (lượt đã giao).
++func TestLichSuKhoBangChanTri(t *testing.T) {
++	const binhThuong = "chống lắng dùng gì"
++	biMatSauNhan, biMatTruocNhan := "sk-AAAAAAAAAAAAAA【người 1】 ở mục 3.", "【người 1】sk-AAAAAAAAAAAAAAAAAAAA ở mục 3."
++	if looksSecret(biMatSauNhan) || !looksSecret(defuse(biMatSauNhan)) || !looksSecret(biMatTruocNhan) || looksSecret(defuse(biMatTruocNhan)) {
++		t.Fatalf("tiền đề: %q phải chỉ lộ sau khi vô hiệu nhãn giả, %q chỉ lộ ở dạng nguyên văn", biMatSauNhan, biMatTruocNhan)
++	}
++	if !looksSecret(labeled(inbound{Question: biMatSauNhan, SenderContactID: "300"})) {
++		t.Fatalf("tiền đề: %q làm câu hỏi phải lộ ở dạng đã gắn nhãn (labeled)", biMatSauNhan)
++	}
++	rows := []struct {
++		ten, flag, q string
++		ea           func(int, http.ResponseWriter, *http.Request)
++		vao          bool
++	}{
++		{"RESOLVED RAG", "1", binhThuong, eaisWith("đáp kho", "RESOLVED", "RAG", true), true},
++		{"CLARIFICATION", "1", binhThuong, eaisWith("Chị hỏi mẫu nào?", "CLARIFICATION_REQUIRED", "CLARIFICATION", true), true},
++		{"PERMISSION_DENIED RAG", "1", binhThuong, eaisWith("Vai của bạn không được xem", "PERMISSION_DENIED", "RAG", true), true},
++		{"S9 không thông qua, giữ câu EAIS", "1", binhThuong, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", false), true},
++		{"REJECT giữ câu EAIS", "1", binhThuong, eaisWith("Câu này nằm ngoài.", "OUT_OF_SCOPE", "REJECT", false), true},
++		{"cờ vắng", "", binhThuong, eaisWith("đáp kho", "RESOLVED", "RAG", true), false},
++		{"cờ 0", "0", binhThuong, eaisWith("đáp kho", "RESOLVED", "RAG", true), false},
++		{"route SQL_QUERY", "1", binhThuong, eaisWith("Doanh thu tháng 9: 1.234 triệu.", "RESOLVED", "SQL_QUERY", true), false},
++		{"route CALCULATION", "1", binhThuong, eaisWith("Tổng: 56 kg.", "RESOLVED", "CALCULATION", true), false},
++		{"route HYBRID_RETRIEVAL", "1", binhThuong, eaisWith("Tồn 78 thùng; quy trình ở mục 2.", "RESOLVED", "HYBRID_RETRIEVAL", true), false},
++		{"route HUMAN_ESCALATION", "1", binhThuong, eaisWith("cần người duyệt", "HUMAN_REVIEW_REQUIRED", "HUMAN_ESCALATION", true), false},
++		{"route vắng", "1", binhThuong, eaisWith("đáp kho", "RESOLVED", "", true), false},
++		{"route lạ", "1", binhThuong, eaisWith("đáp kho", "RESOLVED", "LẠ", true), false},
++		{"câu hỏi có bí mật", "1", "api_key=sk-abcdefghij0123456789zzzz dùng sao", eaisWith("đáp kho", "RESOLVED", "RAG", true), false},
++		{"câu hỏi có bí mật chỉ lộ ở dạng gắn nhãn", "1", biMatSauNhan, eaisWith("đáp kho", "RESOLVED", "RAG", true), false},
++		{"câu giao có bí mật", "1", binhThuong, eaisWith("Khoá mẫu sk-abcdefghij0123456789zzzz ở mục 3.", "RESOLVED", "RAG", true), false},
++		{"câu giao có bí mật chỉ lộ sau khi vô hiệu nhãn giả", "1", binhThuong, eaisWith(biMatSauNhan, "RESOLVED", "RAG", true), false},
++		{"câu giao có bí mật chỉ lộ ở dạng nguyên văn", "1", binhThuong, eaisWith(biMatTruocNhan, "RESOLVED", "RAG", true), false},
++		{"câu cố định quá dài", "1", strings.Repeat("a", eaisMaxQuestion+1), eaisWith("đáp kho", "RESOLVED", "RAG", true), false},
++		{"EAIS lỗi, câu bận", "1", binhThuong, statuses(500), false},
++	}
++	for _, r := range rows {
++		t.Run(r.ten, func(t *testing.T) {
++			env := map[string]string{}
++			if r.flag != "" {
++				env["EAIS_FALLBACK_LLM"] = r.flag
++			}
++			e, _ := cauLai(t, r.ea, chatOK("đáp chung"), env)
++			cbs := e.hoi("2", "r-1", r.q)
++			if len(cbs) != 1 || e.up.hits() != 0 {
++				t.Fatalf("tiền đề: %d callback, model %d lần; muốn 1 và 0", len(cbs), e.up.hits())
++			}
++			h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now())
++			if r.vao {
++				if want := []chatMessage{{"user", "[người 300] " + r.q}, {"assistant", cbs[0].text()}}; !slices.Equal(h, want) {
++					t.Errorf("lịch sử = %+v, muốn %+v", h, want)
++				}
++			} else if len(h) != 0 {
++				t.Errorf("lượt không được vào lịch sử mà lịch sử có %+v", h)
++			}
++		})
++	}
++}
++
++// Một lượt tự nó dài quá trần lịch sử (maxHistoryBytes; lượt kho có thể tới ~60 KiB, trần callback) KHÔNG xoá lịch sử cũ: lượt đó không vào, hai lượt
++// cũ còn nguyên, lượt thường sau đó vẫn vào. Lượt dài đúng bằng trần vẫn vào (đẩy lượt cũ ra theo trần tổng byte, như trước).
++func TestLichSuKhoLuotQuaTranKhongXoaLichSu(t *testing.T) {
++	t0 := time.Now()
++	h := newHistory(6, 10, time.Hour)
++	h.add("2", "q1", "a1", t0)
++	h.add("2", "q2", "a2", t0)
++	h.add("2", "q3", strings.Repeat("x", 30<<10), t0)
++	cu := []chatMessage{{"user", "q1"}, {"assistant", "a1"}, {"user", "q2"}, {"assistant", "a2"}}
++	if got := h.get("2", t0); !slices.Equal(got, cu) {
++		t.Fatalf("sau lượt 30 KiB: %d tin, %d byte; muốn đúng 2 lượt cũ", len(got), msgBytes(got))
++	}
++	h.add("2", "q4", "a4", t0)
++	if got := h.get("2", t0); !slices.Equal(got, append(cu, chatMessage{"user", "q4"}, chatMessage{"assistant", "a4"})) {
++		t.Errorf("lượt thường sau lượt quá trần: %+v, muốn 3 lượt", got)
++	}
++	h.add("2", "q5", strings.Repeat("y", maxHistoryBytes-len("q5")), t0)
++	if got := h.get("2", t0); len(got) != 2 || got[0].Content != "q5" || msgBytes(got) != maxHistoryBytes {
++		t.Errorf("lượt dài đúng bằng trần: %d tin, %d byte; muốn chỉ lượt đó, %d byte", len(got), msgBytes(got), maxHistoryBytes)
++	}
++}
+diff --git a/docs/viec/2-tra-quy-trinh/BEN-THU-BA.md b/docs/viec/2-tra-quy-trinh/BEN-THU-BA.md
+index 2c78068..b9f9567 100644
+--- a/docs/viec/2-tra-quy-trinh/BEN-THU-BA.md
++++ b/docs/viec/2-tra-quy-trinh/BEN-THU-BA.md
+@@ -60,6 +60,7 @@ Dữ liệu gửi đi: CHỈ bộ S7 giả lập và một văn bản pháp quy
+ | 8 | **Nhà cung cấp dự phòng** | khi nhà cung cấp chính lỗi | chưa | sau khi #1–#3 chạy thật trong ứng dụng | chọn nhà cung cấp thứ hai, **đã thử thật** | như #1 |
+ | 9 | **Model quyết định có kiểu** (giao thức `typed_questions`: state + câu hỏi đóng → xác suất từng nhãn; không sinh chữ) | S4 phân loại ý định khi luật không ra kế hoạch; chấm "đoạn có trả lời được câu hỏi không" sau truy hồi | client `intelligence/models/decide.go` + bộ đo (`evals/rag`: `TestS4PhuongAn` B2–B4, `TestChamDoan` A/B/C); **ứng dụng KHÔNG dùng** | bộ độc lập 24/10 (ROADMAP-RAG 10.2b): S4 không thắng phương án tất định B1 đủ cổng; chấm đoạn chặn 8/8 câu lọt của đường từ khoá nhưng loại oan đoạn của câu hai ý — chỉ mở lại khi vòng sau (chấm theo phần tri thức, chế độ bóng) đạt trên bộ MỚI | khoá + ngân sách (đã cấp 24/10 cho thử nghiệm); chính sách gửi dữ liệu (máy chủ ở nước ngoài, không dùng dữ liệu khách để huấn luyện theo điều khoản; lưu "khi còn cần", không ghi số ngày) | **CÓ**: câu hỏi (S4); câu hỏi + đoạn ĐÃ qua lọc quyền (chấm đoạn) |
+ | 10 | **Viết lại câu hỏi nối tiếp** (vai REWRITE, giao thức chat completions) | biến câu hỏi phụ thuộc lượt trước ("còn bản cũ?") thành câu đứng một mình trước khi luồng hỏi phân loại / truy hồi, để S4 và truy hồi thấy đủ chủ đề | lớp viết lại + lịch sử hội thoại (`core/pipeline`) và hàm dựng từ `EAIS_REWRITE_*` (`intelligence/models`) có; **ứng dụng đã nối** (D-RAG-06, chủ dự án 26/10), chỉ cho pack bật `knowledge_fallback`, mặc định tắt (biến trống) | đặt `EAIS_REWRITE_*` + pack bật `knowledge_fallback` | nhà cung cấp + model; khoá (ngoài repo); ngân sách lượt; số lượt lịch sử gửi đi | **CÓ**: câu hỏi hiện tại + tối đa 3 cặp hỏi / đáp trước của cùng hội thoại (CHỈ lượt route tri thức; lượt số liệu không vào lịch sử), mỗi câu ≤ 1.000 ký tự, + từ khoá ý định tri thức của pack. Câu / lượt mang chuỗi giống bí mật không gửi. Không gửi đoạn truy hồi, nhưng câu đáp của lượt tri thức chứa chữ trích từ tài liệu (người hỏi được đọc) |
++| 11 | **LLM của cầu chat** (`cmd/chatbridge`, giao thức chat completions) | phòng chat đi chế độ `llm` (model trả lời, có lịch sử phòng); lượt dự phòng của phòng EAIS khi EAIS nói "không có tài liệu / ngoài phạm vi" (route RAG / REJECT, S9 thông qua) | tiến trình cầu riêng, không phải `cmd/eais`; test máy chủ giả trong `cmd/chatbridge` | phòng `llm`: đặt `EAIS_CHATBRIDGE_LLM_*`; dự phòng: thêm `EAIS_CHATBRIDGE_EAIS_FALLBACK_LLM=1` + `EAIS_CHATBRIDGE_EAIS_ROOMS` — cấu hình ở `.env` của máy chạy (ngoài repo) | nhà cung cấp + model; khoá (ngoài repo); phòng nào đi EAIS, có bật dự phòng không | **CÓ**: câu hỏi (gắn mã người nói, không tên / số điện thoại) + lịch sử của chính phòng (tối đa `HISTORY_TURNS` lượt, ≤ 24 KiB). Phòng EAIS (từ KO-16): lịch sử gồm cả lượt EAIS đã giao ở route RAG / REJECT / CLARIFICATION — tức chữ trích từ tài liệu mà phòng đã nhận; lượt route số liệu không vào. Phòng EAIS: câu mang chuỗi giống bí mật không đi dự phòng, lượt có chuỗi đó không vào lịch sử. Phòng `llm`: KHÔNG kiểm bí mật — câu có chuỗi giống bí mật vẫn đi model |
+ 
+ ## 4. Luật
+ 

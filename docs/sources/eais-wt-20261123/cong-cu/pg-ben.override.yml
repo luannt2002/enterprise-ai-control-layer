@@ -1,0 +1,15 @@
+# Override NGOÀI repo (02/11/2026): eais-pg giữ dữ liệu trên đĩa thay tmpfs, tự bật lại sau khi máy khởi động.
+# Lý do: DB tenant thật eais_ko sống trong PG này; tmpfs làm mất kho 3 lần (21/10, 26/10, 02/11) và tmpfs tính vào mem_limit 1g.
+# Dùng: docker compose -p eais -f deploy/docker-compose.yml -f <tệp này> up -d --wait   (chạy THIẾU tệp này là compose dựng lại về tmpfs —
+# volume eais_eais-pg-data vẫn còn, chạy lại kèm tệp này là gắn lại).
+services:
+  pg:
+    tmpfs: !reset []
+    volumes:
+      - eais-pg-data:/var/lib/postgresql/data
+    restart: unless-stopped
+volumes:
+  eais-pg-data:   # external: `down -v` KÈM -f tệp này không xoá volume. CHƯA ĐO: `docker compose -p eais down -v` KHÔNG kèm -f (compose tự
+                  # dựng dự án từ nhãn — volume mang nhãn dự án eais vì compose tạo nó 02/11) có thể xoá ⇒ đừng chạy down -v cho dự án eais.
+    external: true
+    name: eais_eais-pg-data

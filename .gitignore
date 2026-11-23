@@ -1,53 +1,36 @@
-# Repo này PUBLIC — mọi thứ dưới đây KHÔNG được lên git.
+# Repo PRIVATE (từ 23/11/2026; chủ dự án quyết để đổi máy làm tiếp không mất gì).
+# Dữ liệu thật, ghi chú, số đo (*.local.md), memory của dự án ĐƯỢC đưa lên git. Chỉ chặn hai loại:
+#   1. BÍ MẬT: private không phải ranh giới — ai đọc được repo (người được mời, CI, token) là dùng được ngay.
+#      Mang bằng tay (scp/USB) sang máy mới. Dữ liệu thật trước khi commit phải quét bí mật theo GIÁ TRỊ
+#      (token, khoá API, hash mật khẩu, DSN có mật khẩu) và đặt rỗng chỗ trúng.
+#   2. Thứ máy tự sinh lại (build, cache, worktree tạm, cấu hình editor).
 
-# Nguồn học và bản ghi thô: transcript video, ghi chú cá nhân, brief thiết kế gốc.
-# Logic của chúng đã được chưng cất thành docs/requirements/ (có mã truy vết).
-docs/sources/*
-# lò học (06/11): chỉ mở thư mục này; *.files là danh sách đường dẫn máy (có tên thư mục case khách)
-!docs/sources/lo-luyen/
-# 23/11/2026 (repo private, đổi máy): ghi chú mang theo, đã loại bí mật và tài liệu của dự án khác
-!docs/sources/ghi-chu-2026-11-23/
-docs/sources/lo-luyen/log/phu/*.files
-
-# Dữ liệu THẬT của tenant (giá, link tài liệu nội bộ, thông tin khách hàng).
-# Tenant tham chiếu chỉ dùng dữ liệu giả lập trong simulations/.
-tenants/*/real/
-# 23/11/2026, chủ dự án quyết (repo đã private, để đổi máy không mất dữ liệu): đưa dữ liệu lab của tenant chat lên git.
-# Bí mật (token, khoá, hash mật khẩu) đã đặt rỗng trước khi commit; bản đủ bí mật chỉ ở máy, mang tay.
-!tenants/chat-commerce/real/
-**/*.real.*
-**/*.real/
-
-# Ghi chú bàn giao phiên làm việc (đường dẫn máy, tài khoản) — chỉ ở máy.
-*.local.md
-!docs/tenants/chat-commerce/00-ROADMAP.local.md
-!docs/tenants/chat-commerce/03-data-map.local.md
-!docs/study/LO-TRINH-HOC.local.md
-
-# Worktree mà harness / agent dựng ngay trong repo (bản chép của một cây khác, nhánh tạm) — không bao giờ commit.
-.claude/worktrees/
-
-# Bí mật và cấu hình máy
+# 1. Bí mật và cấu hình máy
 .env
 .env.*
 !.env.example
 *.pem
 *.key
 
-# Build / test
+# 2. Worktree mà harness / agent dựng ngay trong repo (bản chép của một cây khác, nhánh tạm)
+.claude/worktrees/
+# 2. Danh sách đường dẫn máy do lò học sinh tự động (vô nghĩa ở máy khác)
+docs/sources/lo-luyen/log/phu/*.files
+
+# 2. Build / test
 bin/
 dist/
 *.test
 *.out
 coverage.*
 
-# Python
+# 2. Python
 __pycache__/
 .venv/
 .pytest_cache/
 *.egg-info/
 
-# Editor / OS
+# 2. Editor / OS
 .idea/
 .vscode/
 .DS_Store

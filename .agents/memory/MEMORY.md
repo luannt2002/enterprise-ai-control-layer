@@ -1,0 +1,19 @@
+# Memory dự án enterprise-ai-control-layer — việc dở, lịch sử (không commit)
+- [Cầu Zalo chatbridge](cau-zalo-chatbridge-2610.md) — 18190/18580/18080; bat-lai.sh
+- [Ranh giới chat-crm ↔ EAIS](chat-crm-cam-sua-ma.md) — hai phiên không sửa chéo
+- [EACL + mindset QuânIT](eacl-hoc-hieu-mindset-quanit.md) — quanit-docs/, ROADMAP-DAY-DU.md
+- [EAIS audit 05/11](eais-audit-0511-trang-thai.md) — đã dừng hết dịch vụ; 3 tệp hiểu ở notes/ (EAIS, learning-with, video QIT "tử huyệt LLM" + 7 chủ đề — tệp 3 chưa soát); việc treo
+- [Audit EAIS 30/10](eais-audit-3010.md) — chưa commit; trước MVP
+- [Bài học tenant đầu](eais-bai-hoc-tenant-cho-skill.md) — khung skill onboarding
+- [EAIS: chỉ làm lò, không lạc đề](eais-chi-lam-lo-khong-lac-de.md) — feedback 06/11: viết keyword 06→17 theo README lò; dòng đầu trả lời đúng câu hỏi; việc phụ chỉ khi giao đích danh
+- [EAIS × Jev S4](eais-jev-s4-cham-doan-2410.md) — Jev không thắng B1
+- [EAIS KO tự làm khuyến nghị](eais-ko-tu-lam-theo-khuyen-nghi.md) — vẫn không commit
+- [EAIS main một dòng 11/11](eais-main-mot-dong-1111.md) — main b1a1ebd: w-prov b44ff5d, w-s2 fb1ac53, wp-b 1dd6ff2, sửa 21e28b4; soát 2 vòng KHONG-DAT ⇒ dừng vá, chờ chọn khuôn; wp-a/wp-s1/w-i 0 dòng thiếu; AGENTS.md mục w-prov đã cũ; gỡ lab/.env khỏi lịch sử: bỏ (chủ dự án 11/11)
+- [EAIS: một Postgres](eais-pg-mot-db-khong-tao-moi.md) — feedback: không tạo DB test mới
+- [EAIS rút giá trị RAG](eais-rag-gia-tri-2610.md) — patch v5 chưa commit
+- [EAIS nhánh RAG](eais-rag-nhanh-s7-2310.md) — đã gộp main 24/10
+- [EAIS gộp main 24/10](eais-tich-hop-main-2410.md) — 22/22 nhánh; H6 chưa chạy
+- [EAIS vNext 24–25/10](eais-vnext-audit-2410.md) — đã gộp main, CI xanh
+- [Case EAIS Kiều Oanh](kieu-oanh-eais-case-2710.md) — đọc handoff 30/10 trước
+- [KO: dataset → agent cá nhân](ko-dataset-agent-ca-nhan.md) — feedback 05/11
+- [Lò luyện = đục lại EAIS](lo-luyen-dua-tren-eais.md) — EAIS `docs/sources/lo-luyen/`; vòng 11: 6/17 ĐẠT; 11/11 push main e1ac1b6: logic + log/phu/*.files lên, giá trị .env không lên (.env.example có tên biến); 1c7d6fa còn giá trị lab/.env (chủ dự án bỏ qua, không force-push); chờ chọn A/B/C; quét đột biến tự sinh `log/cong-cu/tusinh.py` trước khi soát; thước = bảng luật đóng; câu cơ chế đo bằng test dò trên archive f24c0e9

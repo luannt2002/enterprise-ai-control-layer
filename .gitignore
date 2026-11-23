@@ -10,11 +10,17 @@ docs/sources/lo-luyen/log/phu/*.files
 # Dữ liệu THẬT của tenant (giá, link tài liệu nội bộ, thông tin khách hàng).
 # Tenant tham chiếu chỉ dùng dữ liệu giả lập trong simulations/.
 tenants/*/real/
+# 23/11/2026, chủ dự án quyết (repo đã private, để đổi máy không mất dữ liệu): đưa dữ liệu lab của tenant chat lên git.
+# Bí mật (token, khoá, hash mật khẩu) đã đặt rỗng trước khi commit; bản đủ bí mật chỉ ở máy, mang tay.
+!tenants/chat-commerce/real/
 **/*.real.*
 **/*.real/
 
 # Ghi chú bàn giao phiên làm việc (đường dẫn máy, tài khoản) — chỉ ở máy.
 *.local.md
+!docs/tenants/chat-commerce/00-ROADMAP.local.md
+!docs/tenants/chat-commerce/03-data-map.local.md
+!docs/study/LO-TRINH-HOC.local.md
 
 # Worktree mà harness / agent dựng ngay trong repo (bản chép của một cây khác, nhánh tạm) — không bao giờ commit.
 .claude/worktrees/

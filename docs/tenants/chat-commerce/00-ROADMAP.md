@@ -1,8 +1,8 @@
 # 00 — Roadmap case study: tenant bán hàng qua chat (`CHT`)
 
-> **DOCS_ONLY** (23/11/2026): tenant này mới có tài liệu; chưa có pack, nên chưa chạy được trên `cmd/eais`.
+> **DOCS_ONLY** (23/11/2026): tenant này có tài liệu và schema DB lab (`tenants/chat-commerce/lab/`); chưa có pack, nên chưa chạy được trên `cmd/eais`.
 >
-> **Shop Chat Mẫu** (slug `shop-chat-mau`, mã `CHT`) là doanh nghiệp **hư cấu**: bán đồ gia dụng qua Zalo, Messenger và web chat, CSKH cũng qua chat. Mọi tên, sản phẩm và con số trong tệp này là ví dụ giả lập.
+> **Shop Chat Mẫu** (slug `shop-chat-mau`, mã `CHT`) là doanh nghiệp **hư cấu**: bán đồ gia dụng qua Zalo, Messenger và web chat, CSKH cũng qua chat. Mọi tên, sản phẩm và con số trong tệp này là ví dụ giả lập, **trừ mục 5**: mục đó là bài học định tính, ẩn danh, đo trên dữ liệu thật; số cụ thể chỉ ở tệp `.local.md`.
 >
 > **Dữ liệu thật** dùng để học và đo nằm ngoài git:
 > - DB mẫu cục bộ: bản clone của một hệ chat đa kênh đang chạy thật;

@@ -125,7 +125,7 @@ TR3 **không gộp theo giá trị**: "2k sáng" và "2k chiều" cách nhau hà
 
 ## 5. Tự chạy để thấy
 
-`examples/step1-flow-demo` (nếu có trên máy) chạy đủ ①→④ trên 4 tin mẫu. Kết quả bài 1:
+`examples/step1-flow-demo` chạy đủ ①→④ trên 4 tin mẫu. Kết quả bài 1:
 
 ```
 KẾT QUẢ INGESTION: 1 Observations sạch | 3 Quarantined (cách ly)

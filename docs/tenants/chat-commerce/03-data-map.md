@@ -61,10 +61,12 @@ flowchart LR
   CV --> XL
 ```
 
-Luật thiết kế mọi bảng (giữ nguyên ở cả phần mở rộng):
-- `id` IDENTITY + `UNIQUE(tenant_id, id)`;
-- **mọi khoá ngoại mang `tenant_id` ở đầu**, nên một dòng của tenant A không thể trỏ sang dòng của tenant B ngay ở tầng PostgreSQL;
+Luật thiết kế **bảng dữ liệu của tenant** (đo trên catalog DB lab ngày 23/11; phần mở rộng theo đúng luật này):
+- có cột `tenant_id`; khoá ngoại tới bảng có tenant đều mang `tenant_id` ở đầu, nên một dòng của tenant A không thể trỏ sang dòng của tenant B ngay ở tầng PostgreSQL;
+- `id` IDENTITY + khoá duy nhất có `tenant_id`: thường là `UNIQUE(tenant_id, id)`; bảng gắn chặt vào room thì dùng khoá theo room (ví dụ `conversation_participants`: `(tenant_id, conversation_id, id)`);
 - có đủ cột vòng đời (`version`, `created_at`, `updated_at`, `deleted_at`…) và comment cho mọi bảng, mọi cột.
+
+Ngoại lệ có chủ đích của schema gốc: bảng **toàn cục** không có `tenant_id` (danh tính `portal_users`, trạng thái đăng nhập, `schema_version`, `timeline_state`, `event_quarantines`; và `lab_meta`, `lab_import_report` của lab). Khoá ngoại trỏ tới danh tính toàn cục `portal_users` vì thế không mang `tenant_id`.
 
 Các bảng "máy chạy thật" của schema gốc (journal provider, hàng đợi gửi, thiết bị, phiên đăng nhập, kho media gửi đi) có trong DB lab nhưng **rỗng**: lab không nối provider thật.
 
@@ -78,14 +80,15 @@ Mã kiểm ở `tenants/chat-commerce/real/etl/20_kiem.sql` (máy cục bộ). �
 | B04, B18 | mỗi tin có đúng một `MESSAGE_CREATED` cùng seq, và ngược lại |
 | B02, B12 | mỗi tin có đúng một khoá INBOUND (khách gửi) hoặc ECHO (chính tài khoản gửi), đúng theo loại người gửi |
 | B03 | số thành viên room = số participant đang hoạt động |
-| B07, B09 | mỗi room có đúng một participant CONNECTION; room direct có khách là participant |
+| B07, B09 | mỗi room có đúng một participant CONNECTION, và đó là connection của room; room direct có khách là participant |
 | B08 | room direct: khoá room = uid của khách trong namespace đó |
 | B10 | mọi room có đủ cài đặt, trạng thái đọc, dòng chiếu inbox |
-| B05, B16 | inbox chiếu đúng luật của schema gốc: tin cuối = seq lớn nhất trong các tin có giờ gửi ≥ giờ lớn nhất − 60 giây |
+| B05, B16 | inbox chiếu đúng luật chiếu **trong mã** của ứng dụng gốc (không nằm trong schema): tin cuối = seq lớn nhất trong các tin có giờ gửi ≥ giờ lớn nhất − 60 giây; dòng chiếu ở `last_event_seq` = seq lớn nhất của room |
+| B05b, B05c | sự kiện đã đánh dấu phát (lab không chạy relay); mốc đã đọc không vượt seq lớn nhất của room |
 | B15 | cờ "chưa đọc" và "ghim" của inbox khớp dữ liệu gốc (đúng câu kiểm của ứng dụng gốc) |
-| B13, B14 | tin thu hồi có `MESSAGE_DELETED`; mỗi cảm xúc có `REACTION_UPDATED` |
+| B13, B14 | tin thu hồi có `MESSAGE_DELETED`; **từng** cảm xúc có `REACTION_UPDATED` trỏ đúng tin và đúng người thả, không có sự kiện thừa |
 | B17 | payload đúng hợp đồng theo loại tin (ảnh, tệp, video, link cần URL; danh thiếp cần số hoặc uid; sticker cần id và không có chữ) |
-| D01–D06 | đối soát: mọi dòng nguồn trong phạm vi có **đúng một** kết cục (nạp / gộp / bỏ bản trùng y hệt / cách ly có lý do); số dòng đích = số dòng nạp |
+| D01–D08 | đối soát: mọi dòng nguồn trong phạm vi có **đúng một** kết cục (nạp / gộp / bỏ bản trùng y hệt / cách ly); kết cục không phải "nạp" phải có mã lý do; mã nguồn trong bảng kết cục phải có thật ở nguồn; số dòng đích = số dòng nạp |
 
 ## 4. Luật chuẩn hoá từ app chat đời trước
 

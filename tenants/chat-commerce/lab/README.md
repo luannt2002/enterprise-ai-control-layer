@@ -21,6 +21,7 @@ docker compose -f deploy/lab-chat-db.yml up -d --wait
 
 # 2a. khôi phục từ bản dump (dữ liệu thật, chỉ có trên máy)
 docker exec -i eais-lab-pg createdb -U postgres lab_chat
+docker exec -i eais-lab-pg psql -U postgres -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'lab_app') THEN CREATE ROLE lab_app LOGIN NOSUPERUSER NOBYPASSRLS; END IF; END \$\$"   # vai không nằm trong dump
 docker exec -i eais-lab-pg pg_restore -U postgres -d lab_chat --no-owner < tenants/chat-commerce/real/db/<bản dump>.dump
 
 # 2b. hoặc dựng lại từ đầu từ bản chép của hệ nguồn (cần container nguồn, chỉ đọc)

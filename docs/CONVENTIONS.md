@@ -22,14 +22,15 @@ Tài liệu này là **một nguồn duy nhất** cho tên gọi, mã định da
 | Thuật ngữ kỹ thuật | giữ tiếng Anh, kèm giải thích ngắn lần đầu xuất hiện, ví dụ *router (bộ định tuyến)* |
 | Câu trả lời cho người dùng cuối | theo `language` của tenant (mặc định `vi`) |
 
-## 2. Hai tenant tham chiếu
+## 2. Các tenant tham chiếu
 
-Cả hai đều **giả lập hoàn toàn**: công ty, người, máy móc, giải đấu, cầu thủ đều là hư cấu. Không dùng dữ liệu của doanh nghiệp thật nào.
+Trong git, cả ba đều **giả lập hoàn toàn**: công ty, người, máy móc, giải đấu, cầu thủ, cửa hàng đều là hư cấu. Không dùng dữ liệu của doanh nghiệp thật nào. Riêng `CHT` được học và đo trên một DB mẫu thật đặt ngoài git (`tenants/chat-commerce/real/` và tệp `*.local.md`, đều bị `.gitignore`).
 
 | Mã | Slug | Tên | Domain | Vai trò kiến trúc |
 |---|---|---|---|---|
 | `CON` | `abc-infra` | ABC Infrastructure JSC | xây dựng cầu đường, hạ tầng | Reference Tenant #01: **khám phá** kiến trúc (dữ liệu người nhập bẩn → tài liệu → nguồn sự thật → workflow → số liệu chính xác) |
 | `SPT` | `xyz-sports` | XYZ Sports Data JSC | dữ liệu thể thao nhiều nguồn | **DOCS_ONLY** (24/10/2026: chỉ có tài liệu + `tenants/sports/evals/cases.yaml`, chưa có pack chạy được; ADR-0015 mục 5) · Reference Tenant #02: **tấn công** kiến trúc (realtime → thứ tự sự kiện → nhận dạng thực thể → nhiều provider → sửa muộn → cache → độ trễ) |
+| `CHT` | `shop-chat-mau` | Shop Chat Mẫu | bán hàng và CSKH qua chat đa kênh | **DOCS_ONLY** (23/11/2026: có tài liệu `docs/tenants/chat-commerce/` và schema DB lab `tenants/chat-commerce/lab/`; chưa có pack, nên chưa chạy trên `cmd/eais`) · case study **chuẩn hoá và ứng dụng** (DB hệ cũ bẩn → DB lab chuẩn hoá → dữ kiện có thẩm quyền → các luồng L0–L10 trên một tenant) |
 
 Mã `PLT` dùng cho thứ thuộc nền tảng/xuyên tenant.
 
@@ -45,7 +46,7 @@ Mã `PLT` dùng cho thứ thuộc nền tảng/xuyên tenant.
 | Vector chuẩn hoá (normalization) | `NRM-V-NNN` | `NRM-V-042` |
 | Quyết định kiến trúc | `ADR-NNNN` | `ADR-0005` |
 
-`<T>` ∈ {`CON`, `SPT`, `PLT`}. Số chạy 3 chữ số, không tái dùng số đã xoá.
+`<T>` ∈ {`CON`, `SPT`, `CHT`, `PLT`}. Số chạy 3 chữ số, không tái dùng số đã xoá.
 
 `<AREA>` của yêu cầu:
 

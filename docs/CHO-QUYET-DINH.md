@@ -226,3 +226,15 @@ Chép từ mục câu mở của tài liệu nguồn để chủ dự án trả 
 | Q-0A-15 | Ai làm việc ngoài write-set làn 4 (nối `POST /v1/ingest` từng đơn vị, phát bước `L1.*`, "≈")? | chờ: làn 4 không tự sửa; GA10, đường nạp qua HTTP và phần "≈" của GA3 giữ ĐỎ, ghi vào báo cáo ca | `docs/viec/0a-thu-bao-cao-ngay/HOP-DONG.md` §15 |  |
 | Q-0A-16 | Chống trùng của đơn vị không có `sent_at` (dòng PDF, hàng bảng): hai hướng sai im lặng của vân tay TR2 vế (b) | a: giữ vân tay hiện tại; hướng (1) là nợ có chủ ý, hướng (2) chưa chạm được | `docs/viec/0a-thu-bao-cao-ngay/HOP-DONG.md` §15 |  |
 | Q-0A-17 | Mã Phase 0a viết TRƯỚC khi bộ ca 0a đóng băng (11:01–11:3x 23/10, lỗi điều phối; 2 commit cất ở nhánh `m2/0a-ma-truoc-dong-bang`, không gộp): sau khi đóng băng có được dùng lại không? | không: viết lại từ `main` sau khi bộ ca 0a đóng băng, người viết mã không đọc nhánh cất | lệnh ca chiều 23/10 mục A.2 || "Giữ nhánh, KHÔNG gộp. Người soạn bộ ca 0a là agent riêng và không đọc nhánh đó. Soạn bộ ca 0a → băm → rồi mới tiếp tục / gộp mã → chạy bộ ca 0a một lần." (chủ dự án chuyển lời 23/10 trưa) |
+
+## 6. Case study tenant bán hàng qua chat `CHT` (mở 23/11/2026)
+
+Roadmap: `docs/tenants/chat-commerce/00-ROADMAP.md`. Trong lúc chờ, mọi việc chỉ đi tới Pha 1 (DB mẫu chuẩn hoá). Pha 1 không ghi vào DB nguồn, và chưa làm gì phục vụ người dùng thật.
+
+| Mã | Câu | Đang chạy (mặc định) | Nguồn | Trả lời |
+|---|---|---|---|---|
+| Q-CHT-1 | Chế độ sở hữu của tenant này? | [ĐỀ XUẤT] lai: tin nhắn và hội thoại theo chế độ A (ứng dụng chat giữ sự thật); dữ kiện rút từ chat (giá báo, đơn, SĐT) theo chế độ B (EAIS chuẩn hoá, đối soát, lưu kèm nguồn gốc) | roadmap `CHT` §1; `AGENTS.md` §9 | |
+| Q-CHT-2 | Đích của dữ liệu chuẩn hoá, và cách nạp? | schema của ứng dụng chat viết lại bằng Go (repo riêng). Dữ liệu cũ đi vào qua đúng cửa nạp của ứng dụng đó, không chèn SQL thẳng; bản ghi hỏng thì cách ly kèm lý do | roadmap `CHT` §1, Pha 1 | **23/11, chủ dự án:** đích là DB lab `lab_chat` do EAIS tự quản (schema = fork schema chat v6 + mở rộng của EAIS); nạp **một lần** bằng ETL tất định, giữ bất biến bằng cổng kiểm chép từ ứng dụng gốc; không đồng bộ logic của hai ứng dụng kia, tách phạm vi. Chi tiết: `docs/tenants/chat-commerce/03-data-map.md` §0 |
+| Q-CHT-3 | Việc nghiệp vụ đầu tiên: (a) trả lời giá và sản phẩm đúng, (b) bắt khách bị bỏ rơi, (c) nhập đơn từ chat? | (b): rẻ nhất, đã có nguyên nhân gốc và bộ đo trước–sau. (c) có sản lượng nhỏ | roadmap `CHT` §4, §5 | |
+| Q-CHT-4 | EAIS đọc DB của ứng dụng chat thế nào? Hiện cầu chat đọc thẳng qua `CHAT_DB_URL` (pool chỉ đọc), mà chưa có ADR | đọc bản chỉ đọc cho bộ ca offline. Phục vụ người dùng thì đi qua API, sau khi có ADR | `cmd/chatbridge/ngu_canh.go`; `AGENTS.md` §9 | **23/11, phần lab:** EAIS đọc DB lab của chính nó (`lab_chat`, vai `lab_app`), không đọc DB của ứng dụng chat hay hệ đời trước. Phần phục vụ người dùng thật (cầu chat qua `CHAT_DB_URL`) vẫn chờ ADR |
+| Q-CHT-5 | Ai ký độ chính xác cho tenant này (câu 8 của cổng QuânIT)? | chưa có người, nên Pha 3 không mở cho người ngoài | `ROADMAP-DAY-DU.md` §4.1 | |

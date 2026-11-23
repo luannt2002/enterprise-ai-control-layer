@@ -1,0 +1,20 @@
+name: uat-workgpt-local
+services:
+  pg:
+    image: postgres:17
+    container_name: uat-workgpt-local-pg
+    environment:
+      POSTGRES_DB: uat_workgpt_ai
+      POSTGRES_USER: postgres
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:25433:5432"
+    volumes:
+      - ./local_db/pgdata:/var/lib/postgresql/data
+      - ./local_db:/backup
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "uat_workgpt_ai"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

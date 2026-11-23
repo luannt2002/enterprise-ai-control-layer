@@ -1,6 +1,6 @@
-# Phần chỉ có trên máy của lộ trình học (không vào git)
+# Phần nội bộ của lộ trình học (gắn máy, dữ liệu thật; chỉ ở repo private)
 
-> Tệp này bị `.gitignore` (mẫu `*.local.md`). Nó chứa thứ gắn với máy của chủ dự án và dữ liệu thật, nên không được đưa lên repo PUBLIC. Phần công khai: `docs/study/LO-TRINH-HOC.md`.
+> Repo private (chủ dự án quyết 23/11/2026): tệp `*.local.md` được đưa lên git để đổi máy làm tiếp. Tệp chứa thứ gắn với máy của chủ dự án và dữ liệu thật, nên không chép sang repo PUBLIC nào. Phần công khai: `docs/study/LO-TRINH-HOC.md`.
 
 ## 1. DB clone cục bộ của hệ chat thật (dựng 23/11/2026)
 
@@ -23,7 +23,7 @@
 ## 2. Dùng DB này với EAIS thế nào
 
 - **Dùng được ngay:**
-  - trích bộ ca đánh giá offline cho Bậc 1, bước 2, đặt ở `tenants/<tenant>/real/` (bị `.gitignore`);
+  - trích bộ ca đánh giá offline cho Bậc 1, bước 2, đặt ở `tenants/<tenant>/real/` (lên git được vì repo private; trước khi commit quét bí mật theo giá trị);
   - đo các lỗi hỏng âm thầm.
 - **Chưa dùng được:** bộ đọc ngữ cảnh của `cmd/chatbridge/ngu_canh.go` đọc schema khác (bảng `messages` và `conversation_participants` có `tenant_id`). DB này không có hai bảng đó.
 - **Đang làm (23/11):** khảo sát ánh xạ DB cũ sang schema của ứng dụng chat viết lại bằng Go, để chuyển dữ liệu sang schema mới theo chuẩn mới. Kết quả khảo sát: `~/application/notes/du-lieu/chuyen-db-workgpt-chatcrm/`.

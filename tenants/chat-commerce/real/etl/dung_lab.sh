@@ -3,7 +3,7 @@
 #   1. DB build mới (tên có giờ) trên container lab   2. schema fork 01–05 + mở rộng 1x   3. nạp nguồn vào legacy_src
 #   4. ETL lõi   5. đối soát   6. cổng (D*, B*) — trượt là dừng, DB cũ giữ nguyên
 #   7. vân tay đích   8. bỏ schema tạm (legacy_src, etl), ghi lab_meta   9. đổi tên: lab_chat → lab_chat_cu_<giờ>, build → lab_chat
-#  10. dump lab_chat vào thư mục real/db/ (gitignored)
+#  10. dump lab_chat vào thư mục real/db/ (có trên git: repo private; token trong nội dung tin đã che trước khi commit)
 # Dùng: dung_lab.sh [--khong-doi-ten]   (--khong-doi-ten: dựng + kiểm, giữ DB build để so, không đổi tên, không dump)
 set -euo pipefail
 cd "$(dirname "$0")"

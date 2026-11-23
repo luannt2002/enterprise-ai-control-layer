@@ -1,6 +1,6 @@
-# Phần chỉ có trên máy của roadmap `CHT` (không vào git)
+# Phần nội bộ của roadmap `CHT` (tên hệ thật, số đo thật; chỉ ở repo private)
 
-> Tệp này bị `.gitignore` (mẫu `*.local.md`). Nó chứa tên hệ thật, đường dẫn máy và số đo trên dữ liệu thật. Phần công khai: `docs/tenants/chat-commerce/00-ROADMAP.md`.
+> Repo private (chủ dự án quyết 23/11/2026): tệp `*.local.md` được đưa lên git để đổi máy làm tiếp. Tệp chứa tên hệ thật, đường dẫn máy và số đo trên dữ liệu thật, nên không chép sang repo PUBLIC nào. Phần công khai: `docs/tenants/chat-commerce/00-ROADMAP.md`.
 
 ## 1. Ba lớp dữ liệu trên máy này
 

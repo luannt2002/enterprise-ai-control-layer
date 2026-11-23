@@ -1,6 +1,6 @@
-# 03 — Bản đồ dữ liệu: phần chỉ có trên máy (số thật, tên bảng nguồn, đường dẫn)
+# 03 — Bản đồ dữ liệu: phần nội bộ (số thật, tên bảng nguồn, đường dẫn)
 
-> Tệp này bị `.gitignore` (`*.local.md`). Bản công khai: [03-data-map.md](03-data-map.md). Dựng ngày 23/11/2026.
+> Repo private (chủ dự án quyết 23/11/2026): tệp `*.local.md` được đưa lên git để đổi máy làm tiếp; không chép sang repo PUBLIC nào. Bản công khai: [03-data-map.md](03-data-map.md). Dựng ngày 23/11/2026.
 
 ## 1. Ở đâu
 
@@ -9,7 +9,7 @@
 | DB lab | container `eais-lab-pg` (`deploy/lab-chat-db.yml`), `127.0.0.1:25434`, DB `lab_chat`; vai `lab_app` (thường) và `postgres` (quản trị), xác thực trust chỉ trên loopback |
 | DB nguồn (chỉ đọc) | container `uat-workgpt-local-pg`, `127.0.0.1:25433`, DB `uat_workgpt_ai` (bản chép cục bộ của hệ workgpt; bản gốc ở máy test, không đụng tới) |
 | Schema fork | `tenants/chat-commerce/lab/schema/01–05` = 5 tệp `application/schema/*.sql` của repo `~/application/chat-crm`, HEAD `40e509f`, schema đổi lần cuối ở `1b64ad7` (29/10/2026); sha256 khớp từng tệp lúc chép (portal `8cad7997…`, chat `523999ee…`, quarantine `862b63ba…`, external_incoming `4f8e3118…`, version `75148d8f…`) |
-| Bộ ETL | `tenants/chat-commerce/real/etl/`: `00_nap_nguon.sh` (staging chỉ đọc, bỏ cột bí mật), `10_etl_loi.sql`, `12_etl_mo_rong.sql`, `15_doi_soat.sql`, `20_kiem.sql` (44 mục), `22_van_tay.sql`, `dung_lab.sh` (dựng → kiểm → đổi tên → dump), `dot_bien_cong.sh` (11 đột biến), `van_tay_nguon.sh` |
+| Bộ ETL | `tenants/chat-commerce/real/etl/`: `00_nap_nguon.sh` (staging chỉ đọc, bỏ cột bí mật), `10_etl_loi.sql`, `12_etl_mo_rong.sql`, `15_doi_soat.sql`, `20_kiem.sql` (26 mã D01–D08, B01–B18; ra 46 dòng kiểm), `22_van_tay.sql`, `dung_lab.sh` (dựng → kiểm → đổi tên → dump), `dot_bien_cong.sh` (15 đột biến), `van_tay_nguon.sh` |
 | Bản dump | `tenants/chat-commerce/real/db/` (xem mục 4) |
 | Khảo sát ánh xạ đầy đủ (95 dòng, 25 mục dữ liệu bẩn) | `~/application/notes/du-lieu/chuyen-db-workgpt-chatcrm/khao-sat-mapping.md` |
 

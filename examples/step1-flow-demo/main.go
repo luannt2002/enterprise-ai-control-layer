@@ -2,10 +2,10 @@
 // và luồng chạy tiếp của enterprise-ai-control-layer.
 //
 // CÁCH DÙNG:
-//   1. Tự thêm/sửa các câu bạn muốn thử vào biến danh sách `testInputs` ngay bên dưới.
-//   2. Chạy ĐÚNG 1 LỆNH NÀY (không cần truyền thêm cờ gì):
-//      cd <thư mục gốc của repo>
-//      GOMAXPROCS=2 go run ./examples/step1-flow-demo
+//  1. Tự thêm/sửa các câu bạn muốn thử vào biến danh sách `testInputs` ngay bên dưới.
+//  2. Chạy ĐÚNG 1 LỆNH NÀY (không cần truyền thêm cờ gì):
+//     cd <thư mục gốc của repo>
+//     GOMAXPROCS=2 go run ./examples/step1-flow-demo
 package main
 
 import (
@@ -37,7 +37,7 @@ const activeLesson = "1_ingestion"
 // DANH SÁCH TIN NHẮN CHO BÀI 1 (INGESTION) — TỰ DO THÊM / SỬA / XÓA TẠI ĐÂY
 var testMessages = []string{
 	`{"record_id":"msg-1","text":"máy 03 lấy 4k dầu","sent_at":"2026-10-19T08:00:00+07:00","sender":"A"}`,
-	`{"record_id":"msg-2","text":"máy 03 lấy 4k dầu","sent_at":"2026-10-19T08:05:00+07:00","sender":"A"}`, // gửi đúp sau 5 phút
+	`{"record_id":"msg-2","text":"máy 03 lấy 4k dầu","sent_at":"2026-10-19T08:05:00+07:00","sender":"A"}`,   // gửi đúp sau 5 phút
 	`{"record_id":"msg-3","text":"hôm nay trời mưa to","sent_at":"2026-10-19T09:00:00+07:00","sender":"B"}`, // không nhắc máy
 	`{"record_id":"msg-4","text":"máy 03 chạy rất êm","sent_at":"2026-10-19T10:00:00+07:00","sender":"B"}`,  // thiếu số lượng
 }

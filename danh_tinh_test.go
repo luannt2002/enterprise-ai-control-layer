@@ -138,7 +138,8 @@ func skipped(rel string, d fs.DirEntry) bool {
 		return true
 	}
 	if d.IsDir() {
-		return rel == "docs/sources" || rel == ".claude/worktrees"
+		// .agents/memory: memory của dự án (ghi chú phiên, cùng loại docs/sources) — đưa lên git từ 23/11 để đổi máy
+		return rel == "docs/sources" || rel == ".claude/worktrees" || rel == ".agents/memory"
 	}
 	return strings.HasSuffix(rel, ".local.md")
 }
@@ -266,6 +267,8 @@ func TestDanhTinhBatDuocTenCu(t *testing.T) {
 		// bao giờ theo dõi — bỏ qua (kể cả khi đường dẫn bên trong mang tên cũ)
 		"stale/.git": "gitdir: /noi-khac/eacl/.git/worktrees/x\n",
 		"stale/f.md": "EACL trong thư mục có .git hỏng\n",
+		// memory của dự án (.agents/memory): ghi chú phiên, cùng loại docs/sources — không quét
+		".agents/memory/ghi-nho.md": "EACL trong memory\n",
 	} {
 		full := filepath.Join(root, p)
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
@@ -301,7 +304,7 @@ func TestDanhTinhBatDuocTenCu(t *testing.T) {
 		}
 	}
 	for _, not := range []string{"docs/sources", "docs/bao-cao", "pack/x.yaml", ".local.md", "bin/cong-cu", ".claude/worktrees", "stale/.git",
-		"core/y/y.go", "docs/clone.md", "docs/ghep.md", "core/acl/acl.go", "docs/ghep-dai.md", ".claude/skills/x"} {
+		"core/y/y.go", "docs/clone.md", "docs/ghep.md", "core/acl/acl.go", "docs/ghep-dai.md", ".claude/skills/x", ".agents/memory"} {
 		if strings.Contains(got, not) {
 			t.Errorf("báo oan %q:\n%s", not, got)
 		}

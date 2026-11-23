@@ -1,4 +1,4 @@
-# Memory dự án enterprise-ai-control-layer — việc dở, lịch sử (không commit)
+# Memory dự án enterprise-ai-control-layer — việc dở, lịch sử (lên git từ 23/11, repo private)
 - [Cầu Zalo chatbridge](cau-zalo-chatbridge-2610.md) — 18190/18580/18080; bat-lai.sh
 - [Ranh giới chat-crm ↔ EAIS](chat-crm-cam-sua-ma.md) — hai phiên không sửa chéo
 - [EACL + mindset QuânIT](eacl-hoc-hieu-mindset-quanit.md) — quanit-docs/, ROADMAP-DAY-DU.md
@@ -17,3 +17,4 @@
 - [Case EAIS Kiều Oanh](kieu-oanh-eais-case-2710.md) — đọc handoff 30/10 trước
 - [KO: dataset → agent cá nhân](ko-dataset-agent-ca-nhan.md) — feedback 05/11
 - [Lò luyện = đục lại EAIS](lo-luyen-dua-tren-eais.md) — EAIS `docs/sources/lo-luyen/`; vòng 11: 6/17 ĐẠT; 11/11 push main e1ac1b6: logic + log/phu/*.files lên, giá trị .env không lên (.env.example có tên biến); 1c7d6fa còn giá trị lab/.env (chủ dự án bỏ qua, không force-push); chờ chọn A/B/C; quét đột biến tự sinh `log/cong-cu/tusinh.py` trước khi soát; thước = bảng luật đóng; câu cơ chế đo bằng test dò trên archive f24c0e9
+- [EAIS chỉ trong phạm vi repo 23/11](eais-chi-pham-vi-repo-2311.md) — feedback: không cd/đọc/báo chat-crm, workgpt; EAIS tự đứng với lab_chat

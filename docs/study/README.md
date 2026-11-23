@@ -1,7 +1,7 @@
 # Mục lục học và debug EACL — từ mindset đến bằng chứng
 
 > **Bản hiện hành (23/11/2026): `docs/study/LO-TRINH-HOC.md`** (bản 3, mốc `b1a1ebd`). Tệp này là bản 2.1, giữ làm lịch sử; mốc mã và số đo bên dưới đã cũ.
-> Riêng Trạm 1 (tiêu hoá dữ liệu, 5 giai đoạn / 12 khâu, đối chiếu mã): `docs/study/DATA-DIGESTION.md`.
+> Riêng Trạm 1 (tiêu hoá dữ liệu, 5 giai đoạn / 12 khâu, đối chiếu mã): `docs/study/DATA-DIGESTION.md`. Cả 7 trạm (Data Digestion → Router → Hybrid Search → Context Builder → Tools → LLM + Guards → Fine-tuning): `docs/study/7-TRAM.md`.
 
 > **Khung (D-RM-05, 22/10/2026):** tên sản phẩm và tên biến trong thân tệp là tên lúc viết; tên hiện hành là **EAIS**, biến môi trường hiện hành có tiền tố `EAIS_` (D-RM-02).
 

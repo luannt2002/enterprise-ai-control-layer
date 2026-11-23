@@ -20,7 +20,7 @@
 | `docs/tenants/chat-commerce/00-ROADMAP.md` | **mới, 23/11/2026**; DOCS_ONLY | case study chuẩn hoá và ứng dụng cho một tenant bán hàng qua chat |
 | `docs/study/LO-TRINH-HOC.md` | hiện hành (bản 3, 23/11/2026) | lộ trình học; không phải roadmap xây |
 | `docs/viec/*/` | hợp đồng từng việc (`CONG-QUANIT.md`, `HOP-DONG.md`, `KE-HOACH.md`) | L0 áp cho từng việc nghiệp vụ |
-| `docs/ROADMAP.md` | chỉ để tra cứu (tạo 21/10; D-RM-01 thay ngay tối 21/10) | roadmap hợp nhất "EACL × QuânIT" |
+| `docs/ROADMAP.md` | chỉ để tra cứu (tạo 21/10; D-RM-01 thay ngay tối 21/10) | roadmap hợp nhất với khung QuânIT (đặt dưới tên cũ của dự án) |
 | `docs/05-master-roadmap.md` | lịch sử (roadmap gốc tạo 20/10, Phase 0–10) | phạm vi rộng nhất mà `ROADMAP-DAY-DU.md` kế thừa |
 | `docs/v3/*` | lịch sử (V3, R0–R12, tạo 20/10; D-RM-01 thay tối 21/10) | ma trận hiện trạng, DAG, backlog của V3 |
 | `docs/study/README.md` | lịch sử (lộ trình học 2.1, 21/10) | bản trước của lộ trình học |
@@ -30,7 +30,7 @@
 ```mermaid
 flowchart LR
   R05[05-master-roadmap: tạo 20/10] --> V3[v3 R0–R12: tạo 20/10, hiện hành ngày 20/10]
-  V3 --> R1[ROADMAP.md EACL × QuânIT: tạo 21/10]
+  V3 --> R1[ROADMAP.md hợp nhất với QuânIT: tạo 21/10]
   R1 -- bị D-RM-01 thay tối 21/10 --> RD[ROADMAP-DAY-DU: hiện hành]
   V3 -- bị D-RM-01 thay tối 21/10 --> RD
   R05 -- phạm vi rộng nhất được giữ --> RD

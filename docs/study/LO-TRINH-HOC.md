@@ -2,7 +2,7 @@
 
 > **Viết cho:** chủ dự án, để tự "đục" EAIS: từ chọn bài toán, qua luồng chuẩn, tới từng dòng mã.
 >
-> **Bản 3, 23/11/2026, mốc mã `b1a1ebd` (main).** Thay lộ trình 2.1 ở `docs/study/README.md` (21/10, mốc `5ee31c8`, tên cũ EACL); bản đó giữ làm lịch sử.
+> **Bản 3, 23/11/2026, mốc mã `b1a1ebd` (main).** Thay lộ trình 2.1 ở `docs/study/README.md` (21/10, mốc `5ee31c8`, còn dùng tên cũ của dự án); bản đó giữ làm lịch sử.
 >
 > **Trạng thái repo khi viết:** MVP chưa ra. Main dừng vá, chờ chủ dự án chọn khuôn gộp logic (`docs/STATUS.md` đầu tệp; `docs/bao-cao/2026-11-11-gop-main.md` §9).
 >

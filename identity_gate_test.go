@@ -63,7 +63,7 @@ var legacyAllowed = map[string]allowance{
 	"scripts/dong-bang-giu-lai.py":                {2, "HISTORICAL_EVIDENCE"},
 	"scripts/du-toan-g7.py":                       {2, "COMPATIBILITY_ALIAS"},
 	"scripts/kiem-ke-doi-ten.py":                  {24, "FALSE_POSITIVE"},
-	"tenants/construction/win/d5probe/main.go":    {1, "HISTORICAL_EVIDENCE"},
+	"tenants/construction/win/d5probe/probe_cases.go":    {1, "HISTORICAL_EVIDENCE"},
 }
 
 func skipped(rel string, d fs.DirEntry) bool {

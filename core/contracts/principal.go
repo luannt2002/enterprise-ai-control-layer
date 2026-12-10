@@ -2,8 +2,10 @@ package contracts
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 type TenantID string
@@ -36,6 +38,33 @@ const (
 	ModeInvalid              ExecutionMode = "invalid"
 )
 
+func isCleanIdentifier(s string) bool {
+	return s != "" && strings.TrimSpace(s) == s && !strings.ContainsFunc(s, unicode.IsControl)
+}
+
+func NormalizeScopes(scopes []string) []string {
+	if len(scopes) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(scopes))
+	seen := make(map[string]struct{}, len(scopes))
+	for _, raw := range scopes {
+		sc := strings.TrimSpace(raw)
+		if sc == "" || strings.ContainsFunc(sc, unicode.IsControl) {
+			continue
+		}
+		if _, dup := seen[sc]; dup {
+			continue
+		}
+		seen[sc] = struct{}{}
+		out = append(out, sc)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 type Actor struct {
 	ID           string        `json:"id"`
 	Kind         PrincipalKind `json:"kind"`
@@ -47,18 +76,21 @@ func (a *Actor) Validate() error {
 	if a == nil {
 		return nil
 	}
-	if strings.TrimSpace(a.ID) == "" {
-		return Errorf(FaultPolicy, "actor ủy quyền thiếu id")
+	if !isCleanIdentifier(a.ID) {
+		return Errorf(FaultPolicy, "actor ủy quyền có id rỗng, chứa khoảng trắng thừa hoặc ký tự điều khiển")
 	}
 	if !a.Kind.Valid() {
 		return Errorf(FaultPolicy, fmt.Sprintf("actor kind không hợp lệ: %q", a.Kind))
+	}
+	if a.DelegationID != "" && !isCleanIdentifier(a.DelegationID) {
+		return Errorf(FaultPolicy, "actor delegation_id chứa khoảng trắng thừa hoặc ký tự điều khiển")
 	}
 	if len(a.Scopes) == 0 {
 		return Errorf(FaultPolicy, "actor ủy quyền phải khai báo scopes tường minh (không được để rỗng)")
 	}
 	for _, sc := range a.Scopes {
-		if strings.TrimSpace(sc) == "" {
-			return Errorf(FaultPolicy, "actor ủy quyền chứa scope rỗng")
+		if !isCleanIdentifier(sc) {
+			return Errorf(FaultPolicy, "actor ủy quyền chứa scope rỗng, khoảng trắng thừa hoặc ký tự điều khiển")
 		}
 	}
 	return nil
@@ -68,7 +100,7 @@ func (a *Actor) AllowsScope(scope string) bool {
 	if a == nil {
 		return true
 	}
-	if scope == "" || len(a.Scopes) == 0 {
+	if !isCleanIdentifier(scope) || len(a.Scopes) == 0 {
 		return false
 	}
 	return slices.Contains(a.Scopes, ScopeInheritAll) || slices.Contains(a.Scopes, scope)
@@ -95,14 +127,27 @@ type Principal struct {
 }
 
 func (p Principal) Validate() error {
-	if strings.TrimSpace(p.ID) == "" {
-		return Errorf(FaultPolicy, "principal thiếu id")
+	if !isCleanIdentifier(p.ID) {
+		return Errorf(FaultPolicy, "principal có id rỗng, chứa khoảng trắng thừa hoặc ký tự điều khiển")
 	}
-	if strings.TrimSpace(string(p.TenantID)) == "" {
-		return Errorf(FaultPolicy, "principal thiếu tenant_id")
+	if !isCleanIdentifier(string(p.TenantID)) {
+		return Errorf(FaultPolicy, "principal có tenant_id rỗng, chứa khoảng trắng thừa hoặc ký tự điều khiển")
+	}
+	if p.WorkspaceID != "" && !isCleanIdentifier(string(p.WorkspaceID)) {
+		return Errorf(FaultPolicy, "principal có workspace_id chứa khoảng trắng thừa hoặc ký tự điều khiển")
 	}
 	if !p.Kind.Valid() {
 		return Errorf(FaultPolicy, fmt.Sprintf("principal kind không hợp lệ: %q", p.Kind))
+	}
+	for _, role := range p.Roles {
+		if !isCleanIdentifier(role) {
+			return Errorf(FaultPolicy, "principal chứa role rỗng, khoảng trắng thừa hoặc ký tự điều khiển")
+		}
+	}
+	for _, perm := range p.Permissions {
+		if !isCleanIdentifier(perm) {
+			return Errorf(FaultPolicy, "principal chứa permission rỗng, khoảng trắng thừa hoặc ký tự điều khiển")
+		}
 	}
 	if p.ActedBy != nil {
 		if err := p.ActedBy.Validate(); err != nil {
@@ -116,7 +161,7 @@ func (p Principal) Validate() error {
 }
 
 func (p Principal) HasRole(role string) bool {
-	return slices.Contains(p.Roles, role)
+	return role != "" && slices.Contains(p.Roles, role)
 }
 
 func (p Principal) HasPermission(perm string) bool {
@@ -186,12 +231,6 @@ func (p Principal) Clone() Principal {
 	p.Roles = slices.Clone(p.Roles)
 	p.Permissions = slices.Clone(p.Permissions)
 	p.ActedBy = p.ActedBy.Clone()
-	if p.Attributes != nil {
-		m := make(map[string]string, len(p.Attributes))
-		for k, v := range p.Attributes {
-			m[k] = v
-		}
-		p.Attributes = m
-	}
+	p.Attributes = maps.Clone(p.Attributes)
 	return p
 }

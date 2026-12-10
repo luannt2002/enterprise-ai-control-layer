@@ -24,6 +24,9 @@ func Quote(s string) string {
 }
 
 func Brief(items []string, max int, noun string) string {
+	if max < 0 {
+		max = 0
+	}
 	if len(items) <= max {
 		return strings.Join(items, ", ")
 	}

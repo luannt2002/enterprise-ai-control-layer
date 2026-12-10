@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"context"
+	"strings"
 	"time"
 )
 
@@ -14,8 +15,11 @@ func WithTenant(ctx context.Context, id TenantID) context.Context {
 }
 
 func TenantFrom(ctx context.Context) (TenantID, bool) {
+	if ctx == nil {
+		return "", false
+	}
 	id, ok := ctx.Value(tenantKey{}).(TenantID)
-	return id, ok && id != ""
+	return id, ok && strings.TrimSpace(string(id)) != ""
 }
 
 func WithWorkspace(ctx context.Context, id WorkspaceID) context.Context {
@@ -23,8 +27,11 @@ func WithWorkspace(ctx context.Context, id WorkspaceID) context.Context {
 }
 
 func WorkspaceFrom(ctx context.Context) (WorkspaceID, bool) {
+	if ctx == nil {
+		return "", false
+	}
 	id, ok := ctx.Value(workspaceKey{}).(WorkspaceID)
-	return id, ok && id != ""
+	return id, ok && strings.TrimSpace(string(id)) != ""
 }
 
 type KnowledgeQuery struct {
@@ -57,6 +64,9 @@ func WithKnowledgeQuery(ctx context.Context, q KnowledgeQuery) context.Context {
 }
 
 func KnowledgeQueryFrom(ctx context.Context) (KnowledgeQuery, bool) {
+	if ctx == nil {
+		return KnowledgeQuery{}, false
+	}
 	q, ok := ctx.Value(knowledgeKey{}).(KnowledgeQuery)
 	return q, ok
 }

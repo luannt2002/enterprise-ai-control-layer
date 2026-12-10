@@ -140,7 +140,7 @@ func (s Span) Validate() error {
 	if s.Start < 0 || s.End < s.Start {
 		return Errorf(FaultData, fmt.Sprintf("span có vị trí không hợp lệ: [%d:%d]", s.Start, s.End))
 	}
-	if s.Confidence < 0 || s.Confidence > 1 {
+	if !(s.Confidence >= 0 && s.Confidence <= 1) {
 		return Errorf(FaultData, fmt.Sprintf("span confidence ngoài [0,1]: %v", s.Confidence))
 	}
 	if s.Kind != s.Value.Kind {

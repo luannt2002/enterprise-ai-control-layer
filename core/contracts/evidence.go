@@ -51,6 +51,9 @@ type KnowledgeNotice struct {
 }
 
 func (n *KnowledgeNotice) Error() string {
+	if n == nil {
+		return ""
+	}
 	return "tài liệu " + n.DocumentID + ": " + string(n.Kind)
 }
 

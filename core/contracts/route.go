@@ -125,6 +125,9 @@ func (p RoutePlan) Validate() error {
 	if p.Outcome != "" && !p.Outcome.Valid() {
 		return Errorf(FaultCode, fmt.Sprintf("outcome không hợp lệ: %q", p.Outcome))
 	}
+	if !(p.Intent.Confidence >= 0 && p.Intent.Confidence <= 1) {
+		return Errorf(FaultCode, fmt.Sprintf("intent confidence ngoài [0,1]: %v", p.Intent.Confidence))
+	}
 	for i, st := range p.Steps {
 		if !st.Kind.Valid() {
 			return Errorf(FaultCode, fmt.Sprintf("step[%d] kind không hợp lệ: %q", i, st.Kind))

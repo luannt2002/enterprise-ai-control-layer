@@ -23,6 +23,7 @@ type Chat struct {
 	Temperature *float64
 
 	GatewayProvider string
+	ReasoningEffort string
 }
 
 func NewAnswerer(c ServiceConfig) (*Answerer, error) {
@@ -30,7 +31,7 @@ func NewAnswerer(c ServiceConfig) (*Answerer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Answerer{chat: &Chat{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries}, BaseURL: base, APIKey: c.APIKey, Model: c.Model, MaxTokens: 4096, GatewayProvider: c.GatewayProvider}}, nil
+	return &Answerer{chat: &Chat{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries}, BaseURL: base, APIKey: c.APIKey, Model: c.Model, MaxTokens: 4096, GatewayProvider: c.GatewayProvider, ReasoningEffort: c.ReasoningEffort}}, nil
 }
 
 type Answerer struct{ chat *Chat }
@@ -88,14 +89,23 @@ func (m *Chat) Generate(ctx context.Context, req Request) (contracts.Draft, erro
 	return d, nil
 }
 
+type chatReasoning struct {
+	Effort string `json:"effort"`
+}
+
 func (m *Chat) complete(ctx context.Context, system, user string) (string, contracts.Usage, error) {
+	var reasoning *chatReasoning
+	if eff := strings.TrimSpace(m.ReasoningEffort); eff != "" {
+		reasoning = &chatReasoning{Effort: eff}
+	}
 	in := struct {
-		Model       string        `json:"model"`
-		Provider    string        `json:"provider,omitempty"`
-		MaxTokens   int           `json:"max_tokens"`
-		Temperature *float64      `json:"temperature,omitempty"`
-		Messages    []chatMessage `json:"messages"`
-	}{m.Model, m.GatewayProvider, m.MaxTokens, m.Temperature, []chatMessage{{"system", system}, {"user", user}}}
+		Model       string         `json:"model"`
+		Provider    string         `json:"provider,omitempty"`
+		MaxTokens   int            `json:"max_tokens"`
+		Temperature *float64       `json:"temperature,omitempty"`
+		Reasoning   *chatReasoning `json:"reasoning,omitempty"`
+		Messages    []chatMessage  `json:"messages"`
+	}{m.Model, m.GatewayProvider, m.MaxTokens, m.Temperature, reasoning, []chatMessage{{"system", system}, {"user", user}}}
 	var out struct {
 		Choices []struct {
 			Message struct {

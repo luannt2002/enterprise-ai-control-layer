@@ -16,8 +16,10 @@ import (
 
 type cacheEntry struct {
 	key       string
+	scope     string
 	tenant    contracts.TenantID
 	expiresAt time.Time
+	vec       []float32
 	evidence  []contracts.Evidence
 	report    contracts.RetrievalReport
 }
@@ -30,6 +32,7 @@ type RetrievalCache struct {
 	lru     *list.List
 	byKey   map[string]*list.Element
 	byTen   map[contracts.TenantID]map[string]struct{}
+	byScope map[string]map[string]struct{}
 }
 
 func NewRetrievalCache(ttl time.Duration, maxSize int) *RetrievalCache {
@@ -46,10 +49,11 @@ func NewRetrievalCache(ttl time.Duration, maxSize int) *RetrievalCache {
 		lru:     list.New(),
 		byKey:   make(map[string]*list.Element, maxSize),
 		byTen:   make(map[contracts.TenantID]map[string]struct{}),
+		byScope: make(map[string]map[string]struct{}),
 	}
 }
 
-func CacheKey(ctx context.Context, pr contracts.Principal, query string, k int) string {
+func CacheScope(ctx context.Context, pr contracts.Principal, k int) string {
 	roles := slices.Clone(pr.Roles)
 	slices.Sort(roles)
 	var scopes []string
@@ -66,11 +70,17 @@ func CacheKey(ctx context.Context, pr contracts.Principal, query string, k int) 
 	if !kq.AsOf.IsZero() {
 		asOf = kq.AsOf.UTC().Format(time.DateOnly)
 	}
-	normQ := strings.Join(strings.Fields(strings.ToLower(strings.TrimSpace(query))), " ")
-	raw := fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s|%t|%d|%d|%t|%d|%s",
+	raw := fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s|%t|%d|%d|%t|%d",
 		pr.TenantID, pr.WorkspaceID, strings.Join(roles, ","), strings.Join(scopes, ","), entityScope,
-		asOf, kq.Topic, kq.WholeTables, kq.TableSlots, kq.AdjacentChunks, kq.Answer, k, normQ)
+		asOf, kq.Topic, kq.WholeTables, kq.TableSlots, kq.AdjacentChunks, kq.Answer, k)
 	sum := sha256.Sum256([]byte(raw))
+	return hex.EncodeToString(sum[:])
+}
+
+func CacheKey(ctx context.Context, pr contracts.Principal, query string, k int) string {
+	scope := CacheScope(ctx, pr, k)
+	normQ := strings.Join(strings.Fields(strings.ToLower(strings.TrimSpace(query))), " ")
+	sum := sha256.Sum256([]byte(scope + "|" + normQ))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -94,6 +104,10 @@ func (c *RetrievalCache) Get(key string) ([]contracts.Evidence, contracts.Retrie
 }
 
 func (c *RetrievalCache) Put(tenant contracts.TenantID, key string, ev []contracts.Evidence, rep contracts.RetrievalReport) {
+	c.PutWithVector(tenant, key, "", nil, ev, rep)
+}
+
+func (c *RetrievalCache) PutWithVector(tenant contracts.TenantID, key, scope string, vec []float32, ev []contracts.Evidence, rep contracts.RetrievalReport) {
 	if c == nil || key == "" || tenant == "" {
 		return
 	}
@@ -104,6 +118,14 @@ func (c *RetrievalCache) Put(tenant contracts.TenantID, key string, ev []contrac
 		ent.expiresAt = c.now().Add(c.ttl)
 		ent.evidence = cloneEvidenceSlice(ev)
 		ent.report = rep
+		if len(vec) > 0 {
+			ent.vec = slices.Clone(vec)
+		}
+		if scope != "" && ent.scope != scope {
+			c.detachScopeLocked(ent)
+			ent.scope = scope
+			c.attachScopeLocked(ent)
+		}
 		c.lru.MoveToFront(el)
 		return
 	}
@@ -112,8 +134,10 @@ func (c *RetrievalCache) Put(tenant contracts.TenantID, key string, ev []contrac
 	}
 	ent := &cacheEntry{
 		key:       key,
+		scope:     scope,
 		tenant:    tenant,
 		expiresAt: c.now().Add(c.ttl),
+		vec:       slices.Clone(vec),
 		evidence:  cloneEvidenceSlice(ev),
 		report:    rep,
 	}
@@ -123,6 +147,75 @@ func (c *RetrievalCache) Put(tenant contracts.TenantID, key string, ev []contrac
 		c.byTen[tenant] = make(map[string]struct{})
 	}
 	c.byTen[tenant][key] = struct{}{}
+	c.attachScopeLocked(ent)
+}
+
+func (c *RetrievalCache) GetSemantic(scope string, queryVec []float32, minSim float64) ([]contracts.Evidence, contracts.RetrievalReport, bool) {
+	if c == nil || scope == "" || len(queryVec) == 0 {
+		return nil, contracts.RetrievalReport{}, false
+	}
+	if minSim <= 0 {
+		minSim = 0.96
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	keys := c.byScope[scope]
+	if len(keys) == 0 {
+		return nil, contracts.RetrievalReport{}, false
+	}
+	now := c.now()
+	var bestEl *list.Element
+	bestSim := minSim
+	var expired []*list.Element
+	for k := range keys {
+		el, ok := c.byKey[k]
+		if !ok {
+			continue
+		}
+		ent := el.Value.(*cacheEntry)
+		if !now.Before(ent.expiresAt) {
+			expired = append(expired, el)
+			continue
+		}
+		if len(ent.vec) != len(queryVec) {
+			continue
+		}
+		if sim := cosine(queryVec, ent.vec); sim >= bestSim {
+			bestSim = sim
+			bestEl = el
+		}
+	}
+	for _, el := range expired {
+		c.removeElementLocked(el)
+	}
+	if bestEl == nil {
+		return nil, contracts.RetrievalReport{}, false
+	}
+	c.lru.MoveToFront(bestEl)
+	ent := bestEl.Value.(*cacheEntry)
+	return cloneEvidenceSlice(ent.evidence), ent.report, true
+}
+
+func (c *RetrievalCache) attachScopeLocked(ent *cacheEntry) {
+	if ent.scope == "" {
+		return
+	}
+	if c.byScope[ent.scope] == nil {
+		c.byScope[ent.scope] = make(map[string]struct{})
+	}
+	c.byScope[ent.scope][ent.key] = struct{}{}
+}
+
+func (c *RetrievalCache) detachScopeLocked(ent *cacheEntry) {
+	if ent.scope == "" {
+		return
+	}
+	if set := c.byScope[ent.scope]; set != nil {
+		delete(set, ent.key)
+		if len(set) == 0 {
+			delete(c.byScope, ent.scope)
+		}
+	}
 }
 
 func (c *RetrievalCache) InvalidateTenant(tenant contracts.TenantID) int {
@@ -149,6 +242,7 @@ func (c *RetrievalCache) removeElementLocked(el *list.Element) {
 	}
 	ent := c.lru.Remove(el).(*cacheEntry)
 	delete(c.byKey, ent.key)
+	c.detachScopeLocked(ent)
 	if set := c.byTen[ent.tenant]; set != nil {
 		delete(set, ent.key)
 		if len(set) == 0 {

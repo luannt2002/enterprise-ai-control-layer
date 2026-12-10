@@ -6,9 +6,19 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
+
+func ParseDOCXFile(path string) (string, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	return ParseDOCX(b)
+}
 
 type docxDocument struct {
 	Body docxBody `xml:"body"`
@@ -65,6 +75,7 @@ func ParseDOCX(data []byte) (string, error) {
 		return "", fmt.Errorf("docx: invalid document.xml: %w", err)
 	}
 	var blocks []string
+	blocks = append(blocks, extractDOCXParts(zr, "word/header")...)
 	for _, node := range doc.Body.Nodes {
 		switch node.XMLName.Local {
 		case "p":
@@ -77,7 +88,36 @@ func ParseDOCX(data []byte) (string, error) {
 			}
 		}
 	}
+	blocks = append(blocks, extractDOCXParts(zr, "word/footer")...)
 	return strings.Join(blocks, "\n\n"), nil
+}
+
+func extractDOCXParts(zr *zip.Reader, prefix string) []string {
+	var names []string
+	for _, f := range zr.File {
+		if strings.HasPrefix(f.Name, prefix) && strings.HasSuffix(f.Name, ".xml") {
+			names = append(names, f.Name)
+		}
+	}
+	slices.Sort(names)
+	var out []string
+	seen := make(map[string]struct{})
+	for _, name := range names {
+		raw, err := readZipEntry(zr, name)
+		if err != nil {
+			continue
+		}
+		text := extractDOCXText(raw)
+		if text == "" {
+			continue
+		}
+		if _, dup := seen[text]; dup {
+			continue
+		}
+		seen[text] = struct{}{}
+		out = append(out, text)
+	}
+	return out
 }
 
 func readZipEntry(zr *zip.Reader, name string) ([]byte, error) {

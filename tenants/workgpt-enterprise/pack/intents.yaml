@@ -42,3 +42,11 @@ intents:
     slots:
       - {name: subject, label: bot hoặc khách hàng, from: entity, types: [bot, customer], required: true}
       - {name: period, label: thời gian, from: period, default: today}
+
+  - name: hoi_quy_trinh
+    label: quy trình và chính sách nội bộ
+    route: RAG
+    keywords: [quy trình, chính sách, hướng dẫn, sop, sự cố, bảo mật, chiết khấu]
+    priority: 10
+    template: knowledge_answer
+    capability: knowledge.read

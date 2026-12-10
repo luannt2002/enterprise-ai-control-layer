@@ -33,6 +33,7 @@ type ServiceConfig struct {
 	FieldNames string
 
 	GatewayProvider string
+	ReasoningEffort string
 }
 
 func ServiceFromEnv(role string) ServiceConfig {
@@ -50,7 +51,7 @@ func ServiceFromEnv(role string) ServiceConfig {
 	}
 	return ServiceConfig{Provider: env("PROVIDER"), BaseURL: env("BASE_URL"), APIKey: env("API_KEY"), Model: env("MODEL"),
 		Dim: num("DIM", 0), Batch: num("BATCH", 0), QueryTask: env("QUERY_TASK"), PassageTask: env("PASSAGE_TASK"), MaxRetries: num("MAX_RETRIES", 2),
-		GatewayProvider: strings.TrimSpace(env("GATEWAY_PROVIDER")), FieldNames: env("FIELD_NAMES")}
+		GatewayProvider: strings.TrimSpace(env("GATEWAY_PROVIDER")), FieldNames: env("FIELD_NAMES"), ReasoningEffort: strings.TrimSpace(env("REASONING_EFFORT"))}
 }
 
 func (c ServiceConfig) check(role, protocol string) (string, error) {

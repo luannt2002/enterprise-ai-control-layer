@@ -3,3 +3,14 @@ tenant: workgpt-corp
 version: 0.1.0
 language: vi
 timezone: Asia/Ho_Chi_Minh
+lexical_scoring: bm25
+max_context_tokens: 4000
+retrieval_cache_ttl_seconds: 300
+dlp_profile: vn_standard
+boost_rules:
+  - name: sop_code_exact
+    query_regex: "(?i)\\b(SOP|KB|POL)-\\d{2,4}\\b"
+    doc_regex: "(?i)\\b(SOP|KB|POL)-\\d{2,4}\\b"
+    bonus: 0.70
+    head_bonus: 0.92
+    head_runes: 160

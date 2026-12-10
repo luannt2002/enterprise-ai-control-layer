@@ -45,6 +45,12 @@ func TestDLPGuardCleanTextUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := "Quy trình phê duyệt hợp đồng mất 2 ngày làm việc."
+	if g.HasPII(in) {
+		t.Fatal("clean text should report HasPII=false")
+	}
+	if !g.HasPII("Liên hệ 0912345678") {
+		t.Fatal("phone number should report HasPII=true")
+	}
 	out, changed := g.Scrub(in)
 	if changed || out != in {
 		t.Fatalf("clean text should not change: changed=%v out=%q", changed, out)

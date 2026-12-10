@@ -38,6 +38,7 @@ type server struct {
 	askTimeout    time.Duration
 	hostGuard     bool
 	cnt           counters
+	metrics       *traces.MetricsAggregator
 	ingestMu      sync.Mutex
 }
 
@@ -49,6 +50,7 @@ func newServer(a *app, principals map[string]contracts.Principal, log *slog.Logg
 		principals:    principals,
 		authenticator: auth.NewStaticAuthenticator(principals),
 		askTimeout:    660 * time.Second,
+		metrics:       traces.NewMetricsAggregator(2048),
 	}
 }
 
@@ -93,6 +95,7 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("POST /v1/evidence", s.authed(s.evidence))
 	mux.HandleFunc("POST /v1/ingest", s.authed(s.ingest))
 	mux.HandleFunc("GET /v1/trace/{id}", s.authed(s.traceGet))
+	mux.HandleFunc("GET /v1/metrics", s.authed(s.metricsGet))
 
 	for _, name := range s.app.tools.Names() {
 		if p := s.app.cmds[name]; p != nil {

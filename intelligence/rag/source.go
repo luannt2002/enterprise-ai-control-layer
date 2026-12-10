@@ -39,7 +39,8 @@ type SourceSpec struct {
 	EffectiveTo   string   `yaml:"effective_to"`
 	Scope         []string `yaml:"scope"`
 
-	TieuDe []HeadingRule `yaml:"tieu_de"`
+	TieuDe        []HeadingRule `yaml:"tieu_de"`
+	ExcludeSheets []string      `yaml:"exclude_sheets"`
 
 	Ten string `yaml:"ten"`
 }
@@ -206,7 +207,12 @@ func filesSource(pdfText func(string) (string, error)) SourceFactory {
 		b, err := os.ReadFile(p)
 		return string(b), err
 	}
-	readers := map[string]func(string) (string, error){".md": readText, ".txt": readText, ".csv": csvAsTable}
+	readers := map[string]func(string) (string, error){
+		".md":   readText,
+		".txt":  readText,
+		".csv":  csvAsTable,
+		".docx": ParseDOCXFile,
+	}
 	if pdfText != nil {
 		readers[".pdf"] = pdfText
 	}
@@ -222,6 +228,10 @@ func filesSource(pdfText func(string) (string, error)) SourceFactory {
 		if !filepath.IsAbs(pattern) {
 			pattern = filepath.Join(globEscape.Replace(baseDir), pattern)
 		}
+		localReaders := maps.Clone(readers)
+		localReaders[".xlsx"] = func(p string) (string, error) {
+			return ParseXLSXFile(p, spec.ExcludeSheets)
+		}
 		return SourceFunc(func(_ context.Context, tenant string) ([]Document, error) {
 			paths, err := filepath.Glob(pattern)
 			if err != nil {
@@ -236,21 +246,21 @@ func filesSource(pdfText func(string) (string, error)) SourceFactory {
 			slices.Sort(paths)
 			out := make([]Document, 0, len(paths))
 			for _, p := range paths {
-				read, ok := readers[strings.ToLower(filepath.Ext(p))]
+				ext := strings.ToLower(filepath.Ext(p))
+				read, ok := localReaders[ext]
 				if !ok {
-					return nil, fmt.Errorf("%s: đuôi tệp chưa hỗ trợ (có: %s)", p, strings.Join(slices.Sorted(maps.Keys(readers)), ", "))
+					return nil, fmt.Errorf("%s: đuôi tệp chưa hỗ trợ (có: %s)", p, strings.Join(slices.Sorted(maps.Keys(localReaders)), ", "))
 				}
 				text, err := read(p)
 				if err != nil {
 					return nil, fmt.Errorf("%s: %w", p, err)
 				}
-				ext := strings.ToLower(filepath.Ext(p))
 				var dropped []string
 				if ext == ".pdf" {
 					text, dropped = pdfClean(text, res)
 				}
 
-				d, fm, err := parseDocText(p, text, tenant, ext == ".md", spec.Ten == "" || ext == ".md" || ext == ".csv")
+				d, fm, err := parseDocText(p, text, tenant, ext == ".md" || ext == ".docx" || ext == ".xlsx", spec.Ten == "" || ext == ".md" || ext == ".csv" || ext == ".xlsx")
 				if err != nil {
 					return nil, err
 				}
@@ -261,7 +271,7 @@ func filesSource(pdfText func(string) (string, error)) SourceFactory {
 				if !fm {
 					d.Version, d.Status, d.EffectiveFrom, d.EffectiveTo, d.Scope = spec.Version, spec.Status, spec.EffectiveFrom, spec.EffectiveTo, spec.Scope
 				}
-				if !strings.EqualFold(filepath.Ext(p), ".csv") {
+				if ext != ".csv" && ext != ".xlsx" {
 					d.Body = markHeadings(d.Body, spec.TieuDe, res)
 				}
 				d.ACL = spec.ACL

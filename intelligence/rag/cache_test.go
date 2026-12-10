@@ -69,3 +69,26 @@ func TestRetrievalCacheTTLEvictionAndTenantInvalidation(t *testing.T) {
 		t.Fatal("expected k4 expired after TTL")
 	}
 }
+
+func TestRetrievalCacheSemanticLookupIsolatesScopes(t *testing.T) {
+	c := NewRetrievalCache(5*time.Minute, 16)
+	ctx := context.Background()
+	admin := contracts.Principal{ID: "u1", TenantID: "t1", Roles: []string{"admin"}}
+	sales := contracts.Principal{ID: "u2", TenantID: "t1", Roles: []string{"sales"}}
+	adminScope := CacheScope(ctx, admin, 3)
+	salesScope := CacheScope(ctx, sales, 3)
+	ev := []contracts.Evidence{{ID: "ADMIN#0", Text: "secret"}}
+
+	c.PutWithVector("t1", CacheKey(ctx, admin, "audit policy", 3), adminScope, []float32{1, 0, 0}, ev, contracts.RetrievalReport{Path: "hybrid"})
+
+	got, _, ok := c.GetSemantic(adminScope, []float32{0.99, 0.10, 0}, 0.96)
+	if !ok || len(got) != 1 || got[0].ID != "ADMIN#0" {
+		t.Fatalf("expected L2 semantic hit for same scope, got ok=%v ev=%v", ok, got)
+	}
+	if _, _, ok := c.GetSemantic(salesScope, []float32{1, 0, 0}, 0.96); ok {
+		t.Fatal("cross-role L2 semantic cache leak detected")
+	}
+	if _, _, ok := c.GetSemantic(adminScope, []float32{0, 1, 0}, 0.96); ok {
+		t.Fatal("unrelated vector must not trigger L2 semantic cache hit")
+	}
+}

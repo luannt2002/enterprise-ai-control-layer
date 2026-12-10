@@ -1,4 +1,4 @@
 roles:
-  admin: {capabilities: [metrics.read], scope: all}
-  ops_manager: {capabilities: [metrics.read], scope: attribute}
-  sales_agent: {capabilities: [metrics.read], scope: attribute}
+  admin: {capabilities: [metrics.read, knowledge.read], scope: all}
+  ops_manager: {capabilities: [metrics.read, knowledge.read], scope: attribute}
+  sales_agent: {capabilities: [metrics.read, knowledge.read], scope: attribute}

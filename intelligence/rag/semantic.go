@@ -115,8 +115,17 @@ func (ix *MemoryIndex) hybrid(ctx context.Context, pr contracts.Principal, query
 	if rq, changes, ok := ix.restoreDiacritics(query, vis); ok {
 		query, report(ctx).Restored = rq, changes
 	}
-	if err := scoreCosine(ctx, sem, query, cs); err != nil {
+	qvec, err := scoreCosine(ctx, sem, query, cs)
+	if err != nil {
 		return nil, err
+	}
+	if ix.Cache != nil && len(qvec) > 0 {
+		if cached, rep, ok := ix.Cache.GetSemantic(CacheScope(ctx, pr, k), qvec, 0.96); ok {
+			if dst := report(ctx); dst != nil {
+				*dst = rep
+			}
+			return cached, nil
+		}
 	}
 
 	pool, gate, err := ix.fuseAndRerank(ctx, sem, query, cs)
@@ -138,10 +147,18 @@ func (ix *MemoryIndex) hybrid(ctx context.Context, pr contracts.Principal, query
 		}
 		return nil, ix.notice(id, kind, pr)
 	}
-	return ix.selectHybridResults(ctx, sem, query, k, today, gate, pool, vis, serving, df, seen), nil
+	out := ix.selectHybridResults(ctx, sem, query, k, today, gate, pool, vis, serving, df, seen)
+	if ix.Cache != nil && len(qvec) > 0 {
+		var rep contracts.RetrievalReport
+		if src := report(ctx); src != nil {
+			rep = *src
+		}
+		ix.Cache.PutWithVector(pr.TenantID, CacheKey(ctx, pr, query, k), CacheScope(ctx, pr, k), qvec, out, rep)
+	}
+	return out, nil
 }
 
-func scoreCosine(ctx context.Context, sem *Semantic, query string, cs []*hybridCand) error {
+func scoreCosine(ctx context.Context, sem *Semantic, query string, cs []*hybridCand) ([]float32, error) {
 	missing := 0
 	for _, x := range cs {
 		if _, ok := sem.Vectors[x.c.key]; !ok {
@@ -149,23 +166,23 @@ func scoreCosine(ctx context.Context, sem *Semantic, query string, cs []*hybridC
 		}
 	}
 	if missing > 0 {
-		return contracts.Errorf(contracts.FaultData, fmt.Sprintf("chỉ mục thiếu vector của %d đoạn trong không gian %s — chạy nhúng lại kho", missing, sem.Embedder.Name()))
+		return nil, contracts.Errorf(contracts.FaultData, fmt.Sprintf("chỉ mục thiếu vector của %d đoạn trong không gian %s — chạy nhúng lại kho", missing, sem.Embedder.Name()))
 	}
 	qv, err := sem.Embedder.Embed(ctx, []string{query}, true)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if len(qv) != 1 {
-		return contracts.Errorf(contracts.FaultCode, fmt.Sprintf("embedder trả %d vector cho một câu hỏi", len(qv)))
+		return nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("embedder trả %d vector cho một câu hỏi", len(qv)))
 	}
 	for _, x := range cs {
 		v := sem.Vectors[x.c.key]
 		if len(v) != len(qv[0]) {
-			return contracts.Errorf(contracts.FaultData, fmt.Sprintf("vector đã lưu %d chiều, câu hỏi %d chiều (không gian %s) — chạy nhúng lại kho", len(v), len(qv[0]), sem.Embedder.Name()))
+			return nil, contracts.Errorf(contracts.FaultData, fmt.Sprintf("vector đã lưu %d chiều, câu hỏi %d chiều (không gian %s) — chạy nhúng lại kho", len(v), len(qv[0]), sem.Embedder.Name()))
 		}
 		x.cos = cosine(qv[0], v)
 	}
-	return nil
+	return qv[0], nil
 }
 
 func (ix *MemoryIndex) fuseAndRerank(ctx context.Context, sem *Semantic, query string, cs []*hybridCand) ([]*hybridCand, float64, error) {

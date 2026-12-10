@@ -113,6 +113,9 @@ func (ci *CompiledIndex) Resolve(in contracts.NormalizedInput) contracts.Resolut
 }
 
 func Resolve(ctx context.Context, dir Directory, in contracts.NormalizedInput, types ...string) (contracts.Resolution, error) {
+	if dir == nil {
+		return contracts.Resolution{}, nil
+	}
 	entities, err := dir.Entities(ctx, types...)
 	if err != nil {
 		return contracts.Resolution{}, contracts.Label(contracts.Infra("directory"), err)

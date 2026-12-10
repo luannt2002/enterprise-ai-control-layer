@@ -51,6 +51,9 @@ func (a *Ask) newScopeRedactor(ctx context.Context, pr contracts.Principal, ques
 }
 
 func lineageIndex(ctx context.Context, dir entityresolution.Directory) func(id string) ([]string, bool) {
+	if dir == nil {
+		return func(string) ([]string, bool) { return nil, false }
+	}
 	all, err := dir.Entities(ctx)
 	if err != nil {
 		return func(string) ([]string, bool) { return nil, false }

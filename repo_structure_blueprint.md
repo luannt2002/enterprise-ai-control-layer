@@ -76,7 +76,7 @@
 | [tier_fix_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/cmd/chatbridge/tier_fix_test.go) | `Test` | 940 | Kiểm thử 24 ca: `TestKhoChiaDeu`, `TestKhoK`, `TestConfigFixTier` (+21). |
 | [turn.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/cmd/chatbridge/turn.go) | `Code` | 155 | Hàm nội bộ hỗ trợ package. |
 
-### `cmd/eais/` — 40 tệp
+### `cmd/eais/` — 41 tệp
 - **Thuộc:** `Phase 6 — Execution, Platform & Adapters` — Binary máy chủ HTTP & CLI EAIS (tách `app_wiring.go`/`model_wiring.go`, `handlers_query.go`, `handlers_sso.go`, `handlers_ops.go`).
 
 | Tệp | Loại | Dòng | Vai trò & Trách nhiệm |
@@ -111,6 +111,7 @@
 | [model_wiring.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/cmd/eais/model_wiring.go) | `Code` | 134 | Hàm: `Generate()`, `Generate()`, `Rewrite()` |
 | [pack_thresholds_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/cmd/eais/pack_thresholds_test.go) | `Test` | 116 | Kiểm thử 4 ca: `TestPackThresholdModelMismatchBlocksStartup`, `TestPackThresholdValues`, `TestPackThresholdsWiredToIndex` (+1). |
 | [rag_e2e_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/cmd/eais/rag_e2e_test.go) | `Test` | 131 | Kiểm thử 1 ca: `TestRAGTronUngDung`. |
+| [rag_wiring_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/cmd/eais/rag_wiring_test.go) | `Test` | 61 | Kiểm thử nối dây BM25, BoostEngine, RetrievalCache, Calibrator và DLPGuard từ `pack.yaml`. |
 | [rewrite_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/cmd/eais/rewrite_test.go) | `Test` | 95 | Kiểm thử 2 ca: `TestRewriteOnByEachField`, `TestRewriteViaApp`. |
 | [s4_fallback_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/cmd/eais/s4_fallback_test.go) | `Test` | 81 | Kiểm thử 1 ca: `TestDuPhongS4TheoPack`. |
 | [server.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/cmd/eais/server.go) | `Code` | 171 | Hàm: `WriteHeader()`, `Write()`, `Unwrap()` |
@@ -247,15 +248,17 @@
 | [templates.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/core/tenant/templates.go) | `Code` | 186 | Hàm: `AllowedPlaceholderNames()`, `IsAllowedPlaceholder()` |
 | [uninstalled_route_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/core/tenant/uninstalled_route_test.go) | `Test` | 18 | Kiểm thử 1 ca: `TestLoadPackRejectsUninstalledRoute`. |
 
-### `core/tenant/meta/` — 6 tệp
-- **Thuộc:** `Phase 1 — Control Kernel` — Strict YAML decoder dùng chung, đọc `pack.yaml`, kiểm múi giờ IANA và băm SHA-256 `PackVersion`.
+### `core/tenant/meta/` — 8 tệp
+- **Thuộc:** `Phase 1 — Control Kernel` — Strict YAML decoder dùng chung, đọc `pack.yaml` (kèm cấu hình RAG/BM25/Boost/Cache/DLP), kiểm múi giờ IANA và băm SHA-256 `PackVersion`.
 
 | Tệp | Loại | Dòng | Vai trò & Trách nhiệm |
 | :--- | :---: | :---: | :--- |
 | [knowledge_k_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/core/tenant/meta/knowledge_k_test.go) | `Test` | 30 | Kiểm thử 1 ca: `TestMetaKnowledgeKBounds`. |
-| [meta.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/core/tenant/meta/meta.go) | `Code` | 204 | Kiểu: `Meta`, `AnswerPrompt`, `RerankThresholds`. Hàm: `ExpertMode()`, `Read()`, `DecodeStrict()`, `Hash()` |
+| [meta.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/core/tenant/meta/meta.go) | `Code` | 215 | Kiểu: `Meta`, `AnswerPrompt`, `RerankThresholds`. Hàm: `ExpertMode()`, `Read()`, `DecodeStrict()`, `Hash()` |
 | [meta_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/core/tenant/meta/meta_test.go) | `Test` | 36 | Kiểm thử 1 ca: `TestMetaHasNoInternalEngineImports`. |
 | [number_kinds_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/core/tenant/meta/number_kinds_test.go) | `Test` | 14 | Kiểm thử 1 ca: `TestNumberKindsDefaultOff`. |
+| [rag_config.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/core/tenant/meta/rag_config.go) | `Code` | 118 | Kiểu: `DLPRuleConfig`, `BoostRuleConfig`. Kiểm định cấu hình BM25, Boost, Cache, Calibration và DLP. |
+| [rag_config_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/core/tenant/meta/rag_config_test.go) | `Test` | 93 | Kiểm thử validate cấu hình RAG mới trong `pack.yaml`. |
 | [rerank_thresholds_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/core/tenant/meta/rerank_thresholds_test.go) | `Test` | 65 | Kiểm thử 2 ca: `TestMetaRerankThresholdsValid`, `TestMetaRerankThresholdsInvalid`. |
 | [tier_0211_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/core/tenant/meta/tier_0211_test.go) | `Test` | 49 | Kiểm thử 2 ca: `TestTier0211Flags`, `TestUnsupportedS9KeysRejected`. |
 
@@ -672,12 +675,20 @@
 | [rewrite.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/models/rewrite.go) | `Code` | 78 | Kiểu: `Turn`, `RewriteRequest`, `RewriteResult`, `Rewriter`. Hàm: `NewRewriter()`, `Rewrite()` |
 | [rewrite_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/models/rewrite_test.go) | `Test` | 126 | Kiểm thử 4 ca: `TestRewriter`, `TestRewriterFromVung`, `TestRewriterIsNotGateway` (+1). |
 
-### `intelligence/rag/` — 31 tệp
-- **Thuộc:** `Phase 4 — Knowledge & Models` — Chỉ mục tri thức & truy xuất lai (tách SRP `chunker.go`/`quality_gate.go`, `semantic.go`/`diacritics.go`, `visibility.go`, `scoring.go`, `expansion.go`).
+### `intelligence/rag/` — 45 tệp
+- **Thuộc:** `Phase 4 — Knowledge & Models` — Chỉ mục tri thức & truy xuất lai (tách SRP `chunker.go`/`quality_gate.go`, `semantic.go`/`diacritics.go`, `visibility.go`, `scoring.go`, `expansion.go`; tích hợp `BM25Scorer`, `BoostEngine`, `RetrievalCache`, `ScoreCalibrator`, parser `.docx`/`.xlsx` multi-sheet kèm vertical merge và `CalculateMarkdownTable` thập phân chính xác).
 
 | Tệp | Loại | Dòng | Vai trò & Trách nhiệm |
 | :--- | :---: | :---: | :--- |
 | [adjacent_chunks_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/adjacent_chunks_test.go) | `Test` | 236 | Kiểm thử 6 ca: `TestExtendAdjacentChunks`, `TestExtendAdjacentChunksPreservesRank`, `TestExtendAppendsMatchingTables` (+3). |
+| [bm25.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/bm25.go) | `Code` | 55 | Kiểu: `LexicalScorer`, `BM25Scorer` (`k1=1.5, b=0.75`). Hàm: `DefaultBM25Scorer()`. |
+| [bm25_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/bm25_test.go) | `Test` | 36 | Kiểm thử chuẩn hóa độ dài chunk & bão hòa TF của `BM25Scorer`. |
+| [boost.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/boost.go) | `Code` | 135 | Kiểu: `BoostRule`, `BoostEngine`. Tiền biên dịch regex tăng điểm khai báo YAML. |
+| [boost_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/boost_test.go) | `Test` | 70 | Kiểm thử `BoostEngine` (validate rule, head bonus, cô lập ACL/tenant). |
+| [cache.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/cache.go) | `Code` | 170 | Kiểu: `RetrievalCache` (TTL + LRU khóa theo `tenant\|workspace\|roles\|actor_scopes\|entity_scope\|asOf`). |
+| [cache_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/cache_test.go) | `Test` | 71 | Kiểm thử cô lập cache theo tenant/role/scope/asOf và TTL eviction. |
+| [calibrator.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/calibrator.go) | `Code` | 94 | Kiểu: `ScoreCalibrator`, `RelativePeakCalibrator` (OOS fail-closed), `SigmoidLogitCalibrator`. |
+| [calibrator_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/calibrator_test.go) | `Test` | 91 | Kiểm thử hiệu chuẩn điểm rerank & im lặng fail-closed khi OOS. |
 | [chunk_floor_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/chunk_floor_test.go) | `Test` | 147 | Kiểm thử 3 ca: `TestChunkFloorDisabledKeepsBehavior`, `TestChunkFloorFiltersWeakChunks`, `TestChunkFloorWithExtendedAndBeyond`. |
 | [chunker.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/chunker.go) | `Code` | 251 | Hàm nội bộ hỗ trợ package. |
 | [dedup_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/dedup_test.go) | `Test` | 27 | Kiểm thử 1 ca: `TestDeduplicateContentBeforeTopK`. |
@@ -685,6 +696,8 @@
 | [diacritics.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/diacritics.go) | `Code` | 137 | Hàm nội bộ hỗ trợ package. |
 | [doc_title_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/doc_title_test.go) | `Test` | 61 | Kiểm thử 1 ca: `TestDocumentTitleDeclaredInSource`. |
 | [document_version_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/document_version_test.go) | `Test` | 330 | Kiểm thử 13 ca: `TestRetrieveChiBanDangHieuLuc`, `TestRetrieveTwoVersionSameDiffLucIsConflict`, `TestRetrieveWithoutVersionDiffLuc` (+10). |
+| [docx.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/docx.go) | `Code` | 210 | Parser `.docx` zero-dependency (`ParseDOCX`, `ParseDOCXFile`) xuất Markdown giữ nguyên heading & bảng. |
+| [docx_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/docx_test.go) | `Test` | 67 | Kiểm thử trích xuất heading & bảng Markdown từ `.docx`. |
 | [embed_draft_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/embed_draft_test.go) | `Test` | 73 | Kiểm thử 1 ca: `TestEmbedTextsExcludesDrafts`. |
 | [expansion.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/expansion.go) | `Code` | 297 | Hàm nội bộ hỗ trợ package. |
 | [markdown_loader.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/markdown_loader.go) | `Code` | 135 | Hàm: `LoadMarkdown()` |
@@ -699,8 +712,10 @@
 | [section_exists_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/section_exists_test.go) | `Test` | 123 | Kiểm thử 2 ca: `TestMissingSectionSilencesRetrieval`, `TestMissingSubsectionSilencesRetrieval`. |
 | [semantic.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/semantic.go) | `Code` | 241 | Kiểu: `Embedder`, `Reranker`, `Semantic`. Hàm: `EmbedKey()`, `EmbedTexts()` |
 | [semantic_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/semantic_test.go) | `Test` | 273 | Kiểm thử 9 ca: `TestHybridFindsSemanticMatch`, `TestHybridEnforcesScope`, `TestHybridEnforcesPerVersionACL` (+6). |
-| [source.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/source.go) | `Code` | 327 | Kiểu: `Source`, `SourceFunc`, `SourceSpec`, `HeadingRule` (+2). Hàm: `Load()`, `FileKinds()`, `LoadSourceSpecs()`, `Collect()` |
+| [source.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/source.go) | `Code` | 337 | Kiểu: `Source`, `SourceFunc`, `SourceSpec`, `HeadingRule` (+2). Hỗ trợ `.md`, `.txt`, `.csv`, `.pdf`, `.docx`, `.xlsx` (kèm `exclude_sheets`). |
 | [source_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/source_test.go) | `Test` | 133 | Kiểm thử 1 ca: `TestKnowledgeSourcesLoad`. |
+| [table_calc.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/table_calc.go) | `Code` | 246 | Tính toán bảng Markdown thập phân chính xác (`CalculateMarkdownTable`) dùng `core/decimal`. |
+| [table_calc_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/table_calc_test.go) | `Test` | 57 | Kiểm thử tổng/trung bình/lọc bảng Markdown thập phân chính xác. |
 | [table_split_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/table_split_test.go) | `Test` | 145 | Kiểm thử 6 ca: `TestTableSplitRepeatsHeader`, `TestTableSplitCoversFullDocument`, `TestTableSplitExactChunkList` (+3). |
 | [text_table_gate_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/text_table_gate_test.go) | `Test` | 59 | Kiểm thử 2 ca: `TestTextlessDocumentHeld`, `TestTableMissingSeparatorHeld`. |
 | [topic_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/topic_test.go) | `Test` | 110 | Kiểm thử 5 ca: `TestRetrieveOutOfCorpusTopicSilenced`, `TestRetrieveHalfOutOfCorpusTopicSilenced`, `TestRetrieveCommonWordsNotEvidence` (+2). |
@@ -708,6 +723,8 @@
 | [u3b_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/u3b_test.go) | `Test` | 192 | Kiểm thử 5 ca: `TestPathSectionAndGroupList`, `TestGroupListSplitsAtCharLimit`, `TestSourceHeadingRules` (+2). |
 | [visibility.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/visibility.go) | `Code` | 143 | Hàm: `NewMemoryIndex()` |
 | [whole_table_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/whole_table_test.go) | `Test` | 152 | Kiểm thử 5 ca: `TestWholeTableReturnedOnAnswer`, `TestWholeTableDeduplicatesSlots`, `TestWholeTableMergesLeadInSentence` (+2). |
+| [xlsx.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/xlsx.go) | `Code` | 111 | Parser `.xlsx` multi-sheet (`ParseXLSXFile`) tự nối vertical merged cells & lọc `exclude_sheets` sang bảng Markdown. |
+| [xlsx_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/intelligence/rag/xlsx_test.go) | `Test` | 135 | Kiểm thử `.xlsx` vertical merge, `exclude_sheets`, `Collect` `.docx`/`.xlsx` và `CalculateMarkdownTable`. |
 
 ### `intelligence/router/` — 5 tệp
 - **Thuộc:** `Phase 1 — Control Kernel (S5)` — Định tuyến tất định 8 cửa kiểm soát, `narrowByParent`/`narrowByScope` bất biến và bảng `routeStepTemplates`.
@@ -797,13 +814,15 @@
 | [vector_cleanup_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/platform/pgstore/vector_cleanup_test.go) | `Test` | 108 | Kiểm thử 2 ca: `TestSingleVectorNoGianLegacy`, `TestDonVectorVaiVuotRLSChiTenantMinh`. |
 | [vector_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/platform/pgstore/vector_test.go) | `Test` | 193 | Kiểm thử 1 ca: `TestVectorKnowledgePG`. |
 
-### `reliability/validation/` — 21 tệp
-- **Thuộc:** `Phase 5 — Reliability & Observability (S9)` — Kiểm chứng đầu ra S9 (số liệu, thực thể, claim có kiểu, tách `kinds_context.go`/`kinds_calc.go`).
+### `reliability/validation/` — 23 tệp
+- **Thuộc:** `Phase 5 — Reliability & Observability (S9)` — Kiểm chứng đầu ra S9 (số liệu, thực thể, claim có kiểu, `DLPGuard` che PII đầu ra, tách `kinds_context.go`/`kinds_calc.go`).
 
 | Tệp | Loại | Dòng | Vai trò & Trách nhiệm |
 | :--- | :---: | :---: | :--- |
 | [binding.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/reliability/validation/binding.go) | `Code` | 143 | Hàm: `CountNumbers()`, `BindClaims()` |
 | [binding_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/reliability/validation/binding_test.go) | `Test` | 180 | Kiểm thử 4 ca: `TestBindClaimsNoBlocksOan`, `TestBindClaimsInvalidValidSingleChieu`, `TestBindClaimsNumberAndFloatingDate` (+1). |
+| [dlp.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/reliability/validation/dlp.go) | `Code` | 73 | Kiểu: `DLPRule`, `DLPGuard` (`vn_standard` + `custom_dlp_patterns` che PII đầu ra). |
+| [dlp_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/reliability/validation/dlp_test.go) | `Test` | 52 | Kiểm thử che CCCD, SĐT, Email và custom regex của `DLPGuard`. |
 | [kinds.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/reliability/validation/kinds.go) | `Code` | 209 | Kiểu: `NumberKind`, `AskedNumber`. Hàm: `TypedFidelity()`, `AskedNumbers()` |
 | [kinds_calc.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/reliability/validation/kinds_calc.go) | `Code` | 275 | Hàm: `RoundsTo()` |
 | [kinds_context.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/reliability/validation/kinds_context.go) | `Code` | 99 | Hàm: `PercentCell()` |
@@ -1214,13 +1233,14 @@
 | :--- | :---: | :---: | :--- |
 | [cases.yaml](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/tenants/sports/evals/cases.yaml) | `YAML` | 2851 | Cấu hình/dữ liệu YAML `cases.yaml`. |
 
-### `tenants/workgpt-enterprise/` — 4 tệp
+### `tenants/workgpt-enterprise/` — 5 tệp
 - **Thuộc:** `Support / Evals / Tenants` — Thư mục `tenants/workgpt-enterprise/`.
 
 | Tệp | Loại | Dòng | Vai trò & Trách nhiệm |
 | :--- | :---: | :---: | :--- |
 | [all_6_phases_e2e_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/tenants/workgpt-enterprise/all_6_phases_e2e_test.go) | `Test` | 207 | Kiểm thử 1 ca: `TestEnterpriseAll6PhasesOfflinePG`. |
 | [full_e2e_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/tenants/workgpt-enterprise/full_e2e_test.go) | `Test` | 190 | Kiểm thử 1 ca: `TestEnterpriseFullE2EFromUATToPGStore`. |
+| [rag_features_e2e_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/tenants/workgpt-enterprise/rag_features_e2e_test.go) | `Test` | 177 | Kiểm thử E2E offline: BM25, BoostEngine, RetrievalCache ACL, RelativePeakCalibrator OOS và DLPGuard. |
 | [uat_bridge.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/tenants/workgpt-enterprise/uat_bridge.go) | `Code` | 238 | Kiểu: `UATSnapshot`. Hàm: `ExtractFromUAT()` |
 | [workgpt_pack_test.go](file:///home/luannt@innocom.vn/work/enterprise-ai-control-layer/tenants/workgpt-enterprise/workgpt_pack_test.go) | `Test` | 122 | Kiểm thử 2 ca: `TestEnterprisePackLoadAndNormalization`, `TestEnterpriseLiveUATMessagesNormalization`. |
 

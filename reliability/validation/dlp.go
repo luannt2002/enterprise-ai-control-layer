@@ -61,6 +61,18 @@ func NewDLPGuard(profile string, custom []DLPRule) (*DLPGuard, error) {
 	return &DLPGuard{rules: rules}, nil
 }
 
+func (g *DLPGuard) HasPII(text string) bool {
+	if g == nil || len(g.rules) == 0 || text == "" {
+		return false
+	}
+	for _, r := range g.rules {
+		if r.re.MatchString(text) {
+			return true
+		}
+	}
+	return false
+}
+
 func (g *DLPGuard) Scrub(text string) (string, bool) {
 	if g == nil || len(g.rules) == 0 || text == "" {
 		return text, false

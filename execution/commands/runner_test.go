@@ -24,6 +24,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/policy"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/tenant"
+	"github.com/luannt2002/enterprise-ai-control-layer/core/tenant/meta"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/entityresolution"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/ingestion"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/sourceoftruth"
@@ -106,7 +107,7 @@ func buildWorlds(cfg chayCfg, tmp string) (*worlds, error) {
 	if cfg.Overlay != "" {
 		if p := filepath.Join(cfg.Overlay, "policy.yaml"); exists(p) {
 			pol = policy.Policy{}
-			if err := decodeStrict(p, &pol); err != nil {
+			if err := meta.DecodeStrict(p, &pol); err != nil {
 				return nil, fmt.Errorf("overlay policy.yaml: %w", err)
 			}
 			wd.files["overlay_policy"], _ = fileSHA(p)
@@ -128,7 +129,7 @@ func buildWorlds(cfg chayCfg, tmp string) (*worlds, error) {
 	if cfg.Overlay != "" {
 		if p := filepath.Join(cfg.Overlay, "policy-them.yaml"); exists(p) {
 			var extra policy.Policy
-			if err := decodeStrict(p, &extra); err != nil {
+			if err := meta.DecodeStrict(p, &extra); err != nil {
 				return nil, fmt.Errorf("overlay policy-them.yaml: %w", err)
 			}
 			merged := policy.Policy{Roles: map[string]policy.RoleDef{}}

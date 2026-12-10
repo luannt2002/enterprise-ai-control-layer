@@ -7,7 +7,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
 )
 
-func TestDauUocLuongKyHieuCuaPack(t *testing.T) {
+func TestPackApproxSymbolMarkers(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
 		t.Fatal(err)

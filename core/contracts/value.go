@@ -37,24 +37,24 @@ type Value struct {
 	Approx bool      `json:"approx,omitempty"`
 }
 
-func (v Value) Validate() error {
-	if !v.Kind.Valid() {
-		return Errorf(FaultData, fmt.Sprintf("value kind không hợp lệ: %q", v.Kind))
-	}
-	switch v.Kind {
-	case ValueNumber:
-		if strings.TrimSpace(v.Number) == "" {
-			return Errorf(FaultData, "value number thiếu trường number")
+type valueValidator func(Value) error
+
+var valueValidators = map[ValueKind]valueValidator{
+	ValueNumber: func(v Value) error {
+		if !isDecimalLiteral(v.Number) {
+			return Errorf(FaultData, fmt.Sprintf("value number không phải số thập phân hợp lệ: %q", v.Number))
 		}
-	case ValueQuantity, ValueMoney:
-		if strings.TrimSpace(v.Number) == "" || strings.TrimSpace(v.Unit) == "" {
-			return Errorf(FaultData, fmt.Sprintf("value %s phải có đủ number và unit", v.Kind))
-		}
-	case ValueDate:
+		return nil
+	},
+	ValueQuantity: validateMeasuredValue,
+	ValueMoney:    validateMeasuredValue,
+	ValueDate: func(v Value) error {
 		if _, err := time.Parse("2006-01-02", v.Text); err != nil {
 			return Errorf(FaultData, fmt.Sprintf("value date sai định dạng YYYY-MM-DD: %q", v.Text))
 		}
-	case ValuePeriod:
+		return nil
+	},
+	ValuePeriod: func(v Value) error {
 		start, end, ok := strings.Cut(v.Text, "/")
 		if !ok {
 			return Errorf(FaultData, fmt.Sprintf("value period sai định dạng YYYY-MM-DD/YYYY-MM-DD: %q", v.Text))
@@ -64,16 +64,66 @@ func (v Value) Validate() error {
 		if err1 != nil || err2 != nil || t2.Before(t1) {
 			return Errorf(FaultData, fmt.Sprintf("value period không hợp lệ: %q", v.Text))
 		}
-	case ValueTime:
+		return nil
+	},
+	ValueTime: func(v Value) error {
 		if _, err := time.Parse("15:04", v.Text); err != nil {
 			return Errorf(FaultData, fmt.Sprintf("value time sai định dạng HH:MM: %q", v.Text))
 		}
-	case ValueCode, ValueTerm:
-		if strings.TrimSpace(v.Text) == "" {
-			return Errorf(FaultData, fmt.Sprintf("value %s thiếu trường text", v.Kind))
-		}
+		return nil
+	},
+	ValueCode: validateTextValue,
+	ValueTerm: validateTextValue,
+}
+
+func validateMeasuredValue(v Value) error {
+	if !isDecimalLiteral(v.Number) || strings.TrimSpace(v.Unit) == "" {
+		return Errorf(FaultData, fmt.Sprintf("value %s phải có đủ number hợp lệ và unit", v.Kind))
 	}
 	return nil
+}
+
+func validateTextValue(v Value) error {
+	if strings.TrimSpace(v.Text) == "" {
+		return Errorf(FaultData, fmt.Sprintf("value %s thiếu trường text", v.Kind))
+	}
+	return nil
+}
+
+func isDecimalLiteral(s string) bool {
+	if s == "" {
+		return false
+	}
+	i := 0
+	if s[0] == '-' || s[0] == '+' {
+		i = 1
+	}
+	if i >= len(s) {
+		return false
+	}
+	digits := 0
+	seenDot := false
+	for ; i < len(s); i++ {
+		c := s[i]
+		if c >= '0' && c <= '9' {
+			digits++
+			continue
+		}
+		if c == '.' && !seenDot {
+			seenDot = true
+			continue
+		}
+		return false
+	}
+	return digits > 0
+}
+
+func (v Value) Validate() error {
+	fn, ok := valueValidators[v.Kind]
+	if !ok {
+		return Errorf(FaultData, fmt.Sprintf("value kind không hợp lệ: %q", v.Kind))
+	}
+	return fn(v)
 }
 
 type Span struct {

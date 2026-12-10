@@ -87,7 +87,7 @@ var domainWord = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{M}\p{N}])(projects?|equi
 
 var domainWholeLiteral = []string{"máy"}
 
-const domainAllowFile = "testdata/tu-mien-cho-phep.tsv"
+const domainAllowFile = "testdata/allowed-domain-words.tsv"
 
 func TestSharedCodeHasNoDomainLiterals(t *testing.T) {
 	allowed := readDomainAllow(t, domainAllowFile)

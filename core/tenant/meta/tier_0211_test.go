@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestCoTier0211(t *testing.T) {
+func TestTier0211Flags(t *testing.T) {
 	for _, tc := range []struct {
 		dong, loi string
 	}{
@@ -35,7 +35,7 @@ func TestCoTier0211(t *testing.T) {
 	}
 }
 
-func TestKhoaS9ChuaHoTro(t *testing.T) {
+func TestUnsupportedS9KeysRejected(t *testing.T) {
 	for _, dong := range []string{"own_markers: [của em]\n", "derived_percent: true\n"} {
 		dir := t.TempDir()
 		y := "id: p\ntenant: t\nversion: \"1\"\nlanguage: vi\ntimezone: Asia/Ho_Chi_Minh\n" + dong

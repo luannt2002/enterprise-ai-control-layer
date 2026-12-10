@@ -64,9 +64,11 @@ type wholeTable struct {
 }
 
 type MemoryIndex struct {
-	tenant string
-	docs   []*Document
-	chunks []chunk
+	tenant   string
+	docs     []*Document
+	docsByID map[string][]*Document
+	aclSet   map[*Document]map[string]struct{}
+	chunks   []chunk
 
 	MinScore float64
 

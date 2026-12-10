@@ -2,6 +2,7 @@ package validation
 
 import (
 	"fmt"
+	"math/big"
 	"regexp"
 	"strings"
 
@@ -11,8 +12,7 @@ import (
 
 var (
 	dateRe = regexp.MustCompile(`(\d{1,2})/(\d{1,2})/(\d{4})`)
-
-	numRe = regexp.MustCompile(`(?:^|[^\p{L}\p{N}\-.,/])(-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+(?:,\d+)?)`)
+	numRe  = regexp.MustCompile(`(?:^|[^\p{L}\p{N}\-.,/])(-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+(?:,\d+)?)`)
 )
 
 func CountNumbers(text string) (numbers, dates []string) {
@@ -37,13 +37,33 @@ func BindClaims(text string, ignore []string, claims []contracts.Claim, ev []con
 			text = strings.ReplaceAll(text, s, " ")
 		}
 	}
+
+	claimNums := make([]*big.Rat, 0, len(claims))
+	claimDates := make(map[string]struct{}, len(claims)*2)
+	for _, c := range claims {
+		if c.Value != nil {
+			if r, ok := decimal.Parse(c.Value.Number); ok {
+				claimNums = append(claimNums, r)
+			}
+		}
+		if c.Period != "" {
+			from, to, ok := strings.Cut(c.Period, "/")
+			claimDates[from] = struct{}{}
+			if ok {
+				claimDates[to] = struct{}{}
+			}
+		}
+	}
+
 	numbers, dates := CountNumbers(text)
 	for _, n := range numbers {
+		nr, ok := decimal.Parse(n)
 		found := false
-		for _, c := range claims {
-			if c.Value != nil {
-				if cmp, err := decimal.Cmp(n, c.Value.Number); err == nil && cmp == 0 {
+		if ok {
+			for _, cr := range claimNums {
+				if nr.Cmp(cr) == 0 {
 					found = true
+					break
 				}
 			}
 		}
@@ -52,20 +72,12 @@ func BindClaims(text string, ignore []string, claims []contracts.Claim, ev []con
 		}
 	}
 	for _, d := range dates {
-		found := false
-		for _, c := range claims {
-			from, to, ok := strings.Cut(c.Period, "/")
-			found = found || d == from || (ok && d == to)
-		}
-		if !found {
+		if _, ok := claimDates[d]; !ok {
 			bad("DATE_UNBOUND", "ngày "+d+" trong câu không là kỳ của claim nào")
 		}
 	}
 
-	byID := map[string]contracts.Evidence{}
-	for _, e := range ev {
-		byID[e.ID] = e
-	}
+	byID := contracts.ContextPackage{Evidence: ev}.Index()
 	for _, c := range claims {
 		if c.Value == nil {
 			continue
@@ -82,15 +94,15 @@ func claimMismatch(c contracts.Claim, byID map[string]contracts.Evidence) []stri
 	if len(c.EvidenceIDs) == 0 {
 		return []string{"không trỏ bằng chứng nào"}
 	}
-	seen := map[string]bool{}
+	seen := make(map[string]struct{}, 6)
 	var dims []string
 	add := func(d string) {
-		if !seen[d] {
-			seen[d] = true
+		if _, dup := seen[d]; !dup {
+			seen[d] = struct{}{}
 			dims = append(dims, d)
 		}
 	}
-	sum := "0"
+	sum := new(big.Rat)
 	for _, id := range c.EvidenceIDs {
 		e, ok := byID[id]
 		if !ok {
@@ -113,8 +125,8 @@ func claimMismatch(c contracts.Claim, byID map[string]contracts.Evidence) []stri
 		for _, v := range e.Values {
 			if v.Unit == c.Value.Unit && v.Number != "" {
 				unit = true
-				if s, err := decimal.Add(sum, v.Number); err == nil {
-					sum = s
+				if vr, ok := decimal.Parse(v.Number); ok {
+					sum.Add(sum, vr)
 				}
 				break
 			}
@@ -123,7 +135,8 @@ func claimMismatch(c contracts.Claim, byID map[string]contracts.Evidence) []stri
 			add("đơn vị")
 		}
 	}
-	if cmp, err := decimal.Cmp(sum, c.Value.Number); err != nil || cmp != 0 {
+	want, ok := decimal.Parse(c.Value.Number)
+	if !ok || sum.Cmp(want) != 0 {
 		add("giá trị")
 	}
 	return dims

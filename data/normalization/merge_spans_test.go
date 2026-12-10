@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestGopChuDemCoDau(t *testing.T) {
+func TestMergeAccentedCountWords(t *testing.T) {
 	got := ContentWords("son ban mo bi hong, minh oi, son nha")
 	for _, w := range []string{"ban", "hong", "minh", "nha"} {
 		if !slices.Contains(got, w) {

@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestMetaKhongImportGoiNoiBo(t *testing.T) {
+func TestMetaHasNoInternalEngineImports(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)

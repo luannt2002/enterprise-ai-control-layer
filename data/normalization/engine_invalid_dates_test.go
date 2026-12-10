@@ -7,7 +7,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-func TestNgayHongDuocGhiLai(t *testing.T) {
+func TestInvalidDatesRecorded(t *testing.T) {
 	e := mustEngine(t)
 	for _, c := range []struct {
 		in   string
@@ -38,7 +38,7 @@ func TestNgayHongDuocGhiLai(t *testing.T) {
 	}
 }
 
-func TestNgayHopLeVaSoThuongKhongBiGhiLaHong(t *testing.T) {
+func TestValidDatesAndNumbersNotFlaggedInvalid(t *testing.T) {
 	e := mustEngine(t)
 	for _, in := range []string{
 		"16/9", "16/09/2026", "16-9-2026", "2025-11-28", "31/12/2026", "1/1/2026", "28/2",
@@ -59,7 +59,7 @@ func TestNgayHopLeVaSoThuongKhongBiGhiLaHong(t *testing.T) {
 	}
 }
 
-func TestNgayHongKhongDoiSpan(t *testing.T) {
+func TestInvalidDateDoesNotMutateSpans(t *testing.T) {
 	e := mustEngine(t)
 	got := e.Normalize("ngày 31/02", Options{Now: now})
 	if len(got.SpansOf(contracts.ValueDate, contracts.ValuePeriod)) != 0 {

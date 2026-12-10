@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestThangNamVietChuMangDuNam(t *testing.T) {
+func TestSpelledMonthYearPreservesYear(t *testing.T) {
 	e := mustEngine(t)
 	for _, c := range []struct{ in, raw, want string }{
 		{"Dự án A tháng 9 năm 2025", "tháng 9 năm 2025", "2025-09-01/2025-09-30"},
@@ -38,7 +38,7 @@ func TestThangNamVietChuMangDuNam(t *testing.T) {
 	}
 }
 
-func TestMoiNgayTocDoKhongBaoNgayCuThe(t *testing.T) {
+func TestDailyRateNotParsedAsSpecificDate(t *testing.T) {
 	e := mustEngine(t)
 	for _, in := range []string{
 		"mỗi ngày 3-4 chuyến", "mỗi ngày 10-12 xe tải", "mỗi ngày 2.5 chuyến", "hàng ngày 3-4 chuyến", "một ngày 3-4 chuyến", "từng ngày 3-4 chuyến",
@@ -61,7 +61,7 @@ func TestMoiNgayTocDoKhongBaoNgayCuThe(t *testing.T) {
 	}
 }
 
-func TestNgayDaoVeVaLoMotChutDuocGhiLaHong(t *testing.T) {
+func TestSwappedOrOutOfRangeDatesFlaggedInvalid(t *testing.T) {
 	e := mustEngine(t)
 	for _, c := range []struct {
 		in   string
@@ -94,7 +94,7 @@ func TestNgayDaoVeVaLoMotChutDuocGhiLaHong(t *testing.T) {
 	}
 }
 
-func TestDateLikeBangChanTri(t *testing.T) {
+func TestDateLikeTruthTable(t *testing.T) {
 	for _, c := range []struct {
 		d, m, yd int
 		ctx      bool
@@ -242,7 +242,7 @@ func TestDashDateAt(t *testing.T) {
 	}
 }
 
-func TestQualifierVaDashDateKhongPanicTrenChuoiNgauNhien(t *testing.T) {
+func TestQualifierAndDashDateNoPanicOnFuzz(t *testing.T) {
 	e := mustEngine(t)
 	pieces := []string{
 		"ngày", "Ngày", "hôm", "mùng", "tuần", "tháng", "quý", "năm", "qua", "trước", "này", "mỗi", "hàng", "cứ", "phiếu", "số", "ca", "đội", "khối", "L", "lít", "máy", "lần",

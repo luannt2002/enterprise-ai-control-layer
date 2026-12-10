@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestLoadPackChiTaiLieuKhongCanMauSoLieu(t *testing.T) {
+func TestLoadDocsOnlyPackWithoutMetricTemplates(t *testing.T) {
 	tmpl := "templates:\n  out_of_scope: \"Ngoài phạm vi.\"\n  clarify_intent: \"Bạn muốn hỏi: {options}?\"\n  clarify_missing: \"Thiếu {missing}.\"\n" +
 		"  forbidden: \"Không có quyền.\"\n  fallback_unverified: \"Chưa kiểm được.\"\n  knowledge_answer: \" Theo {title}: {procedure}\"\n" +
 		"  no_knowledge: \"Chưa có tài liệu.\"\n  hybrid_no_knowledge: \" Chưa có tài liệu cho phần quy trình.\"\n" + mauPhienBan

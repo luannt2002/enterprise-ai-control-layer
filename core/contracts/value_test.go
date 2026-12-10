@@ -59,3 +59,19 @@ func TestValueAndSpanValidation(t *testing.T) {
 		t.Fatal("NormalizedInput có InvalidDates phải trả HasBlockingIssues=true")
 	}
 }
+
+func TestValueValidateRejectsNonDecimalNumbers(t *testing.T) {
+	for _, bad := range []string{"", "abc", "12.3.4", "--5", ".", "+"} {
+		if err := (Value{Kind: ValueNumber, Number: bad}).Validate(); err == nil {
+			t.Errorf("expected error for invalid number literal %q", bad)
+		}
+		if err := (Value{Kind: ValueQuantity, Number: bad, Unit: "L"}).Validate(); err == nil {
+			t.Errorf("expected error for invalid quantity literal %q", bad)
+		}
+	}
+	for _, good := range []string{"0", "42", "-12.5", "+3.14", "1602000"} {
+		if err := (Value{Kind: ValueNumber, Number: good}).Validate(); err != nil {
+			t.Errorf("expected valid number literal %q, got %v", good, err)
+		}
+	}
+}

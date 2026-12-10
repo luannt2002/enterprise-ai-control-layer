@@ -89,7 +89,7 @@ func writePack(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-func TestLoadPackHopLe(t *testing.T) {
+func TestLoadValidPack(t *testing.T) {
 	dir := writePack(t, fullPack(nil))
 	rt, err := Load(dir)
 	if err != nil {
@@ -104,7 +104,7 @@ func TestLoadPackHopLe(t *testing.T) {
 	}
 }
 
-func TestPackVersionDoiKhiNoiDungDoi(t *testing.T) {
+func TestPackVersionChangesOnContentEdit(t *testing.T) {
 	a := writePack(t, fullPack(nil))
 	b := writePack(t, fullPack(nil))
 	c := writePack(t, fullPack(map[string]string{"lexicon.yaml": strings.Replace(validLexicon, "lít", "lit", 1)}))
@@ -122,7 +122,7 @@ func TestPackVersionDoiKhiNoiDungDoi(t *testing.T) {
 	}
 }
 
-func TestLoadChanPackHong(t *testing.T) {
+func TestLoadRejectsInvalidPack(t *testing.T) {
 	cases := map[string]map[string]string{
 		"khoá lạ (gõ nhầm)":                           {"lexicon.yaml": strings.Replace(validLexicon, "default_unit", "default_unti", 1)},
 		"thiếu lexicon":                               {"lexicon.yaml": "<xoá>"},
@@ -153,7 +153,7 @@ func TestLoadChanPackHong(t *testing.T) {
 
 var assumedIntents = strings.Replace(validIntents, "    capability: metrics.read\n", "    capability: metrics.read\n    assumption: \"Hiểu là dầu báo cáo.\"\n", 1)
 
-func TestLoadPackCauGiaDinh(t *testing.T) {
+func TestLoadPackAssumptionRequiresPlaceholder(t *testing.T) {
 	tmpl := strings.NewReplacer("{conflict_note}\"", "{conflict_note}{assumption_note}\"", "\"Chưa có dữ liệu.\"", "\"Chưa có dữ liệu.{assumption_note}\"",
 		"\"Cần người duyệt: {reason}\"", "\"Cần người duyệt: {reason}{assumption_note}\"").Replace(validTemplates)
 	if _, err := Load(writePack(t, fullPack(map[string]string{"intents.yaml": assumedIntents, "templates.yaml": tmpl}))); err != nil {
@@ -181,7 +181,7 @@ const mauPhienBan = "  knowledge_version_conflict: \"Tài liệu {title} có nhi
 	"  hybrid_knowledge_no_effective: \" Phần quy trình: {title} chưa có bản hiệu lực.\"\n" +
 	"  hybrid_knowledge_error: \" Phần quy trình tạm thời chưa tra được.\"\n"
 
-func TestLoadPackTriThuc(t *testing.T) {
+func TestLoadPackKnowledgeIntents(t *testing.T) {
 	dir := writePack(t, fullPack(map[string]string{
 		"intents.yaml": validIntents + ragIntent + "quantity_markers: [bao nhiêu]\n",
 		"templates.yaml": validTemplates + "  knowledge_answer: \" Theo {title}: {procedure}\"\n" +
@@ -205,7 +205,7 @@ func TestLoadPackTriThuc(t *testing.T) {
 	}
 }
 
-func TestLoadPackNghiaChuaHoTro(t *testing.T) {
+func TestLoadPackUnsupportedMeanings(t *testing.T) {
 	meaning := func(entry string) string { return validIntents + "unsupported_meanings:\n  - " + entry + "\n" }
 	good := meaning("{name: warning, template: unsupported_warning, cues: [cảnh báo]}")
 	tmpl := validTemplates + "  unsupported_meaning: \"{unsupported_note} Bạn muốn hỏi {options}? {candidates}\"\n  unsupported_warning: \"Trợ lý chưa đưa cảnh báo.\"\n"

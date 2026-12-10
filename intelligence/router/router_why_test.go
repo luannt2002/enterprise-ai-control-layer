@@ -41,7 +41,7 @@ func fired(p contracts.RoutePlan) []string {
 	return out
 }
 
-func TestRouteGhiCacBacKiemTheoThuTu(t *testing.T) {
+func TestRouteRecordsChecksInOrder(t *testing.T) {
 	set := whySet(t)
 	pol := policy.Policy{Roles: map[string]policy.RoleDef{
 		"director": {Capabilities: []string{"metrics.read"}, Scope: "all"},
@@ -84,7 +84,7 @@ func TestRouteGhiCacBacKiemTheoThuTu(t *testing.T) {
 	}
 }
 
-func TestNarrowGhiUngVienTruocVaSauKhiLoc(t *testing.T) {
+func TestNarrowRecordsBeforeAndAfterCandidates(t *testing.T) {
 	set := whySet(t)
 	dz, ex := contracts.EntityRef{ID: "DZ-03", Key: "DZ-03", Type: "equipment"}, contracts.EntityRef{ID: "EX-03", Key: "EX-03", Type: "equipment"}
 	lin := map[string][]string{"DZ-03": {"DZ-03", "PRJ-B"}, "EX-03": {"EX-03", "PRJ-A"}, "PRJ-A": {"PRJ-A"}}
@@ -131,7 +131,7 @@ func TestNarrowGhiUngVienTruocVaSauKhiLoc(t *testing.T) {
 	}
 }
 
-func TestRouteDuKienBacSoSanhHybridVaPhamViNghiaSoLieu(t *testing.T) {
+func TestRouteChecksCompareHybridAndMetricScope(t *testing.T) {
 	yes := func(string) bool { return true }
 	slots := []intent.SlotDef{{Name: "subject", From: "entity", Types: []string{"equipment"}, Required: true}}
 	set, err := intent.Compile([]intent.Def{

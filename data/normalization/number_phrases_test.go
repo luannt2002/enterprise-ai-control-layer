@@ -133,7 +133,7 @@ var cumSoLabels = []struct {
 	{"hang-don-vi", "tầm trăm lít", []numSpan{{"100", "L"}}, false, "", nil},
 }
 
-func TestCumSoBoNhan(t *testing.T) {
+func TestNumberPhraseWithoutMultiplier(t *testing.T) {
 	full := mustEngine(t)
 	bare, err := Compile(Lexicon{Multipliers: testLexicon.Multipliers})
 	if err != nil {
@@ -174,7 +174,7 @@ func TestCumSoBoNhan(t *testing.T) {
 		float64(tp)/float64(tp+fp), float64(tp)/float64(tp+fn))
 }
 
-func TestCumSoHangDungMotMinhLaNoiTat(t *testing.T) {
+func TestStandaloneScaleWordAsShorthand(t *testing.T) {
 	for _, c := range []struct {
 		in   string
 		want bool

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"math/big"
 	"slices"
 	"sort"
 	"strings"
@@ -90,10 +91,10 @@ func (c *Catalog) Query(ctx context.Context, store Store, q MetricQuery) (Result
 		return keys[i].entity < keys[j].entity
 	})
 
-	total := "0"
-	lastByEntity := map[string]string{}
+	totalRat := new(big.Rat)
+	lastByEntity := make(map[string]*big.Rat, len(keys))
 	var used []string
-	usedSources := map[string]bool{}
+	usedSources := make(map[string]bool, 4)
 	for _, k := range keys {
 		bySource := groups[k]
 		type candidate struct {
@@ -102,7 +103,7 @@ func (c *Catalog) Query(ctx context.Context, store Store, q MetricQuery) (Result
 			value     string
 			ids       []string
 		}
-		var cands []candidate
+		cands := make([]candidate, 0, len(bySource))
 
 		for _, src := range slices.Sorted(maps.Keys(bySource)) {
 			fs := bySource[src]
@@ -144,11 +145,9 @@ func (c *Catalog) Query(ctx context.Context, store Store, q MetricQuery) (Result
 				Others: []contracts.SourceValue{{SourceType: other.source, Number: other.value, Unit: def.Unit, EvidenceIDs: other.ids}},
 			}
 			if other.authority == best.authority {
-
 				conf.NeedsReview = true
 				unresolved = true
 			} else {
-
 				conf.ChosenID = strings.Join(best.ids, ",")
 			}
 			res.Conflicts = append(res.Conflicts, conf)
@@ -157,15 +156,14 @@ func (c *Catalog) Query(ctx context.Context, store Store, q MetricQuery) (Result
 			res.NeedsReview = true
 			continue
 		}
-		if def.Aggregate == "last" {
-
-			lastByEntity[k.entity] = best.value
+		bv, ok := decimal.Parse(best.value)
+		if !ok {
+			return Result{}, contracts.Errorf(contracts.FaultData, "không phải số thập phân: "+best.value)
+		}
+		if def.Aggregate == AggLast {
+			lastByEntity[k.entity] = bv
 		} else {
-			t, err := decimal.Add(total, best.value)
-			if err != nil {
-				return Result{}, contracts.Label(contracts.FaultData, err)
-			}
-			total = t
+			totalRat.Add(totalRat, bv)
 		}
 		used = append(used, best.ids...)
 		usedSources[best.source] = true
@@ -174,16 +172,13 @@ func (c *Catalog) Query(ctx context.Context, store Store, q MetricQuery) (Result
 	if res.NeedsReview {
 		return res, nil
 	}
-	if def.Aggregate == "last" {
-		total = "0"
+	if def.Aggregate == AggLast {
+		totalRat = new(big.Rat)
 		for _, ent := range slices.Sorted(maps.Keys(lastByEntity)) {
-			t, err := decimal.Add(total, lastByEntity[ent])
-			if err != nil {
-				return Result{}, contracts.Label(contracts.FaultData, err)
-			}
-			total = t
+			totalRat.Add(totalRat, lastByEntity[ent])
 		}
 	}
+	total := decimal.Format(totalRat)
 	v := contracts.Value{Kind: contracts.ValueQuantity, Number: total, Unit: def.Unit, Approx: res.Approx}
 	res.Total = &v
 	res.UsedSources = slices.Sorted(maps.Keys(usedSources))

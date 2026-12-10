@@ -8,7 +8,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/intent"
 )
 
-func TestRouteHaiVaiPhamViMotVai(t *testing.T) {
+func TestRouteMultiRoleSingleRoleScope(t *testing.T) {
 	yes := func(string) bool { return true }
 	subject := []intent.SlotDef{{Name: "subject", From: "entity", Types: []string{"equipment"}, Required: true}}
 	set, err := intent.Compile([]intent.Def{

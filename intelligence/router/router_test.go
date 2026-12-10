@@ -34,7 +34,7 @@ func TestAllowsIsFailClosed(t *testing.T) {
 	}
 }
 
-func TestRouteHoiLaiNoiDungLyDo(t *testing.T) {
+func TestRouteClarificationReasonDetails(t *testing.T) {
 	yes := func(string) bool { return true }
 	set, err := intent.Compile([]intent.Def{{
 		Name: "q", Route: "SQL_QUERY", Keywords: []string{"cấp"}, Capability: "metrics.read",
@@ -67,7 +67,7 @@ func TestRouteHoiLaiNoiDungLyDo(t *testing.T) {
 	}
 }
 
-func TestRouteDuyetKheTheoThuTuCoDinh(t *testing.T) {
+func TestRouteChecksSlotsInDeterministicOrder(t *testing.T) {
 	yes := func(string) bool { return true }
 	set, err := intent.Compile([]intent.Def{{
 		Name: "q2", Route: "SQL_QUERY", Keywords: []string{"cấp"}, Capability: "metrics.read",

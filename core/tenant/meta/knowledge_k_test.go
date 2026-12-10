@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestKnowledgeKTheoPack(t *testing.T) {
+func TestMetaKnowledgeKBounds(t *testing.T) {
 	for _, tc := range []struct {
 		dong string
 		want int

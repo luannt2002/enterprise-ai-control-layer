@@ -61,8 +61,6 @@ var legacyAllowed = map[string]allowance{
 	"platform/pgstore/pgstore_test.go":            {5, "COMPATIBILITY_ALIAS"},
 	"scripts/chay-giu-lai.sh":                     {3, "COMPATIBILITY_ALIAS"},
 	"scripts/dong-bang-giu-lai.py":                {2, "HISTORICAL_EVIDENCE"},
-	"scripts/dot-bien/n42-danh-tinh.sh":           {4, "FALSE_POSITIVE"},
-	"scripts/dot-bien/w4-pg-rls.sh":               {5, "FALSE_POSITIVE"},
 	"scripts/du-toan-g7.py":                       {2, "COMPATIBILITY_ALIAS"},
 	"scripts/kiem-ke-doi-ten.py":                  {24, "FALSE_POSITIVE"},
 	"tenants/construction/win/d5probe/main.go":    {1, "HISTORICAL_EVIDENCE"},

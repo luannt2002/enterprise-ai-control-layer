@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestContentWordsBoChuDemChat(t *testing.T) {
+func TestContentWordsStripsCountNouns(t *testing.T) {
 	got := ContentWords("mt024 lieu dung bn z a, e hoi wax vs 2516 ok chưa mn ơi")
 	for _, w := range []string{"bn", "z", "e", "vs", "ok", "mn", "ơi"} {
 		if slices.Contains(got, w) {
@@ -19,7 +19,7 @@ func TestContentWordsBoChuDemChat(t *testing.T) {
 	}
 }
 
-func TestTuChiHangDungMotMinh(t *testing.T) {
+func TestStandaloneScaleWord(t *testing.T) {
 	e, err := Compile(Lexicon{})
 	if err != nil {
 		t.Fatal(err)

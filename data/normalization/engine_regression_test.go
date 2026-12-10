@@ -16,7 +16,7 @@ func dateSpans(in contracts.NormalizedInput) (raws, values []string) {
 	return raws, values
 }
 
-func TestNgayHaiChuSoNamVaDauChamGachNoiDocDuoc(t *testing.T) {
+func TestTwoDigitYearAndDotDashDates(t *testing.T) {
 	e := mustEngine(t)
 	for _, c := range []struct{ in, raw, want string }{
 		{"19/10/26", "19/10/26", "2026-10-19"},
@@ -47,7 +47,7 @@ func TestNgayHaiChuSoNamVaDauChamGachNoiDocDuoc(t *testing.T) {
 	}
 }
 
-func TestDangNgayMoRongCanChuNgayDungTruoc(t *testing.T) {
+func TestExtendedDateRequiresLeadingDayWord(t *testing.T) {
 	e := mustEngine(t)
 	for _, in := range []string{
 		"19.10", "19-10", "31.02", "31-02", "cấp 19.10 lít", "chạy 10-12 giờ", "TK-01-02-03", "mã 10-12-20", "mã 10-20-30", "18-20 lít",
@@ -61,7 +61,7 @@ func TestDangNgayMoRongCanChuNgayDungTruoc(t *testing.T) {
 	}
 }
 
-func TestNgayHongVietDauChamGachNoiDuocGhiLai(t *testing.T) {
+func TestInvalidDotDashDatesRecorded(t *testing.T) {
 	e := mustEngine(t)
 	for _, c := range []struct {
 		in   string
@@ -90,7 +90,7 @@ func TestNgayHongVietDauChamGachNoiDuocGhiLai(t *testing.T) {
 	}
 }
 
-func TestCumSoKhongCoDangNgayKhongBiGhiLaHong(t *testing.T) {
+func TestNonDateNumberGroupsNotFlaggedInvalid(t *testing.T) {
 	e := mustEngine(t)
 	for _, in := range []string{
 		"24/24", "60/40", "12/34", "30/60", "45/50", "99/99", "12/34/56", "24/24/24", "1/2/3", "3/4/5", "chạy 24/24 được cấp",
@@ -118,7 +118,7 @@ func TestCumSoKhongCoDangNgayKhongBiGhiLaHong(t *testing.T) {
 	}
 }
 
-func TestNgayThangVietChuLaMotNgayO(t *testing.T) {
+func TestSpelledDateSingleDay(t *testing.T) {
 	e := mustEngine(t)
 	for _, c := range []struct{ in, raw, want string }{
 		{"ngày 19 tháng 10 được cấp", "ngày 19 tháng 10", "2026-10-19"},
@@ -154,7 +154,7 @@ func TestNgayThangVietChuLaMotNgayO(t *testing.T) {
 	}
 }
 
-func TestKhoangNgayVietChuCoHaiDauMut(t *testing.T) {
+func TestSpelledDateRangeHasBothBounds(t *testing.T) {
 	e := mustEngine(t)
 	for _, c := range []struct {
 		in         string
@@ -177,7 +177,7 @@ func TestKhoangNgayVietChuCoHaiDauMut(t *testing.T) {
 	}
 }
 
-func TestNgayThangVietChuKhongCoTrenLichLaNgayHong(t *testing.T) {
+func TestSpelledOutInvalidCalendarDateFlagged(t *testing.T) {
 	e := mustEngine(t)
 	for _, c := range []struct {
 		in   string
@@ -201,7 +201,7 @@ func TestNgayThangVietChuKhongCoTrenLichLaNgayHong(t *testing.T) {
 	}
 }
 
-func TestNgaySoDinhSauMaHoacDaySoKhongPhaiNgay(t *testing.T) {
+func TestDigitsAfterCodeNotParsedAsDate(t *testing.T) {
 	e := mustEngine(t)
 	for _, in := range []string{
 		"PX-12/10", "phiếu PX-12/10 của máy", "BB-24/50", "theo biên bản BB-24/50", "TK-19/10", "tk-12/10", "A/12/10", "hợp đồng 1/2/3",
@@ -222,7 +222,7 @@ func TestNgaySoDinhSauMaHoacDaySoKhongPhaiNgay(t *testing.T) {
 	}
 }
 
-func TestHauToNhanCachNhieuKhoangDem(t *testing.T) {
+func TestMultiplierWithMultipleSpaces(t *testing.T) {
 	e := mustEngine(t)
 	for _, in := range []string{"5k lít", "5 k lít", "5  k lít", "5\u200bk lít", "5\u00a0\u00a0k lít", "5 \u200b k lít", "5 k  lít", "5k\u200blít"} {
 		q := quantities(e.Normalize("cấp "+in, Options{Now: now}))
@@ -240,7 +240,7 @@ func TestHauToNhanCachNhieuKhoangDem(t *testing.T) {
 	}
 }
 
-func TestNormalizeChuoiNgayNgauNhienKhongPanicVaToaDoDung(t *testing.T) {
+func TestNormalizeRandomDatesNoPanicAndValidSpans(t *testing.T) {
 	e := mustEngine(t)
 	pieces := []string{
 		"ngày", "Ngày", "tháng", "năm", "đến", "tới", "từ", "hôm nay", "hôm qua", "tuần này", "ngay", "thang",
@@ -273,7 +273,7 @@ func TestNormalizeChuoiNgayNgauNhienKhongPanicVaToaDoDung(t *testing.T) {
 	}
 }
 
-func TestLayoutSoCoDonViRiengKhongThuocDonViDungTruoc(t *testing.T) {
+func TestLayoutNumberWithOwnUnitNotBoundToPrevUnit(t *testing.T) {
 	e := mustEngine(t)
 	for _, in := range []string{"lít 5.000 giờ", "L 500 giờ", "lít: 5.000 giờ", "(lít): 1.500 giờ"} {
 		q := quantities(e.Normalize(in, Options{Now: now, Layout: true}))
@@ -283,7 +283,7 @@ func TestLayoutSoCoDonViRiengKhongThuocDonViDungTruoc(t *testing.T) {
 	}
 }
 
-func TestChuNgayDungTruocLuongKhongBienLuongThanhNgay(t *testing.T) {
+func TestDayWordBeforeQuantityKeepsQuantity(t *testing.T) {
 	e := mustEngine(t)
 	for _, in := range []string{
 		"mỗi ngày 4.000 lít", "một ngày 5.000 L", "ngày 4.000", "ngày 12.345 lít", "ngày 1.500", "mỗi ngày 10-12 giờ", "mỗi ngày 2.5 người",

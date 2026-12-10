@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestLoadPackDuPhongS4(t *testing.T) {
+func TestLoadPackKnowledgeFallback(t *testing.T) {
 	tmpl := validTemplates + "  knowledge_answer: \" Theo {title}: {procedure}\"\n" +
 		"  no_knowledge: \"Chưa có tài liệu.\"\n  hybrid_no_knowledge: \" Chưa có tài liệu cho phần quy trình.\"\n" + mauPhienBan
 	load := func(line string) (*Runtime, error) {
@@ -31,7 +31,7 @@ func TestLoadPackDuPhongS4(t *testing.T) {
 	}
 }
 
-func TestLoadPackDoPhuDuPhongS4(t *testing.T) {
+func TestLoadPackKnowledgeFallbackMinCover(t *testing.T) {
 	tmpl := validTemplates + "  knowledge_answer: \" Theo {title}: {procedure}\"\n" +
 		"  no_knowledge: \"Chưa có tài liệu.\"\n  hybrid_no_knowledge: \" Chưa có tài liệu cho phần quy trình.\"\n" + mauPhienBan
 	load := func(line string) (*Runtime, error) {
@@ -57,7 +57,7 @@ func TestLoadPackDoPhuDuPhongS4(t *testing.T) {
 	}
 }
 
-func TestLoadPackDoPhuKhongBatDuPhong(t *testing.T) {
+func TestLoadPackMinCoverWithoutFallbackRejected(t *testing.T) {
 	tmpl := validTemplates + "  knowledge_answer: \" Theo {title}: {procedure}\"\n" +
 		"  no_knowledge: \"Chưa có tài liệu.\"\n  hybrid_no_knowledge: \" Chưa có tài liệu cho phần quy trình.\"\n" + mauPhienBan
 	_, err := Load(writePack(t, fullPack(map[string]string{"intents.yaml": validIntents + ragIntent + "knowledge_fallback_min_cover: 0\n", "templates.yaml": tmpl})))

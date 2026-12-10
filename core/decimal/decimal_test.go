@@ -2,7 +2,7 @@ package decimal
 
 import "testing"
 
-func TestPhepTinhChinhXac(t *testing.T) {
+func TestExactDecimalArithmetic(t *testing.T) {
 	sum, _ := Add("0.1", "0.2")
 	if sum != "0.3" {
 		t.Fatalf("0.1 + 0.2 = %s — float64 sẽ ra 0.30000000000000004", sum)

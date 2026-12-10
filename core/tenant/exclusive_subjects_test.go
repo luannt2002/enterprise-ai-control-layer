@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestLoadPackNhomDoiTuong(t *testing.T) {
+func TestLoadPackExclusiveSubjects(t *testing.T) {
 	tmpl := validTemplates + "  knowledge_answer: \" Theo {title}: {procedure}\"\n" +
 		"  no_knowledge: \"Chưa có tài liệu.\"\n  hybrid_no_knowledge: \" Chưa có tài liệu cho phần quy trình.\"\n" + mauPhienBan
 	load := func(line string) (*Runtime, error) {
@@ -34,7 +34,7 @@ func TestLoadPackNhomDoiTuong(t *testing.T) {
 	}
 }
 
-func TestLoadPackMauModel(t *testing.T) {
+func TestLoadPackModelTemplates(t *testing.T) {
 	tmpl := validTemplates + "  knowledge_answer: \" Theo {title}: {procedure}\"\n" +
 		"  no_knowledge: \"Chưa có tài liệu.\"\n  hybrid_no_knowledge: \" Chưa có tài liệu cho phần quy trình.\"\n" + mauPhienBan
 	load := func(extra string) error {
@@ -54,7 +54,7 @@ func TestLoadPackMauModel(t *testing.T) {
 	}
 }
 
-func TestLoadPackAnswerModelCanMauModel(t *testing.T) {
+func TestLoadPackAnswerModelRequiresModelTemplates(t *testing.T) {
 	tmpl := validTemplates + "  knowledge_answer: \" Theo {title}: {procedure}\"\n" +
 		"  no_knowledge: \"Chưa có tài liệu.\"\n  hybrid_no_knowledge: \" Chưa có tài liệu cho phần quy trình.\"\n" + mauPhienBan
 	load := func(meta, extra string) (*Runtime, error) {

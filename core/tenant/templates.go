@@ -25,14 +25,35 @@ var (
 	expertTemplates = []string{"knowledge_expert", "knowledge_expert_only"}
 )
 
-var AllowedPlaceholders = map[string]bool{
-	"metric_label": true, "entity_name": true, "entity_key": true, "period": true,
-	"value": true, "unit": true, "approx_note": true, "conflict_note": true, "assumption_note": true,
-	"missing": true, "candidates": true, "options": true, "reason": true, "unsupported_note": true,
-	"claimed": true, "others": true, "others_note": true,
-	"conflicts": true, "conflict_more": true, "count": true,
-	"title": true, "procedure": true,
-	"left_label": true, "right_label": true, "left_value": true, "right_value": true,
+var allowedPlaceholderNames = []string{
+	"metric_label", "entity_name", "entity_key", "period",
+	"value", "unit", "approx_note", "conflict_note", "assumption_note",
+	"missing", "candidates", "options", "reason", "unsupported_note",
+	"claimed", "others", "others_note",
+	"conflicts", "conflict_more", "count",
+	"title", "procedure",
+	"left_label", "right_label", "left_value", "right_value",
+}
+
+func AllowedPlaceholderNames() []string {
+	out := make([]string, len(allowedPlaceholderNames))
+	copy(out, allowedPlaceholderNames)
+	return out
+}
+
+func IsAllowedPlaceholder(name string) bool {
+	switch name {
+	case "metric_label", "entity_name", "entity_key", "period",
+		"value", "unit", "approx_note", "conflict_note", "assumption_note",
+		"missing", "candidates", "options", "reason", "unsupported_note",
+		"claimed", "others", "others_note",
+		"conflicts", "conflict_more", "count",
+		"title", "procedure",
+		"left_label", "right_label", "left_value", "right_value":
+		return true
+	default:
+		return false
+	}
 }
 
 func loadAndValidateTemplates(dir string, rt *Runtime, mf metricsFile, inf intentsFile) []string {
@@ -112,7 +133,7 @@ func loadAndValidateTemplates(dir string, rt *Runtime, mf metricsFile, inf inten
 			}
 		}
 		for _, p := range placeholderNames(text) {
-			if !AllowedPlaceholders[p] {
+			if !IsAllowedPlaceholder(p) {
 				problems = append(problems, fmt.Sprintf("templates.yaml: mẫu %s dùng biến lạ {%s}", name, p))
 			}
 		}

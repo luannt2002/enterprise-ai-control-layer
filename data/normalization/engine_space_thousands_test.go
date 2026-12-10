@@ -6,7 +6,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-func TestNhomNghinNganBangDauCach(t *testing.T) {
+func TestSpaceSeparatedThousands(t *testing.T) {
 	e := mustEngine(t)
 	for _, c := range []struct {
 		in        string
@@ -60,7 +60,7 @@ func equalStrs(a, b []string) bool {
 	return true
 }
 
-func TestNhomNghinChuaPhanDinhKhiKhongDungDauVanBan(t *testing.T) {
+func TestUncertainSpaceThousandsMidText(t *testing.T) {
 	e := mustEngine(t)
 
 	zwsp, bom, softHyphen := string(rune(0x200B)), string(rune(0xFEFF)), string(rune(0x00AD))
@@ -116,7 +116,7 @@ func TestNhomNghinChuaPhanDinhKhiKhongDungDauVanBan(t *testing.T) {
 	}
 }
 
-func TestNhomNghinOCoCauTrucLuonChacChan(t *testing.T) {
+func TestStructuredSpaceThousandsAlwaysCertain(t *testing.T) {
 	e := mustEngine(t)
 	for _, c := range []struct {
 		in              string
@@ -187,7 +187,7 @@ func TestGroupSplitsName(t *testing.T) {
 	}
 }
 
-func TestNhomNghinTienVaKhacChieuDoGiuNghia(t *testing.T) {
+func TestSpaceThousandsCurrencyAndDimensions(t *testing.T) {
 	e := mustEngine(t)
 	for _, c := range []struct {
 		in, kind, number, unit string

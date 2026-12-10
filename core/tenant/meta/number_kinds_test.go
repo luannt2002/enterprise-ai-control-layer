@@ -2,7 +2,7 @@ package meta
 
 import "testing"
 
-func TestNumberKindsMacDinhTat(t *testing.T) {
+func TestNumberKindsDefaultOff(t *testing.T) {
 	m, problems, err := docPackNguong(t, "")
 	if err != nil || len(problems) > 0 || m.NumberKinds {
 		t.Fatalf("không khai: muốn tắt, được %v %v %v", m.NumberKinds, problems, err)

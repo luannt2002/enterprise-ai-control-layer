@@ -22,7 +22,7 @@ func napCheDo(t *testing.T, meta, tmpl string, extra map[string]string) (*Runtim
 	return Load(writePack(t, fullPack(files)))
 }
 
-func TestCheDoTraLoiTrongPack(t *testing.T) {
+func TestPackAnswerModeValidation(t *testing.T) {
 	coModel := validMeta + "answer_model: true\n"
 	rt, err := napCheDo(t, coModel, mauTriThuc, nil)
 	if err != nil || rt.Meta.ExpertMode() || rt.Meta.AnswerMode != "" || rt.Meta.Prompt != nil {
@@ -49,7 +49,7 @@ func TestCheDoTraLoiTrongPack(t *testing.T) {
 	}
 }
 
-func TestLoiDanS8LaDuLieuPack(t *testing.T) {
+func TestPackAnswerPromptValidation(t *testing.T) {
 	meta := validMeta + "answer_model: true\nanswer_prompt: loi_dan_s8.yaml\n"
 	rt, err := napCheDo(t, meta, mauTriThuc, map[string]string{"loi_dan_s8.yaml": loiDanMau})
 	if err != nil || rt.Meta.Prompt == nil || rt.Meta.Prompt.Version != "v-thu-1" || rt.Meta.Prompt.EffectiveFrom != "2026-11-04" ||

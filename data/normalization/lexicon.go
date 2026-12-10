@@ -81,25 +81,33 @@ type termAlias struct {
 	def   TermDef
 }
 
+type compiledPlaceholder struct {
+	token string
+	idx   int
+}
+
 type compiledCode struct {
-	def CodeDef
-	re  *regexp.Regexp
+	def          CodeDef
+	re           *regexp.Regexp
+	placeholders []compiledPlaceholder
 }
 
 type Engine struct {
-	units      []unitAlias
-	unitDefs   map[string]UnitDef
-	mults      []multAlias
-	allMults   []multAlias
-	approx     []string
-	approxSym  map[string]bool
-	terms      []termAlias
-	termDefs   map[string]TermDef
-	abbrs      map[string]AbbrDef
-	codes      []compiledCode
-	labels     []string
-	unitLabels []string
-	counts     []string
+	units       []unitAlias
+	unitDefs    map[string]UnitDef
+	sortedUnits []UnitDef
+	unitsByDim  map[string][]UnitDef
+	mults       []multAlias
+	allMults    []multAlias
+	approx      []string
+	approxSym   map[string]bool
+	terms       []termAlias
+	termDefs    map[string]TermDef
+	abbrs       map[string]AbbrDef
+	codes       []compiledCode
+	labels      []string
+	unitLabels  []string
+	counts      []string
 }
 
 func Compile(lex Lexicon) (*Engine, error) {
@@ -246,12 +254,16 @@ func Compile(lex Lexicon) (*Engine, error) {
 			fail("mã %s: pattern không biên dịch được: %v", c.Type, err)
 			continue
 		}
+		var phs []compiledPlaceholder
 		for _, name := range placeholders(c.Format) {
-			if re.SubexpIndex(name) < 0 {
+			idx := re.SubexpIndex(name)
+			if idx < 0 {
 				fail("mã %s: format dùng {%s} nhưng pattern không có nhóm tên đó", c.Type, name)
+				continue
 			}
+			phs = append(phs, compiledPlaceholder{token: "{" + name + "}", idx: idx})
 		}
-		e.codes = append(e.codes, compiledCode{def: c, re: re})
+		e.codes = append(e.codes, compiledCode{def: c, re: re, placeholders: phs})
 	}
 
 	if len(errs) > 0 {
@@ -272,6 +284,17 @@ func Compile(lex Lexicon) (*Engine, error) {
 	for _, a := range e.approx {
 		e.approxSym[a] = true
 	}
+	e.sortedUnits = make([]UnitDef, 0, len(e.unitDefs))
+	e.unitsByDim = make(map[string][]UnitDef, len(dims))
+	for _, u := range e.unitDefs {
+		e.sortedUnits = append(e.sortedUnits, u)
+		e.unitsByDim[u.Dimension] = append(e.unitsByDim[u.Dimension], u)
+	}
+	sort.Slice(e.sortedUnits, func(i, j int) bool { return e.sortedUnits[i].Unit < e.sortedUnits[j].Unit })
+	for dim, list := range e.unitsByDim {
+		sort.Slice(list, func(i, j int) bool { return list[i].Unit < list[j].Unit })
+		e.unitsByDim[dim] = list
+	}
 	return e, nil
 }
 
@@ -291,23 +314,11 @@ func (e *Engine) Unit(code string) (UnitDef, bool) {
 }
 
 func (e *Engine) Units() []UnitDef {
-	out := make([]UnitDef, 0, len(e.unitDefs))
-	for _, u := range e.unitDefs {
-		out = append(out, u)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Unit < out[j].Unit })
-	return out
+	return slices.Clone(e.sortedUnits)
 }
 
 func (e *Engine) UnitsOf(dimension string) []UnitDef {
-	var out []UnitDef
-	for _, u := range e.unitDefs {
-		if u.Dimension == dimension {
-			out = append(out, u)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Unit < out[j].Unit })
-	return out
+	return slices.Clone(e.unitsByDim[dimension])
 }
 
 func (e *Engine) Term(code string) (TermDef, bool) {

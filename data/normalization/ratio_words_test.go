@@ -7,7 +7,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-func TestTiLeKhongSinhSoTy(t *testing.T) {
+func TestRatioPhraseDoesNotEmitBillion(t *testing.T) {
 	e := mustEngine(t)
 	numbers := func(in string) []string {
 		var out []string
@@ -43,7 +43,7 @@ func TestTiLeKhongSinhSoTy(t *testing.T) {
 	}
 }
 
-func TestTiLeABKhongPhaiNgayGio(t *testing.T) {
+func TestRatioABNotParsedAsDateTime(t *testing.T) {
 	e := mustEngine(t)
 	for _, in := range []string{
 		"Pha paste màu với sơn trắng theo tỉ lệ 1/20 thì độ bóng có giảm không?",

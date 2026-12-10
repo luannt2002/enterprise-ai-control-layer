@@ -2,7 +2,7 @@ package normalization
 
 import "testing"
 
-func TestDanhTuNhanDemDoPackKhai(t *testing.T) {
+func TestPackDeclaredLabelAndCountNouns(t *testing.T) {
 	bare := testLexicon
 	bare.LabelNouns, bare.CountNouns = nil, nil
 	none, err := Compile(bare)

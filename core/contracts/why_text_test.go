@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestQuoteKhongThoatNhay(t *testing.T) {
+func TestQuoteDoesNotEscapeQuotes(t *testing.T) {
 
 	for _, in := range []string{`{"api_key": "abc123xyz"}`, `password="hunter2"`, `đường dẫn C:\tmp\x`} {
 		if got, want := Quote(in), QuoteOpen+in+QuoteClose; got != want {
@@ -14,7 +14,7 @@ func TestQuoteKhongThoatNhay(t *testing.T) {
 	}
 }
 
-func TestQuoteBaoVaGiuCapBaoTimLaiDuoc(t *testing.T) {
+func TestQuoteWrapsAndPreservesSearchableText(t *testing.T) {
 
 	got := Quote("a “b” c")
 	if got != "“a \"b\" c”" || strings.Count(got, QuoteOpen) != 1 || strings.Count(got, QuoteClose) != 1 {
@@ -29,7 +29,7 @@ func TestQuoteBaoVaGiuCapBaoTimLaiDuoc(t *testing.T) {
 	}
 }
 
-func TestQuoteCatOMaxQuoteRunes(t *testing.T) {
+func TestQuoteTruncatesAtMaxQuoteRunes(t *testing.T) {
 	long := strings.Repeat("ê", maxQuoteRunes+30)
 	if want := QuoteOpen + strings.Repeat("ê", maxQuoteRunes) + "…" + QuoteClose; Quote(long) != want {
 		t.Errorf("chữ dài phải cắt ở %d ký tự (không cắt giữa ký tự nhiều byte): %q", maxQuoteRunes, Quote(long))

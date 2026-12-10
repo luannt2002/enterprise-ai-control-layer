@@ -162,7 +162,7 @@ func TestAmbiguousNumberWords(t *testing.T) {
 	}
 }
 
-func TestMatchAliasLuatDau(t *testing.T) {
+func TestMatchAliasDiacriticRules(t *testing.T) {
 	cases := []struct {
 		s, alias string
 		ok       bool

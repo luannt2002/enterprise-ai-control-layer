@@ -49,7 +49,7 @@ func query(t *testing.T, c *Catalog, s Store, metric string, entities ...string)
 	return r
 }
 
-func TestCungNguonCungNgayLaCongDon(t *testing.T) {
+func TestSameSourceSameDayAggregates(t *testing.T) {
 
 	s := MemoryStore{
 		fact("m1", "reported_fuel", "EX-03", lit("2000"), "chat_message", 7),
@@ -61,7 +61,7 @@ func TestCungNguonCungNgayLaCongDon(t *testing.T) {
 	}
 }
 
-func TestKhacNguonCungChiSoChonTheoThamQuyen(t *testing.T) {
+func TestDifferentSourcesReconciledByAuthority(t *testing.T) {
 	s := MemoryStore{
 		fact("slip", "issued_fuel", "EX-03", lit("3850"), "warehouse_slip", 8),
 		fact("erp", "issued_fuel", "EX-03", lit("3900"), "erp", 18),
@@ -75,7 +75,7 @@ func TestKhacNguonCungChiSoChonTheoThamQuyen(t *testing.T) {
 	}
 }
 
-func TestBonChiSoKhacNhauKhongDeNhau(t *testing.T) {
+func TestDistinctMetricsDoNotOverwriteEachOther(t *testing.T) {
 	s := MemoryStore{
 		fact("r", "reported_fuel", "EX-03", lit("4000"), "chat_message", 17),
 		fact("i", "issued_fuel", "EX-03", lit("3850"), "warehouse_slip", 8),
@@ -103,7 +103,7 @@ func TestBonChiSoKhacNhauKhongDeNhau(t *testing.T) {
 	}
 }
 
-func TestThamQuyenKhongPhaiTenHayDoMoi(t *testing.T) {
+func TestAuthorityBeatsNameAndRecency(t *testing.T) {
 	c, err := Compile([]MetricDef{{ID: "issued", Label: "x", Unit: "L", Tolerance: "10",
 		Sources: []SourceRank{{Type: "m_slip", Authority: 1}, {Type: "a_erp", Authority: 2}, {Type: "z_excel", Authority: 3}}}}, nil, func(string) bool { return true })
 	if err != nil {
@@ -123,7 +123,7 @@ func TestThamQuyenKhongPhaiTenHayDoMoi(t *testing.T) {
 	}
 }
 
-func TestNgangThamQuyenThiKhongTuChon(t *testing.T) {
+func TestEqualAuthorityConflictRequiresReview(t *testing.T) {
 	s := MemoryStore{
 		fact("erp", "issued_fuel", "EX-03", lit("3900"), "erp", 8),
 		fact("xls", "issued_fuel", "EX-03", lit("4000"), "excel_summary", 9),
@@ -170,7 +170,7 @@ func TestChiSoLaVaDonViSai(t *testing.T) {
 	}
 }
 
-func TestCompileChanCatalogHong(t *testing.T) {
+func TestCompileRejectsInvalidCatalog(t *testing.T) {
 	known := func(u string) bool { return u == "L" || u == "km" }
 	cases := map[string]struct {
 		m []MetricDef

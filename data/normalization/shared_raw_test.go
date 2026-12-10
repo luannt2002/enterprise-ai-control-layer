@@ -2,7 +2,7 @@ package normalization
 
 import "testing"
 
-func TestRawKhopNormalize(t *testing.T) {
+func TestRawMatchesNormalizeOutput(t *testing.T) {
 	e := mustEngine(t)
 	for _, c := range []struct{ in, want string }{
 		{"ｓｋ－ａｂｃ１２３", "sk-abc123"},

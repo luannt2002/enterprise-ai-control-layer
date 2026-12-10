@@ -29,7 +29,7 @@ var muonNguonGoc = map[string]string{
 	"xuat.csv#R-1":  "|0",
 }
 
-func TestFactGiuNguoiGuiVaGioGui(t *testing.T) {
+func TestFactPreservesReporterAndTimestamp(t *testing.T) {
 	dir, sm, rt := napLuocDo(t, luocDoKhac)
 	res, err := ingestion.Ingest(context.Background(), dir, rt, sm, nil)
 	if err != nil {
@@ -46,7 +46,7 @@ func TestFactGiuNguoiGuiVaGioGui(t *testing.T) {
 	}
 }
 
-func TestFactGiuNguonGocQuaPG(t *testing.T) {
+func TestFactPreservesProvenanceViaPG(t *testing.T) {
 	admin, app := pgstore.EnvDSN()
 	if admin == "" || app == "" {
 		t.Skip("chưa có EAIS_PG_ADMIN_DSN / EAIS_PG_DSN — xem deploy/docker-compose.yml")

@@ -9,13 +9,14 @@ import (
 	"time"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/policy"
+	"github.com/luannt2002/enterprise-ai-control-layer/core/tenant/meta"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/sourceoftruth"
 )
 
 func loadFakePack(t *testing.T) (policy.Policy, *sourceoftruth.Catalog) {
 	t.Helper()
 	var pol policy.Policy
-	if err := decodeStrict(filepath.Join("testdata", "pack", "policy.yaml"), &pol); err != nil {
+	if err := meta.DecodeStrict(filepath.Join("testdata", "pack", "policy.yaml"), &pol); err != nil {
 		t.Fatal(err)
 	}
 	if err := pol.Validate(); err != nil {
@@ -25,7 +26,7 @@ func loadFakePack(t *testing.T) (policy.Policy, *sourceoftruth.Catalog) {
 		Metrics []sourceoftruth.MetricDef  `yaml:"metrics"`
 		Derived []sourceoftruth.DerivedDef `yaml:"derived"`
 	}
-	if err := decodeStrict(filepath.Join("testdata", "pack", "metrics.yaml"), &mf); err != nil {
+	if err := meta.DecodeStrict(filepath.Join("testdata", "pack", "metrics.yaml"), &mf); err != nil {
 		t.Fatal(err)
 	}
 	cat, err := sourceoftruth.Compile(mf.Metrics, mf.Derived, func(string) bool { return true })

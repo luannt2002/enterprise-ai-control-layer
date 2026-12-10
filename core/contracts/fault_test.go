@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestLabelGiuNhanGanNhat(t *testing.T) {
+func TestLabelKeepsInnermostFault(t *testing.T) {
 	inner := Label(ThirdParty("embedder", KindRateLimit), errors.New("429"))
 
 	outer := Label(FaultCode, fmt.Errorf("gather: %w", inner))
@@ -16,13 +16,13 @@ func TestLabelGiuNhanGanNhat(t *testing.T) {
 	}
 }
 
-func TestLabelNilTraNil(t *testing.T) {
+func TestLabelNilReturnsNil(t *testing.T) {
 	if Label(FaultCode, nil) != nil {
 		t.Fatal("Label(nil) phải trả nil, không được biến thành lỗi")
 	}
 }
 
-func TestRetryableVaHTTPStatus(t *testing.T) {
+func TestRetryableAndHTTPStatus(t *testing.T) {
 	cases := []struct {
 		name      string
 		err       error
@@ -50,7 +50,7 @@ func TestRetryableVaHTTPStatus(t *testing.T) {
 	}
 }
 
-func TestRouteKindDuMuoiHaiVaNeedsModel(t *testing.T) {
+func TestAllTwelveRouteKindsAndNeedsModel(t *testing.T) {
 	if len(AllRoutes) != 12 {
 		t.Fatalf("có %d route, quy ước là 12", len(AllRoutes))
 	}

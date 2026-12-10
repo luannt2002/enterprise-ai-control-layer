@@ -38,7 +38,17 @@ func (d *Deduplicator) MarkKey(key string) bool {
 }
 
 func (d *Deduplicator) CheckTR2(sourceType string, day time.Time, recordID, content, key string) (string, bool) {
-	fp := strings.Join([]string{sourceType, day.Format(time.DateOnly), recordID, normalizeText(content)}, "\x00")
+	normContent := normalizeText(content)
+	var b strings.Builder
+	b.Grow(len(sourceType) + 10 + len(recordID) + len(normContent) + 3)
+	b.WriteString(sourceType)
+	b.WriteByte(0)
+	b.WriteString(day.Format(time.DateOnly))
+	b.WriteByte(0)
+	b.WriteString(recordID)
+	b.WriteByte(0)
+	b.WriteString(normContent)
+	fp := b.String()
 	if first, dup := d.fps[fp]; dup {
 		return first, true
 	}
@@ -64,8 +74,12 @@ func (d *Deduplicator) ApplyTR3(res *Result) {
 		k := groupKey{o.Metric, o.Entity, o.On.Format(time.DateOnly), n, o.Value.Unit}
 		groups[k] = append(groups[k], i)
 	}
-	held := map[int]bool{}
+	held := make([]bool, len(res.Observations))
+	heldCount := 0
 	for _, idx := range groups {
+		if len(idx) < 2 {
+			continue
+		}
 		sort.Slice(idx, func(a, b int) bool {
 			x, y := res.Observations[idx[a]], res.Observations[idx[b]]
 			if !x.SentAt.Equal(y.SentAt) {
@@ -77,6 +91,7 @@ func (d *Deduplicator) ApplyTR3(res *Result) {
 			prev, cur := res.Observations[idx[j-1]], res.Observations[idx[j]]
 			if gap := cur.SentAt.Sub(prev.SentAt); gap <= window {
 				held[idx[j]] = true
+				heldCount++
 				res.Quarantined = append(res.Quarantined, Quarantine{
 					Key:    cur.Key,
 					Tenant: cur.Tenant,
@@ -88,7 +103,7 @@ func (d *Deduplicator) ApplyTR3(res *Result) {
 			}
 		}
 	}
-	if len(held) == 0 {
+	if heldCount == 0 {
 		return
 	}
 	kept := res.Observations[:0]

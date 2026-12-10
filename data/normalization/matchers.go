@@ -31,13 +31,12 @@ func (e *Engine) matchCode(s string, toks []token, i int) (contracts.Span, int, 
 		canon := s[start:end]
 		if c.def.Format != "" {
 			canon = c.def.Format
-			for _, name := range placeholders(c.def.Format) {
-				idx := c.re.SubexpIndex(name)
+			for _, ph := range c.placeholders {
 				var part string
-				if loc[2*idx] >= 0 {
-					part = s[start+loc[2*idx] : start+loc[2*idx+1]]
+				if loc[2*ph.idx] >= 0 {
+					part = s[start+loc[2*ph.idx] : start+loc[2*ph.idx+1]]
 				}
-				canon = strings.ReplaceAll(canon, "{"+name+"}", part)
+				canon = strings.ReplaceAll(canon, ph.token, part)
 			}
 		}
 		if c.def.Upper {

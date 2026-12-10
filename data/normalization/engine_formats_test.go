@@ -10,7 +10,7 @@ func quantities(in contracts.NormalizedInput) []contracts.Span {
 	return in.SpansOf(contracts.ValueQuantity)
 }
 
-func TestGapKyTuNhinGiongVeDangChuan(t *testing.T) {
+func TestConfusableCharsFoldedToCanonical(t *testing.T) {
 	e := mustEngine(t)
 	for _, in := range []string{
 		"cấp 5.000 L", "cấp 5.000\u00a0L", "cấp 5.000\u200bL", "cấp 5.000\u202fL", "cấp 5.000\tL", "cấp 5.000  L",
@@ -31,7 +31,7 @@ func TestGapKyTuNhinGiongVeDangChuan(t *testing.T) {
 	}
 }
 
-func TestKyTuVoHinhKhongTachSo(t *testing.T) {
+func TestInvisibleCharsDoNotSplitNumbers(t *testing.T) {
 	e := mustEngine(t)
 	for _, c := range []struct {
 		in   string
@@ -51,7 +51,7 @@ func TestKyTuVoHinhKhongTachSo(t *testing.T) {
 	}
 }
 
-func TestLayoutDocDonViTruocVaTrongNgoac(t *testing.T) {
+func TestLayoutReadsUnitBeforeAndInBrackets(t *testing.T) {
 	e := mustEngine(t)
 	for _, in := range []string{
 		"L 5.000", "lít: 5.000", "Lít: 5.000", "(lít): 5.000", "định mức (lít) = 5.000", "5.000 (L)", "5.000 (lít/ngày)",
@@ -75,7 +75,7 @@ func TestLayoutDocDonViTruocVaTrongNgoac(t *testing.T) {
 	}
 }
 
-func TestLayoutKhongDocNhamKhongPhaiLuong(t *testing.T) {
+func TestLayoutIgnoresNonQuantityNumbers(t *testing.T) {
 	e := mustEngine(t)
 	for _, in := range []string{
 		"Bước 3 (xem phụ lục)", "Bước 5 (khối lượng công việc)", "Bước 5 (khối lượng) được xác nhận", "gửi email 3 lần",

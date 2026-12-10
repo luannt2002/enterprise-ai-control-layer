@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestSplitQuestionsVeSongSongCoChuNguRieng(t *testing.T) {
+func TestSplitQuestionsParallelSubjectClauses(t *testing.T) {
 	for hoi, want := range map[string][]string{
 		"Nghỉ phép năm được mấy ngày và nghỉ ốm được mấy ngày?": {"Nghỉ phép năm được mấy ngày", "nghỉ ốm được mấy ngày?"},
 		"Định mức xi măng là bao nhiêu, cát là bao nhiêu?":      {"Định mức xi măng là bao nhiêu", "cát là bao nhiêu?"},
@@ -22,7 +22,7 @@ func TestSplitQuestionsVeSongSongCoChuNguRieng(t *testing.T) {
 	}
 }
 
-func TestContentWordsGoTatTrungThuatNgu(t *testing.T) {
+func TestContentWordsShorthandMatchesTerm(t *testing.T) {
 	if got := ContentWords("đổ bt mác 300 cho sàn"); !slices.Contains(got, "bt") {
 		t.Errorf(`"bt" (bê tông) phải là từ nội dung: %q`, got)
 	}

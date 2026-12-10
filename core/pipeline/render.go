@@ -219,11 +219,12 @@ func (a *Ask) render(name string, vars map[string]string) string {
 }
 
 func (a *Ask) fragment(name string, vars map[string]string) string {
-	pairs := make([]string, 0, 2*(len(vars)+len(tenant.AllowedPlaceholders)))
+	allowed := tenant.AllowedPlaceholderNames()
+	pairs := make([]string, 0, 2*(len(vars)+len(allowed)))
 	for k, v := range vars {
 		pairs = append(pairs, "{"+k+"}", v)
 	}
-	for p := range tenant.AllowedPlaceholders {
+	for _, p := range allowed {
 		if _, set := vars[p]; !set {
 			pairs = append(pairs, "{"+p+"}", "")
 		}

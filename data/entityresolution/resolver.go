@@ -36,17 +36,22 @@ type CompiledIndex struct {
 }
 
 func Compile(entities []Entity) *CompiledIndex {
-	ci := &CompiledIndex{index: map[string][]contracts.EntityRef{}}
+	ci := &CompiledIndex{index: make(map[string][]contracts.EntityRef, len(entities)*2)}
+	seen := make(map[string]map[string]struct{}, len(entities)*2)
 	add := func(alias string, e Entity) {
 		k := Key(alias)
 		if k == "" {
 			return
 		}
-		for _, ex := range ci.index[k] {
-			if ex.ID == e.ID {
-				return
-			}
+		ids := seen[k]
+		if ids == nil {
+			ids = make(map[string]struct{}, 2)
+			seen[k] = ids
 		}
+		if _, dup := ids[e.ID]; dup {
+			return
+		}
+		ids[e.ID] = struct{}{}
 		ci.index[k] = append(ci.index[k], contracts.EntityRef{ID: e.ID, Type: e.Type, Key: e.Key, Name: e.Name, Confidence: 1})
 		if n := len(strings.Fields(k)); n > ci.maxLen {
 			ci.maxLen = n
@@ -57,6 +62,12 @@ func Compile(entities []Entity) *CompiledIndex {
 		add(e.Name, e)
 		for _, a := range e.Aliases {
 			add(a.Text, e)
+		}
+	}
+	for k, cands := range ci.index {
+		if len(cands) > 1 {
+			sort.Slice(cands, func(a, b int) bool { return cands[a].Key < cands[b].Key })
+			ci.index[k] = cands
 		}
 	}
 	return ci
@@ -87,7 +98,6 @@ func (ci *CompiledIndex) Resolve(in contracts.NormalizedInput) contracts.Resolut
 				res.Entities = append(res.Entities, ref)
 			} else {
 				sorted := append([]contracts.EntityRef(nil), cands...)
-				sort.Slice(sorted, func(a, b int) bool { return sorted[a].Key < sorted[b].Key })
 				res.Ambiguous = append(res.Ambiguous, contracts.AmbiguousMention{
 					Mention: mention, Type: commonType(sorted), Candidates: sorted,
 					Start: spans[i].start, End: spans[i+n-1].end,
@@ -137,7 +147,16 @@ func keySpans(s string) []keySpan {
 		cur.Reset()
 	}
 	for i, r := range s {
-		fr := []rune(normalization.Fold(string(r)))[0]
+		var fr rune
+		if r < utf8.RuneSelf {
+			if r >= 'A' && r <= 'Z' {
+				fr = r + ('a' - 'A')
+			} else {
+				fr = r
+			}
+		} else {
+			fr, _ = utf8.DecodeRuneInString(normalization.Fold(string(r)))
+		}
 		digit, letter := unicode.IsDigit(fr), unicode.IsLetter(fr)
 		if !digit && !letter {
 			flush()

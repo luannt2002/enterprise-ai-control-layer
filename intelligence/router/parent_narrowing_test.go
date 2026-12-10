@@ -9,7 +9,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/intent"
 )
 
-func TestNarrowTheoKieuChaDoPackKhai(t *testing.T) {
+func TestNarrowByPackDeclaredParentType(t *testing.T) {
 	set := whySet(t)
 	a, b := contracts.EntityRef{ID: "DH-07A", Key: "DH-07A", Type: "don_hang"}, contracts.EntityRef{ID: "DH-07B", Key: "DH-07B", Type: "don_hang"}
 	lin := map[string][]string{"DH-07A": {"DH-07A", "KH-1"}, "DH-07B": {"DH-07B", "KH-2"}, "KH-1": {"KH-1"}}

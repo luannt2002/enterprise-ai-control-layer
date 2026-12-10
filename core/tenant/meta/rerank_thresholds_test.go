@@ -18,7 +18,7 @@ func docPackNguong(t *testing.T, them string) (Meta, []string, error) {
 	return m, problems, err
 }
 
-func TestNguongXepLaiDocDung(t *testing.T) {
+func TestMetaRerankThresholdsValid(t *testing.T) {
 	m, problems, err := docPackNguong(t, "hybrid_retrieval: true\n")
 	if err != nil || len(problems) > 0 || m.RerankThresholds != nil {
 		t.Fatalf("không khai: muốn nil, được %+v %v %v", m.RerankThresholds, problems, err)
@@ -33,7 +33,7 @@ func TestNguongXepLaiDocDung(t *testing.T) {
 	}
 }
 
-func TestNguongXepLaiSai(t *testing.T) {
+func TestMetaRerankThresholdsInvalid(t *testing.T) {
 	const lai = "hybrid_retrieval: true\n"
 	for _, c := range []struct{ yaml, khoa string }{
 		{"rerank_thresholds: {model: xep-gia, min_score: 0.2}\n", "cần hybrid_retrieval"},

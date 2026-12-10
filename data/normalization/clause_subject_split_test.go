@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestSplitQuestionsViSauLuocChuNgu(t *testing.T) {
+func TestSplitQuestionsOmittedSubjectClause(t *testing.T) {
 	for _, hoi := range []string{
 		"Trong đồ án, sơn phủ mờ dùng chất thấm ướt nào, liều bao nhiêu phần trăm?",
 		"Trong đồ án, sơn phủ mờ dùng chất thấm ướt nào, liều dùng bao nhiêu phần trăm?",

@@ -109,7 +109,7 @@ func TestResolveReportsMentionBytes(t *testing.T) {
 	}
 }
 
-func TestLoiDanhMucCoNhan(t *testing.T) {
+func TestDirectoryErrorCarriesInfraFaultLabel(t *testing.T) {
 	_, err := Resolve(context.Background(), brokenDir{}, in("x"))
 	if contracts.FaultOf(err) != "infra:directory" {
 		t.Fatalf("lỗi danh mục phải mang nhãn hạ tầng, được %q", contracts.FaultOf(err))

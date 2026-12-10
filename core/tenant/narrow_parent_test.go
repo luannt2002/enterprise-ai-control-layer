@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestLoadPackKieuChaThuHep(t *testing.T) {
+func TestLoadPackNarrowParentValidation(t *testing.T) {
 	rt, err := Load(writePack(t, fullPack(map[string]string{"intents.yaml": validIntents + "narrow_parent: {type: site, label: công trường}\n"})))
 	if err != nil {
 		t.Fatal(err)

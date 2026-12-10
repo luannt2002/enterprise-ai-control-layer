@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestLoadPackRouteChuaCaiBiChan(t *testing.T) {
+func TestLoadPackRejectsUninstalledRoute(t *testing.T) {
 	for name, intents := range map[string]string{
 		"ý định route WORKFLOW": strings.Replace(validIntents, "route: SQL_QUERY", "route: WORKFLOW", 1),
 		"unmatched_route AGENT": strings.Replace(validIntents, "unmatched_route: REJECT", "unmatched_route: AGENT", 1),

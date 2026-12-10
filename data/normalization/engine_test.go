@@ -157,7 +157,7 @@ func dump(spans []contracts.Span) string {
 	return b.String()
 }
 
-func TestCanonicalTextThayDangChuan(t *testing.T) {
+func TestCanonicalTextReplacesNormalizedForms(t *testing.T) {
 	e := mustEngine(t)
 	cases := map[string]string{
 		"dầu 4k":     "dầu 4000 L",
@@ -172,7 +172,7 @@ func TestCanonicalTextThayDangChuan(t *testing.T) {
 	}
 }
 
-func TestDonViSuyLuanCoDoTinCayThap(t *testing.T) {
+func TestInferredUnitHasLowerConfidence(t *testing.T) {
 	e := mustEngine(t)
 	got := e.Normalize("dầu 4k", Options{Now: now})
 	q := got.SpansOf(contracts.ValueQuantity)
@@ -185,7 +185,7 @@ func TestDonViSuyLuanCoDoTinCayThap(t *testing.T) {
 	}
 }
 
-func TestConvertCungChieu(t *testing.T) {
+func TestConvertSameDimension(t *testing.T) {
 	e := mustEngine(t)
 	v, err := e.Convert(contracts.Value{Kind: contracts.ValueQuantity, Number: "4", Unit: "m3"}, "L")
 	if err != nil || v.Number != "4000" || v.Unit != "L" {
@@ -200,7 +200,7 @@ func TestConvertCungChieu(t *testing.T) {
 	}
 }
 
-func TestCompileChanLexiconHong(t *testing.T) {
+func TestCompileRejectsInvalidLexicon(t *testing.T) {
 	cases := map[string]Lexicon{
 		"alias trùng giữa hai đơn vị": {Units: []UnitDef{
 			{Unit: "L", Kind: "quantity", Dimension: "volume", Aliases: []string{"l"}},
@@ -225,7 +225,7 @@ func TestCompileChanLexiconHong(t *testing.T) {
 	}
 }
 
-func TestDauKyHieuChiKhiPackKhai(t *testing.T) {
+func TestSymbolMarkersOnlyWhenDeclaredInPack(t *testing.T) {
 	lex := testLexicon
 	with := lex
 	with.ApproxMarkers = append(append([]string{}, lex.ApproxMarkers...), "≈")

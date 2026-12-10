@@ -10,7 +10,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/decimal"
 )
 
-func TestThuocTinhTongKhongAmVaDanXuat(t *testing.T) {
+func TestPropertyNonNegativeSumAndDerivedMetrics(t *testing.T) {
 	metrics := append([]MetricDef(nil), testMetrics...)
 	for i := range metrics {
 		metrics[i].Min = "0"

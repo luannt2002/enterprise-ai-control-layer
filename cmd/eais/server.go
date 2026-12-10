@@ -38,7 +38,9 @@ type server struct {
 	askTimeout    time.Duration
 	hostGuard     bool
 	cnt           counters
-	metrics       *traces.MetricsAggregator
+	metrics       *traces.TenantMetricsRegistry
+	askLimiter    *slidingRateLimiter
+	loginLimiter  *slidingRateLimiter
 	ingestMu      sync.Mutex
 }
 
@@ -50,7 +52,9 @@ func newServer(a *app, principals map[string]contracts.Principal, log *slog.Logg
 		principals:    principals,
 		authenticator: auth.NewStaticAuthenticator(principals),
 		askTimeout:    660 * time.Second,
-		metrics:       traces.NewMetricsAggregator(2048),
+		metrics:       traces.NewTenantMetricsRegistry(2048),
+		askLimiter:    newSlidingRateLimiter(120, time.Minute, 4096),
+		loginLimiter:  newSlidingRateLimiter(20, time.Minute, 4096),
 	}
 }
 
@@ -86,13 +90,13 @@ func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
 	if s.sso != nil {
-		mux.HandleFunc("POST /v1/auth/sso/login", s.ssoLogin)
+		mux.HandleFunc("POST /v1/auth/sso/login", s.limitIP(s.loginLimiter, s.ssoLogin))
 		mux.HandleFunc("POST /v1/auth/sso/delegate", s.authed(s.ssoDelegate))
 		mux.HandleFunc("POST /v1/auth/sso/logout", s.authed(s.ssoLogout))
 		mux.HandleFunc("GET /v1/auth/userinfo", s.authed(s.ssoUserInfo))
 	}
-	mux.HandleFunc("POST /v1/ask", s.authed(s.ask))
-	mux.HandleFunc("POST /v1/evidence", s.authed(s.evidence))
+	mux.HandleFunc("POST /v1/ask", s.authed(s.limitPrincipal(s.askLimiter, s.ask)))
+	mux.HandleFunc("POST /v1/evidence", s.authed(s.limitPrincipal(s.askLimiter, s.evidence)))
 	mux.HandleFunc("POST /v1/ingest", s.authed(s.ingest))
 	mux.HandleFunc("GET /v1/trace/{id}", s.authed(s.traceGet))
 	mux.HandleFunc("GET /v1/metrics", s.authed(s.metricsGet))
@@ -170,5 +174,26 @@ func (s *server) authed(h func(http.ResponseWriter, *http.Request, contracts.Pri
 		s.log.Warn("chưa xác thực", "lý do", reason, "method", r.Method, "path", r.URL.Path, "remote", r.RemoteAddr)
 		w.Header().Set("WWW-Authenticate", `Bearer realm="eais"`)
 		writeJSON(w, http.StatusUnauthorized, errBody{Error: "chưa xác thực: cần tiêu đề Authorization: Bearer <token>", Fault: contracts.FaultPolicy})
+	}
+}
+
+func (s *server) limitIP(lim *slidingRateLimiter, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if ok, wait := lim.Allow(clientIPKey(r)); !ok {
+			writeRateLimited(w, wait)
+			return
+		}
+		next(w, r)
+	}
+}
+
+func (s *server) limitPrincipal(lim *slidingRateLimiter, next func(http.ResponseWriter, *http.Request, contracts.Principal)) func(http.ResponseWriter, *http.Request, contracts.Principal) {
+	return func(w http.ResponseWriter, r *http.Request, pr contracts.Principal) {
+		key := string(pr.TenantID) + "|" + pr.ID
+		if ok, wait := lim.Allow(key); !ok {
+			writeRateLimited(w, wait)
+			return
+		}
+		next(w, r, pr)
 	}
 }

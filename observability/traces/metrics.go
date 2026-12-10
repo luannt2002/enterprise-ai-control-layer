@@ -112,3 +112,46 @@ func percentile(sorted []float64, p float64) float64 {
 	}
 	return sorted[idx]
 }
+
+type TenantMetricsRegistry struct {
+	mu        sync.Mutex
+	maxWindow int
+	byTenant  map[string]*MetricsAggregator
+}
+
+func NewTenantMetricsRegistry(maxWindow int) *TenantMetricsRegistry {
+	if maxWindow <= 0 {
+		maxWindow = 1024
+	}
+	return &TenantMetricsRegistry{
+		maxWindow: maxWindow,
+		byTenant:  make(map[string]*MetricsAggregator),
+	}
+}
+
+func (r *TenantMetricsRegistry) Record(tenant, outcome string, latency time.Duration, isError bool) {
+	if r == nil || tenant == "" {
+		return
+	}
+	r.mu.Lock()
+	agg := r.byTenant[tenant]
+	if agg == nil {
+		agg = NewMetricsAggregator(r.maxWindow)
+		r.byTenant[tenant] = agg
+	}
+	r.mu.Unlock()
+	agg.Record(outcome, latency, isError)
+}
+
+func (r *TenantMetricsRegistry) Snapshot(tenant string) MetricsSnapshot {
+	if r == nil || tenant == "" {
+		return MetricsSnapshot{ByOutcome: map[string]int64{}}
+	}
+	r.mu.Lock()
+	agg := r.byTenant[tenant]
+	r.mu.Unlock()
+	if agg == nil {
+		return MetricsSnapshot{ByOutcome: map[string]int64{}}
+	}
+	return agg.Snapshot()
+}

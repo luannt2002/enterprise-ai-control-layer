@@ -53,12 +53,11 @@ func (s *Store) EmbedKnowledge(ctx context.Context, tenant contracts.TenantID) (
 			return added, 0, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("embedder trả %d vector cho %d chữ", len(vecs), len(part)))
 		}
 		if err := s.inTenant(ctx, tenant, func(tx pgx.Tx) error {
-			b := &pgx.Batch{}
+			recs := make([]VectorRecord, len(part))
 			for j, t := range part {
-				b.Queue(`INSERT INTO document_vectors (tenant_id, space, text_hash, vec) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
-					string(tenant), space, rag.EmbedKey(t), vecs[j])
+				recs[j] = VectorRecord{TextHash: rag.EmbedKey(t), Vector: vecs[j]}
 			}
-			return tx.SendBatch(ctx, b).Close()
+			return s.vectors().Upsert(ctx, tx, tenant, space, recs)
 		}); err != nil {
 			return added, 0, err
 		}
@@ -78,8 +77,7 @@ func (s *Store) EmbedKnowledge(ctx context.Context, tenant contracts.TenantID) (
 			keep = append(keep, rag.EmbedKey(t))
 		}
 
-		tag, err := tx.Exec(ctx, "DELETE FROM document_vectors WHERE space = $1 AND NOT (text_hash = ANY($2)) AND tenant_id = $3", space, keep, string(tenant))
-		removed = int(tag.RowsAffected())
+		removed, err = s.vectors().PruneUnused(ctx, tx, tenant, space, keep)
 		return err
 	})
 	if err != nil {
@@ -96,30 +94,9 @@ func (s *Store) PruneVectorSpaces(ctx context.Context, tenant contracts.TenantID
 	}
 	var n int
 	err := s.inTenant(ctx, tenant, func(tx pgx.Tx) error {
-
-		tag, err := tx.Exec(ctx, "DELETE FROM document_vectors WHERE tenant_id = $1 AND space <> $2", string(tenant), keep)
-		n = int(tag.RowsAffected())
+		var err error
+		n, err = s.vectors().PruneOtherSpaces(ctx, tx, tenant, keep)
 		return err
 	})
 	return n, err
-}
-
-func loadVectors(ctx context.Context, tx pgx.Tx, space string) (map[string][]float32, []string, error) {
-	rows, err := tx.Query(ctx, "SELECT text_hash, vec, xmin::text FROM document_vectors WHERE space = $1", space)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer rows.Close()
-	out := map[string][]float32{}
-	var xmins []string
-	for rows.Next() {
-		var h, x string
-		var v []float32
-		if err := rows.Scan(&h, &v, &x); err != nil {
-			return nil, nil, err
-		}
-		out[h] = v
-		xmins = append(xmins, x)
-	}
-	return out, xmins, rows.Err()
 }

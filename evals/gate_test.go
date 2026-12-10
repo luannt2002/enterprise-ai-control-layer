@@ -51,3 +51,18 @@ func TestEvalGateSupportsOCPRegistration(t *testing.T) {
 		t.Fatalf("expected custom OCP rule failure, got %+v", rep)
 	}
 }
+
+func TestEvaluateReportBridgesRunnerReportToGate(t *testing.T) {
+	runRep := Report{
+		Results: []CaseResult{
+			{ID: "c1", Pass: true},
+			{ID: "c2", Pass: true},
+			{ID: "c3", Pass: false, Problems: []string{AskErrorProblem + "timeout"}},
+		},
+	}
+	gate := NewEvalGate(MinPassRateRule{Min: 0.80}, MaxErrorRateRule{Max: 0.10})
+	res := EvaluateReport(runRep, gate)
+	if res.Passed || len(res.Violations) != 2 {
+		t.Fatalf("expected 2 gate violations from report, got %+v", res)
+	}
+}

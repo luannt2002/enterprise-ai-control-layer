@@ -8,18 +8,26 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
+	"github.com/luannt2002/enterprise-ai-control-layer/core/policy"
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-func TestMetricsHTTPRequiresAuthAndRecordsAskRequests(t *testing.T) {
+func TestMetricsHTTPEnforcesRBACAndTenantIsolation(t *testing.T) {
 	const tn = "metrics-tenant"
 	rt := loadExamplePack(t, tn)
+	rt.Policy.SetRole("ops-admin", policy.RoleDef{Capabilities: []string{policy.CapMetricsRead}, Scope: "all"})
+	rt.Policy.SetRole("guest-user", policy.RoleDef{Capabilities: []string{}, Scope: "all"})
+
 	a := exampleApp(t, newMemStore(), rt, repoPath("examples/01-knowledge-base/docs"))
 	srv := newServer(a, map[string]contracts.Principal{
-		"tok-user": {ID: "u-1", TenantID: contracts.TenantID(tn), Kind: contracts.PrincipalUser, Roles: []string{"nhan-vien"}},
+		"tok-admin": {ID: "u-admin", TenantID: contracts.TenantID(tn), Kind: contracts.PrincipalUser, Roles: []string{"ops-admin"}},
+		"tok-guest": {ID: "u-guest", TenantID: contracts.TenantID(tn), Kind: contracts.PrincipalUser, Roles: []string{"guest-user"}},
 	}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	srv.metrics.Record("other-tenant", "RESOLVED", 50*time.Millisecond, false)
+
 	ts := httptest.NewServer(srv.handler())
 	t.Cleanup(ts.Close)
 
@@ -32,18 +40,20 @@ func TestMetricsHTTPRequiresAuthAndRecordsAskRequests(t *testing.T) {
 		t.Fatalf("expected 401 for unauthenticated /v1/metrics, got %d", unauthRes.StatusCode)
 	}
 
-	askReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/v1/ask", bytes.NewReader([]byte(`{"text":"hello"}`)))
-	askReq.Header.Set("Content-Type", "application/json")
-	askReq.Header.Set("Authorization", "Bearer tok-user")
-	askRes, err := http.DefaultClient.Do(askReq)
+	guestReq, _ := http.NewRequest(http.MethodGet, ts.URL+"/v1/metrics", nil)
+	guestReq.Header.Set("Authorization", "Bearer tok-guest")
+	guestRes, err := http.DefaultClient.Do(guestReq)
 	if err != nil {
 		t.Fatal(err)
 	}
-	askRes.Body.Close()
+	guestRes.Body.Close()
+	if guestRes.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for role without metrics.read, got %d", guestRes.StatusCode)
+	}
 
 	badReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/v1/ask", bytes.NewReader([]byte(`{invalid`)))
 	badReq.Header.Set("Content-Type", "application/json")
-	badReq.Header.Set("Authorization", "Bearer tok-user")
+	badReq.Header.Set("Authorization", "Bearer tok-admin")
 	badRes, err := http.DefaultClient.Do(badReq)
 	if err != nil {
 		t.Fatal(err)
@@ -51,26 +61,20 @@ func TestMetricsHTTPRequiresAuthAndRecordsAskRequests(t *testing.T) {
 	badRes.Body.Close()
 
 	mReq, _ := http.NewRequest(http.MethodGet, ts.URL+"/v1/metrics", nil)
-	mReq.Header.Set("Authorization", "Bearer tok-user")
+	mReq.Header.Set("Authorization", "Bearer tok-admin")
 	mRes, err := http.DefaultClient.Do(mReq)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer mRes.Body.Close()
 	if mRes.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200 from /v1/metrics, got %d", mRes.StatusCode)
+		t.Fatalf("expected 200 from /v1/metrics for ops-admin, got %d", mRes.StatusCode)
 	}
 	var snap traces.MetricsSnapshot
 	if err := json.NewDecoder(mRes.Body).Decode(&snap); err != nil {
 		t.Fatalf("decode metrics snapshot: %v", err)
 	}
-	if snap.TotalRequests != 2 || snap.ErrorCount < 1 {
-		t.Fatalf("expected TotalRequests=2 ErrorCount>=1, got %+v", snap)
-	}
-	if snap.ByOutcome["INVALID_INPUT"] != 1 {
-		t.Fatalf("expected INVALID_INPUT=1 in ByOutcome, got %+v", snap.ByOutcome)
-	}
-	if snap.P95LatencyMs <= 0 {
-		t.Fatalf("expected positive P95LatencyMs, got %+v", snap)
+	if snap.TotalRequests != 1 || snap.ByOutcome["INVALID_INPUT"] != 1 || snap.ByOutcome["RESOLVED"] != 0 {
+		t.Fatalf("expected isolated tenant metrics (Total=1, INVALID_INPUT=1, no other-tenant leak), got %+v", snap)
 	}
 }

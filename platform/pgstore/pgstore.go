@@ -27,6 +27,7 @@ type Store struct {
 	LexicalScorer rag.LexicalScorer
 	Booster       *rag.BoostEngine
 	Cache         *rag.RetrievalCache
+	VectorBackend VectorBackend
 	tablePrefix   string
 }
 
@@ -208,7 +209,7 @@ func (s *Store) knowledgeIndex(ctx context.Context, tenant contracts.TenantID) (
 		if docs, err = readDocuments(ctx, tx, tenant, xmins); err != nil || s.Semantic == nil {
 			return err
 		}
-		vecs, vxmins, err = loadVectors(ctx, tx, s.Semantic.Embedder.Name())
+		vecs, vxmins, err = s.vectors().Load(ctx, tx, s.Semantic.Embedder.Name())
 		return err
 	})
 	if err != nil {

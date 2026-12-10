@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/pipeline"
+	"github.com/luannt2002/enterprise-ai-control-layer/core/policy"
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 	"io"
@@ -33,12 +34,17 @@ func (s *server) healthz(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-func (s *server) metricsGet(w http.ResponseWriter, _ *http.Request, _ contracts.Principal) {
-	writeJSON(w, http.StatusOK, s.metrics.Snapshot())
+func (s *server) metricsGet(w http.ResponseWriter, _ *http.Request, pr contracts.Principal) {
+	if pr.TenantID == "" || !s.app.rt.Policy.Allows(pr, policy.CapMetricsRead) {
+		writeJSON(w, http.StatusForbidden, errBody{Error: "không có quyền xem chỉ số vận hành (cần quyền metrics.read)", Fault: contracts.FaultPolicy})
+		return
+	}
+	writeJSON(w, http.StatusOK, s.metrics.Snapshot(string(pr.TenantID)))
 }
 
 func (s *server) ask(w http.ResponseWriter, r *http.Request, pr contracts.Principal) {
 	start := time.Now()
+	tenantKey := string(pr.TenantID)
 	deadline(w, 2*s.askTimeout)
 	ctx, cancel := context.WithTimeout(r.Context(), s.askTimeout)
 	defer cancel()
@@ -46,12 +52,12 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request, pr contracts.Princi
 	dv, verr := s.app.loadedVersion(ctx, pr.TenantID)
 	req, status, err := decodeAsk(w, r)
 	if err != nil {
-		s.metrics.Record("INVALID_INPUT", time.Since(start), true)
+		s.metrics.Record(tenantKey, "INVALID_INPUT", time.Since(start), true)
 		s.failTurn(w, r, pr, "", err, status, true, nil, dv)
 		return
 	}
 	if verr != nil {
-		s.metrics.Record("ERROR", time.Since(start), true)
+		s.metrics.Record(tenantKey, "ERROR", time.Since(start), true)
 		s.log.Error("không đọc được phiên bản dữ liệu của lượt", "tenant", pr.TenantID, "lỗi", traces.Sanitize(verr.Error()))
 		s.failTurn(w, r, pr, req.Text, verr, 0, false, nil, "")
 		return
@@ -60,7 +66,7 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request, pr contracts.Princi
 	ctx = context.WithValue(ctx, usageKey{}, acc)
 	out, err := s.handle(ctx, pr, contracts.AskRequest{ConversationID: req.ConversationID, MessageID: req.MessageID, Text: req.Text}, dv)
 	if err != nil {
-		s.metrics.Record("ERROR", time.Since(start), true)
+		s.metrics.Record(tenantKey, "ERROR", time.Since(start), true)
 		s.failTurn(w, r, pr, req.Text, err, 0, false, acc, dv)
 		return
 	}
@@ -69,7 +75,7 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request, pr contracts.Princi
 	rec := traces.NewRecord(traces.Turn{Decision: out.Decision, Spans: out.Spans, TotalMs: out.TotalMs,
 		UnaccountedMs: out.UnaccountedMs, Plan: out.Plan, Response: out.Response})
 	if err := s.persist(r.Context(), pr, rec, acc); err != nil {
-		s.metrics.Record("PERSIST_ERROR", time.Since(start), true)
+		s.metrics.Record(tenantKey, "PERSIST_ERROR", time.Since(start), true)
 		fault, _ := traces.SanitizeError(err)
 		status := contracts.HTTPStatus(err)
 
@@ -79,7 +85,7 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request, pr contracts.Princi
 		writeJSON(w, status, errBody{Error: "không lưu được vết của lượt này nên không giao câu trả lời (không có trace_id; xem log của server)", Fault: publicFault(fault)})
 		return
 	}
-	s.metrics.Record(string(out.Response.Outcome), time.Since(start), out.Response.Outcome == contracts.OutcomeSystemFailure)
+	s.metrics.Record(tenantKey, string(out.Response.Outcome), time.Since(start), out.Response.Outcome == contracts.OutcomeSystemFailure)
 	w.Header().Set("X-Trace-Id", out.Response.TraceID)
 	writeJSON(w, http.StatusOK, out.Response)
 }

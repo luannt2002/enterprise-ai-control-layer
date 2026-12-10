@@ -1,6 +1,9 @@
 package evals
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 type GateMetrics struct {
 	TotalCases        int
@@ -124,4 +127,34 @@ func (g *EvalGate) Evaluate(m GateMetrics) GateReport {
 		}
 	}
 	return rep
+}
+
+func MetricsFromReport(rep Report) GateMetrics {
+	total := len(rep.Results)
+	passed := 0
+	errs := 0
+	for _, r := range rep.Results {
+		if r.Pass {
+			passed++
+		}
+		for _, p := range r.Problems {
+			if strings.HasPrefix(p, AskErrorProblem) {
+				errs++
+				break
+			}
+		}
+	}
+	var errRate float64
+	if total > 0 {
+		errRate = float64(errs) / float64(total)
+	}
+	return GateMetrics{
+		TotalCases:  total,
+		PassedCases: passed,
+		ErrorRate:   errRate,
+	}
+}
+
+func EvaluateReport(rep Report, gate *EvalGate) GateReport {
+	return gate.Evaluate(MetricsFromReport(rep))
 }

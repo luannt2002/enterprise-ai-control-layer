@@ -4,7 +4,9 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -90,6 +92,18 @@ func clientIPKey(r *http.Request) string {
 		return r.RemoteAddr
 	}
 	return host
+}
+
+func envRPM(key string, fallback int) int {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 {
+		return fallback
+	}
+	return n
 }
 
 func writeRateLimited(w http.ResponseWriter, wait time.Duration) {

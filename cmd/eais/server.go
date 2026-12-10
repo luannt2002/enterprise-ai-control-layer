@@ -53,8 +53,8 @@ func newServer(a *app, principals map[string]contracts.Principal, log *slog.Logg
 		authenticator: auth.NewStaticAuthenticator(principals),
 		askTimeout:    660 * time.Second,
 		metrics:       traces.NewTenantMetricsRegistry(2048),
-		askLimiter:    newSlidingRateLimiter(120, time.Minute, 4096),
-		loginLimiter:  newSlidingRateLimiter(20, time.Minute, 4096),
+		askLimiter:    newSlidingRateLimiter(envRPM("EAIS_ASK_RPM", 120), time.Minute, 4096),
+		loginLimiter:  newSlidingRateLimiter(envRPM("EAIS_LOGIN_RPM", 20), time.Minute, 4096),
 	}
 }
 
@@ -96,6 +96,7 @@ func (s *server) handler() http.Handler {
 		mux.HandleFunc("GET /v1/auth/userinfo", s.authed(s.ssoUserInfo))
 	}
 	mux.HandleFunc("POST /v1/ask", s.authed(s.limitPrincipal(s.askLimiter, s.ask)))
+	mux.HandleFunc("POST /v1/ask/stream", s.authed(s.limitPrincipal(s.askLimiter, s.askStream)))
 	mux.HandleFunc("POST /v1/evidence", s.authed(s.limitPrincipal(s.askLimiter, s.evidence)))
 	mux.HandleFunc("POST /v1/ingest", s.authed(s.ingest))
 	mux.HandleFunc("GET /v1/trace/{id}", s.authed(s.traceGet))

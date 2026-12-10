@@ -41,6 +41,9 @@ type SourceRank struct {
 }
 
 func (c *Catalog) SourceLabel(metric, source string) string {
+	if c == nil {
+		return source
+	}
 	if labels := c.sourceLabels[metric]; labels != nil {
 		if label, ok := labels[source]; ok && label != "" {
 			return label

@@ -4,12 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/luannt2002/enterprise-ai-control-layer/core/auth"
-	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"io"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/luannt2002/enterprise-ai-control-layer/core/auth"
+	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
 const maxAuthBody = 8 << 10
@@ -27,7 +28,8 @@ func (s *server) ssoLogin(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusUnauthorized, errBody{Error: err.Error(), Fault: contracts.FaultPolicy})
 			return
 		}
-		writeJSON(w, contracts.HTTPStatus(err), errBody{Error: err.Error(), Fault: contracts.FaultOf(err)})
+		fault := contracts.FaultOf(err)
+		writeJSON(w, contracts.HTTPStatus(err), errBody{Error: publicMessage(fault, err.Error()), Fault: publicFault(fault)})
 		return
 	}
 	writeJSON(w, http.StatusOK, resp)
@@ -41,7 +43,8 @@ func (s *server) ssoDelegate(w http.ResponseWriter, r *http.Request, pr contract
 	}
 	resp, err := s.sso.DelegateToAgent(r.Context(), pr, req)
 	if err != nil {
-		writeJSON(w, contracts.HTTPStatus(err), errBody{Error: err.Error(), Fault: contracts.FaultOf(err)})
+		fault := contracts.FaultOf(err)
+		writeJSON(w, contracts.HTTPStatus(err), errBody{Error: publicMessage(fault, err.Error()), Fault: publicFault(fault)})
 		return
 	}
 	writeJSON(w, http.StatusOK, resp)
@@ -54,7 +57,8 @@ func (s *server) ssoLogout(w http.ResponseWriter, r *http.Request, _ contracts.P
 		return
 	}
 	if err := s.sso.Logout(r.Context(), tok); err != nil {
-		writeJSON(w, contracts.HTTPStatus(err), errBody{Error: err.Error(), Fault: contracts.FaultOf(err)})
+		fault := contracts.FaultOf(err)
+		writeJSON(w, contracts.HTTPStatus(err), errBody{Error: publicMessage(fault, err.Error()), Fault: publicFault(fault)})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"revoked": true})
@@ -63,7 +67,8 @@ func (s *server) ssoLogout(w http.ResponseWriter, r *http.Request, _ contracts.P
 func (s *server) ssoUserInfo(w http.ResponseWriter, r *http.Request, pr contracts.Principal) {
 	profile, err := s.sso.UserInfo(r.Context(), pr)
 	if err != nil {
-		writeJSON(w, contracts.HTTPStatus(err), errBody{Error: err.Error(), Fault: contracts.FaultOf(err)})
+		fault := contracts.FaultOf(err)
+		writeJSON(w, contracts.HTTPStatus(err), errBody{Error: publicMessage(fault, err.Error()), Fault: publicFault(fault)})
 		return
 	}
 	writeJSON(w, http.StatusOK, profile)
@@ -71,8 +76,13 @@ func (s *server) ssoUserInfo(w http.ResponseWriter, r *http.Request, pr contract
 
 func decodeJSONBody(body io.Reader, limit int64, dst any) error {
 	dec := json.NewDecoder(io.LimitReader(body, limit+1))
+	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		return fmt.Errorf("JSON không hợp lệ: %w", err)
+	}
+	var trailing any
+	if err := dec.Decode(&trailing); !errors.Is(err, io.EOF) {
+		return fmt.Errorf("JSON không hợp lệ: dư dữ liệu sau đối tượng")
 	}
 	return nil
 }

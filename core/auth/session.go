@@ -44,6 +44,9 @@ func (s *MemorySessionStore) Save(_ context.Context, sess Session) error {
 	if sess.ID == "" {
 		return fmt.Errorf("session store: thiếu session_id")
 	}
+	if sess.ExpiresAt.IsZero() {
+		return fmt.Errorf("session store: thiếu thời điểm hết hạn")
+	}
 	if err := sess.Principal.Validate(); err != nil {
 		return err
 	}
@@ -52,6 +55,20 @@ func (s *MemorySessionStore) Save(_ context.Context, sess Session) error {
 	s.sessions[sess.ID] = sess
 	s.mu.Unlock()
 	return nil
+}
+
+func (s *MemorySessionStore) PurgeExpired() int {
+	now := s.now()
+	removed := 0
+	s.mu.Lock()
+	for id, sess := range s.sessions {
+		if !sess.IsActive(now) {
+			delete(s.sessions, id)
+			removed++
+		}
+	}
+	s.mu.Unlock()
+	return removed
 }
 
 func (s *MemorySessionStore) Get(_ context.Context, sessionID string) (Session, error) {

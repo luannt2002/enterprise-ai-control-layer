@@ -61,6 +61,9 @@ func (s *HS256Signer) Sign(claims TokenClaims) (string, error) {
 	if claims.ExpiresAt <= 0 {
 		return "", fmt.Errorf("jwt sign: bắt buộc phải có exp")
 	}
+	if claims.IssuedAt > 0 && claims.IssuedAt >= claims.ExpiresAt {
+		return "", fmt.Errorf("jwt sign: iat phải nhỏ hơn exp")
+	}
 	if claims.Issuer == "" {
 		claims.Issuer = s.issuer
 	}
@@ -137,6 +140,9 @@ func (s *HS256Signer) validateClaims(claims TokenClaims) error {
 	}
 	if claims.ExpiresAt <= 0 {
 		return fmt.Errorf("%w: token thiếu exp", ErrUnauthenticated)
+	}
+	if claims.IssuedAt > 0 && claims.IssuedAt >= claims.ExpiresAt {
+		return fmt.Errorf("%w: token có iat >= exp", ErrUnauthenticated)
 	}
 	if s.now().Unix() >= claims.ExpiresAt {
 		return fmt.Errorf("%w: token đã hết hạn", ErrUnauthenticated)

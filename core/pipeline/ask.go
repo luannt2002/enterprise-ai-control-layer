@@ -14,6 +14,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/models"
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/router"
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
+	"github.com/luannt2002/enterprise-ai-control-layer/reliability/validation"
 	"slices"
 	"strings"
 	"time"
@@ -52,6 +53,7 @@ type Deps struct {
 
 	Rewriter QueryRewriter
 	History  ConversationHistory
+	DLP      *validation.DLPGuard
 
 	DataVersion string
 
@@ -244,6 +246,11 @@ func (a *Ask) Handle(ctx context.Context, pr contracts.Principal, req contracts.
 
 	if traces.Sanitize(in.Raw) != in.Raw || traces.Sanitize(req.Text) != req.Text || slices.ContainsFunc(cls.Why.Reasons, func(l string) bool { return traces.Sanitize(l) != l }) {
 		why = why.WithholdQuoted()
+	}
+	if a.Deps.DLP != nil && resp.Answer != "" {
+		if scrubbed, changed := a.Deps.DLP.Scrub(resp.Answer); changed {
+			resp.Answer = scrubbed
+		}
 	}
 	if a.beforeDecision != nil {
 		a.beforeDecision(&resp)

@@ -26,6 +26,7 @@ type Semantic struct {
 	Embedder             Embedder
 	Vectors              map[string][]float32
 	Reranker             Reranker
+	Calibrator           ScoreCalibrator
 	Pool                 int
 	MinScore             float64
 	ChunkFloor, MinRatio float64
@@ -94,7 +95,7 @@ func candOrder(score func(*hybridCand) float64) func(a, b *hybridCand) int {
 }
 
 func (ix *MemoryIndex) hybrid(ctx context.Context, pr contracts.Principal, query string, k int, today string,
-	vis map[*Document]bool, serving map[string]int, live map[string]bool, df map[string]int, seen int) ([]contracts.Evidence, error) {
+	vis map[*Document]bool, serving map[string]int, live map[string]bool, df map[string]int, seen int, avgDocLen float64) ([]contracts.Evidence, error) {
 	sem := ix.Semantic
 	q := slices.Sorted(maps.Keys(queryTerms(query)))
 
@@ -103,7 +104,7 @@ func (ix *MemoryIndex) hybrid(ctx context.Context, pr contracts.Principal, query
 		c := &ix.chunks[i]
 		id := c.doc.ID
 		if vis[c.doc] && releasable(c.doc) && (serving[id] == 1 && servable(c.doc, today) || serving[id] != 1 && live[id]) {
-			cs = append(cs, &hybridCand{c: c, kw: idfScore(c, q, df, seen)})
+			cs = append(cs, &hybridCand{c: c, kw: ix.lexicalScore(c, q, df, seen, avgDocLen)})
 		}
 	}
 	if len(cs) == 0 {
@@ -197,8 +198,26 @@ func (ix *MemoryIndex) fuseAndRerank(ctx context.Context, sem *Semantic, query s
 		if len(scores) != len(pool) {
 			return nil, 0, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("reranker trả %d điểm cho %d đoạn", len(scores), len(pool)))
 		}
+		if sem.Calibrator != nil {
+			scores = sem.Calibrator.Calibrate(scores)
+		}
 		for i, x := range pool {
 			x.score = scores[i]
+		}
+		if ix.Booster != nil {
+			for _, x := range pool {
+				if b := ix.Booster.Compute(query, embedText(x.c)); b > x.score {
+					x.score = b
+				}
+			}
+		}
+		slices.SortFunc(pool, candOrder(func(x *hybridCand) float64 { return x.score }))
+		gate = pool[0].score
+	} else if ix.Booster != nil {
+		for _, x := range pool {
+			if b := ix.Booster.Compute(query, embedText(x.c)); b > x.score {
+				x.score = b
+			}
 		}
 		slices.SortFunc(pool, candOrder(func(x *hybridCand) float64 { return x.score }))
 		gate = pool[0].score

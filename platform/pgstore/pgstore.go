@@ -23,8 +23,11 @@ type Store struct {
 
 	know map[contracts.TenantID]knowledgeEntry
 
-	Semantic    *rag.Semantic
-	tablePrefix string
+	Semantic      *rag.Semantic
+	LexicalScorer rag.LexicalScorer
+	Booster       *rag.BoostEngine
+	Cache         *rag.RetrievalCache
+	tablePrefix   string
 }
 
 type knowledgeEntry struct {
@@ -214,6 +217,12 @@ func (s *Store) knowledgeIndex(ctx context.Context, tenant contracts.TenantID) (
 
 	mark = strings.Join(slices.Sorted(maps.Keys(xmins)), ",") + "/" + strconv.Itoa(len(docs))
 	ix := rag.NewMemoryIndex(string(tenant), docs)
+	ix.LexicalScorer = s.LexicalScorer
+	ix.Booster = s.Booster
+	ix.Cache = s.Cache
+	if s.Cache != nil {
+		s.Cache.InvalidateTenant(tenant)
+	}
 	if s.Semantic != nil {
 		slices.Sort(vxmins)
 		mark += "|" + s.Semantic.Embedder.Name() + ":" + strings.Join(slices.Compact(vxmins), ",") + "/" + strconv.Itoa(len(vecs))

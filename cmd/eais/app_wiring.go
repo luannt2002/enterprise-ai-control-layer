@@ -41,7 +41,7 @@ func (a *app) tenantDir() string { return filepath.Join(a.dataRoot, a.tenantID()
 
 func (a *app) setAsk(dv string) {
 	d := pipeline.Deps{Directory: a.st, Facts: a.st, Knowledge: a.st, Model: a.model, DataVersion: dv, Now: a.clock,
-		Rewriter: a.rewriter, History: a.history}
+		Rewriter: a.rewriter, History: a.history, DLP: a.dlp}
 	if name := a.rt.KnowledgeFallback; name != "" {
 		d.IntentFallback = pipeline.KnowledgeProbeFor(a.st, name, a.rt.KnowledgeMinCover)
 	}

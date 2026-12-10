@@ -16,6 +16,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
+	"github.com/luannt2002/enterprise-ai-control-layer/reliability/validation"
 	"io/fs"
 	"log/slog"
 	"math"
@@ -78,6 +79,7 @@ type app struct {
 
 	rewriter pipeline.QueryRewriter
 	history  pipeline.ConversationHistory
+	dlp      *validation.DLPGuard
 	log      *slog.Logger
 
 	afterRead func()
@@ -134,6 +136,9 @@ func newApp(cfg config, st store, log *slog.Logger) (*app, error) {
 		log.Warn("BẬT model sinh câu S8: câu hỏi + các đoạn bằng chứng người hỏi được đọc gửi ra dịch vụ ngoài")
 	}
 
+	if err := a.configureKnowledge(); err != nil {
+		return nil, fmt.Errorf("cấu hình truy hồi tri thức (pack.yaml): %w", err)
+	}
 	switch embed := os.Getenv("EAIS_EMBED_PROVIDER") != ""; {
 	case embed != rt.Meta.HybridRetrieval:
 		log.Warn("truy hồi lai TẮT: cần cả pack bật hybrid_retrieval lẫn EAIS_EMBED_PROVIDER", "pack", cfg.Pack, "hybrid_retrieval", rt.Meta.HybridRetrieval,
@@ -177,7 +182,7 @@ func (a *app) enableHybrid() error {
 	if err != nil {
 		return err
 	}
-	sem := &rag.Semantic{Embedder: e, MinScore: th.MinScore, ChunkFloor: th.ChunkFloor, MinRatio: th.MinRatio}
+	sem := &rag.Semantic{Embedder: e, Calibrator: buildCalibrator(th), MinScore: th.MinScore, ChunkFloor: th.ChunkFloor, MinRatio: th.MinRatio}
 	if os.Getenv("EAIS_RERANK_PROVIDER") != "" {
 		r, err := models.NewReranker(models.ServiceFromEnv("RERANK"))
 		if err != nil {
@@ -221,6 +226,60 @@ func hybridThresholds(t *meta.RerankThresholds) (meta.RerankThresholds, error) {
 			"chọn lại ngưỡng cho model này rồi sửa pack, hoặc đặt lại model cũ", t.Model, model)
 	}
 	return *t, nil
+}
+
+func (a *app) configureKnowledge() error {
+	if a.rt.Meta.DLPProfile != "" || len(a.rt.Meta.CustomDLPPatterns) > 0 {
+		custom := make([]validation.DLPRule, len(a.rt.Meta.CustomDLPPatterns))
+		for i, r := range a.rt.Meta.CustomDLPPatterns {
+			custom[i] = validation.DLPRule{Name: r.Name, Regex: r.Regex, Replacement: r.Replacement}
+		}
+		g, err := validation.NewDLPGuard(a.rt.Meta.DLPProfile, custom)
+		if err != nil {
+			return err
+		}
+		a.dlp = g
+	}
+	ps, ok := a.st.(*pgstore.Store)
+	if !ok {
+		return nil
+	}
+	if a.rt.Meta.LexicalScoring == meta.LexicalBM25 {
+		ps.LexicalScorer = rag.DefaultBM25Scorer()
+	}
+	if a.rt.Meta.RetrievalCacheTTLSeconds > 0 {
+		ps.Cache = rag.NewRetrievalCache(time.Duration(a.rt.Meta.RetrievalCacheTTLSeconds)*time.Second, 512)
+	}
+	if len(a.rt.Meta.BoostRules) > 0 {
+		rules := make([]rag.BoostRule, len(a.rt.Meta.BoostRules))
+		for i, r := range a.rt.Meta.BoostRules {
+			rules[i] = rag.BoostRule{
+				Name:       r.Name,
+				QueryRegex: r.QueryRegex,
+				DocRegex:   r.DocRegex,
+				Bonus:      r.Bonus,
+				HeadBonus:  r.HeadBonus,
+				HeadRunes:  r.HeadRunes,
+			}
+		}
+		eng, err := rag.NewBoostEngine(rules)
+		if err != nil {
+			return err
+		}
+		ps.Booster = eng
+	}
+	return nil
+}
+
+func buildCalibrator(th meta.RerankThresholds) rag.ScoreCalibrator {
+	switch th.Calibration {
+	case meta.CalibrationRelativePeak:
+		return rag.RelativePeakCalibrator{MinRawPeak: th.MinRawPeak}
+	case meta.CalibrationSigmoidLogit:
+		return rag.SigmoidLogitCalibrator{Scale: th.SigmoidScale, Bias: th.SigmoidBias}
+	default:
+		return nil
+	}
 }
 
 func (a *app) embed(ctx context.Context) (string, error) {

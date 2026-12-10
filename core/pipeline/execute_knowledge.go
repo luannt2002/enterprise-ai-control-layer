@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Time, pr contracts.Principal,
@@ -134,6 +135,10 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 			}
 		}
 		ev = kept
+	}
+
+	if budget := a.RT.Meta.MaxContextTokens; budget > 0 && len(ev) > 1 {
+		ev = trimContextBudget(ev, budget, prefix, why)
 	}
 
 	for i := range ev {
@@ -290,4 +295,27 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 	}
 	resp.Verdict = contracts.Verdict{Pass: true, Action: contracts.ActionAccept}
 	return nil
+}
+
+func estimateTokens(text string) int {
+	n := utf8.RuneCountInString(text)
+	if n == 0 {
+		return 1
+	}
+	return (n + 2) / 3
+}
+
+func trimContextBudget(ev []contracts.Evidence, maxTokens int, prefix string, why *traces.Why) []contracts.Evidence {
+	kept := make([]contracts.Evidence, 0, len(ev))
+	used := 0
+	for _, e := range ev {
+		toks := estimateTokens(e.Text)
+		if len(kept) > 0 && used+toks > maxTokens {
+			why.Context.Reject("%s%s: vượt ngân sách ngữ cảnh %d token (%d + %d) — bỏ khỏi S7", prefix, e.ID, maxTokens, used, toks)
+			continue
+		}
+		kept = append(kept, e)
+		used += toks
+	}
+	return kept
 }

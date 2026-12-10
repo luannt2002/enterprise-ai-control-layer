@@ -30,7 +30,8 @@ func NewMemoryIndex(tenant string, docs []Document) *MemoryIndex {
 		ix.aclSet[d] = acl
 
 		add := func(seq int, text, scored string, whole *wholeTable, path, label string) {
-			ix.chunks = append(ix.chunks, chunk{doc: d, seq: seq, text: text, terms: indexTerms(d.Title + " " + scored), key: EmbedKey(d.Title + ": " + text), whole: whole,
+			terms, docLen := indexTerms(d.Title + " " + scored)
+			ix.chunks = append(ix.chunks, chunk{doc: d, seq: seq, text: text, terms: terms, docLen: docLen, key: EmbedKey(d.Title + ": " + text), whole: whole,
 				pos: len(ix.chunks), path: path, label: label})
 		}
 		items := parseBody(d.Body)

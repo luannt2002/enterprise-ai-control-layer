@@ -1,0 +1,201 @@
+package rag
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/xml"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+)
+
+type docxDocument struct {
+	Body docxBody `xml:"body"`
+}
+
+type docxBody struct {
+	Nodes []docxBodyNode `xml:",any"`
+}
+
+type docxBodyNode struct {
+	XMLName xml.Name
+	Raw     []byte `xml:",innerxml"`
+}
+
+type docxParagraph struct {
+	Props docxPPr `xml:"pPr"`
+	Runs  []byte  `xml:",innerxml"`
+}
+
+type docxPPr struct {
+	Style docxVal `xml:"pStyle"`
+}
+
+type docxVal struct {
+	Val string `xml:"val,attr"`
+}
+
+type docxTable struct {
+	Rows []docxRow `xml:"tr"`
+}
+
+type docxRow struct {
+	Cells []docxCell `xml:"tc"`
+}
+
+type docxCell struct {
+	Raw []byte `xml:",innerxml"`
+}
+
+func ParseDOCX(data []byte) (string, error) {
+	if len(data) == 0 {
+		return "", fmt.Errorf("docx: empty input")
+	}
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return "", fmt.Errorf("docx: invalid zip archive: %w", err)
+	}
+	docBytes, err := readZipEntry(zr, "word/document.xml")
+	if err != nil {
+		return "", err
+	}
+	var doc docxDocument
+	if err := xml.Unmarshal(docBytes, &doc); err != nil {
+		return "", fmt.Errorf("docx: invalid document.xml: %w", err)
+	}
+	var blocks []string
+	for _, node := range doc.Body.Nodes {
+		switch node.XMLName.Local {
+		case "p":
+			if block := renderDOCXParagraph(node.Raw); block != "" {
+				blocks = append(blocks, block)
+			}
+		case "tbl":
+			if tbl := renderDOCXTable(node.Raw); tbl != "" {
+				blocks = append(blocks, tbl)
+			}
+		}
+	}
+	return strings.Join(blocks, "\n\n"), nil
+}
+
+func readZipEntry(zr *zip.Reader, name string) ([]byte, error) {
+	for _, f := range zr.File {
+		if f.Name != name {
+			continue
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return nil, fmt.Errorf("docx: open %s: %w", name, err)
+		}
+		defer rc.Close()
+		return io.ReadAll(rc)
+	}
+	return nil, fmt.Errorf("docx: missing %s", name)
+}
+
+func renderDOCXParagraph(raw []byte) string {
+	var p docxParagraph
+	wrapped := append(append([]byte("<p>"), raw...), []byte("</p>")...)
+	if err := xml.Unmarshal(wrapped, &p); err != nil {
+		return ""
+	}
+	text := extractDOCXText(raw)
+	if text == "" {
+		return ""
+	}
+	if level := headingLevelOf(p.Props.Style.Val); level > 0 {
+		return strings.Repeat("#", level) + " " + text
+	}
+	return text
+}
+
+func headingLevelOf(style string) int {
+	s := strings.ToLower(strings.TrimSpace(style))
+	if !strings.HasPrefix(s, "heading") {
+		return 0
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(s, "heading")))
+	if err != nil || n < 1 {
+		return 0
+	}
+	return min(n, 6)
+}
+
+func extractDOCXText(raw []byte) string {
+	dec := xml.NewDecoder(bytes.NewReader(raw))
+	var b strings.Builder
+	inText := false
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			break
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			switch t.Name.Local {
+			case "t":
+				inText = true
+			case "tab":
+				b.WriteByte(' ')
+			case "br":
+				b.WriteByte('\n')
+			}
+		case xml.EndElement:
+			if t.Name.Local == "t" {
+				inText = false
+			}
+		case xml.CharData:
+			if inText {
+				b.Write(t)
+			}
+		}
+	}
+	return strings.TrimSpace(b.String())
+}
+
+func renderDOCXTable(raw []byte) string {
+	var tbl docxTable
+	wrapped := append(append([]byte("<tbl>"), raw...), []byte("</tbl>")...)
+	if err := xml.Unmarshal(wrapped, &tbl); err != nil || len(tbl.Rows) == 0 {
+		return ""
+	}
+	maxCols := 0
+	rows := make([][]string, 0, len(tbl.Rows))
+	for _, tr := range tbl.Rows {
+		row := make([]string, len(tr.Cells))
+		for i, tc := range tr.Cells {
+			row[i] = sanitizeDOCXCell(extractDOCXText(tc.Raw))
+		}
+		if len(row) > maxCols {
+			maxCols = len(row)
+		}
+		rows = append(rows, row)
+	}
+	if maxCols == 0 {
+		return ""
+	}
+	var lines []string
+	for i, row := range rows {
+		for len(row) < maxCols {
+			row = append(row, "")
+		}
+		lines = append(lines, "| "+strings.Join(row, " | ")+" |")
+		if i == 0 {
+			sep := make([]string, maxCols)
+			for j := range sep {
+				sep[j] = "---"
+			}
+			lines = append(lines, "| "+strings.Join(sep, " | ")+" |")
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+func sanitizeDOCXCell(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	s = strings.ReplaceAll(s, "\n", " ")
+	s = strings.ReplaceAll(s, "|", `\|`)
+	return strings.Join(strings.Fields(s), " ")
+}

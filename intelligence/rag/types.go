@@ -46,11 +46,12 @@ const (
 )
 
 type chunk struct {
-	doc   *Document
-	seq   int
-	text  string
-	terms map[string]bool
-	key   string
+	doc    *Document
+	seq    int
+	text   string
+	terms  map[string]int
+	docLen int
+	key    string
 
 	whole *wholeTable
 
@@ -76,9 +77,12 @@ type MemoryIndex struct {
 
 	InScope func(pr contracts.Principal, keys []string) bool
 
-	Semantic *Semantic
-	vocab    *lazyVocab
-	sections *lazySections
+	Semantic      *Semantic
+	LexicalScorer LexicalScorer
+	Booster       *BoostEngine
+	Cache         *RetrievalCache
+	vocab         *lazyVocab
+	sections      *lazySections
 }
 
 var stopWords = []string{"là", "gì", "của", "và", "thì", "có", "không", "nào", "trong", "cho", "để", "theo", "khi",
@@ -100,16 +104,19 @@ func words(s string) []string {
 	})
 }
 
-func indexTerms(s string) map[string]bool {
-	out := map[string]bool{}
+func indexTerms(s string) (map[string]int, int) {
+	out := map[string]int{}
+	docLen := 0
 	for _, w := range words(s) {
 		f, k := normalization.Fold(w), normalization.ToneKey(w)
 		if stopFold[f] && (f == w || stopTone[k]) {
 			continue
 		}
-		out["="+k], out["~"+f] = true, true
+		out["="+k]++
+		out["~"+f]++
+		docLen++
 	}
-	return out
+	return out, docLen
 }
 
 func queryTerms(s string) map[string]bool {

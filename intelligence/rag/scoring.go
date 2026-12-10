@@ -17,6 +17,22 @@ func (ix *MemoryIndex) Retrieve(ctx context.Context, pr contracts.Principal, que
 	if string(pr.TenantID) != ix.tenant {
 		return nil, contracts.Errorf(contracts.FaultPolicy, "principal không thuộc tenant của chỉ mục tri thức")
 	}
+	cacheKey := ""
+	if ix.Cache != nil {
+		cacheKey = CacheKey(ctx, pr, query, k)
+		if cached, rep, ok := ix.Cache.Get(cacheKey); ok {
+			*report(ctx) = rep
+			return cached, nil
+		}
+	}
+	ev, err := ix.retrieveUncached(ctx, pr, query, k)
+	if err == nil && ix.Cache != nil && cacheKey != "" {
+		ix.Cache.Put(pr.TenantID, cacheKey, ev, *report(ctx))
+	}
+	return ev, err
+}
+
+func (ix *MemoryIndex) retrieveUncached(ctx context.Context, pr contracts.Principal, query string, k int) ([]contracts.Evidence, error) {
 
 	topic := ""
 	if kq, ok := contracts.KnowledgeQueryFrom(ctx); ok {
@@ -44,14 +60,19 @@ func (ix *MemoryIndex) Retrieve(ctx context.Context, pr contracts.Principal, que
 		live[d.ID] = live[d.ID] || d.Status != StatusSuperseded
 	}
 
-	df, seen := map[string]int{}, 0
+	df, seen, totalLen := map[string]int{}, 0, 0
 	for i := range ix.chunks {
 		if vis[ix.chunks[i].doc] {
 			seen++
+			totalLen += max(1, ix.chunks[i].docLen)
 			for t := range ix.chunks[i].terms {
 				df[t]++
 			}
 		}
+	}
+	avgDocLen := 0.0
+	if seen > 0 {
+		avgDocLen = float64(totalLen) / float64(seen)
 	}
 	rep := report(ctx)
 	*rep = contracts.RetrievalReport{Path: "từ khoá", Chunks: seen}
@@ -74,7 +95,7 @@ func (ix *MemoryIndex) Retrieve(ctx context.Context, pr contracts.Principal, que
 		return []contracts.Evidence{}, nil
 	}
 	if ix.Semantic != nil && ix.Semantic.MinScore > 0 {
-		return ix.hybrid(ctx, pr, query, k, today, vis, serving, live, df, seen)
+		return ix.hybrid(ctx, pr, query, k, today, vis, serving, live, df, seen, avgDocLen)
 	}
 
 	if tq := queryTerms(topic); len(tq) > 0 {
@@ -83,7 +104,7 @@ func (ix *MemoryIndex) Retrieve(ctx context.Context, pr contracts.Principal, que
 			if c := &ix.chunks[i]; vis[c.doc] {
 				docs[c.doc.ID] = true
 				for t := range tq {
-					if c.terms[t] {
+					if c.terms[t] > 0 {
 						if in[t] == nil {
 							in[t] = map[string]bool{}
 						}
@@ -110,7 +131,7 @@ func (ix *MemoryIndex) Retrieve(ctx context.Context, pr contracts.Principal, que
 		}
 	}
 	if ix.Semantic != nil {
-		return ix.hybrid(ctx, pr, query, k, today, vis, serving, live, df, seen)
+		return ix.hybrid(ctx, pr, query, k, today, vis, serving, live, df, seen, avgDocLen)
 	}
 	q := slices.Sorted(maps.Keys(queryTerms(query)))
 	type scored struct {
@@ -124,7 +145,12 @@ func (ix *MemoryIndex) Retrieve(ctx context.Context, pr contracts.Principal, que
 		if !vis[c.doc] {
 			continue
 		}
-		s := idfScore(c, q, df, seen)
+		s := ix.lexicalScore(c, q, df, seen, avgDocLen)
+		if ix.Booster != nil {
+			if b := ix.Booster.Compute(query, embedText(c)); b > 0 {
+				s = max(s, ix.MinScore+b)
+			}
+		}
 		if s < ix.MinScore {
 			continue
 		}
@@ -182,10 +208,17 @@ func report(ctx context.Context) *contracts.RetrievalReport {
 	return &contracts.RetrievalReport{}
 }
 
+func (ix *MemoryIndex) lexicalScore(c *chunk, q []string, df map[string]int, seen int, avgDocLen float64) float64 {
+	if ix.LexicalScorer != nil {
+		return ix.LexicalScorer.Score(c, q, df, seen, avgDocLen)
+	}
+	return idfScore(c, q, df, seen)
+}
+
 func idfScore(c *chunk, q []string, df map[string]int, seen int) float64 {
 	s := 0.0
 	for _, t := range q {
-		if c.terms[t] {
+		if c.terms[t] > 0 {
 			s += math.Log(1 + float64(seen)/float64(df[t]))
 		}
 	}

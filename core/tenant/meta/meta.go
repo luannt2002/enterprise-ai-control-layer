@@ -17,23 +17,29 @@ import (
 )
 
 type Meta struct {
-	ID                string            `yaml:"id"`
-	Tenant            string            `yaml:"tenant"`
-	Version           string            `yaml:"version"`
-	Language          string            `yaml:"language"`
-	Timezone          string            `yaml:"timezone"`
-	AnswerModel       bool              `yaml:"answer_model"`
-	HybridRetrieval   bool              `yaml:"hybrid_retrieval"`
-	KnowledgeK        int               `yaml:"knowledge_k"`
-	WholeTables       bool              `yaml:"whole_tables"`
-	TableSlots        int               `yaml:"table_slots"`
-	AdjacentChunks    int               `yaml:"adjacent_chunks"`
-	ReferencePrefixes []string          `yaml:"reference_prefixes"`
-	RerankThresholds  *RerankThresholds `yaml:"rerank_thresholds"`
-	NumberKinds       bool              `yaml:"number_kinds"`
-	AnswerMode        string            `yaml:"answer_mode"`
-	AnswerPrompt      string            `yaml:"answer_prompt"`
-	Prompt            *AnswerPrompt     `yaml:"-"`
+	ID                       string            `yaml:"id"`
+	Tenant                   string            `yaml:"tenant"`
+	Version                  string            `yaml:"version"`
+	Language                 string            `yaml:"language"`
+	Timezone                 string            `yaml:"timezone"`
+	AnswerModel              bool              `yaml:"answer_model"`
+	HybridRetrieval          bool              `yaml:"hybrid_retrieval"`
+	KnowledgeK               int               `yaml:"knowledge_k"`
+	WholeTables              bool              `yaml:"whole_tables"`
+	TableSlots               int               `yaml:"table_slots"`
+	AdjacentChunks           int               `yaml:"adjacent_chunks"`
+	ReferencePrefixes        []string          `yaml:"reference_prefixes"`
+	RerankThresholds         *RerankThresholds `yaml:"rerank_thresholds"`
+	LexicalScoring           string            `yaml:"lexical_scoring"`
+	BoostRules               []BoostRuleConfig `yaml:"boost_rules"`
+	MaxContextTokens         int               `yaml:"max_context_tokens"`
+	RetrievalCacheTTLSeconds int               `yaml:"retrieval_cache_ttl_seconds"`
+	DLPProfile               string            `yaml:"dlp_profile"`
+	CustomDLPPatterns        []DLPRuleConfig   `yaml:"custom_dlp_patterns"`
+	NumberKinds              bool              `yaml:"number_kinds"`
+	AnswerMode               string            `yaml:"answer_mode"`
+	AnswerPrompt             string            `yaml:"answer_prompt"`
+	Prompt                   *AnswerPrompt     `yaml:"-"`
 }
 
 const (
@@ -50,10 +56,14 @@ type AnswerPrompt struct {
 }
 
 type RerankThresholds struct {
-	Model      string  `yaml:"model"`
-	MinScore   float64 `yaml:"min_score"`
-	ChunkFloor float64 `yaml:"chunk_floor"`
-	MinRatio   float64 `yaml:"min_ratio"`
+	Model        string  `yaml:"model"`
+	MinScore     float64 `yaml:"min_score"`
+	ChunkFloor   float64 `yaml:"chunk_floor"`
+	MinRatio     float64 `yaml:"min_ratio"`
+	Calibration  string  `yaml:"calibration"`
+	MinRawPeak   float64 `yaml:"min_raw_peak"`
+	SigmoidScale float64 `yaml:"sigmoid_scale"`
+	SigmoidBias  float64 `yaml:"sigmoid_bias"`
 }
 
 func Read(dir string) (m Meta, loc *time.Location, problems []string, err error) {
@@ -62,6 +72,7 @@ func Read(dir string) (m Meta, loc *time.Location, problems []string, err error)
 	}
 	problems = append(problems, validateMetaFields(m)...)
 	problems = append(problems, validateRerankThresholds(m)...)
+	problems = append(problems, validateRAGConfig(m)...)
 	problems = append(problems, validateAnswerMode(m)...)
 	if m.AnswerPrompt != "" {
 		if !m.AnswerModel {
@@ -120,7 +131,7 @@ func validateRerankThresholds(m Meta) []string {
 	case t.MinRatio > 0 && t.ChunkFloor == 0:
 		return []string{"pack.yaml: rerank_thresholds.min_ratio cần chunk_floor > 0 (sàn từng đoạn)"}
 	default:
-		return nil
+		return validateCalibration(t)
 	}
 }
 

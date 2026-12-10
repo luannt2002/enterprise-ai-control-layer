@@ -11,8 +11,6 @@ func askWithTemplates(t map[string]string) *Ask {
 	return &Ask{RT: &tenant.Runtime{Templates: t}}
 }
 
-// S2-1: giá trị của một biến (văn bản do model viết) chứa "{biến khác}" không được bị thay theo thứ
-// tự duyệt map. Cùng đầu vào phải ra đúng MỘT câu, chạy bao nhiêu lần cũng vậy.
 func TestFragmentGiaTriChuaBienKhongBiThay(t *testing.T) {
 	a := askWithTemplates(map[string]string{"knowledge_answer": " Trích ({title}): {procedure}"})
 	vars := map[string]string{"title": "SOP-1", "procedure": "Lập biên bản {title} trong vòng 24 giờ."}
@@ -26,8 +24,6 @@ func TestFragmentGiaTriChuaBienKhongBiThay(t *testing.T) {
 	}
 }
 
-// S2-1: biến mẫu trong giá trị bị XOÁ ở lượt dọn cuối làm hai số dính thành một số mới
-// ("3{reason}850" → "3850") — số mà bước S9 (kiểm trên văn bản trước khi dựng) chưa từng thấy.
 func TestFragmentKhongGhepSoQuaBienMau(t *testing.T) {
 	a := askWithTemplates(map[string]string{"knowledge_answer": "{procedure}"})
 	got := a.fragment("knowledge_answer", map[string]string{"procedure": "bước 3{reason}850 lưu biên bản"})
@@ -39,8 +35,6 @@ func TestFragmentKhongGhepSoQuaBienMau(t *testing.T) {
 	}
 }
 
-// Hành vi cũ phải giữ: biến có giá trị thì thay, biến được phép mà không có giá trị thì thành rỗng,
-// mẫu giữ nguyên khoảng trắng đầu/cuối (mẩu nối sau dấu chấm), render cắt hai đầu.
 func TestFragmentGiuHanhViCu(t *testing.T) {
 	a := askWithTemplates(map[string]string{
 		"metric_total": "{metric_label} của {entity_name}: {value} {unit}.{approx_note}",

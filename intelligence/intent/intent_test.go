@@ -9,8 +9,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// Ý định chạm dữ liệu/model mà quên khai capability phải bị chặn lúc nạp pack — nếu không,
-// router coi capability rỗng là "không cần quyền" và mọi vai (kể cả lái xe) đều đọc được.
 func TestDataRouteRequiresCapability(t *testing.T) {
 	known := func(string) bool { return true }
 	def := func(route, capability string) Def {
@@ -37,8 +35,6 @@ func TestDataRouteRequiresCapability(t *testing.T) {
 	}
 }
 
-// Mệnh đề trọng tâm: câu nhiều mệnh đề thì mệnh đề chứa cụm đánh dấu là câu hỏi; câu một mệnh đề,
-// hoặc không có cụm, thì không thu hẹp. Dấu chấm / phẩy trong số ("3.850", "0,5") không cắt mệnh đề.
 func TestFocusClause(t *testing.T) {
 	markers := []string{"đúng không"}
 	for _, c := range []struct {
@@ -57,12 +53,8 @@ func TestFocusClause(t *testing.T) {
 	}
 }
 
-// --- S2-4: một khe chỉ nhận MỘT giá trị — câu nêu nhiều giá trị khác nhau thì khe để trống, không lấy vế đầu ---
-
 var testNow = time.Date(2026, 10, 19, 10, 0, 0, 0, time.FixedZone("ICT", 7*3600))
 
-// slotSet dựng tập ý định tối giản: một ý định số liệu có khe chủ thể (máy hoặc dự án, bắt buộc) và khe thời gian
-// mặc định hôm nay — cùng hình dạng với các ý định số liệu của pack cầu đường.
 func slotSet(t *testing.T) *Set {
 	t.Helper()
 	yes := func(string) bool { return true }
@@ -83,12 +75,10 @@ func ent(id, typ string) contracts.EntityRef {
 	return contracts.EntityRef{ID: id, Type: typ, Key: id, Name: id}
 }
 
-// alias là một bí danh khớp nhiều thực thể (kết quả của chặng nhận dạng khi không phân định được).
 func alias(mention, typ string, cands ...contracts.EntityRef) contracts.AmbiguousMention {
 	return contracts.AmbiguousMention{Mention: mention, Type: typ, Candidates: cands}
 }
 
-// day là span ngày: raw là chữ người hỏi viết, iso là ngày chuẩn (một ngày) hoặc "từ/đến" (một khoảng).
 func day(raw, iso string) contracts.Span {
 	kind := contracts.ValueDate
 	if strings.Contains(iso, "/") {
@@ -137,7 +127,6 @@ func raws(sp []contracts.Span) []string {
 	return out
 }
 
-// Một chủ thể + một kỳ, nhắc một hay nhiều lần, hoặc máy kèm dự án chứa nó: điền khe như trước.
 func TestKheMotGiaTriDienNhuCu(t *testing.T) {
 	ex, rl, prj := ent("EX-03", "equipment"), ent("RL-02", "equipment"), ent("PRJ-A", "project")
 	dz := ent("DZ-03", "equipment")
@@ -152,10 +141,10 @@ func TestKheMotGiaTriDienNhuCu(t *testing.T) {
 		{"một máy nhắc hai lần", contracts.Resolution{Entities: []contracts.EntityRef{ex, ex}}, []contracts.Span{day("hôm nay", "2026-10-19")}, "EX-03", "2026-10-19"},
 		{"một ngày viết hai cách", contracts.Resolution{Entities: []contracts.EntityRef{ex}}, []contracts.Span{day("hôm nay", "2026-10-19"), day("19/10", "2026-10-19")}, "EX-03", "2026-10-19"},
 		{"máy rồi dự án chứa nó: máy là chủ thể", contracts.Resolution{Entities: []contracts.EntityRef{ex, prj}}, nil, "EX-03", "2026-10-19"},
-		// hành vi cũ, giữ nguyên chứ không phải được tán thành: hai loại khác nhau thì chủ thể là thực thể nhắc đầu tiên
+
 		{"dự án rồi máy: theo thứ tự nhắc", contracts.Resolution{Entities: []contracts.EntityRef{prj, ex}}, nil, "PRJ-A", "2026-10-19"},
 		{"một khoảng (tháng)", contracts.Resolution{Entities: []contracts.EntityRef{rl}}, []contracts.Span{day("tháng 9", "2026-09-01/2026-09-30")}, "RL-02", "2026-09-01/2026-09-30"},
-		// một bí danh mơ hồ chưa phải hai lần nhắc: nó được router gỡ (Candidates), không vào Unclear
+
 		{"một máy rõ và bí danh mơ hồ chứa chính nó", contracts.Resolution{Entities: []contracts.EntityRef{ex}, Ambiguous: []contracts.AmbiguousMention{alias("máy 03", "equipment", ex, dz)}}, nil, "EX-03", "2026-10-19"},
 		{"dự án và bí danh mơ hồ của máy (\"máy 03 của dự án A\")", contracts.Resolution{Entities: []contracts.EntityRef{prj}, Ambiguous: []contracts.AmbiguousMention{alias("máy 03", "equipment", ex, dz)}}, nil, "PRJ-A", "2026-10-19"},
 		{"cùng một bí danh mơ hồ nhắc hai lần", contracts.Resolution{Ambiguous: []contracts.AmbiguousMention{alias("máy 03", "equipment", ex, dz), alias("máy 03", "equipment", ex, dz)}}, nil, "", "2026-10-19"},
@@ -172,7 +161,7 @@ func TestKheMotGiaTriDienNhuCu(t *testing.T) {
 		}
 		wantMissing := 0
 		if c.subject == "" {
-			wantMissing = 1 // chỉ bí danh mơ hồ, chưa có chủ thể: thiếu khe như trước
+			wantMissing = 1
 		}
 		if len(r.Intent.Missing) != wantMissing {
 			t.Errorf("%s: Missing = %v", c.name, r.Intent.Missing)
@@ -180,8 +169,6 @@ func TestKheMotGiaTriDienNhuCu(t *testing.T) {
 	}
 }
 
-// Nhiều thực thể KHÁC NHAU cùng loại, hoặc nhiều kỳ khác nhau: khe KHÔNG được điền (không lấy vế đầu), nằm trong
-// Missing để router hỏi lại, và Unclear ghi đúng các giá trị đã nhận ra.
 func TestKheNhieuGiaTriKhacNhauKhongDuocDien(t *testing.T) {
 	ex, rl, dz := ent("EX-03", "equipment"), ent("RL-02", "equipment"), ent("DZ-03", "equipment")
 	e7, rl7 := ent("EX-07", "equipment"), ent("RL-07", "equipment")
@@ -193,10 +180,10 @@ func TestKheNhieuGiaTriKhacNhauKhongDuocDien(t *testing.T) {
 		res          contracts.Resolution
 		spans        []contracts.Span
 		wantMissing  []string
-		subject      string   // khe chủ thể còn được điền? ("" = để trống)
-		when         string   // khe thời gian còn được điền? ("" = để trống)
-		wantEntities []string // Unclear.Entities
-		wantPeriods  []string // Unclear.Periods (chữ người hỏi viết)
+		subject      string
+		when         string
+		wantEntities []string
+		wantPeriods  []string
 	}{
 		{"hai máy", res(ex, rl), nil, []string{"subject"}, "", "2026-10-19", []string{"EX-03", "RL-02"}, nil},
 		{"hai máy theo thứ tự khác", res(rl, ex), nil, []string{"subject"}, "", "2026-10-19", []string{"RL-02", "EX-03"}, nil},
@@ -205,7 +192,7 @@ func TestKheNhieuGiaTriKhacNhauKhongDuocDien(t *testing.T) {
 		{"hai dự án", res(pa, pb), nil, []string{"subject"}, "", "2026-10-19", []string{"PRJ-A", "PRJ-B"}, nil},
 		{"hai máy kèm dự án chứa chúng: dự án chỉ là định ngữ", res(ex, rl, pa), nil, []string{"subject"}, "", "2026-10-19", []string{"EX-03", "RL-02"}, nil},
 		{"một máy rõ và một bí danh mơ hồ khác máy đó", contracts.Resolution{Entities: []contracts.EntityRef{rl}, Ambiguous: []contracts.AmbiguousMention{alias("máy 03", "equipment", ex, dz)}},
-			nil, []string{"subject"}, "", "2026-10-19", []string{"EX-03", "DZ-03"}, nil}, // D-OP-11 = b: chỉ ứng viên của bí danh (trước đây gộp cả RL-02)
+			nil, []string{"subject"}, "", "2026-10-19", []string{"EX-03", "DZ-03"}, nil},
 		{"hai bí danh mơ hồ khác nhau", contracts.Resolution{Ambiguous: []contracts.AmbiguousMention{alias("máy 03", "equipment", ex, dz), alias("máy 07", "equipment", e7, rl7)}},
 			nil, []string{"subject"}, "", "2026-10-19", []string{"EX-03", "DZ-03", "EX-07", "RL-07"}, nil},
 		{"hai ngày", res(ex), []contracts.Span{today, yesterday}, []string{"period"}, "EX-03", "", nil, []string{"hôm nay", "hôm qua"}},
@@ -238,9 +225,6 @@ func TestKheNhieuGiaTriKhacNhauKhongDuocDien(t *testing.T) {
 	}
 }
 
-// D-OP-11 = b (chủ dự án chốt 23/10, đổi hợp đồng có chủ ý so với bản ghim cũ): có bí danh mơ hồ thì câu hỏi lại CHỈ liệt kê ứng viên của
-// bí danh; thực thể đã giải không vào danh sách (vẫn được tính để biết câu có nhiều chủ thể); hai thực thể đều đã giải thì giữ cách cũ.
-// Cặp tối thiểu theo ADR-0010 bất biến (c): một đã giải + một mơ hồ · hai mơ hồ · hai đã giải (đối chứng, không đổi).
 func TestUngVienHoiLaiChiLaUngVienCuaBiDanhMoHo(t *testing.T) {
 	ex, rl, dz := ent("EX-03", "equipment"), ent("RL-02", "equipment"), ent("DZ-03", "equipment")
 	e7, rl7, pa := ent("EX-07", "equipment"), ent("RL-07", "equipment"), ent("PRJ-A", "project")
@@ -248,7 +232,7 @@ func TestUngVienHoiLaiChiLaUngVienCuaBiDanhMoHo(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		res  contracts.Resolution
-		want []string // Unclear.Entities; rỗng = câu chỉ có MỘT chủ thể, không hỏi lại
+		want []string
 	}{
 		{"một đã giải + một mơ hồ: chỉ ứng viên của bí danh", contracts.Resolution{Entities: []contracts.EntityRef{ex}, Ambiguous: []contracts.AmbiguousMention{m7}}, []string{"EX-07", "RL-07"}},
 		{"đảo vai: lu 02 đã giải + máy 03 mơ hồ: chỉ ứng viên của bí danh", contracts.Resolution{Entities: []contracts.EntityRef{rl}, Ambiguous: []contracts.AmbiguousMention{m3}}, []string{"EX-03", "DZ-03"}},
@@ -269,8 +253,6 @@ func TestUngVienHoiLaiChiLaUngVienCuaBiDanhMoHo(t *testing.T) {
 	}
 }
 
-// Ngày hỏng ("31/02") không sinh span ngày; bộ chuẩn hoá ghi nó ở InvalidDates. Khe thời gian KHÔNG được rơi về ngày mặc
-// định như thể người hỏi không nêu ngày: để trống (Missing) cho router hỏi lại, và Unclear ghi các ngày hỏng.
 func TestNgayHongThiKheThoiGianKhongRoiVeMacDinh(t *testing.T) {
 	ex := ent("EX-03", "equipment")
 	for _, c := range []struct {
@@ -299,8 +281,6 @@ func TestNgayHongThiKheThoiGianKhongRoiVeMacDinh(t *testing.T) {
 	}
 }
 
-// Bộ ý định không có ý định chung (yếu) đòi thuật ngữ của câu: câu có thực thể + thuật ngữ + cụm xác nhận mà không từ khoá nào khớp thì
-// hỏi lại nghĩa số liệu, không sập (soát S4 vòng 2, F3: generic() đọc ý định chung đầu tiên trước khi đếm số ý định chung).
 func TestYDinhChungKhongCoThiHoiLaiKhongSap(t *testing.T) {
 	yes := func(string) bool { return true }
 	s, err := Compile([]Def{{
@@ -320,8 +300,6 @@ func TestYDinhChungKhongCoThiHoiLaiKhongSap(t *testing.T) {
 	}
 }
 
-// Ý định chung không khai chỉ số cho thuật ngữ của câu thì không được chọn để trả lời: nếu chọn, mảnh từ khoá của mọi ý định riêng không
-// chỉ số ("hao" của "hao hụt") thành "của ý định chung" và câu được trả lời theo một nghĩa chưa ai khai (soát S4 vòng 3, phát hiện 4).
 func TestYDinhChungKhongChiSoThiHoiLai(t *testing.T) {
 	yes := func(string) bool { return true }
 	slots := []SlotDef{{Name: "subject", From: "entity", Types: []string{"equipment"}, Required: true}, {Name: "period", From: "period", Default: "today"}}
@@ -336,15 +314,13 @@ func TestYDinhChungKhongChiSoThiHoiLai(t *testing.T) {
 	in := contracts.NormalizedInput{Raw: "EX-03 dầu hao đúng không", Spans: []contracts.Span{
 		{Kind: contracts.ValueTerm, Raw: "dầu", Start: 6, End: 11, Value: contracts.Value{Kind: contracts.ValueTerm, Text: "fuel"}}}}
 	e := ent("EX-03", "equipment")
-	e.Start, e.End = 0, 5 // vị trí tên trong câu: chỉ còn "hao" là chữ phải giải thích
+	e.Start, e.End = 0, 5
 	r := s.Classify(in, contracts.Resolution{Entities: []contracts.EntityRef{e}}, testNow)
 	if r.Intent.Name != "" || !slices.Equal(r.NeedMeaning, []string{"q"}) {
 		t.Errorf("muốn hỏi lại nghĩa số liệu [q], được intent=%q needMeaning=%v", r.Intent.Name, r.NeedMeaning)
 	}
 }
 
-// N1 (ADR-0010 bất biến (c)): hai ý định hoà nhau, hoặc ý định khớp từ khoá mà thiếu thuật ngữ, trong khi câu còn một bí danh mơ hồ — kết quả phải
-// mang ứng viên của bí danh để câu hỏi lại hỏi được cả hai điều; không có bí danh thì không có ứng viên.
 func TestHoaYDinhVaThieuThuatNguGiuUngVienCuaBiDanh(t *testing.T) {
 	yes := func(string) bool { return true }
 	slots := []SlotDef{{Name: "subject", From: "entity", Types: []string{"equipment"}, Required: true}, {Name: "period", From: "period", Default: "today"}}
@@ -363,7 +339,7 @@ func TestHoaYDinhVaThieuThuatNguGiuUngVienCuaBiDanh(t *testing.T) {
 		raw    string
 		spans  []contracts.Span
 		res    contracts.Resolution
-		tie    bool // kết quả là hoà ý định (Ambiguous), không phải thiếu thuật ngữ (NeedTerm)
+		tie    bool
 		wantID []string
 	}{
 		{"hoà ý định + bí danh mơ hồ", "máy 03 cấp báo dầu", []contracts.Span{fuel}, contracts.Resolution{Ambiguous: []contracts.AmbiguousMention{m3}}, true, []string{"EX-03", "DZ-03"}},
@@ -382,9 +358,6 @@ func TestHoaYDinhVaThieuThuatNguGiuUngVienCuaBiDanh(t *testing.T) {
 	}
 }
 
-// C5 (ADR-0010 bất biến (b), vai mệnh đề): mệnh đề ĐỨNG TRƯỚC mệnh đề hỏi mà nêu một con số là ngữ cảnh — từ khoá của nó (chữ chỉ NGUỒN của con số)
-// không quyết định ý định — khi mệnh đề hỏi có chỉ số riêng. Cặp tối thiểu: đổi đúng một thứ (con số ở mệnh đề trước, chỉ số riêng ở mệnh đề hỏi,
-// mệnh đề hỏi chỉ là cái đuôi) thì kết quả đổi đúng một nghĩa.
 func TestMenhDeNguCanhKhongQuyetDinhYDinh(t *testing.T) {
 	yes := func(string) bool { return true }
 	slots := []SlotDef{{Name: "subject", From: "entity", Types: []string{"equipment"}, Required: true}, {Name: "period", From: "period", Default: "today"}}
@@ -403,8 +376,8 @@ func TestMenhDeNguCanhKhongQuyetDinhYDinh(t *testing.T) {
 	s.SetOptions(Options{FocusMarkers: []string{"đúng không"}, QuantityMarkers: []string{"bao nhiêu"}, NeutralWords: []string{"vậy", "nhưng", "rồi"}})
 	ex := ent("EX-03", "equipment")
 	for _, c := range []struct {
-		name, raw, nums string // nums: các con số (chữ) có trong câu, mỗi chữ là một span số trần
-		wantIntent      string // "" = hoà (Ambiguous)
+		name, raw, nums string
+		wantIntent      string
 	}{
 		{"con số ở mệnh đề trước + chỉ số riêng ở mệnh đề hỏi: mệnh đề hỏi quyết định",
 			"phiếu kho ghi 3850 rồi, nhưng hôm nay EX-03 dùng hết bao nhiêu dầu", "3850", "dung"},
@@ -437,8 +410,6 @@ func TestMenhDeNguCanhKhongQuyetDinhYDinh(t *testing.T) {
 	}
 }
 
-// C4 (ADR-0010): câu nêu đúng hai chỉ số khác nhau kèm dấu hiệu so sánh là phép so sánh đúng cặp người hỏi nêu; số cụm khớp và độ ưu tiên của ý định
-// dẫn xuất không quyết định thay họ. Ý định dẫn xuất chỉ trả cặp mặc định khi mọi chỉ số câu nêu nằm trong cặp ấy.
 func TestSoSanhDungCapNguoiHoiNeu(t *testing.T) {
 	yes := func(string) bool { return true }
 	slots := []SlotDef{{Name: "subject", From: "entity", Types: []string{"equipment"}, Required: true}, {Name: "period", From: "period", Default: "today"}}
@@ -457,8 +428,8 @@ func TestSoSanhDungCapNguoiHoiNeu(t *testing.T) {
 	ex := ent("EX-03", "equipment")
 	for _, c := range []struct {
 		name, raw string
-		intent    string // "" = hỏi lại (Ambiguous)
-		compare   string // ý định vế phải của phép so sánh ("" = không phải phép so sánh)
+		intent    string
+		compare   string
 	}{
 		{"cặp mặc định (đúng thứ tự)", "cấp báo chênh", "v", ""},
 		{"cặp mặc định (ngược thứ tự)", "báo cấp chênh", "v", ""},
@@ -480,8 +451,6 @@ func TestSoSanhDungCapNguoiHoiNeu(t *testing.T) {
 	}
 }
 
-// Nghĩa hệ chưa hỗ trợ (D-OP-18 = c): cụm báo nghĩa ("cảnh báo", "ghi nhận") làm câu có thực thể thành câu hỏi lại, không trả theo chỉ số còn lại. Nghĩa
-// NeedsValue (lệnh ghi) còn đòi một con số và không phải câu hỏi. Câu hỏi quy trình, câu không thực thể, và cụm nằm ở mệnh đề ngữ cảnh không bị tính.
 func TestNghiaChuaHoTro(t *testing.T) {
 	yes := func(string) bool { return true }
 	slots := []SlotDef{{Name: "subject", From: "entity", Types: []string{"equipment"}, Required: true}, {Name: "period", From: "period", Default: "today"}}
@@ -500,8 +469,8 @@ func TestNghiaChuaHoTro(t *testing.T) {
 	for _, c := range []struct {
 		name, raw string
 		noEntity  bool
-		want      []string // tên các nghĩa chưa hỗ trợ; rỗng = không có
-		intent    string   // ý định khi KHÔNG có nghĩa chưa hỗ trợ
+		want      []string
+		intent    string
 	}{
 		{"cụm cảnh báo", "cảnh báo nhận dầu", false, []string{"warning"}, ""},
 		{"lệnh ghi: có con số, không phải câu hỏi", "ghi nhận 3850 dầu", false, []string{"write"}, ""},
@@ -510,8 +479,7 @@ func TestNghiaChuaHoTro(t *testing.T) {
 		{"ghi nhận có con số nhưng hỏi lượng", "ghi nhận 3850 bao nhiêu dầu", false, nil, ""},
 		{"câu hỏi quy trình về cảnh báo: tri thức trả lời được", "quy trình cảnh báo nhận dầu", false, nil, "q"},
 		{"không thực thể: không phải nghĩa chưa hỗ trợ, phân loại như cũ (router từ chối vì thiếu chủ thể / ngoài phạm vi)", "cảnh báo nhận dầu", true, nil, "q"},
-		// S4AS-04: cụm ở mệnh đề ngữ cảnh vẫn phải được nói ra (trước đây không tính — im lặng về cảnh báo / lệnh ghi): cụm không cần giá trị tính ở mọi mệnh đề; lệnh ghi đòi
-		// chính mệnh đề đó có con số, không phải câu hỏi, và ở mệnh đề ngữ cảnh thì cụm đứng đầu — "phiếu kho ghi nhận 3850" là nguồn + động từ của con số
+
 		{"cụm cảnh báo ở mệnh đề ngữ cảnh nêu con số: vẫn tính", "cảnh báo ghi 3850, vậy nhận bao nhiêu dầu", false, []string{"warning"}, ""},
 		{"lệnh ghi đứng đầu mệnh đề ngữ cảnh: vẫn tính", "ghi nhận 3850 dầu, vậy nhận bao nhiêu dầu", false, []string{"write"}, ""},
 		{"nguồn + động từ ở mệnh đề ngữ cảnh: không phải lệnh", "phiếu kho ghi nhận 3850, vậy nhận bao nhiêu dầu", false, nil, "q"},
@@ -542,8 +510,6 @@ func TestNghiaChuaHoTro(t *testing.T) {
 	}
 }
 
-// aliasCandidates (N1): ứng viên của mọi bí danh mơ hồ, mỗi thực thể MỘT lần theo thứ tự nhắc — hai bí danh cùng có DZ-03 và EX-03 không nhân đôi danh sách hỏi lại, và nguồn (S3) của
-// mỗi ứng viên chỉ ghi một bản.
 func TestAliasCandidatesKhuTrung(t *testing.T) {
 	dz, ex, rl := ent("DZ-03", "equipment"), ent("EX-03", "equipment"), ent("RL-02", "equipment")
 	res := contracts.Resolution{Ambiguous: []contracts.AmbiguousMention{

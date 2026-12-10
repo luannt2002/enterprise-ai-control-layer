@@ -18,10 +18,6 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// Sửa tier 0–3 (02/11, case đề 13 câu): mã từ ảnh (A1), chia đều đoạn kho + KHO_K (A2), lịch sử phòng từ DB (A3), đường hội thoại (A4), trả từng câu (A5),
-// lời dặn chuyên gia + reasoning_effort (A6), nhãn theo nguồn (A7), kiểm số sau sinh (A8), nhật ký lượt (A9).
-
-// khoPhongGia là DB chat giả (roomStore): khởi động lại cầu = bridge mới gắn cùng kho giả.
 type khoPhongGia struct {
 	ms    []roomMsg
 	fs    []attachment
@@ -39,7 +35,6 @@ func (k *khoPhongGia) files(context.Context, inbound, time.Duration) ([]attachme
 	return k.fs, k.err
 }
 
-// docxCau: docx một đoạn mỗi dòng.
 func docxCau(t *testing.T, lines ...string) []byte {
 	var b strings.Builder
 	for _, l := range lines {
@@ -48,7 +43,6 @@ func docxCau(t *testing.T, lines ...string) []byte {
 	return zipTep(t, map[string]string{"word/document.xml": `<w:document xmlns:w="w"><w:body>` + b.String() + `</w:body></w:document>`})
 }
 
-// modelTheo: model giả trả lời theo thân yêu cầu (chuỗi JSON thô) — e gán sau newEnv.
 func modelTheo(e **tenv, f func(body string) (int, string)) func(int, http.ResponseWriter, *http.Request) {
 	return func(n int, w http.ResponseWriter, _ *http.Request) {
 		code, content := f(string((*e).up.bodyN((*e).t, n-1)))
@@ -60,7 +54,6 @@ func modelTheo(e **tenv, f func(body string) (int, string)) func(int, http.Respo
 	}
 }
 
-// evidenceTexts: câu tra của mọi lần gọi /v1/evidence.
 func evidenceTexts(t *testing.T, ea *recorder) (out []string) {
 	paths, _, _ := ea.snap()
 	for i, p := range paths {
@@ -90,10 +83,6 @@ func reqField(t *testing.T, body []byte, k string) (string, bool) {
 	return s, ok
 }
 
-// ---------------------------------------------------------------- A2
-
-// khoBlock chia đều: câu 1 có 3 đoạn dài, câu 2 / 3 mỗi câu 1 đoạn; trần vừa 3 đoạn ⇒ mỗi câu được đoạn hạng 1 (đọc tuần tự thì câu 1 chiếm hết). Đoạn
-// trùng id giữa hai câu chỉ in một lần; câu lỗi được đếm.
 func TestKhoChiaDeu(t *testing.T) {
 	ev := func(id string) khoEvidence {
 		e := khoEvidence{ID: id, Text: strings.Repeat("x", 100)}
@@ -118,7 +107,6 @@ func TestKhoChiaDeu(t *testing.T) {
 
 func utf8Len(s string) int { return len([]rune(s)) }
 
-// KHO_K đặt k của /v1/evidence; không đặt thì như cũ (khoK). Mỗi câu tra một dòng log "kho câu" có id:điểm, không chữ câu tra.
 func TestKhoK(t *testing.T) {
 	doc := docxCau(t, "Câu 1: Vì sao dùng MT-024?")
 	for _, tc := range []struct {
@@ -142,8 +130,6 @@ func TestKhoK(t *testing.T) {
 		}
 	}
 }
-
-// ---------------------------------------------------------------- cấu hình
 
 func TestCauHinhSuaTier(t *testing.T) {
 	base := map[string]string{"KEY": "k", "CALLBACK_HOSTS": "127.0.0.1:1", "LLM_BASE_URL": "http://127.0.0.1:2/v1", "LLM_MODEL": "m", "LLM_SYSTEM_PROMPT": "ngắn gọn"}
@@ -191,10 +177,6 @@ func TestCauHinhSuaTier(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------- A6
-
-// Đường tệp: lời dặn EXPERT_SYSTEM_PROMPT + định dạng đủ ý (không "1–3 câu") + reasoning_effort khi đặt; đường chữ thường giữ LLM_SYSTEM_PROMPT, formatNote,
-// không gửi reasoning_effort. Không đặt EXPERT / effort ⇒ đường tệp dùng LLM_SYSTEM_PROMPT, không có trường reasoning_effort.
 func TestLoiDanChuyenGiaVaEffort(t *testing.T) {
 	doc := docxTep(t)
 	for _, tc := range []struct {
@@ -222,10 +204,6 @@ func TestLoiDanChuyenGiaVaEffort(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------- A1
-
-// Phòng EAIS, tệp có ảnh dán: một lượt model ngắn đọc mã (effort low khi cấu hình có effort) ⇒ mã từ ảnh được tra kho riêng. Lượt đọc mã lỗi ⇒ lượt vẫn
-// trả lời, chỉ thiếu mã từ ảnh.
 func TestMaTuAnh(t *testing.T) {
 	doc := docxAnh(t, pngAnh(4, 3), pngAnh(5, 2))
 	for _, tc := range []struct {
@@ -262,10 +240,6 @@ func TestMaTuAnh(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------- A3
-
-// Lịch sử phòng từ DB (bền): cầu MỚI (khởi động lại, RAM rỗng) vẫn gửi model lịch sử phòng — tin bot = assistant, tin người có nhãn, tệp thành dòng, các tin
-// liền nhau cùng vai gộp, tin có bí mật bị bỏ. DB lỗi ⇒ RAM. Phòng ngoài FILE_ROOMS ⇒ RAM, không đọc DB. Cờ tắt ⇒ RAM.
 func TestLichSuPhongDB(t *testing.T) {
 	kho := &khoPhongGia{ms: []roomMsg{
 		{Sender: "2", Kind: "file", FileName: "Phân tích.docx"},
@@ -278,7 +252,7 @@ func TestLichSuPhongDB(t *testing.T) {
 	want := []chatMessage{{"user", "[người 2] [tệp «Phân tích.docx»]\n[người 2] trả lời các câu hỏi sau"}, {"assistant", "1. đáp câu một\n2. đáp câu hai"},
 		{"user", "[người 2] người 7 đối với câu 1"}}
 	env := map[string]string{"FILE_ROOMS": "5", "FILE_HOSTS": "example.com", "CHAT_DB_URL": "postgres://x", "HISTORY_DB_MESSAGES": "40"}
-	for i := range 2 { // lần 2 = cầu mới, cùng DB
+	for i := range 2 {
 		e := newEnv(t, chatOK("đáp"), statuses(), env)
 		e.b.room = kho
 		e.hoi("5", fmt.Sprintf("r-%d", i), "hỏi tiếp")
@@ -286,7 +260,7 @@ func TestLichSuPhongDB(t *testing.T) {
 			t.Errorf("cầu %d: lịch sử gửi model %+v\nmuốn %+v", i+1, msgs[1:len(msgs)-1], want)
 		}
 	}
-	// DB lỗi ⇒ RAM (lượt trước của cầu này); phòng 7 (ngoài FILE_ROOMS) và cờ tắt ⇒ RAM, không đọc DB.
+
 	e := newEnv(t, chatOK("đáp"), statuses(), env)
 	e.b.room = &khoPhongGia{err: errors.New("DB sập")}
 	e.hoi("5", "r-a", "câu một")
@@ -311,7 +285,6 @@ func TestLichSuPhongDB(t *testing.T) {
 	}
 }
 
-// Trần byte: giữ tin MỚI nhất trong maxHistoryBytes.
 func TestLichSuPhongTranByte(t *testing.T) {
 	ms := []roomMsg{{Sender: "1", Kind: "text", Text: strings.Repeat("a", maxHistoryBytes)}, {Bot: true, Kind: "text", Text: "mới"}}
 	h, used := historyMessages(ms)
@@ -320,10 +293,6 @@ func TestLichSuPhongTranByte(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------- A4 + A7
-
-// Bảng chân trị refersBack trên câu thật 02/11 (ghi tay). Lượt đang kèm tệp: chỉ cụm trỏ ngược mạnh tính ("trả lời câu trong file này" là đề mới); không kèm tệp:
-// nhắc "file" / "tệp" / "đáp án" / "câu N" cũng tính.
 func TestRefersBack(t *testing.T) {
 	for _, tc := range []struct {
 		q             string
@@ -352,8 +321,6 @@ func TestRefersBack(t *testing.T) {
 	}
 }
 
-// Đường hội thoại: phòng EAIS + FILE_ROOMS, FILE_ROOM_WINDOW bật, câu đính chính không kèm tệp ⇒ lấy tệp của người hỏi từ DB (bỏ trùng tên, giữ bản mới),
-// lịch sử phòng, KHÔNG /v1/ask, KHÔNG /v1/evidence, nhãn hội thoại. Chặn: câu thường; không có tệp trong cửa sổ; cửa sổ tắt ⇒ đi EAIS như cũ.
 func TestDuongHoiThoai(t *testing.T) {
 	now := time.Now().UTC()
 	tep := func(id, name string, ago time.Duration) attachment {
@@ -384,7 +351,7 @@ func TestDuongHoiThoai(t *testing.T) {
 	}
 	kho := &khoPhongGia{fs: files, ms: []roomMsg{{Bot: true, Kind: "text", Text: "1. MT-902 phá bọt vi mô"}}}
 	cbs, paths, e, s := run(t, "@bot đối với câu 1 MT 902 là MT- 822", kho, "60m")
-	// phòng 2 là phòng EAIS: đường hội thoại có tệp tra kho (/v1/evidence) như đường tệp, KHÔNG hỏi /v1/ask; EAIS giả ở đây không trả đoạn ⇒ nhãn tệp
+
 	if slices.Contains(paths, "/v1/ask") || len(paths) == 0 || e.up.hits() != 1 || len(cbs) != 1 || !strings.HasPrefix(cbs[0].Answers[0], defaultConvFileLabel+"\n") {
 		t.Fatalf("đường hội thoại: EAIS %v, model %d, callback %+v", paths, e.up.hits(), cbs)
 	}
@@ -414,10 +381,6 @@ func TestDuongHoiThoai(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------- A5
-
-// Đề ≥ 3 câu + câu gọi đòi trả lời ⇒ mỗi câu một lời gọi (câu trùng số chỉ một lần), mỗi câu một khối "Câu N." không dòng trống bên trong, phòng EAIS tra kho
-// riêng từng câu. Chặn: 2 câu; câu đối chiếu (đường hội thoại tắt) vẫn một lời gọi.
 func TestTraTungCau(t *testing.T) {
 	doc := docxCau(t, "Dựa vào 2 công thức trả lời:", "Câu 1: Vì sao dùng MT-902?", "Câu 2: Vì sao dùng W6169?", "Câu 3: pH bao nhiêu?", "Câu 3: pH bao nhiêu?")
 	var e *tenv
@@ -470,8 +433,6 @@ func TestTraTungCau(t *testing.T) {
 	}
 }
 
-// 13 câu, model trả mỗi câu rất dài ⇒ mọi câu vẫn có mặt (không lặng lẽ cắt đuôi), câu bị rút gọn có ghi rõ, trần callback không phải cắt gì; một câu lỗi
-// có câu báo riêng.
 func TestTraTungCauTranCallback(t *testing.T) {
 	var lines []string
 	for i := 1; i <= 13; i++ {
@@ -509,7 +470,6 @@ func TestTraTungCauTranCallback(t *testing.T) {
 	}
 }
 
-// Câu trả lời nhiều dòng ngắn: phần thoát JSON ("\n" thêm 1 byte) lớn hơn ngân sách ⇒ cách trừ thẳng cũ ra giới hạn âm, truncate panic, sập cầu (soát 02/11).
 func TestTraTungCauNhieuDong(t *testing.T) {
 	var lines []string
 	for i := 1; i <= 13; i++ {
@@ -539,8 +499,6 @@ func TestTraTungCauNhieuDong(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------- A8
-
 func TestSoChuaDoiChieu(t *testing.T) {
 	for _, tc := range []struct {
 		ans, hay string
@@ -561,7 +519,6 @@ func TestSoChuaDoiChieu(t *testing.T) {
 	}
 }
 
-// Đường tệp: số có đơn vị không có trong tệp / câu hỏi ⇒ dòng cuối + nhật ký; số có trong tệp ⇒ không dòng nào. Đường chữ thường không kiểm (EAIS có S9).
 func TestSoChuaDoiChieuDuongTep(t *testing.T) {
 	doc := docxCau(t, "Độ nhớt mẫu bóng 53 KU")
 	for _, tc := range []struct {
@@ -582,10 +539,6 @@ func TestSoChuaDoiChieuDuongTep(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------- A9
-
-// Nhật ký lượt: đúng một dòng JSON mỗi lượt trong luot-YYYY-MM-DD.jsonl (quyền 600) — đường đi, tệp, câu tra + id:điểm, lời gọi model, chặng, câu trả lời,
-// nhãn, kết cục, callback; không khoá, không request_id / callback_url / URL tệp; câu có bí mật đã che. Dòng tóm tắt "lượt" ở stderr không nội dung.
 func TestNhatKyLuot(t *testing.T) {
 	dir := t.TempDir()
 	doc := docxCau(t, "Câu 1: Vì sao dùng MT-024?")
@@ -641,7 +594,6 @@ func TestNhatKyLuot(t *testing.T) {
 	}
 }
 
-// docTurns: các dòng nhật ký lượt hôm nay, dạng map (soát trường theo tên JSON).
 func docTurns(t *testing.T, dir string) []map[string]any {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(dir, "luot-"+time.Now().Format("2006-01-02")+".jsonl"))
@@ -659,8 +611,6 @@ func docTurns(t *testing.T, dir string) []map[string]any {
 	return out
 }
 
-// Lỗ log (soát 02/11): lượt hội thoại giao cho EAIS ghi đúng đường + bắt được rơi dự phòng, có cụm trỏ ngược đã khớp; lý do KHÔNG trả từng câu; mọi câu lỗi
-// có lỗi; câu tra kho đã che bí mật; tin_bi_cat có trong nhật ký.
 func TestNhatKyLuotLo(t *testing.T) {
 	file := map[string]string{"FILE_ROOMS": "2", "FILE_HOSTS": "example.com"}
 	with := func(extra map[string]string) map[string]string {
@@ -714,7 +664,6 @@ func TestNhatKyLuotLo(t *testing.T) {
 	})
 }
 
-// Đường hội thoại: một tệp cũ trong cửa sổ phòng tải lỗi (URL hết hạn) ⇒ bỏ tệp đó, lượt vẫn trả lời bằng tệp còn lại + lịch sử, nhật ký ghi lỗi tệp.
 func TestDuongHoiThoaiTepLoi(t *testing.T) {
 	now := time.Now().UTC().Format(time.RFC3339)
 	s := newAnhSrv(t, func(_ int, w http.ResponseWriter, r *http.Request) {
@@ -731,7 +680,7 @@ func TestDuongHoiThoaiTepLoi(t *testing.T) {
 		{MessageID: "2", Kind: "file", URL: "https://f.example.com/tep-2", FileName: "Hết hạn.docx", SentAt: now}}}
 	s.noiTep(e.b.files, true)
 	cbs := e.hoi("2", "r-1", "@bot đính chính câu 1 MT 902 là MT-822")
-	if len(cbs) != 1 || !strings.HasPrefix(cbs[0].Answers[0], defaultConvKhoLabel+"\n") || e.up.hits() != 1 { // phòng EAIS + kho trả đoạn ⇒ nhãn hội thoại + kho
+	if len(cbs) != 1 || !strings.HasPrefix(cbs[0].Answers[0], defaultConvKhoLabel+"\n") || e.up.hits() != 1 {
 		t.Fatalf("phải trả lời bằng tệp còn lại: model %d, callback %+v", e.up.hits(), cbs)
 	}
 	l := docTurns(t, dir)[0]
@@ -744,8 +693,6 @@ func TestDuongHoiThoaiTepLoi(t *testing.T) {
 	}
 }
 
-// Đường hội thoại có tệp ở phòng EAIS tra kho như đường tệp (đo 02/11, tin 1046: thiếu kho ⇒ "không thấy TDS nhựa", "không có số đo" dù kho có): câu hỏi
-// đưa model mang đoạn [TÀI LIỆU KHO …], lời dặn kho, nhãn hội thoại + kho, nhật ký đường "hội thoại + kho". Phòng không phải EAIS: không tra kho.
 func TestDuongHoiThoaiTraKho(t *testing.T) {
 	now := time.Now().UTC().Format(time.RFC3339)
 	for _, tc := range []struct {
@@ -777,15 +724,13 @@ func TestDuongHoiThoaiTraKho(t *testing.T) {
 	}
 }
 
-// Mã chung (đọc từ ảnh) chỉ vào câu LIÊN QUAN (cụm hai âm tiết ngoài khung câu hỏi, hoặc từ Latin chung), không vào mọi câu (CHAM-WPA-S1: mỗi câu ~60
-// đoạn, ≤ 6 của chính câu ⇒ model bỏ số đã đưa). Chặn: câu khác chức năng; cụm khung "vì sao / sử dụng / kết hợp" không tính là liên quan.
 func TestRelatedTo(t *testing.T) {
 	ev := func(name, text string) khoEvidence {
 		e := khoEvidence{Text: text}
 		e.Source.Name = name
 		return e
 	}
-	// thân = dòng #1 THẬT của TDS trong kho (câu khuôn "tên đầy đủ… thẩm quyền cao hơn đồ án…") — soát M1: dữ liệu giả cắt câu khuôn đã che lỗi
+
 	khuon := func(code string) string {
 		return code + " — chức năng: x. Tên đầy đủ trên TDS: " + code + " Agent. Hãng: X. Tài liệu gốc: TDS của nhà sản xuất (thẩm quyền cao hơn đồ án, báo cáo, ghi chú)."
 	}
@@ -803,18 +748,18 @@ func TestRelatedTo(t *testing.T) {
 		{"Câu 10: Các nguyên nhân có thể gây hiện tượng hố bom", tdsU, false},
 		{"Câu 9: Vì sao lại sử dụng kết hợp 2 loại tạo đặc.", tdsWax, false},
 		{"Câu 1: Vì sao lại sử dụng kết hợp trong công thức", ev("Tài liệu: vì sao lại sử dụng kết hợp trong công thức", ""), false},
-		// soát N1 (d): tiền tố mã "MT" và âm tiết Việt không dấu ("cao") không phải từ Latin chung
+
 		{"Câu 8: Nếu chỉ dùng chống thối MT CIDE 320 thì đủ không", ev("TDS MT-024 — MT-024 Defoaming Agent (phá bọt)", ""), false},
 		{"Câu 3: Vì sao độ bóng cao hơn", ev("TDS U-6920 — Rheology Modifier (tạo đặc HEUR (cắt cao))", khuon("U-6920")), false},
-		// soát M1: câu khuôn trong thân đoạn không được làm "liên quan" ("cao hơn", "đầy đủ")
+
 		{"Câu 3: Vì sao độ bóng cao hơn", ev("TDS SG-120W — Rheology control agent (chống chảy / chống lắng)", khuon("SG-120W")), false},
 		{"Câu 8: Nếu chỉ dùng 1 loại chống thối thì có cung cấp đầy đủ tính năng ko", ev("TDS OS-196 — Multi Functional Agent (trung hoà / chỉnh pH)", khuon("OS-196")), false},
-		// soát M2: "theo TDS" không khớp mọi tên TDS; từ Latin chỉ so với TÊN, không với thân
+
 		{"Câu 4: Theo TDS thì liều bao nhiêu", tdsWax, false},
 		{"Câu 5: wax có tác dụng gì", ev("TDS F45 — leveling agent (láng mặt)", "dùng cùng wax"), false},
-		// soát vòng 5: lối cụm hai âm tiết cũng bỏ mã — "nhựa PA-4855" không khớp tên có "nhựa PA-4853" qua cụm "nhựa pa"
+
 		{"Câu 4: So sánh nhựa PA-4855 với mẫu khác", ev("TDS OS-196 — chỉnh pH cho nhựa PA-4853", ""), false},
-		// soát N5: câu ở dạng NFD (docx) vẫn nhận cụm "tạo đặc"
+
 		{norm.NFD.String("Câu 9: Vì sao lại sử dụng kết hợp 2 loại tạo đặc."), tdsU, true},
 	} {
 		if got := relatedTo(tc.q, tc.e); got != tc.want {
@@ -823,8 +768,6 @@ func TestRelatedTo(t *testing.T) {
 	}
 }
 
-// Nối dây của lọc mã chung ở lượt từng câu: mã chung (ở đây đến từ câu gọi bot) chỉ vào câu liên quan, tối đa 2 đoạn CÓ NỘI DUNG của chính tài liệu
-// mã; câu không liên quan không nhận đoạn của mã đó. Đột biến "đưa mọi mã chung vào mọi câu" phải làm test ĐỎ.
 func TestTraTungCauLocMaChung(t *testing.T) {
 	doc := docxCau(t, "Câu 1: Vì sao dùng hai loại tạo đặc?", "Câu 2: Nguyên nhân gây hố bom?", "Câu 3: Hàm lượng rắn ảnh hưởng gì?")
 	var e *tenv
@@ -841,9 +784,9 @@ func TestTraTungCauLocMaChung(t *testing.T) {
 		var q struct {
 			Text string `json:"text"`
 		}
-		_ = json.Unmarshal(ea.bodyN(t, n-1), &q) // bộ ghi đã đọc hết thân trước khi gọi hàm trả lời
+		_ = json.Unmarshal(ea.bodyN(t, n-1), &q)
 		ev := []map[string]any{{"id": "CAU#" + q.Text, "kind": "passage", "text": "đoạn của " + q.Text, "source": map[string]any{"name": "Đồ án"}}}
-		if q.Text == "U-6299" { // hạng 1 là tài liệu khác, hạng 2 là dòng "Nguồn:", rồi mới tới đoạn số liệu của chính TDS (giống kho thật, soát N1)
+		if q.Text == "U-6299" {
 			tds := map[string]any{"name": "TDS U-6299 — Rheology Modifier (tạo đặc HEUR (cắt thấp – trung bình))"}
 			ev = []map[string]any{{"id": "KO-DE-AN-BANG-3-5@v1#0", "kind": "passage", "text": "Bảng 3.5 công thức", "source": map[string]any{"name": "Đồ án — Bảng 3.5"}},
 				{"id": "TDS-U-6299@v1#0", "kind": "passage", "text": "Nguồn: tệp «U6299.pdf», trang 1; trích máy", "source": tds},
@@ -869,7 +812,7 @@ func TestTraTungCauLocMaChung(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("thiếu lời gọi từng câu: %d", len(got))
 	}
-	// câu 1: đúng 2 đoạn CÓ NỘI DUNG của chính TDS (#4, #5) — không dòng "Nguồn:" (#0), không đoạn thứ ba (#6), không tài liệu khác
+
 	if !strings.Contains(got["1"], "TDS-U-6299@v1#4") || !strings.Contains(got["1"], "TDS-U-6299@v1#5") || strings.Contains(got["1"], "TDS-U-6299@v1#0]") ||
 		strings.Contains(got["1"], "TDS-U-6299@v1#6") || strings.Contains(got["1"], "KO-DE-AN-BANG-3-5") {
 		t.Error("câu 1 (tạo đặc) phải có đúng 2 đoạn có nội dung của chính TDS U-6299")
@@ -881,7 +824,6 @@ func TestTraTungCauLocMaChung(t *testing.T) {
 	}
 }
 
-// Nhật ký lượt ghi số lần thử của từng câu tra kho: EAIS bận (503) rồi được ⇒ lan_thu = 2 (để thấy câu chậm vì hạn mức phía sau mà không cần log EAIS).
 func TestNhatKyLanThuKho(t *testing.T) {
 	old := khoRetry
 	khoRetry = []time.Duration{time.Millisecond, time.Millisecond, 0}
@@ -907,14 +849,13 @@ func TestNhatKyLanThuKho(t *testing.T) {
 	if !slices.Equal(tries, []string{"1", "2"}) {
 		t.Errorf("lan_thu theo câu tra: %v, muốn [1 2]", tries)
 	}
-	// doan_dua: đoạn thực sự vào lời gọi model (đề 1 câu đi đường addKho: một phần tử cho cả lượt) — phễu kiểm định dùng để tách lỗi tầng tra với tầng model
+
 	g, _ := docTurns(t, dir)[0]["doan_dua"].([]any)
 	if len(g) != 1 || len(g[0].(map[string]any)["doan"].([]any)) == 0 {
 		t.Errorf("doan_dua: %v, muốn 1 phần tử có đoạn", g)
 	}
 }
 
-// Khử trùng câu tra theo mã (soát M3): mã của câu viết "W6169" và mã chung viết "W-6169" chỉ tra MỘT lần — tra hai lần làm nặng thêm 429 phía sau.
 func TestTraTungCauKhuTrungMa(t *testing.T) {
 	doc := docxCau(t, "Câu 1: Vì sao dùng W6169?", "Câu 2: Vì sao dùng MT245?", "Câu 3: pH bao nhiêu?")
 	var e *tenv
@@ -924,7 +865,7 @@ func TestTraTungCauKhuTrungMa(t *testing.T) {
 	e, ea := cauLai(t, eaisKho(http.StatusOK), model, map[string]string{"FILE_ROOMS": "2", "FILE_HOSTS": "example.com", "TURN_LOG_DIR": dir})
 	s.noiTep(e.b.files, true)
 	e.hoiAnh("2", "r-1", "@bot trả lời các câu sau, công thức có W-6169 và MT-245", tepKem("a.docx", "quoted"))
-	// doan_dua theo từng câu của đề: đủ 3 câu, đúng số câu, mỗi câu có đoạn
+
 	var qs []string
 	for _, x := range docTurns(t, dir)[0]["doan_dua"].([]any) {
 		if m := x.(map[string]any); len(m["doan"].([]any)) > 0 {
@@ -945,7 +886,6 @@ func TestTraTungCauKhuTrungMa(t *testing.T) {
 	}
 }
 
-// codeChunks (soát M4): id tài liệu không phiên bản có dạng "mã#vị-trí" — số vị trí không được khớp nhầm mã số trơn; dòng "Nguồn:" bỏ; tối đa n đoạn.
 func TestCodeChunks(t *testing.T) {
 	e := func(id, text string) khoEvidence { return khoEvidence{ID: id, Text: text} }
 	ev := []khoEvidence{e("KO-DE-AN-C3#2515", "đoạn ở vị trí 2515"), e("TDS-WAX-2515@v1#0", "Nguồn: tệp «2515.pdf»"), e("TDS-WAX-2515@v1#4", "PE wax"),
@@ -959,8 +899,6 @@ func TestCodeChunks(t *testing.T) {
 	}
 }
 
-// byKey (soát vòng 5): mã chung "W-6169" bị khử trùng vào câu tra "W6169" của câu 1 — câu 2 (thấm ướt) vẫn phải nhận đoạn của mã đó qua mã chuẩn,
-// không lặng lẽ mất. Cùng lúc, cụm hai âm tiết bỏ mã: "Theo TDS MT-245" không khớp tên TDS của mã khác.
 func TestTraTungCauByKey(t *testing.T) {
 	doc := docxCau(t, "Câu 1: Vì sao dùng W6169?", "Câu 2: Vì sao cần chất thấm ướt?", "Câu 3: Theo TDS MT-245 thì liều bao nhiêu?")
 	var e *tenv

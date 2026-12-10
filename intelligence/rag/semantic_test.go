@@ -12,8 +12,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
 )
 
-// nhungGia là embedder giả tất định: mỗi chiều là một KHÁI NIỆM (nhóm từ đồng nghĩa); chữ có từ của khái niệm thì chiều đó = 1.
-// Đủ để dựng ca "người hỏi dùng chữ khác tài liệu" mà đường từ khoá không bắt được.
 type nhungGia struct {
 	khaiNiem [][]string
 	goi      int
@@ -31,7 +29,7 @@ func (e *nhungGia) Embed(_ context.Context, texts []string, _ bool) ([][]float32
 	for i, t := range texts {
 		t = normalization.Fold(strings.ToLower(t))
 		v := make([]float32, len(e.khaiNiem)+1)
-		v[len(e.khaiNiem)] = 0.05 // chiều nền: vector không bao giờ bằng 0
+		v[len(e.khaiNiem)] = 0.05
 		for d, ws := range e.khaiNiem {
 			for _, w := range ws {
 				if strings.Contains(t, normalization.Fold(w)) {
@@ -44,7 +42,6 @@ func (e *nhungGia) Embed(_ context.Context, texts []string, _ bool) ([][]float32
 	return out, nil
 }
 
-// xepGia là reranker giả: điểm cao cho đoạn chứa uuTien.
 type xepGia struct{ uuTien string }
 
 func (r xepGia) Rerank(_ context.Context, _ string, docs []string) ([]float64, error) {
@@ -73,7 +70,7 @@ func khoLai() []Document {
 		d("GG", 2, StatusApproved, "2026-01-01", "", ks, nil, "Quy trình giàn giáo", "1. Kiểm tra giàn giáo hằng tuần."),
 		d("BT", 1, StatusApproved, "2025-01-01", "", ks, []string{"PRJ-A"}, "Biện pháp bê tông", "1. Đổ bê tông liên tục, đầm dùi sau mỗi lớp."),
 		d("MAT", 1, StatusApproved, "2025-01-01", "", []string{"giam-doc"}, nil, "Quy chế bàn giao mật", "1. Hồ sơ bàn giao lưu két sắt."),
-		// Cùng mã, bản 1 cho kỹ sư, bản 2 chỉ giám đốc đọc: mỗi người thấy đúng MỘT bản làm căn cứ, không ai thấy xung đột.
+
 		d("QC", 1, StatusApproved, "2025-01-01", "", ks, nil, "Quy chế cấp phối", "1. Vữa trộn tại chỗ theo mác thiết kế."),
 		d("QC", 2, StatusApproved, "2026-01-01", "", []string{"giam-doc"}, nil, "Quy chế cấp phối", "1. Vữa mác đặc biệt, chỉ giám đốc duyệt."),
 	}
@@ -104,11 +101,9 @@ func ksLai(scope string) contracts.Principal {
 	return pr
 }
 
-// Người hỏi dùng chữ khác tài liệu ("bàn giao" ↔ "nghiệm thu"): đường từ khoá không tìm ra, đường lai tìm ra bản ĐANG HIỆU LỰC (v2) —
-// bản cũ, bản nháp không lọt; tài liệu cùng khái niệm mà người hỏi không được đọc (MAT, vai khác) không lọt.
 func TestLaiTimDuocChuKhacTaiLieu(t *testing.T) {
 	ctx := context.Background()
-	const cau = "Ai ký nhận khi bàn giao?" // không chung từ nào với đoạn kỹ sư được đọc
+	const cau = "Ai ký nhận khi bàn giao?"
 	tu := NewMemoryIndex("t", khoLai())
 	tu.Now = func() time.Time { return time.Date(2026, 10, 20, 10, 0, 0, 0, time.UTC) }
 	if ev, err := tu.Retrieve(ctx, ksLai(""), cau, 3); err != nil || len(ev) != 0 {
@@ -124,20 +119,18 @@ func TestLaiTimDuocChuKhacTaiLieu(t *testing.T) {
 			t.Errorf("đoạn không được làm căn cứ / ngoài quyền / ngoài phạm vi lọt vào: %s", e.ID)
 		}
 	}
-	// Người có vai giam-doc thấy MAT: cùng câu, tài liệu được đọc thì được trả (ca cho phép của cùng luật).
+
 	gd := contracts.Principal{ID: "g", TenantID: "t", Kind: contracts.PrincipalUser, Roles: []string{"giam-doc"}}
 	if ev, err := ix.Retrieve(ctx, gd, cau, 3); err != nil || len(ev) == 0 || !strings.HasPrefix(ev[0].ID, "MAT") {
 		t.Errorf("giám đốc phải thấy MAT: %v %v", ids(ev), err)
 	}
 }
 
-// Phạm vi trên đường lai: kỹ sư PRJ-B không thấy biện pháp của PRJ-A dù vector khớp tuyệt đối; kỹ sư PRJ-A thấy.
 func TestLaiPhamVi(t *testing.T) {
 	ix := chiMucLai(t, khoLai(), &nhungGia{khaiNiem: khaiNiemThu})
 	ix.InScope = theoThuocTinh
 	const cau = "Đổ vữa thế nào?"
-	// Không đặt ngưỡng: câu lạc đề với PRJ-B vẫn có đoạn đứng đầu (có thể là thông báo phiên bản của tài liệu khác) — bất biến là BT
-	// không lọt, cả trong đoạn lẫn trong thông báo.
+
 	ev, err := ix.Retrieve(context.Background(), ksLai("PRJ-B"), cau, 3)
 	var n *VersionNotice
 	if containsPrefix(ev, "BT") || errors.As(err, &n) && n.DocumentID == "BT" || err != nil && n == nil {
@@ -148,7 +141,6 @@ func TestLaiPhamVi(t *testing.T) {
 	}
 }
 
-// Cùng mã, bản người hỏi không được đọc KHÔNG lọt dù bản người hỏi đọc được đang làm căn cứ (lọc quyền theo từng BẢN, không theo mã).
 func TestLaiQuyenTheoTungBan(t *testing.T) {
 	ix := chiMucLai(t, khoLai(), &nhungGia{khaiNiem: khaiNiemThu})
 	const cau = "Vữa trộn thế nào?"
@@ -161,7 +153,6 @@ func TestLaiQuyenTheoTungBan(t *testing.T) {
 	}
 }
 
-// Tài liệu khớp nhất có hai bản cùng hiệu lực: báo xung đột như đường từ khoá, không chọn bản nào.
 func TestLaiXungDotPhienBan(t *testing.T) {
 	ix := chiMucLai(t, khoLai(), &nhungGia{khaiNiem: khaiNiemThu})
 	_, err := ix.Retrieve(context.Background(), ksLai(""), "Kiểm tra dàn giáo khi nào?", 3)
@@ -171,8 +162,6 @@ func TestLaiXungDotPhienBan(t *testing.T) {
 	}
 }
 
-// Tài liệu xung đột đứng SAU đoạn làm căn cứ: không thông báo (tài liệu khớp nhất làm căn cứ được), và đoạn của tài liệu xung đột
-// không lọt vào bằng chứng.
 func TestLaiXungDotDungSau(t *testing.T) {
 	ix := chiMucLai(t, khoLai(), &nhungGia{khaiNiem: khaiNiemThu})
 	ev, err := ix.Retrieve(context.Background(), ksLai(""), "Nghiệm thu dàn giáo thế nào?", 3)
@@ -181,8 +170,6 @@ func TestLaiXungDotDungSau(t *testing.T) {
 	}
 }
 
-// Biết im: câu ngoài kho có cosine thấp dưới ngưỡng ⇒ không đoạn nào; với reranker, ngưỡng áp lên điểm xếp lại, và reranker đổi
-// được thứ tự trong nhóm đầu.
 func TestLaiBietImVaXepLai(t *testing.T) {
 	ctx := context.Background()
 	ix := chiMucLai(t, khoLai(), &nhungGia{khaiNiem: khaiNiemThu})
@@ -207,18 +194,16 @@ func TestLaiBietImVaXepLai(t *testing.T) {
 	ix.Semantic.Reranker = xepGia{uuTien: "Kiểm tra giàn giáo trước"}
 	ix.Semantic.MinScore = 0
 	if _, err := ix.Retrieve(ctx, ksLai(""), "Ai lập văn bản bàn giao?", 3); err == nil {
-		// GG (xung đột) được reranker đẩy lên đầu ⇒ thông báo xung đột, không trả đoạn nào.
+
 		t.Errorf("reranker đẩy tài liệu xung đột lên đầu: muốn thông báo, được không lỗi")
 	}
 }
 
-// Thiếu vector (nạp tài liệu mới / đổi model mà chưa nhúng lại) là LỖI dữ liệu nêu cách sửa, không âm thầm chỉ dùng từ khoá;
-// lỗi của embedder đi nguyên nhãn.
 func TestLaiThieuVectorVaLoiEmbedder(t *testing.T) {
 	ctx := context.Background()
 	e := &nhungGia{khaiNiem: khaiNiemThu}
 	ix := chiMucLai(t, khoLai(), e)
-	delete(ix.Semantic.Vectors, EmbedKey("Quy trình nghiệm thu: 1. Biên bản nghiệm thu do tư vấn giám sát lập.")) // đoạn ứng viên NT@v2#0
+	delete(ix.Semantic.Vectors, EmbedKey("Quy trình nghiệm thu: 1. Biên bản nghiệm thu do tư vấn giám sát lập."))
 	if _, err := ix.Retrieve(ctx, ksLai(""), "Ai lập văn bản bàn giao?", 3); contracts.FaultOf(err) != contracts.FaultData || !strings.Contains(err.Error(), "nhúng lại") {
 		t.Errorf("thiếu vector: muốn lỗi dữ liệu nêu 'nhúng lại', được %v", err)
 	}
@@ -227,7 +212,7 @@ func TestLaiThieuVectorVaLoiEmbedder(t *testing.T) {
 	if _, err := ix.Retrieve(ctx, ksLai(""), "Ai lập văn bản bàn giao?", 3); contracts.FaultOf(err) != contracts.ThirdParty("embed", contracts.KindRateLimit) {
 		t.Errorf("lỗi embedder phải giữ nhãn, được %v", err)
 	}
-	// Người hỏi không thấy tài liệu nào: không gọi embedder (không gửi câu hỏi ra ngoài khi chẳng có gì để so).
+
 	e.loi, e.goi = nil, 0
 	la := contracts.Principal{ID: "x", TenantID: "t", Kind: contracts.PrincipalUser, Roles: []string{"khach"}}
 	if ev, err := ix.Retrieve(ctx, la, "Ai lập văn bản bàn giao?", 3); err != nil || len(ev) != 0 || e.goi != 0 {
@@ -243,8 +228,6 @@ func ids(ev []contracts.Evidence) []string {
 	return out
 }
 
-// Chưa đặt ngưỡng điểm (MinScore 0): đường lai vẫn "biết im" bằng luật chủ đề của đường từ khoá — chủ đề ngoài kho thì không đoạn nào,
-// và không gửi câu hỏi ra embedder (soát độc lập 23/10: không ngưỡng thì trước đây không bao giờ im).
 func TestLaiKhongNguongDungLuatChuDe(t *testing.T) {
 	e := &nhungGia{khaiNiem: khaiNiemThu}
 	ix := chiMucLai(t, khoLai(), e)
@@ -261,8 +244,6 @@ func TestLaiKhongNguongDungLuatChuDe(t *testing.T) {
 	}
 }
 
-// Hai bản cùng mã có dòng giống hệt nhau (hoà điểm cả từ khoá lẫn cosine): kết quả không phụ thuộc thứ tự nạp tài liệu (đường bộ nhớ
-// và đường PG phải như nhau — S7D-25; soát độc lập 23/10 bắt 7/3000 kho lật).
 func TestLaiHoaDiemTheoBan(t *testing.T) {
 	docs := []Document{
 		{ID: "A", Tenant: "t", Version: 2, Status: StatusApproved, EffectiveFrom: "2025-01-01", ACL: []string{"ks"}, Title: "Quy trình nghiệm thu", Body: "1. Biên bản nghiệm thu."},

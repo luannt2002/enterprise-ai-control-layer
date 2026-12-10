@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// auditCtxStore ghi lại ngữ cảnh mà pipeline đưa cho WriteAudit (có huỷ chưa, có hạn chót không) rồi chuyển tiếp cho kho thật.
 type auditCtxStore struct {
 	Store
 	mu          sync.Mutex
@@ -26,9 +25,6 @@ func (s *auditCtxStore) WriteAudit(ctx context.Context, a Audit) error {
 	return s.Store.WriteAudit(ctx, a)
 }
 
-// Soát K3 (K3S-01) và soát lại M4 (M4R-03): dòng audit riêng (REFUSED / REPLAYED / VERIFY_FAILED) ghi bằng ngữ cảnh KHÔNG huỷ theo bên gọi
-// nhưng CÓ hạn riêng trong (0, auditTimeout] — bỏ hạn thì kho không trả lời sẽ treo goroutine của handler vô hạn (WithoutCancel gỡ cả hạn
-// chót của bên gọi và của tool). Bên gọi huỷ trước khi chạy: lượt bị từ chối ở C4 vẫn ghi đúng một dòng REFUSED.
 func TestAuditRiengKhongHuyTheoBenGoiVaCoHanRieng(t *testing.T) {
 	var spy *auditCtxStore
 	w := newWorld(t, func(d *Deps) { spy = &auditCtxStore{Store: d.Store}; d.Store = spy })

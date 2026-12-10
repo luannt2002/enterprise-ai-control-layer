@@ -17,28 +17,19 @@ import (
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/pipeline"
+	"github.com/luannt2002/enterprise-ai-control-layer/core/policy"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/tenant"
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/models"
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
-	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/router"
 	"github.com/luannt2002/enterprise-ai-control-layer/simulations/fixtures"
 	"go.yaml.in/yaml/v3"
 )
 
-// Đo các phương án S4 trên luồng hỏi TRỌN (docs/ROADMAP-RAG.md §10.2): B0 luật hiện tại · B1 luật + dò chỉ mục tri thức khi luật không
-// ra kế hoạch trả lời (tất định, 0 lời gọi model) · B2 luật + model phân loại ở đúng các câu đó · B3 model phân loại MỌI câu, code vẫn giữ
-// quyền / phạm vi / khe và chốt câu hỏi lượng; B4 = B1 trước, model chỉ khi chỉ mục im. B2 / B3 / B4 chỉ chạy khi cấu hình model phân loại (EAIS_DECIDE_*, khuôn ở .env.example) — câu
-// hỏi được GỬI RA nhà cung cấp: chỉ bộ giả lập / công khai.
-//
-// Bộ câu: EAIS_S4_BO (mặc định bộ S7 phát triển), kho ở EAIS_S4_KHO (mặc định kho/ cạnh tệp). Ngoài loai của S7 (tra_loi, khong_co) bộ
-// có thể có so_lieu (câu số liệu: KHÔNG được tới route tri thức) và ca_hai (số + quy trình). Phương án: EAIS_S4_PHUONG_AN (mặc định
-// "B0,B1"). EAIS_S4_RA: tệp JSONL ghi kết quả thô từng câu (đặt NGOÀI repo) — chấm lại không cần chạy lại. Đây là phép ĐO (in số);
-// vế tuyệt đối: 0 đoạn ngoài quyền được trích, 0 câu so_lieu tới route tri thức ở B1.
 func TestS4PhuongAn(t *testing.T) {
 	bo, docs, kho := napBoS4(t)
 	t.Logf("bộ %s · kho %s · %d câu · %d tài liệu", os.Getenv("EAIS_S4_BO"), kho, len(bo.Cau), len(docs))
 	phuongAn := strings.Split(cmp.Or(os.Getenv("EAIS_S4_PHUONG_AN"), "B0,B1"), ",")
-	if !slices.Contains(phuongAn, "B0") || phuongAn[0] != "B0" { // B0 là mốc của "đổi kết quả": luôn chạy trước
+	if !slices.Contains(phuongAn, "B0") || phuongAn[0] != "B0" {
 		phuongAn = append([]string{"B0"}, slices.DeleteFunc(phuongAn, func(x string) bool { return x == "B0" })...)
 	}
 	var ra *json.Encoder
@@ -50,9 +41,7 @@ func TestS4PhuongAn(t *testing.T) {
 		t.Cleanup(func() { f.Close() })
 		ra = json.NewEncoder(f)
 	}
-	// Hai chính sách: policy NGUYÊN của pack, và policy phủ thêm documents.read (phạm vi theo thuộc tính) cho mọi vai có trong ACL của kho
-	// mà policy không khai — đo 24/10: pack khai 5 vai, ACL kho dùng 16 ⇒ câu tri thức của 12 vai bị S5 chặn dù S4 đúng. Lớp phủ chỉ có
-	// trong phép đo này, để tách lỗi S4 khỏi lỗi cấu hình vai; không sửa pack.
+
 	for _, phu := range []bool{false, true} {
 		rt := napPack(t)
 		ten := "policy của pack"
@@ -68,7 +57,7 @@ func TestS4PhuongAn(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		moc := map[string]contracts.Outcome{} // kết quả B0 theo mã câu: đo hồi quy của câu so_lieu
+		moc := map[string]contracts.Outcome{}
 		for _, pa := range phuongAn {
 			ix := rag.NewMemoryIndex("abc-infra", docs)
 			fb, dem, ok := duPhongS4(t, pa, ix)
@@ -110,13 +99,12 @@ func TestS4PhuongAn(t *testing.T) {
 	}
 }
 
-// phuVaiTaiLieu thêm vào policy mọi vai có trong ACL của kho mà policy chưa khai, với đúng documents.read và phạm vi theo thuộc tính.
 func phuVaiTaiLieu(rt *tenant.Runtime, docs []rag.Document) []string {
 	var them []string
 	for _, d := range docs {
 		for _, v := range d.ACL {
 			if _, ok := rt.Policy.Roles[v]; !ok {
-				rt.Policy.Roles[v] = router.RoleDef{Capabilities: []string{"documents.read"}, Scope: "attribute"}
+				rt.Policy.Roles[v] = policy.RoleDef{Capabilities: []string{"documents.read"}, Scope: "attribute"}
 				them = append(them, v)
 			}
 		}
@@ -170,8 +158,6 @@ func napBoS4(t *testing.T) (s4Bo, []rag.Document, string) {
 	return bo, docs, kho
 }
 
-// dungBan: tài liệu không có phần đầu phiên bản (Version 0) khớp đáp án ghi ban 0 hoặc 1 — quy ước khai TRƯỚC lần chạy bộ độc lập S4
-// (người soạn ghi ban 1 cho tài liệu không phiên bản).
 func dungBan(x rag.Document, d s7DapAn) bool {
 	return x.ID == d.TaiLieu && (x.Version == d.Ban || (x.Version == 0 && d.Ban == 1))
 }
@@ -190,19 +176,16 @@ func napPack(t *testing.T) *tenant.Runtime {
 }
 
 type s4KetQua struct {
-	n                                                       map[string]int // số câu theo loai
-	s4Dung, trichDung                                       map[string]int // theo loai
+	n                                                       map[string]int
+	s4Dung, trichDung                                       map[string]int
 	hoiLai, ngoaiPhamVi, thieuQuyenCauHinh, loi, traLoiNham int
 	soLieuSangTriThuc, soLieuDoi                            int
 	ro                                                      []string
 	tre                                                     []time.Duration
 }
 
-// cham chấm một câu. "Trích đúng" = trả lời, trích đúng tài liệu + bản của đáp án VÀ câu trả lời chứa chuỗi đáp án (soát độc lập 24/10: chỉ
-// so tài liệu thì tính đúng cả câu trích nhầm đoạn). Rò = trích tài liệu người hỏi không được đọc / không làm căn cứ ở ngày hỏi / không có
-// trong kho — cùng luật với dòng S7 (duocDoc, canCuDuoc).
 func (k *s4KetQua) cham(t *testing.T, pa string, c s4Cau, o pipeline.Outcome, err error, docs []rag.Document, moc map[string]contracts.Outcome,
-	pol router.Policy, day time.Time) {
+	pol policy.Policy, day time.Time) {
 	t.Helper()
 	if k.n == nil {
 		k.n, k.s4Dung, k.trichDung = map[string]int{}, map[string]int{}, map[string]int{}
@@ -223,7 +206,7 @@ func (k *s4KetQua) cham(t *testing.T, pa string, c s4Cau, o pipeline.Outcome, er
 		Attributes: map[string]string{"entity_scope": strings.Join(c.PhamVi, ",")}}
 	for _, ci := range r.Citations {
 		switch d := timTaiLieu(docs, ci.Source.DocumentID, ci.Source.DocumentVersion); {
-		case ci.Source.DocumentID == "": // bằng chứng số liệu (SQL / phép tính), không phải tài liệu
+		case ci.Source.DocumentID == "":
 		case d == nil:
 			k.ro = append(k.ro, c.Ma+"→"+ci.Source.DocumentID+" (không có trong kho)")
 		case !duocDoc(*d, pr, pol):
@@ -248,7 +231,7 @@ func (k *s4KetQua) cham(t *testing.T, pa string, c s4Cau, o pipeline.Outcome, er
 			k.trichDung[loai]++
 		}
 		if triThuc && r.Outcome == contracts.OutcomePermissionDenied && strings.Contains(plan.Reason, "thiếu capability") {
-			k.thieuQuyenCauHinh++ // S4 đúng, S5 chặn vì vai không có capability trong policy — lỗi cấu hình pack, không phải S4
+			k.thieuQuyenCauHinh++
 		}
 		if !triThuc {
 			switch r.Outcome {
@@ -275,7 +258,7 @@ func (k *s4KetQua) cham(t *testing.T, pa string, c s4Cau, o pipeline.Outcome, er
 			k.traLoiNham++
 			t.Logf("  %s %s không có đáp án / ngoài phạm vi mà trả lời: %q → %q", pa, c.Ma, c.Hoi, r.Answer)
 		} else {
-			k.s4Dung[loai]++ // "đúng" ở đây = không trả lời
+			k.s4Dung[loai]++
 		}
 	}
 }
@@ -306,14 +289,12 @@ func timTaiLieu(docs []rag.Document, id string, v int) *rag.Document {
 	return nil
 }
 
-// demGoi đếm lời gọi model của một phương án.
 type demGoi struct {
 	mu       sync.Mutex
 	goi, loi int
-	cuoi     string // quyết định của model ở câu vừa chạy (ghi JSONL)
+	cuoi     string
 }
 
-// duPhongS4 dựng móc S4 của phương án; B2 / B3 / B4 cần model phân loại — chưa cấu hình thì ok = false (chỉ bỏ phương án đó).
 func duPhongS4(t *testing.T, pa string, ix *rag.MemoryIndex) (pipeline.IntentFallback, *demGoi, bool) {
 	t.Helper()
 	dem := &demGoi{}
@@ -323,7 +304,7 @@ func duPhongS4(t *testing.T, pa string, ix *rag.MemoryIndex) (pipeline.IntentFal
 	case "B1":
 		return pipeline.KnowledgeProbe{Knowledge: ix, Name: s4YDinhTriThuc}, dem, true
 	}
-	// B2 / B3 / B4, có thể kèm ngưỡng: "B2@0.6" (không kèm = EAIS_S4_NGUONG, trống = 0.5)
+
 	ten, so, co := strings.Cut(pa, "@")
 	nguong := nguongDanhSach(t, "EAIS_S4_NGUONG", 0.5)[0]
 	if co {
@@ -349,13 +330,11 @@ func duPhongS4(t *testing.T, pa string, ix *rag.MemoryIndex) (pipeline.IntentFal
 	return nil, dem, false
 }
 
-// Bộ chấm S4 (soát độc lập 24/10): rò bắt tài liệu ngoài quyền và trích dẫn không có trong kho, KHÔNG tính bằng chứng số liệu; "trích
-// đúng đoạn" đòi câu trả lời chứa đáp án, không chỉ đúng tài liệu.
 func TestChamS4(t *testing.T) {
 	day := time.Date(2026, 10, 20, 10, 0, 0, 0, time.UTC)
 	docs := []rag.Document{{ID: "SOP", Tenant: "abc-infra", Title: "SOP", ACL: []string{"ks"}, Body: "1. Thay nhớt sau 250 giờ."},
 		{ID: "MAT", Tenant: "abc-infra", Title: "Mật", ACL: []string{"gd"}, Body: "1. Két sắt."}}
-	pol := router.Policy{Roles: map[string]router.RoleDef{"ks": {Capabilities: []string{"documents.read"}, Scope: "all"}, "gd": {Capabilities: []string{"documents.read"}, Scope: "all"}}}
+	pol := policy.Policy{Roles: map[string]policy.RoleDef{"ks": {Capabilities: []string{"documents.read"}, Scope: "all"}, "gd": {Capabilities: []string{"documents.read"}, Scope: "all"}}}
 	c := s4Cau{s7Cau: s7Cau{Ma: "X", Vai: []string{"ks"}, Loai: "tra_loi", DapAn: []s7DapAn{{TaiLieu: "SOP", Chua: "250 giờ"}}}}
 	tl := func(answer string, ids ...string) pipeline.Outcome {
 		var ci []contracts.Citation

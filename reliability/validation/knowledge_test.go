@@ -8,7 +8,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
 )
 
-// testEngine dựng bộ chuẩn hoá từ lexicon mẫu — DỮ LIỆU test, không phải luật của core.
 func testEngine(t *testing.T) *normalization.Engine {
 	t.Helper()
 	e, err := normalization.Compile(normalization.Lexicon{
@@ -64,8 +63,6 @@ func TestBound(t *testing.T) {
 	}
 }
 
-// Lớp kiểm độc lập: số đi liền từ đơn vị nghiệp vụ bị chặn; thời hạn, số bước, chữ bắt đầu bằng
-// "L" / "m" thì không.
 func TestForbidUnitWords(t *testing.T) {
 	words := []string{"lít", "m³", "m3", "khối", "L", "l"}
 	for _, text := range []string{"Từ nay lượng xuất là 5.000 L.", "cấp 4 m3 dầu", "định mức 3 khối", "(−1.500 lít)", "cấp 4000L"} {

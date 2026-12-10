@@ -1,8 +1,5 @@
 package reports
 
-// Bước 3 (HOP-DONG §14.2), phần TR1 và TR2: chống trùng bằng khoá nguồn và vân tay. DUPLICATE chỉ có ở sổ lần giao; không bao giờ tạo
-// bản ghi thứ hai của cùng unit_key.
-
 import (
 	"reflect"
 	"strings"
@@ -10,7 +7,6 @@ import (
 	"time"
 )
 
-// LC21: cùng tin giao hai lần (cùng khoá, cùng nội dung): lần hai DUPLICATE trỏ bản đã có; không thêm bản ghi; tổng không đổi.
 func TestLC21_TR1_CungKhoaCungNoiDung_Duplicate(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc21")
@@ -34,7 +30,6 @@ func TestLC21_TR1_CungKhoaCungNoiDung_Duplicate(t *testing.T) {
 	})
 }
 
-// LC22 (TR2): cùng nội dung, giờ, người gửi nhưng KHÁC mã tin (xuất chồng lấp): DUPLICATE theo vân tay; không thêm bản ghi.
 func TestLC22_TR2_KhacMaTinCungNoiDungGioNguoiGui_Duplicate(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc22")
@@ -53,7 +48,6 @@ func TestLC22_TR2_KhacMaTinCungNoiDungGioNguoiGui_Duplicate(t *testing.T) {
 	})
 }
 
-// LC23 (§5.4): nạp lại nguyên một lô đã nạp: mọi đơn vị DUPLICATE ở lô mới; kho bản ghi, lịch sử, tổng giống hệt; sổ thêm đúng N dòng.
 func TestLC23_NapLaiNguyenLo_MoiDonViDuplicate_TrangThaiCuoiGiongHet(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc23")
@@ -97,7 +91,6 @@ func TestLC23_NapLaiNguyenLo_MoiDonViDuplicate_TrangThaiCuoiGiongHet(t *testing.
 	})
 }
 
-// LC01 (phần trùng): lô có đơn vị giao trùng ngay trong lô: số đơn vị vào = số dòng sổ = tổng kết cục, kể cả DUPLICATE (BB1).
 func TestLC01_LoCoDonViGiaoTrung_BaoToanKeCaDuplicate(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc01d")
@@ -109,7 +102,7 @@ func TestLC01_LoCoDonViGiaoTrung_BaoToanKeCaDuplicate(t *testing.T) {
 		if rc.ByOutcome[OutcomeAccepted] != 2 || rc.ByOutcome[OutcomeDuplicate] != 2 || rc.ByOutcome[OutcomeQuarantined] != 1 {
 			t.Errorf("biên nhận %v, muốn A2 D2 Q1", rc.ByOutcome)
 		}
-		// nguồn sự thật của BB1 là sổ ĐÃ LƯU (GA1 đọc thẳng từ kho, không tin giá trị trả về): một lần giao trùng rơi im lặng khỏi sổ phải bị bắt ở đây
+
 		led, err := env.st.Ledger(ctx, rc.BatchID)
 		if err != nil {
 			t.Fatal(err)
@@ -123,8 +116,6 @@ func TestLC01_LoCoDonViGiaoTrung_BaoToanKeCaDuplicate(t *testing.T) {
 	})
 }
 
-// LC66, §2.4, §3.8: cùng mã nguồn, khác nội dung, không edited_of: bản đến sau HELD id_conflict mang khoá có hậu tố băm; bản đến trước
-// giữ nguyên; không hai bản chung unit_key. Giao lại đúng nội dung xung đột thì gặp chính khoá hậu tố và DUPLICATE.
 func TestLC66_TR1_CungKhoaKhacNoiDung_IdConflictKhoaHauTo(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		for _, order := range [][2]string{{"A", "B"}, {"B", "A"}} {
@@ -160,7 +151,6 @@ func TestLC66_TR1_CungKhoaKhacNoiDung_IdConflictKhoaHauTo(t *testing.T) {
 	})
 }
 
-// LC70, HT-8: tin thiếu hoặc trùng record_id: không hai đơn vị KHÁC nội dung chung một unit_key.
 func TestLC70_KhoaDonVi_ThieuHoacTrungMaNguon_KhongChungKhoa(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc70")
@@ -169,7 +159,7 @@ func TestLC70_KhoaDonVi_ThieuHoacTrungMaNguon_KhongChungKhoa(t *testing.T) {
 			mk(MakeUnitKey(f, "", 1), 0, withRaw("máy 03 1k"), withEntity("E1")),
 			mk(MakeUnitKey(f, "", 2), 300, withRaw("máy 03 2k"), withEntity("E2")),
 			mk(MakeUnitKey(f, "X-1", 3), 600, withRaw("máy 03 3k"), withEntity("E3")),
-			mk(MakeUnitKey(f, "X-1", 4), 900, withRaw("máy 03 4k"), withEntity("E4")), // cùng record_id, khác nội dung
+			mk(MakeUnitKey(f, "X-1", 4), 900, withRaw("máy 03 4k"), withEntity("E4")),
 		}
 		rc := mustBatch(t, ctx, env.st, items...)
 		if err := rc.Conserved(keysOf(items)); err != nil {
@@ -192,8 +182,6 @@ func TestLC70_KhoaDonVi_ThieuHoacTrungMaNguon_KhongChungKhoa(t *testing.T) {
 	})
 }
 
-// LC79 (§5.1 TR2 vế b, §5.3): đơn vị không có sent_at. (i) cùng dòng chữ, cùng số dòng ở hai tệp ngày khác nhau; (ii) hai dòng cùng chữ,
-// khác số dòng, trong một tệp: cả hai vào ở mọi trường hợp (không gộp oan). Đơn vị không có sent_at không vào nhóm TR3.
 func TestLC79_TR2_DonViKhongCoSentAt_KhongGopOan(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc79")
@@ -201,9 +189,9 @@ func TestLC79_TR2_DonViKhongCoSentAt_KhongGopOan(t *testing.T) {
 			return mk(MakeUnitKey(file, seq, 0), 0, withNoSentAt(seq), withDay(day), withRaw(seq+". máy 03 cấp 1000 lít"), func(it *Item) { it.SourceType = "bao_cao_ngay" })
 		}
 		items := []Item{
-			line("bc/2026-10-19.pdf", "2026-10-19", "3"), // (i) cùng dòng chữ, cùng số dòng
+			line("bc/2026-10-19.pdf", "2026-10-19", "3"),
 			line("bc/2026-10-20.pdf", "2026-10-20", "3"),
-			line("bc/2026-10-21.pdf", "2026-10-21", "4"), // (ii) hai dòng cùng chữ trong một tệp
+			line("bc/2026-10-21.pdf", "2026-10-21", "4"),
 			mk(MakeUnitKey("bc/2026-10-21.pdf", "5", 0), 0, withNoSentAt("5"), withDay("2026-10-21"), withRaw("4. máy 03 cấp 1000 lít"), func(it *Item) { it.SourceType = "bao_cao_ngay" }),
 		}
 		rc := mustBatch(t, ctx, env.st, items...)
@@ -221,8 +209,6 @@ func TestLC79_TR2_DonViKhongCoSentAt_KhongGopOan(t *testing.T) {
 	})
 }
 
-// LC80 (TR2 vế b): cùng một tệp báo cáo (cùng nội dung, cùng ngày) giao lại ở đường dẫn khác: mọi đơn vị DUPLICATE theo vân tay, không thêm
-// bản ghi; tổng và báo cáo không đổi.
 func TestLC80_TR2_CungTepDuongDanKhac_MoiDonViDuplicateTheoVanTay(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc80")
@@ -256,7 +242,6 @@ func TestLC80_TR2_CungTepDuongDanKhac_MoiDonViDuplicateTheoVanTay(t *testing.T) 
 	})
 }
 
-// §5.3 không khử trùng theo giá trị: hai lần cấp thật cùng số lít, cách xa nhau, chữ khác nhau: cả hai vào, tổng gồm cả hai.
 func TestKhongKhuTrungTheoGiaTri(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("giatri")
@@ -269,7 +254,6 @@ func TestKhongKhuTrungTheoGiaTri(t *testing.T) {
 	})
 }
 
-// LC28 (BB8): tin giống hệt ở hai tenant: mỗi tenant một bản ghi; không DUPLICATE xuyên tenant.
 func TestLC28_HaiTenantCungTin_KhongDuplicateXuyenTenant(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctxA, _ := newCtx("lc28a")
@@ -280,7 +264,7 @@ func TestLC28_HaiTenantCungTin_KhongDuplicateXuyenTenant(t *testing.T) {
 		if a.Outcome != OutcomeAccepted || b.Outcome != OutcomeAccepted {
 			t.Fatalf("tenant A %+v, tenant B %+v: cả hai phải ACCEPTED", a, b)
 		}
-		// cùng nội dung khác khoá ở tenant B: vân tay chỉ trùng trong CÙNG tenant
+
 		c := mustDeliver(t, ctxB, env.st, "b2", 1, mk("M-2", 0, withSender("S1"), withRaw("máy 03 3k")))
 		if c.Outcome != OutcomeDuplicate || c.RecordRef != "M-1" {
 			t.Errorf("trong cùng tenant B phải DUPLICATE theo vân tay: %+v", c)
@@ -291,7 +275,6 @@ func TestLC28_HaiTenantCungTin_KhongDuplicateXuyenTenant(t *testing.T) {
 	})
 }
 
-// §3.7 trường của hệ: giao lại không ghi đè trace_id của bản ghi có sẵn.
 func TestGiaoLai_KhongGhiDeTraceIdCuaBanCoSan(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("trace")
@@ -307,4 +290,4 @@ func TestGiaoLai_KhongGhiDeTraceIdCuaBanCoSan(t *testing.T) {
 	})
 }
 
-var _ = time.Second // giữ import khi test chạy trên khung tạm
+var _ = time.Second

@@ -1,9 +1,5 @@
 package main
 
-// Tải ảnh đi kèm câu hỏi (KO-17, attachments kind=image). Cầu tải URL do ứng dụng chat gửi ⇒ chống SSRF ở ba tầng: host khớp hậu tố trong IMAGE_HOSTS
-// (https, cổng 443), không theo chuyển hướng, và chặn IP không công khai ở Control của dial — tức IP SAU phân giải, nên đổi DNS giữa lúc kiểm và lúc nối
-// (DNS rebinding) không lọt. Byte chỉ nằm trong bộ nhớ, không ghi đĩa.
-
 import (
 	"bytes"
 	"context"
@@ -12,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	_ "image/gif" // image.DecodeConfig nhận gif / jpeg / png; webp đọc tay (webpSize)
+	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
@@ -26,22 +22,18 @@ import (
 )
 
 const (
-	imageFetchTimeout = 10 * time.Second // mỗi ảnh: nối + tải hết thân (dưới hạn của việc)
-	// maxImagePixels: tổng điểm ảnh MỘT lượt. Proxy model từ chối ảnh cần > 30 000 patch (đo 28/10: 8000×6000 bị từ chối, ~1 000 điểm / patch); chưa
-	// biết trần là mỗi ảnh hay mỗi lượt nên tính chung cả lượt (ảnh của ứng dụng chat đo được ≤ ~4,9 triệu điểm mỗi ảnh, 4 ảnh vẫn dưới trần).
+	imageFetchTimeout = 10 * time.Second
+
 	maxImagePixels = 30_000_000
 )
 
 var errBlockedIP = errors.New("IP không công khai")
 
-// imageTypes: loại (http.DetectContentType trên byte đã tải — không tin Content-Type của máy chủ hay mime_type của bên chat) được gửi model.
 var imageTypes = map[string]bool{"image/jpeg": true, "image/png": true, "image/webp": true, "image/gif": true}
 
-// imageFetcher tải ảnh của một lượt. allow quyết IP được nối (publicIP); chỉ test đổi nó (máy chủ giả chạy trên loopback) — cấu hình chạy thật không có
-// cờ nào mở loopback.
 type imageFetcher struct {
-	hosts  []string // hậu tố host (chữ thường): host == h hoặc kết thúc bằng "." + h
-	max    int64    // trần byte của cả lượt (IMAGE_MAX_BYTES)
+	hosts  []string
+	max    int64
 	client *http.Client
 	allow  func(netip.Addr) bool
 }
@@ -55,25 +47,19 @@ func newImageFetcher(hosts []string, max int64) *imageFetcher {
 		return nil
 	}}
 	f.client = &http.Client{
-		// Proxy để trống (không đọc HTTPS_PROXY): qua proxy thì Control chỉ thấy IP của proxy, không thấy IP thật của máy chủ ảnh.
-		// Không giữ kết nối rảnh: mỗi lượt ≤ maxAttachments ảnh, giữ là treo kết nối tới máy chủ ngoài vô hạn.
+
 		Transport: &http.Transport{DialContext: d.DialContext, ForceAttemptHTTP2: true, TLSHandshakeTimeout: imageFetchTimeout,
 			MaxResponseHeaderBytes: 64 << 10, DisableKeepAlives: true},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }, // 3xx là lỗi: có thể trỏ ra host ngoài danh sách
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	return f
 }
 
-// nonPublic: dải không công khai mà netip không có hàm riêng — 0/8 ("mạng này", nối vào máy mình), CGNAT, 192.0.0.0/24, 198.18/15 (đo kiểm), 240/4 (để dành,
-// gồm 255.255.255.255); và các dải IPv6 nhúng / dịch IPv4 (nhúng được IPv4 nội bộ): NAT64, 6to4 2002::/16, Teredo 2001::/32, IPv4-compatible ::/96
-// (vd. ::7f00:1), SIIT ::ffff:0:0:0/96; cộng site-local cũ fec0::/10.
 var nonPublic = []netip.Prefix{netip.MustParsePrefix("0.0.0.0/8"), netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("192.0.0.0/24"),
 	netip.MustParsePrefix("198.18.0.0/15"), netip.MustParsePrefix("240.0.0.0/4"), netip.MustParsePrefix("64:ff9b::/96"), netip.MustParsePrefix("64:ff9b:1::/48"),
 	netip.MustParsePrefix("2002::/16"), netip.MustParsePrefix("2001::/32"), netip.MustParsePrefix("::/96"), netip.MustParsePrefix("::ffff:0:0:0/96"),
 	netip.MustParsePrefix("fec0::/10")}
 
-// publicIP: IP unicast công khai — không loopback, private, link-local, multicast, không xác định, hay dải trong nonPublic; IPv4 nhúng IPv6 (::ffff:a.b.c.d)
-// xét như IPv4.
 func publicIP(a netip.Addr) bool {
 	a = a.Unmap()
 	if !a.IsGlobalUnicast() || a.IsPrivate() {
@@ -87,8 +73,6 @@ func publicIP(a netip.Addr) bool {
 	return true
 }
 
-// hostOK: host ASCII (asciiOnly) bằng hoặc kết thúc bằng "." + một hậu tố. Host không-ASCII bị chặn: ToLower("İmg…") ra "img…" khớp hậu tố, trong
-// khi Transport quay số tên punycode "xn--…" — một tên miền khác.
 func (f *imageFetcher) hostOK(host string) bool {
 	if !asciiOnly(host) {
 		return false
@@ -102,8 +86,6 @@ func (f *imageFetcher) hostOK(host string) bool {
 	return false
 }
 
-// fetch tải các ảnh của một lượt, tuần tự, chung trần f.max byte và maxImagePixels điểm ảnh; trả data URI base64 đúng thứ tự và tổng byte đã tải. Một ảnh
-// lỗi là cả lượt lỗi. Lỗi không mang URL (chỉ host / IP).
 func (f *imageFetcher) fetch(ctx context.Context, urls []string) (uris []string, total int64, err error) {
 	var px int64
 	for _, raw := range urls {
@@ -124,7 +106,6 @@ func (f *imageFetcher) fetch(ctx context.Context, urls []string) (uris []string,
 	return uris, total, nil
 }
 
-// get tải một ảnh, tối đa left byte.
 func (f *imageFetcher) get(ctx context.Context, raw string, left int64) ([]byte, string, error) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || (u.Port() != "" && u.Port() != "443") || !f.hostOK(u.Hostname()) {
@@ -144,7 +125,7 @@ func (f *imageFetcher) get(ctx context.Context, raw string, left int64) ([]byte,
 	if resp.StatusCode != http.StatusOK {
 		return nil, "", fmt.Errorf("máy chủ ảnh trả %d", resp.StatusCode)
 	}
-	if resp.ContentLength > left { // khai trước là quá: thôi ngay, không tải
+	if resp.ContentLength > left {
 		return nil, "", fmt.Errorf("ảnh quá trần %d byte của lượt", f.max)
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, left+1))
@@ -161,7 +142,6 @@ func (f *imageFetcher) get(ctx context.Context, raw string, left int64) ([]byte,
 	return b, mt, nil
 }
 
-// imageSize đọc cỡ ảnh từ phần đầu (không giải mã điểm ảnh: không tốn RAM theo cỡ ảnh).
 func imageSize(b []byte, mt string) (w, h int, err error) {
 	if mt == "image/webp" {
 		return webpSize(b)
@@ -170,8 +150,6 @@ func imageSize(b []byte, mt string) (w, h int, err error) {
 	return c.Width, c.Height, err
 }
 
-// webpSize đọc cỡ ảnh WebP từ 30 byte đầu (stdlib không có bộ giải WebP; không thêm phụ thuộc chỉ để đọc vài byte đầu). Khối đầu sau "RIFF....WEBP": VP8X
-// (khung mở rộng: cỡ canvas 24 bit trừ 1), VP8L (không mất: 14 bit trừ 1, sau byte 0x2f), "VP8 " (mất: 14 bit, sau mã khởi đầu 9d 01 2a).
 func webpSize(b []byte) (w, h int, err error) {
 	if len(b) < 30 || string(b[:4]) != "RIFF" || string(b[8:12]) != "WEBP" {
 		return 0, 0, errors.New("đầu WebP hỏng")

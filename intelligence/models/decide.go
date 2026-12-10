@@ -13,28 +13,19 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// ProtocolDecide: model quyết định có kiểu (không sinh chữ).
-// POST {base_url} {model, state, questions{tên: {type: "choice", instructions, criteria{nhãn: mô tả}} | {type: "noul", instructions}}}
-// → {model, answers{tên: {probabilities{nhãn: p}} | {noul: p}}}. base_url là URL ĐẦY ĐỦ của điểm cuối (đường dẫn mỗi nơi một khác).
-// Dữ liệu ra ngoài: state và câu hỏi của mỗi lần gọi. Đầu ra là ĐỀ XUẤT có xác suất (P3): xác suất không phải chắc chắn, ngưỡng phải
-// chọn trên bộ có nhãn của chính mình; cùng đầu vào gọi lại có thể lệch vài phần trăm (không tất định).
 const ProtocolDecide = "typed_questions"
 
-// Một quyết định nằm trên đường hỏi (S4) — quá hạn thì luồng giữ kết quả của luật, không chờ như sinh câu trả lời. decideTimeout là
-// trần MỖI lần gửi; decideBudget là trần CẢ lời gọi kể cả thử lại (thử lại theo Retry-After có thể chờ tới maxProviderWait).
 const (
 	decideTimeout = 6 * time.Second
 	decideBudget  = 8 * time.Second
 )
 
-// Decide gọi model quyết định có kiểu.
 type Decide struct {
 	caller
 	URL, APIKey, Model string
-	budget             time.Duration // 0 = decideBudget
+	budget             time.Duration
 }
 
-// NewDecider dựng client theo cấu hình EAIS_DECIDE_*. Model nên ghim mã phiên bản, không dùng bí danh tự chuyển phiên bản.
 func NewDecider(c ServiceConfig) (*Decide, error) {
 	url, err := c.check("DECIDE", ProtocolDecide)
 	if err != nil {
@@ -44,7 +35,6 @@ func NewDecider(c ServiceConfig) (*Decide, error) {
 	return &Decide{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries, Client: client}, URL: url, APIKey: c.APIKey, Model: c.Model}, nil
 }
 
-// Choice trả xác suất từng nhãn của MỘT câu hỏi chọn một trên state, và mã model nhà cung cấp báo (ghi vết).
 func (d *Decide) Choice(ctx context.Context, state any, instructions string, labels map[string]string) (map[string]float64, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, cmp.Or(d.budget, decideBudget))
 	defer cancel()
@@ -64,7 +54,6 @@ func (d *Decide) Choice(ctx context.Context, state any, instructions string, lab
 	return p, resp.Model, nil
 }
 
-// Propositions trả xác suất "đúng" của từng mệnh đề (có / không) trên CÙNG state trong một lần gọi; các mệnh đề được chấm độc lập nhau.
 func (d *Decide) Propositions(ctx context.Context, state any, props map[string]string) (map[string]float64, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, cmp.Or(d.budget, decideBudget))
 	defer cancel()

@@ -19,10 +19,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-// mayModelGia là máy chủ giao thức chat giả của vai ANSWER. Chế độ "ok": trả lời bằng đoạn bằng chứng ĐẦU TIÊN trong thẻ (tiền tố "MÔ HÌNH:"),
-// kèm id của nó và usage 11 / 7 token. Lỗi: "500", "400", "rong" (không lựa chọn nào), "het-gio" (treo tới khi bên gọi huỷ). Sai khuôn (API trả
-// 200, có usage): "van-xuoi" (không phải JSON), "thieu-answer", "id-rong" (answer có chữ, evidence_ids rỗng), "cat" (finish_reason length — client
-// coi là lỗi bad_response). "tu-choi": answer rỗng — từ chối ĐÚNG khuôn. Đếm yêu cầu, giữ phần người dùng của yêu cầu cuối.
 type mayModelGia struct {
 	srv         *httptest.Server
 	n           atomic.Int32
@@ -86,7 +82,6 @@ func newMayModelGia(t *testing.T) *mayModelGia {
 	return m
 }
 
-// datBienAnswer đặt đủ biến vai ANSWER trỏ về máy giả (không thử lại: mỗi lượt đúng một yêu cầu).
 func datBienAnswer(t *testing.T, base string) {
 	t.Setenv("EAIS_ANSWER_PROVIDER", models.ProtocolChat)
 	t.Setenv("EAIS_ANSWER_BASE_URL", base)
@@ -95,14 +90,11 @@ func datBienAnswer(t *testing.T, base string) {
 	t.Setenv("EAIS_ANSWER_MAX_RETRIES", "0")
 }
 
-// nhanMau / nhanMauModel: đầu mẫu câu tri thức của pack construction (knowledge_answer, nói "trích") và của mẫu _model mà s8Env thêm khi bật model.
 const (
 	nhanMau      = "Trích văn bản quy trình"
 	nhanMauModel = "Diễn đạt lại từ văn bản quy trình"
 )
 
-// s8Env dựng app trên pack construction (khi bat: bật answer_model + thêm mẫu knowledge_answer_model mà pack bật model phải có) + kho bộ nhớ đã
-// nạp, và server HTTP với hai token: director (hỏi số liệu) và kỹ sư PRJ-A (hỏi tài liệu). Trả cả lỗi newApp để test cấu hình hỏng.
 func s8Env(t *testing.T, bat bool) (*env, error) {
 	t.Helper()
 	tn := uniqTenant("s8")
@@ -132,7 +124,6 @@ func s8Env(t *testing.T, bat bool) (*env, error) {
 	return &env{t: t, app: a, srv: srv, ts: ts, logs: logs}, nil
 }
 
-// batAnswerModel bật answer_model ở pack chép packDir và thêm mẫu knowledge_answer_model mà pack bật model phải có.
 func batAnswerModel(t *testing.T, packDir string) {
 	t.Helper()
 	for name, line := range map[string]string{"pack.yaml": "answer_model: true\n",
@@ -148,7 +139,6 @@ func batAnswerModel(t *testing.T, packDir string) {
 	}
 }
 
-// hoiS8 hỏi một câu, đòi HTTP 200, trả câu trả lời và usage của lượt (đọc lại qua GET /v1/trace).
 func hoiS8(t *testing.T, e *env, tok, q string) (contracts.AskResponse, usageJSON, string) {
 	t.Helper()
 	r := e.ask(tok, q)
@@ -164,8 +154,6 @@ func hoiS8(t *testing.T, e *env, tok, q string) (contracts.AskResponse, usageJSO
 	return resp, tr.Usage[0], string(b)
 }
 
-// D-RAG-08: model sinh câu S8 CHỈ khi pack bật answer_model VÀ biến vai ANSWER đặt; route số liệu vẫn 0 lời gọi model; lời gọi và token tính vào
-// usage của lượt; bằng chứng đi trong thẻ (dữ liệu, không phải lệnh); câu trả lời mang trích dẫn và ra bằng mẫu <mẫu>_model (không nhãn "trích").
 func TestSinhCauModelBatTheoPack(t *testing.T) {
 	m := newMayModelGia(t)
 	datBienAnswer(t, m.srv.URL)
@@ -178,7 +166,7 @@ func TestSinhCauModelBatTheoPack(t *testing.T) {
 			t.Errorf("%s: muốn 0 yêu cầu tới model, usage extractive 1 lời gọi; được %d yêu cầu, %+v", name, m.n.Load(), u)
 		}
 	}
-	e, err := s8Env(t, false) // pack tham chiếu construction: biến đặt đủ mà pack không bật
+	e, err := s8Env(t, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,9 +204,6 @@ func TestSinhCauModelBatTheoPack(t *testing.T) {
 	}
 }
 
-// Model lỗi (5xx, 4xx, phản hồi rỗng, hết giờ) hay trả bản nháp SAI KHUÔN (văn xuôi, thiếu answer, evidence_ids rỗng — soát KO-5S P1-2): lượt đó
-// trả ĐÚNG câu trích nguyên văn, bằng mẫu thường, như pack không bật — không hỏng lượt. Lời gọi vẫn tính vào usage (API trả 200 có usage: cả token
-// đã tiêu, kể cả phản hồi bị cắt — P2-F); vết S8 ghi "dự phòng" kèm lý do (P2-5); 4xx là lỗi cấu hình ⇒ log ERROR; log không chứa chữ model viết (P2-B).
 func TestSinhCauModelLoiThiTrich(t *testing.T) {
 	m := newMayModelGia(t)
 	datBienAnswer(t, m.srv.URL)
@@ -238,7 +223,7 @@ func TestSinhCauModelLoiThiTrich(t *testing.T) {
 			t.Fatal(err)
 		}
 		f := e.app.model.inner.(answerFallback)
-		f.budget = 300 * time.Millisecond // hết giờ trong test: không chờ trần thật
+		f.budget = 300 * time.Millisecond
 		e.app.model.inner = f
 		m.cheDo.Store(cheDo)
 		before := m.n.Load()
@@ -247,7 +232,7 @@ func TestSinhCauModelLoiThiTrich(t *testing.T) {
 			!strings.Contains(r.Answer, nhanMau) || strings.Contains(r.Answer, nhanMauModel) {
 			t.Errorf("%s: muốn đúng câu trích của extractive bằng mẫu thường %s %q, được %s %q", cheDo, want.Outcome, want.Answer, r.Outcome, r.Answer)
 		}
-		coToken := strings.HasPrefix(lyDo, "bản nháp") || cheDo == "cat" // API trả 200 kèm usage
+		coToken := strings.HasPrefix(lyDo, "bản nháp") || cheDo == "cat"
 		if m.n.Load()-before != 1 || u.Model != "m-gia" || u.Calls != 1 || coToken != (u.InputTokens == 11) {
 			t.Errorf("%s: muốn 1 yêu cầu tới model, 1 lời gọi trong usage (API trả 200: kèm 11 token vào); được %d, %+v", cheDo, m.n.Load()-before, u)
 		}
@@ -260,8 +245,6 @@ func TestSinhCauModelLoiThiTrich(t *testing.T) {
 	}
 }
 
-// Từ chối ĐÚNG khuôn (answer rỗng) là câu trả lời của model, không phải lỗi: "không có" như khi không đoạn nào khớp, KHÔNG quay về trích nguyên văn
-// (soát KO-5S P2-3).
 func TestSinhCauModelTuChoiGiuNguyen(t *testing.T) {
 	m := newMayModelGia(t)
 	datBienAnswer(t, m.srv.URL)
@@ -277,9 +260,6 @@ func TestSinhCauModelTuChoiGiuNguyen(t *testing.T) {
 	}
 }
 
-// HYBRID KHÔNG gọi model (soát KO-5S vòng 2 — đổi thiết kế sau hai vòng rò vế số liệu): phần số liệu giữ nguyên, phần tài liệu trích nguyên văn bằng
-// mẫu thường — câu giao y hệt khi pack không bật; 0 yêu cầu tới model, 0 lời gọi trong usage. Câu một vế nối bằng "và" (không tách được vế tri thức)
-// là ca từng đưa vế số liệu ra model.
 func TestSinhCauModelHybridKhongGoiModel(t *testing.T) {
 	const hoi = "Hôm qua máy 03 được cấp bao nhiêu dầu và quy trình đối soát khi lệch là gì?"
 	m := newMayModelGia(t)
@@ -302,8 +282,6 @@ func TestSinhCauModelHybridKhongGoiModel(t *testing.T) {
 	}
 }
 
-// Câu hỏi mang chuỗi giống bí mật (khoá API, mật khẩu…) không gửi ra model — như lớp viết lại (D-RAG-06, hoi_thoai.go): lượt đó trích nguyên văn bằng
-// mẫu thường, 0 yêu cầu tới model, usage 0 lời gọi, vết S8 ghi lý do (soát KO-5S, P2-3).
 func TestSinhCauModelBiMatKhongGui(t *testing.T) {
 	const hoi = qRAG + " api_key=Abcd1234xyz9876qwe"
 	if traces.Sanitize(hoi) == hoi {
@@ -324,8 +302,6 @@ func TestSinhCauModelBiMatKhongGui(t *testing.T) {
 	}
 }
 
-// Token bí mật đứng ngay sau một chữ toàn chiều rộng (soát KO-5T P2-1): ở câu người gõ có ranh giới từ nên bộ làm sạch nhận ra, còn ở in.Raw — chữ đã gấp
-// về ASCII dính liền — thì không. Phép kiểm phải xét cả câu gốc như lớp viết lại: 0 yêu cầu tới model, câu trích nguyên văn.
 func TestSinhCauModelBiMatSauChuToanKho(t *testing.T) {
 	const hoi = qRAG + " \uFF58sk-AAAAAAAAAAAAAAAAAAAA"
 	if traces.Sanitize(hoi) == hoi {
@@ -343,7 +319,6 @@ func TestSinhCauModelBiMatSauChuToanKho(t *testing.T) {
 	}
 }
 
-// Lưới thứ hai: Request đến không mang cờ Secret (bên gọi khác pipeline) mà Question có chuỗi bộ làm sạch nhận ra thì answerFallback vẫn không gửi.
 func TestSinhCauModelBiMatLuoiThuHai(t *testing.T) {
 	var n atomic.Int32
 	dem := gatewayFunc(func(context.Context, models.Request) (contracts.Draft, error) {
@@ -357,8 +332,6 @@ func TestSinhCauModelBiMatLuoiThuHai(t *testing.T) {
 	}
 }
 
-// Trần mỗi lời gọi theo hạn còn lại của lượt (soát KO-5S P2-4, P2-F, P2-G): hạn còn ít hơn answerReserve thì KHÔNG gọi model — dự phòng ngay — và
-// usage của lượt không tính lời gọi nào (qua đúng meteredModel của app).
 func TestSinhCauModelTheoHanLuot(t *testing.T) {
 	var n atomic.Int32
 	treo := gatewayFunc(func(ctx context.Context, _ models.Request) (contracts.Draft, error) {
@@ -387,7 +360,6 @@ func (g gatewayFunc) Generate(ctx context.Context, req models.Request) (contract
 	return g(ctx, req)
 }
 
-// Lệnh không hỏi (ingest, soát KO-5S P2-7): không dựng model sinh câu, không nói gì về nó, và cấu hình EAIS_ANSWER_* hỏng không chặn được nạp.
 func TestSinhCauModelIngestKhongDung(t *testing.T) {
 	t.Setenv("EAIS_ANSWER_PROVIDER", "giao-thuc-la")
 	packDir, dataRoot := tenantFixtures(t, uniqTenant("s8i"))

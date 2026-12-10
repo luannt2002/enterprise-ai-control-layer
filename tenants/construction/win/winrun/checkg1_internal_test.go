@@ -11,10 +11,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/data/ingestion"
 )
 
-// Bộ kiểm manifest của G1 (docs/04 §6: thiếu hoặc thừa id là KHÔNG ĐẠT, 0 bản ghi rơi im lặng) phải bắt được
-// từng kiểu lệch, ở MỌI trường được so (thực thể, chỉ số, nguồn, ngày, giá trị). Kết quả nạp đúng thì 0 vấn đề;
-// mỗi kiểu hỏng cố ý thì có vấn đề nêu đúng khoá. Trước đây bộ kiểm chỉ chạy trên dữ liệu đúng (TestWinRatchet),
-// nên đột biến làm nó lỏng đi vẫn sống (n36 G1d–G1j).
 func TestCheckG1BatDuocLech(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "manifest.json")
 	if err := os.WriteFile(path, []byte(`{"records":[
@@ -44,7 +40,7 @@ func TestCheckG1BatDuocLech(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		res  ingestion.Result
-		want string // chuỗi phải có trong vấn đề; rỗng = không có vấn đề nào
+		want string
 	}{
 		{"đúng", good, ""},
 		{"thiếu quan sát", ingestion.Result{Quarantined: good.Quarantined}, "k1: muốn quan sát"},
@@ -73,10 +69,6 @@ func TestCheckG1BatDuocLech(t *testing.T) {
 	}
 }
 
-// Manifest của bộ sinh có trường approx (người nhập ghi "khoảng", "≈", "2k"): G1 phải so cờ này với quan sát
-// của bộ nạp, cả hai chiều, và mỗi bản ghi lệch chỉ ra MỘT vấn đề (số "N/M bản ghi khớp" của báo cáo trừ
-// theo số vấn đề). Trước đây checkG1 bỏ qua trường này nên "2k" ra approx=false vẫn tính là khớp
-// (K1, docs/bao-cao/2026-10-21-phan-hoi-roadmap-k1-k5.md).
 func TestCheckG1SoCoUocLuong(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "manifest.json")
 	if err := os.WriteFile(path, []byte(`{"records":[
@@ -102,7 +94,7 @@ func TestCheckG1SoCoUocLuong(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		res  ingestion.Result
-		want string // chuỗi phải có trong vấn đề duy nhất; rỗng = không có vấn đề nào
+		want string
 	}{
 		{"cờ khớp ở cả hai bản ghi", res(true, false), ""},
 		{"manifest approx mà quan sát không", res(false, false), "ka: cờ ước lượng được false, muốn true"},

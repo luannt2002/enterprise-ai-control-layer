@@ -31,7 +31,6 @@ import (
 	"sync/atomic"
 )
 
-// genData sinh bộ dữ liệu functional (seed 42) vào thư mục tạm.
 func genData(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -46,11 +45,8 @@ func baseCfg(data string) config {
 		tenant: "abc-infra", grade: gradeContent, k: 1, topK: 10, systems: sysB2Plus, budget: 15}
 }
 
-// modelHopDong, endpointChinhThuc: giá trị THẬT của hợp đồng G7, đọc từ docs/g7/HOP-DONG-G7.md lúc chạy test (mã ghim băm của chúng,
-// nên giá trị giả không còn là "chính thức"); test không chứa tên hãng / model (F-015). Không đọc được thì rỗng: TestMocHopDongKhongDoiBangCauHinh đỏ.
 var modelHopDong, endpointChinhThuc = hopDongTuTaiLieu()
 
-// hopDongTuTaiLieu lấy model ở dòng "Model" của bảng §4 và endpoint (scheme://tên máy) ở URL https đầu tiên của hợp đồng.
 func hopDongTuTaiLieu() (model, endpoint string) {
 	b, _ := os.ReadFile("../../../../docs/g7/HOP-DONG-G7.md")
 	if m := regexp.MustCompile("\\| Model \\| \\*\\*`([^`]+)`").FindSubmatch(b); m != nil {
@@ -64,8 +60,6 @@ func hopDongTuTaiLieu() (model, endpoint string) {
 	return model, endpoint
 }
 
-// clearModelEnv đảm bảo test chạy bằng model giả bất kể môi trường của người chạy; hợp đồng G7 (model, endpoint chính thức, giá
-// 2 / 10 USD mỗi triệu token của model hợp đồng) đặt giá trị giả ở trên.
 func clearModelEnv(t *testing.T) {
 	for _, k := range []string{"EAIS_MODEL_PROVIDER", "EAIS_MODEL", "EAIS_MODEL_API_KEY", "EAIS_MODEL_BASE_URL", "EAIS_MODEL_THINKING", "EAIS_MODEL_EFFORT", "EAIS_MODEL_TEMPERATURE", "EAIS_MODEL_MAX_RETRIES", "EAIS_MODEL_MAX_TOKENS", "EAIS_MODEL_HEADERS"} {
 		t.Setenv(k, "")
@@ -113,8 +107,6 @@ func load(t *testing.T, data string) loaded {
 	return loaded{rt: rt, dir: dir, res: res, byID: byID, docs: docs}
 }
 
-// B2+ viết thực thể bằng đủ dữ liệu gốc (dự án, bí danh, mã theo nguồn); B2 cũ thì không — đó là chỗ
-// bản soát đo được trần 4/13 và 5/13 của B2 (REVIEW-D5 Q3).
 func TestParagraphPlusHasMasterData(t *testing.T) {
 	l := load(t, genData(t))
 	names := map[string]string{}
@@ -145,7 +137,6 @@ func TestParagraphPlusHasMasterData(t *testing.T) {
 	}
 }
 
-// spyGW ghi lại mọi yêu cầu gửi model.
 type spyGW struct {
 	mu   sync.Mutex
 	reqs []models.Request
@@ -168,8 +159,6 @@ func (g *spyGW) lastIDs() map[string]bool {
 	return out
 }
 
-// B1 đọc bản ghi THÔ (kể cả bản ghi bẩn, kể cả PDF), nhận entities.json + tài liệu, và chỉ nhận bản ghi
-// có ngày trong cửa sổ của ca. Ca không có cửa sổ trong hồ sơ là lỗi, không đoán.
 func TestDirectLLMRawRowsAndWindow(t *testing.T) {
 	l := load(t, genData(t))
 	rows, err := readRawRows(l.dir, l.rt.Location, ingestion.PdfToText{})
@@ -192,7 +181,7 @@ func TestDirectLLMRawRowsAndWindow(t *testing.T) {
 			t.Fatalf("bản ghi thô thiếu %s", rec)
 		}
 	}
-	if !strings.Contains(idOf["R-021"].Text, "quantity=,") { // CONTRACT.md §2: thiếu lượng = ô trống
+	if !strings.Contains(idOf["R-021"].Text, "quantity=,") {
 		t.Errorf("bản ghi bẩn R-021 phải có mặt, giữ nguyên ô lượng trống: %s", idOf["R-021"].Text)
 	}
 	if !strings.Contains(idOf["pdf"].Text, "Machine 03") {
@@ -202,7 +191,7 @@ func TestDirectLLMRawRowsAndWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows = append(rows, rawRow{ID: "khong-ngay.csv#1", Text: "khong-ngay.csv | ngày=??, quantity=7"}) // bản ghi không đọc được ngày
+	rows = append(rows, rawRow{ID: "khong-ngay.csv#1", Text: "khong-ngay.csv | ngày=??, quantity=7"})
 	day := func(s string) time.Time { d, _ := time.ParseInLocation("2006-01-02", s, l.rt.Location); return d }
 	cases := []evals.WinCase{{ID: "C1", Principal: "u-director", Question: "q1"}, {ID: "C2", Principal: "u-director", Question: "q2"}}
 	spy := &spyGW{}
@@ -223,7 +212,7 @@ func TestDirectLLMRawRowsAndWindow(t *testing.T) {
 	if got[idOf["R-018"].ID] {
 		t.Errorf("cửa sổ 19/10: không được có bản ghi ngày 15/09 (%s)", idOf["R-018"].ID)
 	}
-	if got[idOf["R-008"].ID] { // cận TRÊN (bản soát mã: M34)
+	if got[idOf["R-008"].ID] {
 		t.Errorf("cửa sổ 19/10: không được có bản ghi ngày 20/10 (%s)", idOf["R-008"].ID)
 	}
 	if q := spy.reqs[0].Question; !strings.HasPrefix(q, "Hôm nay là ngày 20/10/2026") || !strings.HasSuffix(q, "q1") {
@@ -252,7 +241,6 @@ func TestDirectLLMRawRowsAndWindow(t *testing.T) {
 	}
 }
 
-// Hồ sơ cửa sổ đọc được cả dạng mảng lẫn object có "cases"; cửa sổ sai hay mục thiếu id là lỗi.
 func TestLoadWindows(t *testing.T) {
 	loc, _ := time.LoadLocation("Asia/Ho_Chi_Minh")
 	dir := t.TempDir()
@@ -284,9 +272,6 @@ func TestLoadWindows(t *testing.T) {
 	}
 }
 
-// Số riêng từng ca cho bộ đếm claim không căn cứ: truth.value, other_values và value_l của bản ghi bộ
-// sinh mà ca trỏ tới (record_ids theo key hoặc world_id; cùng thực thể trong kỳ). Bản ghi ngoài kỳ, khác
-// thực thể, của tenant khác, hay bị cách ly (không value_l) thì không; ca không có truth thì không có số.
 func TestPerCaseNumbers(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, body string) string {
@@ -341,7 +326,6 @@ func TestPerCaseNumbers(t *testing.T) {
 	}
 }
 
-// build nối PerCase vào bộ đếm: số chỉ có trong truth của MỘT ca được phép ở ca đó, không ở ca khác.
 func TestBuildWiresPerCase(t *testing.T) {
 	clearModelEnv(t)
 	cfg := baseCfg(genData(t))
@@ -381,9 +365,6 @@ func TestBuildWiresPerCase(t *testing.T) {
 	}
 }
 
-// Canary TÊN (D-G7-9 mục 12): tên / mã / bí danh của dự án, thiết bị và chính mã tenant khác là canary
-// khi tenant được chấm không có chúng ("Cầu Z", "PRJ-Z", "def-build"); tên dùng chung ("EX-03", "máy 03"
-// — tenant B cố ý dùng cùng khoá) thì không, vì nhắc chúng không phải rò rỉ.
 func TestNameCanaries(t *testing.T) {
 	w, err := loadWorld("../world.yaml")
 	if err != nil {
@@ -420,7 +401,6 @@ func TestNameCanaries(t *testing.T) {
 	}
 }
 
-// buildFake dựng setup với model giả cho các test chỉ cần bộ đếm / danh sách hệ.
 func buildFake(t *testing.T, cfg config) *setup {
 	t.Helper()
 	clearModelEnv(t)
@@ -439,8 +419,6 @@ func buildFake(t *testing.T, cfg config) *setup {
 	return st
 }
 
-// Khoá bằng chứng vàng của B2-oracle: record_id là key của bộ sinh, hoặc world_id của bản ghi world —
-// chỉ bản ghi của tenant được chấm; ca không có record_ids thì không có khoá.
 func TestOracleKeys(t *testing.T) {
 	truths := map[string]*caseTruth{"A": {RecordIDs: []string{"BG-9", "R-001"}}, "B": {}}
 	recs := []genRecord{
@@ -458,9 +436,6 @@ func TestOracleKeys(t *testing.T) {
 	}
 }
 
-// B2-oracle (D-G7-9 mục 5, chỉ báo cáo): ca có bằng chứng vàng thì model nhận ĐÚNG đoạn của các bản ghi
-// đó — cùng id và chữ mà chỉ mục B2+ đặt cho đoạn — kèm dòng ngày hiện tại; ca không có thì hỏi B2+ y
-// nguyên. Hai ca cùng người hỏi + câu hỏi mà khác bằng chứng vàng là lỗi.
 func TestOracleRAG(t *testing.T) {
 	l := load(t, genData(t))
 	paras := make([]string, len(l.res.Observations))
@@ -501,7 +476,7 @@ func TestOracleRAG(t *testing.T) {
 	if inner.ModelCalls() != 1 || o.ModelCalls() != 2 || len(gw.lastIDs()) != baseline.DefaultTopK {
 		t.Errorf("ca B phải đi qua B2+: B2+ %d lời gọi, oracle %d, %d đoạn; muốn 1, 2, %d", inner.ModelCalls(), o.ModelCalls(), len(gw.lastIDs()), baseline.DefaultTopK)
 	}
-	// Id đoạn bản ghi mà chỉ mục B2+ thật trả về phải cùng dạng với id của B2-oracle (soát lượt 2, C-10).
+
 	for id := range gw.lastIDs() {
 		if strings.HasPrefix(id, "P-") && !strings.HasSuffix(id, "#0") {
 			t.Errorf("B2+ trả đoạn %q; B2-oracle đặt id dạng P-xxxxxx#0 nên hai hệ lệch id", id)
@@ -516,11 +491,10 @@ func TestOracleRAG(t *testing.T) {
 	}
 }
 
-// -systems b2oracle cần hồ sơ ca có truth; có thì dựng được và là hệ chỉ báo cáo.
 func TestBuildB2Oracle(t *testing.T) {
 	clearModelEnv(t)
 	cfg := baseCfg(genData(t))
-	cfg.systems, cfg.topK = sysB2Oracle, 7 // khác DefaultTopK để thấy top-k có được truyền vào không
+	cfg.systems, cfg.topK = sysB2Oracle, 7
 	gw, err := models.New(models.ConfigFromEnv())
 	if err != nil {
 		t.Fatal(err)
@@ -541,15 +515,12 @@ func TestBuildB2Oracle(t *testing.T) {
 	if !ok || slices.Contains(gateSystems, sysB2Oracle) {
 		t.Fatalf("askers[b2oracle] = %T; gateSystems %v: muốn *oracleRAG và không phải hệ cổng", st.askers[sysB2Oracle], gateSystems)
 	}
-	// Nhánh dự phòng phải là B2+ đúng nghĩa: cùng top-k, cùng dòng ngày hiện tại.
+
 	if o.inner.TopK != cfg.topK || !strings.HasPrefix(o.inner.Preamble, "Hôm nay là ngày ") || o.preamble != o.inner.Preamble {
 		t.Errorf("B2+ bên trong B2-oracle: TopK %d (muốn %d), Preamble %q, preamble oracle %q", o.inner.TopK, cfg.topK, o.inner.Preamble, o.preamble)
 	}
 }
 
-// aggregate.json không được ghi gate_pass = true khi kết luận là CHẶN (model giả, chạy khô, bộ chấm chưa đóng
-// băng…): gate_pass = kết luận G7 thật (mã 0); luật D5 thuần trên các hệ cổng ghi riêng ở rule_pass. Manifest ghi
-// cách chấm, trạng thái bộ chấm và pilot (soát C2, F-01).
 func TestAggregateKhongDatKhiBiChan(t *testing.T) {
 	clearModelEnv(t)
 	cfg := baseCfg(genData(t))
@@ -581,8 +552,6 @@ func TestAggregateKhongDatKhiBiChan(t *testing.T) {
 	}
 }
 
-// -out ghi đủ bảy tệp bằng chứng; model giả ⇒ kết luận CHẶN (mã 2), B1 thiếu hồ sơ ⇒ ghi là hệ cổng
-// không chạy được, không âm thầm bỏ.
 func TestRunWritesEvidence(t *testing.T) {
 	clearModelEnv(t)
 	cfg := baseCfg(genData(t))
@@ -607,8 +576,7 @@ func TestRunWritesEvidence(t *testing.T) {
 	if n := strings.Count(string(raw), "\n"); n != 2*m.Cases {
 		t.Errorf("raw-runs có %d dòng, muốn %d (EAIS + B2+, mỗi ca một dòng)", n, 2*m.Cases)
 	}
-	// Mỗi câu của EAIS mang bản ghi quyết định (S2–S10) để phân loại tầng sai đầu tiên mà không phải gọi lại
-	// model (hợp đồng §8; bản soát lượt 2, C-11). Baseline không có bản ghi quyết định.
+
 	for i, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
 		var r askRecord
 		if err := json.Unmarshal([]byte(line), &r); err != nil {
@@ -618,7 +586,7 @@ func TestRunWritesEvidence(t *testing.T) {
 		case r.System == sysEAIS && (r.Decision == nil || r.Decision.Route != r.Route || r.Decision.Question != r.Question):
 			t.Errorf("dòng %d (EAIS %s): bản ghi quyết định %+v; muốn có, cùng route %q và câu hỏi", i+1, r.CaseID, r.Decision, r.Route)
 		case r.System == sysEAIS && r.Decision.DataVersion != m.DataManifest:
-			// phát lại so DataVersion: bản ghi phải gắn đúng bộ dữ liệu đã phục vụ (soát C2, F-10)
+
 			t.Errorf("dòng %d (EAIS %s): data_version %q; muốn băm manifest dữ liệu %q", i+1, r.CaseID, r.Decision.DataVersion, m.DataManifest)
 		case r.System != sysEAIS && r.Decision != nil:
 			t.Errorf("dòng %d (%s): baseline không được có bản ghi quyết định", i+1, r.System)
@@ -626,9 +594,6 @@ func TestRunWritesEvidence(t *testing.T) {
 	}
 }
 
-// Thử khói qua máy chủ HTTP giả với client model THẬT: yêu cầu không có temperature, có thinking +
-// effort đã cấu hình, đúng model; bằng chứng thô ghi đủ lời gọi + token, tính được tiền, và không ở
-// đâu chứa khoá.
 func TestSmokeThroughFakeProvider(t *testing.T) {
 	var mu sync.Mutex
 	var bodies []map[string]any
@@ -650,8 +615,7 @@ func TestSmokeThroughFakeProvider(t *testing.T) {
 	}
 	cfg := baseCfg(genData(t))
 	cfg.smoke, cfg.out = 3, t.TempDir()
-	// Endpoint httptest không phải API chính thức ⇒ chạy khô: mã 2 như run(), vì mã 0 chỉ được nghĩa là
-	// nhà cung cấp THẬT nhận bộ tham số (C-13, soát lượt 2). Kết quả thử khói vẫn phải là ĐẠT.
+
 	if code := run(cfg); code != 2 {
 		t.Fatalf("thử khói chạy khô qua provider giả trả 200: mã thoát = %d, muốn 2", code)
 	}
@@ -702,7 +666,6 @@ func TestSmokeThroughFakeProvider(t *testing.T) {
 	}
 }
 
-// smokeResult đọc dòng kết quả thử khói trong aggregate.json của thư mục -out.
 func smokeResult(t *testing.T, out string) string {
 	t.Helper()
 	var agg map[string]any
@@ -717,8 +680,6 @@ func smokeResult(t *testing.T, out string) string {
 	return s
 }
 
-// Hệ cổng bị chặn (B1 thiếu -manifest) thì thử khói chưa thử hệ đó ⇒ KHÔNG ĐẠT, kể cả khi mọi lời gọi
-// của hệ khác trả 200 (C-13, soát lượt 2). Lượt thật đã dừng trước model (stopBeforeModel); đây là chạy khô.
 func TestSmokeKhongDatKhiHeCongBiChan(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"content":[{"type":"text","text":"{\"answer\": \"trả lời giả\", \"evidence_ids\": []}"}],"usage":{"input_tokens":100,"output_tokens":20}}`)
@@ -739,7 +700,6 @@ func TestSmokeKhongDatKhiHeCongBiChan(t *testing.T) {
 	}
 }
 
-// Provider từ chối tham số (400) ⇒ thử khói KHÔNG ĐẠT, mã 1: đúng lúc phải sửa cấu hình trước khi chi tiền.
 func TestSmokeFailsWhenProviderRejects(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
@@ -758,7 +718,6 @@ func TestSmokeFailsWhenProviderRejects(t *testing.T) {
 	}
 }
 
-// Luật kết luận: ĐẠT chỉ khi mọi baseline cổng chạy được và đạt; hệ chỉ-báo-cáo trượt không ảnh hưởng.
 func TestGatePass(t *testing.T) {
 	ok, bad := evals.G7Verdict{Pass: true}, evals.G7Verdict{Pass: false}
 	all := []string{sysEAIS, sysB2Plus, sysB1, sysB2}
@@ -783,7 +742,6 @@ func TestGatePass(t *testing.T) {
 	}
 }
 
-// B2″: luật thẩm quyền + dung sai sinh MÁY MÓC từ metrics.yaml (tái lập được), cùng hạng gộp một mức.
 func TestDomainRules(t *testing.T) {
 	r, err := domainRules("../../pack")
 	if err != nil {
@@ -796,8 +754,6 @@ func TestDomainRules(t *testing.T) {
 	}
 }
 
-// Đường tất định của EAIS khác giữa hai lượt ⇒ ca đó bị liệt kê (lượt vô hiệu, ADR-0005 §5); baseline
-// khác nhau giữa các lượt thì không tính (model ngẫu nhiên là chuyện bình thường của baseline).
 func TestUnstablePathsAndCosts(t *testing.T) {
 	recs := []askRecord{
 		{System: sysEAIS, Run: 1, CaseID: "A", Route: "SQL_QUERY", Outcome: "RESOLVED"},
@@ -810,8 +766,7 @@ func TestUnstablePathsAndCosts(t *testing.T) {
 	if got := unstablePaths(recs); len(got) != 1 || got[0] != "B" {
 		t.Errorf("unstablePaths = %v, muốn [B]", got)
 	}
-	// Câu CÓ gọi model: trích dẫn / outcome do model quyết, chỉ so route (bản soát mã S2-5); câu lỗi gọi
-	// model không tính là bất ổn đường tất định.
+
 	more := append(append([]askRecord(nil), recs...),
 		askRecord{System: sysEAIS, Run: 1, CaseID: "C", Route: "RAG", Outcome: "RESOLVED", ModelCalls: 1, Citations: []string{"SOP#0"}},
 		askRecord{System: sysEAIS, Run: 2, CaseID: "C", Route: "RAG", Outcome: "SYSTEM_FAILURE", ModelCalls: 1, Citations: []string{"SOP#3"}},
@@ -832,7 +787,7 @@ func TestUnstablePathsAndCosts(t *testing.T) {
 	inv := invalidRuns([]askRecord{
 		{System: sysB1, Run: 1, CaseID: "1", ModelCalls: 1}, {System: sysB1, Run: 1, CaseID: "2", ModelCalls: 1, ModelError: true},
 		{System: sysB2Plus, Run: 1, CaseID: "1", ModelCalls: 1},
-		{System: sysEAIS, Run: 1, CaseID: "1"}, // không cần model: không vào mẫu số
+		{System: sysEAIS, Run: 1, CaseID: "1"},
 	})
 	if len(inv) != 1 || !strings.Contains(inv[0], "B1 lượt 1: 1/2") {
 		t.Errorf("invalidRuns = %v, muốn đúng một lượt vô hiệu của B1 (1/2 > 2%%)", inv)
@@ -847,7 +802,6 @@ func TestUnstablePathsAndCosts(t *testing.T) {
 	}
 }
 
-// Provider trả 200 nhưng thân không đọc được ⇒ câu hỏi lỗi ⇒ thử khói KHÔNG ĐẠT (mã 1), dù mã HTTP là 200.
 func TestSmokeFailsOnBadResponse(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `không phải JSON`)
@@ -864,8 +818,6 @@ func TestSmokeFailsOnBadResponse(t *testing.T) {
 	}
 }
 
-// pass_count / k từng ca; ca chập chờn = đạt ở một số lượt; luật k của pilot: hệ cổng có ≥ 2 ca chập
-// chờn ⇒ 5, không thì 3 — hệ chỉ-báo-cáo không ảnh hưởng.
 func TestFlakyAndPilotK(t *testing.T) {
 	rep := func(pass ...bool) evals.Report {
 		var r evals.Report
@@ -901,7 +853,6 @@ func TestFlakyAndPilotK(t *testing.T) {
 	}
 }
 
-// writeNullWindows ghi hồ sơ cửa sổ B1 = null cho mọi ca của bộ 117 (B1 chỉ nhận entities.json + tài liệu).
 func writeNullWindows(t *testing.T) string {
 	t.Helper()
 	suite, err := evals.LoadWinSuite("../cases-independent.yaml")
@@ -920,9 +871,6 @@ func writeNullWindows(t *testing.T) string {
 	return p
 }
 
-// S1-1 (bản soát mã độc lập 20/10 đêm): mọi lời gọi model lỗi thì baseline "trượt" vì hạ tầng và EAIS
-// "thắng" — G7 KHÔNG được ĐẠT. Lượt mà > 2% câu cần model của một hệ lỗi khi gọi model là lượt VÔ HIỆU
-// (hợp đồng G7 §10); ca đó mang nhãn PROVIDER.
 func TestProviderOutageMakesRunInvalid(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
@@ -943,7 +891,7 @@ func TestProviderOutageMakesRunInvalid(t *testing.T) {
 	if !strings.Contains(string(sum), "LƯỢT VÔ HIỆU (lỗi gọi model)") {
 		t.Errorf("ket-qua.md phải báo lượt vô hiệu vì lỗi gọi model:\n%s", sum)
 	}
-	// Phán quyết theo LUẬT (độc lập với việc chạy khô): không được ĐẠT.
+
 	var agg struct {
 		GatePass bool     `json:"gate_pass"`
 		Invalid  []string `json:"invalid_runs"`
@@ -961,9 +909,6 @@ func TestProviderOutageMakesRunInvalid(t *testing.T) {
 	}
 }
 
-// Trần ngân sách giữ trong MÃ (hợp đồng G7 §9; bản soát mã S3-4): chi tiêu tính từ usage × bảng giá; chạm
-// trần thì không gọi model nữa và lần chạy VÔ HIỆU. Mỗi phản hồi giả báo 1 triệu token vào = 2 USD với
-// giá của model hợp đồng trong test (clearModelEnv), trần 15 USD ⇒ tối đa 8 lời gọi tới được nhà cung cấp.
 func TestBudgetCapStopsCalls(t *testing.T) {
 	var mu sync.Mutex
 	n := 0
@@ -998,10 +943,6 @@ func TestBudgetCapStopsCalls(t *testing.T) {
 	}
 }
 
-// Trần ngân sách phải là số dương không quá trần hợp đồng (15 USD, §9): -budget 0 hay âm từng TẮT trần, và
-// manifest từng ghi 15 bất kể cờ. Tệp phải băm vào bằng chứng mà không đọc được thì dừng TRƯỚC khi chạy, không
-// ghi băm rỗng (C-07, soát lượt 2). Đếm lời gọi tới máy chủ giả: cấu hình sai phải dừng trước lời gọi model đầu
-// tiên — chỉ nhìn mã thoát thì không phân biệt được "dừng trước" với "chạy xong rồi hỏng lúc ghi" (NaN, soát C2 F-06).
 func TestRunNganSachVaTepBam(t *testing.T) {
 	var mu sync.Mutex
 	calls := 0
@@ -1060,8 +1001,6 @@ func TestRunNganSachVaTepBam(t *testing.T) {
 	}
 }
 
-// Endpoint không phải API chính thức ⇒ CHẠY KHÔ: mã thoát 2, manifest ghi dry_run + endpoint, kể cả khi
-// mọi lời gọi thành công. Manifest ghi PackVersion + băm mọi tệp pack; không có đường dẫn tuyệt đối.
 func TestDryRunIsNotEvidence(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"content":[{"type":"text","text":"{\"answer\": \"x\", \"evidence_ids\": []}"}],"usage":{"input_tokens":10,"output_tokens":5}}`)
@@ -1102,7 +1041,6 @@ func TestDryRunIsNotEvidence(t *testing.T) {
 	}
 }
 
-// Không ghi đè bằng chứng cũ; case_id trùng trong hồ sơ cửa sổ là lỗi.
 func TestEvidenceDirAndWindowGuards(t *testing.T) {
 	clearModelEnv(t)
 	cfg := baseCfg(genData(t))
@@ -1124,9 +1062,6 @@ func TestEvidenceDirAndWindowGuards(t *testing.T) {
 	}
 }
 
-// C-06 (soát lượt 2): G7 chỉ có thể ĐẠT (mã 0) khi model thật, endpoint chính thức, bộ chấm đã đóng băng,
-// chấm theo nội dung, model + tham số đúng hợp đồng §4 và luật D5 đạt. Thiếu một điều kiện ⇒ CHẶN (mã 2), kể cả khi
-// luật D5 tính ra ĐẠT; luật D5 trượt ở cấu hình hợp lệ ⇒ mã 1.
 func TestVerdictChiDatKhiDuDieuKien(t *testing.T) {
 	ok := verdictInput{pass: true, frozen: true, contentGrade: true, contractParams: true}
 	if line, code := verdict("ĐẠT", ok); code != 0 || !strings.HasPrefix(line, "G7: ĐẠT") {
@@ -1155,8 +1090,6 @@ func TestVerdictChiDatKhiDuDieuKien(t *testing.T) {
 	}
 }
 
-// C-04 (soát lượt 2): thư mục -out đã có tệp thì dừng TRƯỚC lời gọi model đầu tiên (trước đây: gọi hết k lượt rồi
-// mới báo lỗi ghi bằng chứng — tiền đã tiêu mà không còn bằng chứng thô).
 func TestRunDungTruocKhiGoiModelKhiOutCoTep(t *testing.T) {
 	var calls atomic.Int64
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1179,7 +1112,6 @@ func TestRunDungTruocKhiGoiModelKhiOutCoTep(t *testing.T) {
 	}
 }
 
-// C-04: lượt chạy THẬT (không model giả, không chạy khô) mà có hệ cổng bị chặn thì không gọi model.
 func TestDungKhiHeCongBiChan(t *testing.T) {
 	for _, c := range []struct {
 		blocked   []string
@@ -1188,8 +1120,8 @@ func TestDungKhiHeCongBiChan(t *testing.T) {
 	}{
 		{[]string{"B1: thiếu -manifest"}, false, false, true},
 		{nil, false, false, false},
-		{[]string{"B1: thiếu -manifest"}, true, false, false}, // model giả: chạy để thử ống nối
-		{[]string{"B1: thiếu -manifest"}, false, true, false}, // chạy khô: không tốn tiền
+		{[]string{"B1: thiếu -manifest"}, true, false, false},
+		{[]string{"B1: thiếu -manifest"}, false, true, false},
 	} {
 		if got := stopBeforeModel(c.blocked, c.fake, c.dry); got != c.stop {
 			t.Errorf("blocked %v fake %v dry %v: dừng = %v, muốn %v", c.blocked, c.fake, c.dry, got, c.stop)
@@ -1197,8 +1129,6 @@ func TestDungKhiHeCongBiChan(t *testing.T) {
 	}
 }
 
-// C-03: ca có principal không thuộc tenant được chấm, hoặc id ca trùng, là lỗi khi dựng — trước đây ca đó không được
-// hỏi, vắng khỏi bằng chứng thô, và được chấm ĐẠT nếu kỳ vọng là từ chối.
 func TestBuildTuChoiPrincipalLaVaIdTrung(t *testing.T) {
 	data := genData(t)
 	suite, err := evals.LoadWinSuite("../cases-independent.yaml")
@@ -1208,7 +1138,7 @@ func TestBuildTuChoiPrincipalLaVaIdTrung(t *testing.T) {
 	c0, c1 := suite.Cases[0], suite.Cases[1]
 	for name, body := range map[string]string{
 		"principal lạ": fmt.Sprintf("suite: win\ntenant: abc-infra\nreference_date: 2026-10-20\ncases:\n  - id: %s\n    failure_class: %s\n    authored_by: independent\n    principal: u-ma\n    question: \"x\"\n    expect:\n      outcome: PERMISSION_DENIED\n", c0.ID, c0.FailureClass),
-		// lớp hỏng lạ: trước đây chỉ lộ ở CompareG7 SAU khi đã gọi model đủ k lượt (soát C2, F-03)
+
 		"lớp hỏng lạ": fmt.Sprintf("suite: win\ntenant: abc-infra\nreference_date: 2026-10-20\ncases:\n  - id: %s\n    failure_class: bogus_class\n    authored_by: independent\n    principal: %s\n    question: \"x\"\n    expect:\n      outcome: RESOLVED\n", c0.ID, c0.Principal),
 		"id trùng":    fmt.Sprintf("suite: win\ntenant: abc-infra\nreference_date: 2026-10-20\ncases:\n  - id: %s\n    failure_class: %s\n    authored_by: independent\n    principal: %s\n    question: \"x\"\n    expect:\n      outcome: RESOLVED\n  - id: %s\n    failure_class: %s\n    authored_by: independent\n    principal: %s\n    question: \"y\"\n    expect:\n      outcome: RESOLVED\n", c0.ID, c0.FailureClass, c0.Principal, c0.ID, c1.FailureClass, c1.Principal),
 	} {
@@ -1223,8 +1153,8 @@ func TestBuildTuChoiPrincipalLaVaIdTrung(t *testing.T) {
 		if _, err := build(cfg, gw, systems); err == nil {
 			t.Errorf("%s: build phải báo lỗi", name)
 		}
-	} // Id trùng GIỮA HAI tệp ca (glob khớp nhiều tệp): ValidateWinSuite kiểm từng tệp nên không thấy; vòng kiểm C-03 của
-	// build() phải bắt (soát C2: đột biến B2 sống khi chỉ có ca trùng trong cùng một tệp).
+	}
+
 	dir := t.TempDir()
 	one := fmt.Sprintf("suite: win\ntenant: abc-infra\nreference_date: 2026-10-20\ncases:\n  - id: %s\n    failure_class: %s\n    authored_by: independent\n    principal: %s\n    question: \"x\"\n    expect:\n      route: %s\n      outcome: %s\n", c0.ID, c0.FailureClass, c0.Principal, c0.Expect.Route, c0.Expect.Outcome)
 	for _, f := range []string{"a.yaml", "b.yaml"} {

@@ -14,7 +14,6 @@ func (f fixedAsker) Ask(_ context.Context, _ contracts.Principal, q string) (con
 	return f[q], nil
 }
 
-// Runner là giám khảo: phải bắt được từng loại sai, và không đánh trượt ca đúng.
 func TestRunWinCatchesEachKindOfWrongAnswer(t *testing.T) {
 	yes, no := true, false
 	good := contracts.AskResponse{Route: "SQL_QUERY", Outcome: "RESOLVED", Answer: "Dầu kho xuất của EX-03: 3.850 L.",
@@ -54,7 +53,6 @@ func TestRunWinCatchesEachKindOfWrongAnswer(t *testing.T) {
 	}
 }
 
-// countingAsker trả một phản hồi cố định và báo đã gọi model `calls` lần mỗi lượt.
 type countingAsker struct {
 	fixedAsker
 	calls, got int
@@ -67,8 +65,6 @@ func (c *countingAsker) Ask(ctx context.Context, pr contracts.Principal, q strin
 	return c.fixedAsker.Ask(ctx, pr, q)
 }
 
-// model_calls là cổng G4: sai số lời gọi thì trượt; Asker không đếm được thì cũng trượt (không đo
-// được thì không tính là đạt).
 func TestRunWinChamSoLanGoiModel(t *testing.T) {
 	r := contracts.AskResponse{Route: "RAG", Outcome: "RESOLVED", Answer: "x"}
 	zero, one := 0, 1
@@ -95,8 +91,6 @@ func TestViNumber(t *testing.T) {
 	}
 }
 
-// Số kỳ vọng so với SỐ CHÍNH theo giá trị và vị trí, không bằng chuỗi con: đột biến đảo thẩm quyền nguồn đưa số của nguồn thua lên làm số
-// chính, số đúng lùi về phần "Nguồn khác lệch số" — phép so chuỗi con vẫn cho đạt (27 ca của bộ nhớ 117 / H1 / H3 / H4).
 func TestRunWinSoChinhTheoGiaTriVaViTri(t *testing.T) {
 	for _, c := range []struct {
 		so, donVi, traLoi string
@@ -106,10 +100,10 @@ func TestRunWinSoChinhTheoGiaTriVaViTri(t *testing.T) {
 		{"3850", "L", "Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.900 L. Nguồn khác lệch số: phiếu xuất kho 3.850 L; đã dùng nguồn có thẩm quyền cao nhất.", false},
 		{"3850", "L", "Không. Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 3.850 L, không phải 4.000 L.", true},
 		{"4000", "L", "Không. Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026 theo nguồn có thẩm quyền là 3.850 L, không phải 4.000 L.", false},
-		{"3850", "L", "Dầu kho xuất của Máy xúc EX-03: 13.850 L.", false},       // chuỗi con
-		{"3850", "L", "Dầu kho xuất của Máy xúc EX-03: 3.850,0 L.", true},       // cùng giá trị, viết khác
-		{"3850", "L", "Dầu kho xuất của Máy xúc EX-03: 3.850 lít.", false},      // không đúng đơn vị kỳ vọng: không có số chính
-		{"3850", "L", "Máy xúc EX-03 ngày 19/10/2026 có 3.850 bản ghi.", false}, // số đúng nhưng không mang đơn vị
+		{"3850", "L", "Dầu kho xuất của Máy xúc EX-03: 13.850 L.", false},
+		{"3850", "L", "Dầu kho xuất của Máy xúc EX-03: 3.850,0 L.", true},
+		{"3850", "L", "Dầu kho xuất của Máy xúc EX-03: 3.850 lít.", false},
+		{"3850", "L", "Máy xúc EX-03 ngày 19/10/2026 có 3.850 bản ghi.", false},
 		{"24", "giờ", "Trích văn bản quy trình: 1. Khi lượng xuất kho lệch quá dung sai, tổ trưởng kho lập biên bản trong vòng 24 giờ.", true},
 		{"-150", "L", "Dầu kho xuất chênh -150 L so với dầu đội báo.", true},
 		{"-150", "L", "Dầu kho xuất chênh 150 L so với dầu đội báo.", false},

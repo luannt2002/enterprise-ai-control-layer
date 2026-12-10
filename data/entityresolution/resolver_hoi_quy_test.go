@@ -7,14 +7,11 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// A-01 — cụm MƠ HỒ cũng phải mang vị trí (Start/End) như cụm không mơ hồ (contracts.AmbiguousMention): luồng hỏi cần biết "03" của
-// "máy 03" nằm ở đâu để không coi nó là một con số, kể cả khi router gỡ bí danh mơ hồ bằng quyền xem hay dự án (khi đó thực thể
-// lấy từ danh sách ứng viên, không có vị trí).
 func TestResolveAmbiguousMentionBytes(t *testing.T) {
 	for _, c := range []struct {
 		text      string
-		ambiguous []string // chữ của các cụm mơ hồ, theo thứ tự nhắc
-		entities  []string // chữ của các cụm rõ
+		ambiguous []string
+		entities  []string
 	}{
 		{"cấp 2k cho máy 03 hôm nay", []string{"máy 03"}, nil},
 		{"Hôm nay MÁY 03 lấy dầu", []string{"MÁY 03"}, nil},

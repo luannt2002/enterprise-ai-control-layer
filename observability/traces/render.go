@@ -6,20 +6,13 @@ import (
 	"text/tabwriter"
 )
 
-// Dấu đánh dấu trong bảng vết (FormatTable). Một bước có thể mang nhiều dấu.
 const (
-	MarkDeviant    = "LỆCH"            // bước chạy nhưng kết quả lệch đường thẳng (Status deviant)
-	MarkError      = "LỖI"             // bước báo lỗi (Status error hoặc có Fault)
-	MarkGap        = "TRỐNG"           // lý do / phương án bị loại chưa được luồng hỏi xuất ra (NotRecorded)
-	MarkBadVerdict = "PHÁN QUYẾT HỎNG" // S9 báo kiểm trượt (verdict "false|…")
+	MarkDeviant    = "LỆCH"
+	MarkError      = "LỖI"
+	MarkGap        = "TRỐNG"
+	MarkBadVerdict = "PHÁN QUYẾT HỎNG"
 )
 
-// FormatTable dựng bảng vết từng bước của MỘT lượt cho người đọc (CLI `eais trace`, GET /v1/trace/{id}?format=table): phần đầu
-// (ai hỏi, câu gì, phiên bản, kết quả, thời gian, lỗi), bảng bước S0…S10, chi tiết từng bước (vào / ra / lý do / phương án bị
-// loại / bằng chứng), và dòng chốt chỉ BƯỚC LỆCH ĐẦU TIÊN.
-//
-// Đánh dấu (xem hằng Mark*): LỆCH, LỖI, TRỐNG (chỗ luồng hỏi chưa xuất ra — ghi rõ là trống, không bịa), PHÁN QUYẾT HỎNG. Hàm thuần:
-// cùng bản ghi cho cùng chuỗi, không đọc đồng hồ hay môi trường.
 func FormatTable(r Record) string {
 	var b strings.Builder
 	d := r.Decision
@@ -85,7 +78,6 @@ func FormatTable(r Record) string {
 	return b.String()
 }
 
-// stepMarks trả các dấu của một bước, theo thứ tự cố định: LỖI, LỆCH, PHÁN QUYẾT HỎNG, TRỐNG.
 func stepMarks(r Record, s Step) []string {
 	var marks []string
 	if s.Status == StatusError || s.Fault != "" {

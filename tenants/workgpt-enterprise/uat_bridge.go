@@ -59,7 +59,6 @@ func ExtractFromUAT(ctx context.Context, uatDSN string) (UATSnapshot, error) {
 		snap.Entities = append(snap.Entities, e)
 	}
 
-	// 1. Trích toàn bộ khách hàng từ zalo_workgpt_customer (ẩn danh PII).
 	rows, err := conn.Query(ctx, `
 		SELECT id, COALESCE(NULLIF(trim(user_name), ''), 'Customer-' || id::text)
 		FROM zalo_workgpt_customer
@@ -89,7 +88,6 @@ func ExtractFromUAT(ctx context.Context, uatDSN string) (UATSnapshot, error) {
 		return UATSnapshot{}, err
 	}
 
-	// 2. Trích toàn bộ bot từ zalo_workgpt_bot.
 	rows, err = conn.Query(ctx, `
 		SELECT id, COALESCE(NULLIF(trim(name), ''), 'Bot-' || id::text)
 		FROM zalo_workgpt_bot
@@ -119,7 +117,6 @@ func ExtractFromUAT(ctx context.Context, uatDSN string) (UATSnapshot, error) {
 		return UATSnapshot{}, err
 	}
 
-	// 3. Trích toàn bộ tổng thời lượng gọi theo ngày từ callcenter_cdrs.
 	rows, err = conn.Query(ctx, `
 		SELECT customer_id, (started_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS day, SUM(duration_sec)::int AS total_sec
 		FROM callcenter_cdrs
@@ -175,7 +172,6 @@ func ExtractFromUAT(ctx context.Context, uatDSN string) (UATSnapshot, error) {
 		return UATSnapshot{}, err
 	}
 
-	// 4. Trích toàn bộ sản lượng tin nhắn Zalo theo bot + ngày từ zalo_workgpt_messages (92,841 tin nhắn).
 	rows, err = conn.Query(ctx, `
 		SELECT row_bot_id, time::date AS day, COUNT(*)::int AS msg_count
 		FROM zalo_workgpt_messages

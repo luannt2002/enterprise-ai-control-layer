@@ -21,10 +21,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// Các test dưới đây CHỈ chạy trên PG thật (smoke E2E của ứng dụng). Thiếu EAIS_PG_* thì bỏ qua; CI có PG và cấm SKIP.
-
-// Khởi động lại giữa chừng không mất vết, không nhân đôi: đóng server + kho, mở kho + app + server mới trên CÙNG database, vết cũ đọc
-// lại byte-đối-byte; nạp lại sau khởi động cho cùng mã lần nạp và 0 bản ghi cách ly mới; healthz báo 503 khi kho đã đóng.
 func TestVetBenQuaKhoiDongLai(t *testing.T) {
 	st, admin := openPG(t)
 	e := newEnv(t, st)
@@ -85,7 +81,6 @@ func runCLI(args ...string) (int, string, string) {
 	return code, out.String(), errb.String()
 }
 
-// runCLIFor như runCLI nhưng giới hạn thời gian: lệnh chạy mãi (serve) bị đột biến thành "chạy được" thì test ĐỎ sau d chứ không treo.
 func runCLIFor(d time.Duration, args ...string) (int, string, string) {
 	ctx, cancel := context.WithTimeout(context.Background(), d)
 	defer cancel()
@@ -94,8 +89,6 @@ func runCLIFor(d time.Duration, args ...string) (int, string, string) {
 	return code, out.String(), errb.String()
 }
 
-// Các lệnh CLI trên PG thật: ingest (lặp lại không nhân đôi), quarantine, trace, trace diff — kể cả ca dùng thật của diff: CÙNG câu, hai
-// MỐC dữ liệu, chỉ đúng bước đầu tiên đổi.
 func TestCLITrenPG(t *testing.T) {
 	st, _ := openPG(t)
 	e := newEnv(t, st)
@@ -110,7 +103,7 @@ func TestCLITrenPG(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "CÁCH LY lần nạp "+e.load.LoadID) || !strings.Contains(out, "THEO LÝ DO") {
 		t.Fatalf("quarantine CLI = %d\n%s%s", code, out, errs)
 	}
-	for _, reason := range []string{"missing_value", "unknown_entity", "out_of_range", "unit_dimension"} { // bốn bản ghi bẩn có chủ ý của world.yaml
+	for _, reason := range []string{"missing_value", "unknown_entity", "out_of_range", "unit_dimension"} {
 		if !strings.Contains(out, "\t"+reason+"\t") {
 			t.Errorf("báo cáo cách ly thiếu lý do %s", reason)
 		}
@@ -142,7 +135,6 @@ func TestCLITrenPG(t *testing.T) {
 		t.Errorf("vết không có: %d, muốn 1", code)
 	}
 
-	// diff: cùng câu, cùng mốc ⇒ khớp; khác câu ⇒ cảnh báo + khác
 	r2 := decodeAs[contracts.AskResponse](t, e.ask(tokDirector, qSQL))
 	if code, out, _ := runCLI("trace", "diff", "-tenant", e.tenantA, r1.TraceID, r2.TraceID); code != 0 || !strings.Contains(out, "KHỚP") {
 		t.Errorf("hai lượt cùng câu cùng mốc: %d\n%s", code, out)
@@ -152,7 +144,6 @@ func TestCLITrenPG(t *testing.T) {
 		t.Errorf("hai lượt khác câu: %d\n%s", code, out)
 	}
 
-	// hai MỐC dữ liệu: đổi số của phiếu kho R-004, nạp lại qua HTTP (server biết), hỏi lại đúng câu cũ
 	csv := filepath.Join(e.dataRoot, e.tenantA, "warehouse.csv")
 	b, err := os.ReadFile(csv)
 	if err != nil {
@@ -185,14 +176,11 @@ func TestCLITrenPG(t *testing.T) {
 		t.Error("báo cáo diff thiếu phiên bản dữ liệu của mốc cũ")
 	}
 
-	// migrate chạy lại được (idempotent)
 	if code, out, errs := runCLI("migrate"); code != 0 || !strings.Contains(out, "migration đã áp") {
 		t.Errorf("migrate CLI = %d %s%s", code, out, errs)
 	}
 }
 
-// Vòng chạy thật của `eais serve -dev`: mở kho từ biến môi trường, nghe loopback cổng tự chọn, phục vụ, tắt gọn khi nhận tín hiệu (ngữ
-// cảnh huỷ) và in tổng kết bộ đếm.
 func TestServeDevChayThat(t *testing.T) {
 	st, _ := openPG(t)
 	e := newEnv(t, st)
@@ -253,7 +241,7 @@ func TestServeDevChayThat(t *testing.T) {
 	case <-time.After(20 * time.Second):
 		t.Fatal("serve không tắt sau khi ngữ cảnh bị huỷ")
 	}
-	// code_version: scripts/chay-thu.sh đối chiếu dòng này với phiên bản đã nhúng bằng -ldflags (đổi định dạng phải đổi cả script).
+
 	for _, want := range []string{"CHẾ ĐỘ DEV — CHỈ DEV", "extractive", "tổng kết", "host_rejected=1", "code_version=" + buildRevision()} {
 		if !strings.Contains(logs.String(), want) {
 			t.Errorf("log của serve thiếu %q:\n%s", want, logs.String())
@@ -261,7 +249,6 @@ func TestServeDevChayThat(t *testing.T) {
 	}
 }
 
-// freshPG tạo một database trống trong cùng cụm PG và trả DSN quản trị / ứng dụng trỏ vào nó; dọn khi test xong.
 func freshPG(t *testing.T, admin, app string) (string, string) {
 	t.Helper()
 	au, err1 := url.Parse(admin)
@@ -288,10 +275,8 @@ func freshPG(t *testing.T, admin, app string) (string, string) {
 	return au.String(), pu.String()
 }
 
-// Kho chưa migrate thì serve và ingest TỪ CHỐI chạy và nói đúng việc cần làm (không phục vụ rồi mất vết ở lượt đầu); sau `eais migrate`
-// thì chạy được.
 func TestKhoChuaMigrateTuChoiKhoiDong(t *testing.T) {
-	_, _ = openPG(t) // bỏ qua nếu không có PG; migrate DB mặc định để các test khác dùng
+	_, _ = openPG(t)
 	admin, app := pgstore.EnvDSN()
 	fa, fp := freshPG(t, admin, app)
 	t.Setenv("EAIS_PG_ADMIN_DSN", fa)

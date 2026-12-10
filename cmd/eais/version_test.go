@@ -17,9 +17,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-// R2-02: phiên bản mã trong vết và trong mã lần nạp không được là "(devel)". Các test dưới đây khoá hàm CHỌN phiên bản cho cả ba nguồn
-// (ldflags, VCS do go build ghi, băm chính binary) và thứ tự ưu tiên của chúng.
-
 func TestPickCodeVersion(t *testing.T) {
 	hash := func() (string, error) { return "abc123", nil }
 	noHash := func() (string, error) { return "", errors.New("không đọc được binary") }
@@ -37,23 +34,23 @@ func TestPickCodeVersion(t *testing.T) {
 		self   func() (string, error)
 		want   string
 	}{
-		// nguồn 1: -ldflags
+
 		{"ldflags", "linked-1", nil, hash, "linked-1"},
 		{"ldflags thắng bản sửa VCS và phiên bản module", "linked-1", bi("v1.2.3", rev(git), modified("true")), hash, "linked-1"},
 		{"ldflags được cắt khoảng trắng và xuống dòng", " linked-1\n", bi("(devel)"), hash, "linked-1"},
 		{"ldflags chỉ có khoảng trắng coi như không có", " \n", bi("(devel)"), hash, binHashPrefix + "abc123"},
-		// nguồn 2: VCS do go build ghi
+
 		{"VCS sạch", "", bi("(devel)", rev(git), modified("false")), noHash, git},
 		{"VCS bẩn", "", bi("(devel)", rev(git), modified("true")), noHash, git + "+dirty"},
 		{"VCS thắng phiên bản module", "", bi("v0.0.0-20261022000000-0123456789ab", rev(git)), noHash, git},
 		{"VCS có khoá mà bản sửa rỗng thì không tính", "", bi("(devel)", rev(""), modified("true")), hash, binHashPrefix + "abc123"},
-		// phiên bản module thật (vd go install pkg@v1.2.3)
+
 		{"phiên bản module thật", "", bi("v1.2.3"), noHash, "v1.2.3"},
-		// nguồn 3: băm chính binary — chỗ trám cho git worktree liên kết / cây không có .git
+
 		{"không VCS, không ldflags: băm binary", "", bi("(devel)"), hash, binHashPrefix + "abc123"},
 		{"phiên bản module rỗng", "", bi(""), hash, binHashPrefix + "abc123"},
 		{"binary không mang build info", "", nil, hash, binHashPrefix + "abc123"},
-		// không có nguồn nào
+
 		{"không đọc được cả binary", "", bi("(devel)"), noHash, "(unknown)"},
 		{"băm rỗng không được coi là phiên bản", "", bi("(devel)"), func() (string, error) { return "", nil }, "(unknown)"},
 	} {
@@ -67,8 +64,6 @@ func TestPickCodeVersion(t *testing.T) {
 	}
 }
 
-// Băm binary là băm THẬT của tệp đang chạy (không phải băm của đường dẫn hay của một chuỗi cố định), và hai bản khác nhau cho phiên bản khác
-// nhau: kiểm trên chính binary của test và trên một tệp tự tạo qua pickCodeVersion.
 func TestSelfSHA256(t *testing.T) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -89,8 +84,6 @@ func TestSelfSHA256(t *testing.T) {
 	}
 }
 
-// buildRevision của chính binary test: không rỗng, không "(devel)", ổn định giữa các lần gọi (tính một lần), và nếu là dạng băm binary thì phần
-// sau tiền tố đúng là băm của binary đang chạy. Test binary không mang VCS nên ở đây đi qua nguồn 3 — chính là ca "git worktree liên kết".
 func TestBuildRevisionThat(t *testing.T) {
 	v := buildRevision()
 	if v == "" || v == "(devel)" || v == "(unknown)" {
@@ -106,8 +99,6 @@ func TestBuildRevisionThat(t *testing.T) {
 	}
 }
 
-// Bộ làm sạch bí mật của vết không được che mất phiên bản mã: một chuỗi hex dài hay có dấu hai chấm / dấu cộng dễ bị nhầm với khoá. Kiểm cả ba
-// dạng phiên bản mà ứng dụng có thể ghi.
 func TestPhienBanMaKhongBiLamSachChe(t *testing.T) {
 	for name, v := range map[string]string{
 		"mã git":              "0123456789abcdef0123456789abcdef01234567",
@@ -122,14 +113,12 @@ func TestPhienBanMaKhongBiLamSachChe(t *testing.T) {
 	}
 }
 
-// -X của trình liên kết lặng lẽ bỏ qua biến không tồn tại hay không phải chuỗi không khởi tạo; script và mã Go phải cùng nói về MỘT biến.
-// Test này đọc tên biến trong scripts/chay-thu.sh rồi đòi mã nguồn của package main khai đúng biến đó, kiểu string, không giá trị khởi tạo.
 func TestBuildVersionLaBienLienKet(t *testing.T) {
 	raw, err := os.ReadFile(repoPath("scripts/chay-thu.sh"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var code []string // bỏ dòng chú thích: phần đầu script có nhắc tới -X main.buildVersion=… để giải thích
+	var code []string
 	for _, l := range strings.Split(string(raw), "\n") {
 		if !strings.HasPrefix(strings.TrimSpace(l), "#") {
 			code = append(code, l)

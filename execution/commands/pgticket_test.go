@@ -1,8 +1,5 @@
 package commands
 
-// Test của kho PG ở mức Store, không qua pipeline: lược đồ của migration, RLS, quyền chỉ-thêm, ràng buộc chống trùng, độ trung thực
-// của đọc lại, và phân loại lỗi. Phần cần PG bỏ qua khi thiếu EAIS_PG_*; phần phân loại thuần (không PG) luôn chạy.
-
 import (
 	"context"
 	"errors"
@@ -26,8 +23,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// richUnit dựng một đơn vị ghi phiếu mà MỌI trường đều mang giá trị khó: số thập phân vượt float64 và có số 0 cuối, bằng chứng theo
-// thứ tự KHÔNG sắp xếp, chữ có dấu, nhiều vai. Dùng để kiểm ReadBack trả đúng từng trường.
 func richUnit(cmd int, caller, key string) WriteUnit {
 	r := req(cmd, key, day1)
 	tid := uuid.NewString()
@@ -57,7 +52,6 @@ func richUnit(cmd int, caller, key string) WriteUnit {
 	}
 }
 
-// sameTicket so hai phiếu từng trường, coi bằng chứng rỗng và nil là một (như pipeline: slices.Equal).
 func sameTicket(a, b TicketRecord) bool {
 	ea, eb := a.Evidence, b.Evidence
 	a.Evidence, b.Evidence = nil, nil
@@ -70,8 +64,6 @@ func mustWrite(t *testing.T, e *pgEnv, tn contracts.TenantID, u WriteUnit) {
 		t.Fatalf("WriteTicket: %v", err)
 	}
 }
-
-// --- độ trung thực của đọc lại -----------------------------------------------------------------------------------------
 
 func TestPGTicketDocLaiDungTungTruong(t *testing.T) {
 	e := newPGEnv(t)
@@ -109,7 +101,6 @@ func TestPGTicketDocLaiDungTungTruong(t *testing.T) {
 	}
 }
 
-// Số âm, số 0, và phiếu không có bằng chứng; vai rỗng. Kiểu cột là numeric nên không có sai số dấu phẩy động.
 func TestPGTicketDocLaiSoAmVaTruongRong(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("fid2")
@@ -132,8 +123,6 @@ func TestPGTicketDocLaiSoAmVaTruongRong(t *testing.T) {
 	}
 }
 
-// ReadBack theo (người gọi, command_id, mã phiếu): không thấy gì thì trả rỗng, KHÔNG lỗi; chỉ audit EXECUTED được trả về, không
-// lẫn REFUSED / REPLAYED / VERIFY_FAILED của cùng command_id.
 func TestPGTicketDocLaiChiLayDungKhoa(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("rb")
@@ -224,17 +213,13 @@ func TestPGTicketTimSoLenhVaPhieuMo(t *testing.T) {
 	}
 }
 
-// --- ghi: ràng buộc chống trùng ----------------------------------------------------------------------------------------
-
-// Phiếu OPEN thứ hai cùng (máy, chỉ số, ngày) trong cùng tenant bị chỉ mục duy nhất từng phần chặn, trả ErrUniqueViolation, và
-// giao dịch bị huỷ NGUYÊN KHỐI: không sót dòng sổ lệnh hay audit của lần thua. Tenant khác cùng khoá thì qua.
 func TestPGTicketPhieuOpenThuHaiBiChan(t *testing.T) {
 	e := newPGEnv(t)
 	tn, other := e.tenant("uq1"), e.tenant("uq1-o")
 	first := richUnit(5, "p-1", "EX-03")
 	mustWrite(t, e, tn, first)
 
-	second := richUnit(6, "p-2", "EX-03") // khác phiếu, khác khoá lệnh, khác người gọi, cùng khoá nghiệp vụ
+	second := richUnit(6, "p-2", "EX-03")
 	err := e.pg.WriteTicket(ctxOf(tn), second)
 	if !errors.Is(err, ErrUniqueViolation) || errors.Is(err, ErrBeforeCommit) || errors.Is(err, ErrCommitUnknown) {
 		t.Fatalf("muốn đúng ErrUniqueViolation, được %v", err)
@@ -246,21 +231,19 @@ func TestPGTicketPhieuOpenThuHaiBiChan(t *testing.T) {
 	if e.openTickets(tn) != 1 || e.ledgerRows(tn) != 1 || e.auditRows(tn, AuditExecuted, "", "") != 1 {
 		t.Errorf("giao dịch thua phải huỷ cả ba dòng: phiếu %d, sổ lệnh %d, EXECUTED %d", e.openTickets(tn), e.ledgerRows(tn), e.auditRows(tn, AuditExecuted, "", ""))
 	}
-	mustWrite(t, e, other, richUnit(6, "p-2", "EX-03")) // tenant khác, cùng khoá nghiệp vụ: độc lập
+	mustWrite(t, e, other, richUnit(6, "p-2", "EX-03"))
 	if e.openTickets(other) != 1 {
 		t.Errorf("tenant khác cùng khoá nghiệp vụ phải ghi được")
 	}
 }
 
-// Khoá chính của sổ lệnh (tenant, người gọi, command_id): cùng khoá, KHÁC khoá nghiệp vụ (nên phiếu INSERT qua) bị chặn ở dòng sổ
-// lệnh, và phiếu vừa INSERT bị huỷ theo (không có phiếu mồ côi). Người gọi khác dùng cùng command_id thì qua.
 func TestPGTicketKhoaChinhSoLenh(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("uq2")
 	first := richUnit(7, "p-1", "EX-03")
 	mustWrite(t, e, tn, first)
 
-	clash := richUnit(7, "p-1", "EX-04") // cùng command_id, cùng người gọi, máy khác
+	clash := richUnit(7, "p-1", "EX-04")
 	err := e.pg.WriteTicket(ctxOf(tn), clash)
 	if !errors.Is(err, ErrUniqueViolation) {
 		t.Fatalf("muốn ErrUniqueViolation, được %v", err)
@@ -272,13 +255,12 @@ func TestPGTicketKhoaChinhSoLenh(t *testing.T) {
 	if n := e.countWhere("discrepancy_tickets", tn, "id = $2", clash.Ticket.ID); n != 0 {
 		t.Errorf("phiếu của lần thua còn sót (mồ côi): %d", n)
 	}
-	mustWrite(t, e, tn, richUnit(7, "p-2", "EX-04")) // người gọi khác, cùng command_id
+	mustWrite(t, e, tn, richUnit(7, "p-2", "EX-04"))
 	if e.openTickets(tn) != 2 || e.ledgerRows(tn) != 2 {
 		t.Errorf("sau hai lần ghi hợp lệ: %d phiếu, %d sổ lệnh, muốn 2 và 2", e.openTickets(tn), e.ledgerRows(tn))
 	}
 }
 
-// Thiếu tenant: mọi hàm từ chối trước khi chạm PG; WriteTicket từ chối bằng ErrBeforeCommit (chắc chắn chưa ghi).
 func TestPGTicketTuChoiKhiThieuTenant(t *testing.T) {
 	e := newPGEnv(t)
 	u := richUnit(8, "p-1", "EX-03")
@@ -300,13 +282,11 @@ func TestPGTicketTuChoiKhiThieuTenant(t *testing.T) {
 	}
 }
 
-// WriteAudit ghi MỘT dòng bằng giao dịch riêng cho REFUSED, REPLAYED, VERIFY_FAILED và giữ nguyên lý do thật; từ chối EXECUTED, vì
-// EXECUTED chỉ được nằm trong đơn vị ghi phiếu (I4).
 func TestPGTicketWriteAuditGiaoDichRieng(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("aud")
 	base := richUnit(9, "p-1", "EX-03").Audit
-	base.TicketID = "" // dòng từ chối không có phiếu
+	base.TicketID = ""
 	for _, c := range []struct {
 		outcome AuditOutcome
 		code    ReasonCode
@@ -335,7 +315,7 @@ func TestPGTicketWriteAuditGiaoDichRieng(t *testing.T) {
 		}
 	}
 	exec := base
-	exec.Outcome, exec.TicketID = AuditExecuted, uuid.NewString() // có mã phiếu: chỉ lời từ chối của WriteAudit chặn được, không phải CHECK của bảng
+	exec.Outcome, exec.TicketID = AuditExecuted, uuid.NewString()
 	if err := e.pg.WriteAudit(ctxOf(tn), exec); err == nil {
 		t.Errorf("WriteAudit phải từ chối EXECUTED (chỉ nằm trong đơn vị ghi phiếu)")
 	}
@@ -347,8 +327,6 @@ func TestPGTicketWriteAuditGiaoDichRieng(t *testing.T) {
 	}
 }
 
-// Mọi đường lỗi của đơn vị ghi phải trả kết nối về pool (huỷ giao dịch trước khi trả lỗi): với pool MỘT kết nối, nếu một lần ghi hỏng giữ
-// lại kết nối thì lời gọi kế tiếp đợi mãi. Kiểm sau ba kiểu hỏng: vi phạm khoá duy nhất, núm F2, ngữ cảnh đã huỷ.
 func TestPGTicketKhongRoKetNoiSauLoi(t *testing.T) {
 	e := newPGEnv(t)
 	st, err := pgstore.Open(context.Background(), withPoolMax(e.appDSN, 1))
@@ -390,10 +368,6 @@ func TestPGTicketKhongRoKetNoiSauLoi(t *testing.T) {
 	}
 }
 
-// --- núm F2: chỉ gắn được từ _test.go ----------------------------------------------------------------------------------------
-
-// "Đường chạy thường không có móc" (HOP-DONG §10): trường beforeAuditInsert mặc định nil và KHÔNG mã sản phẩm nào gán cho nó; chỉ
-// tệp _test.go (export_test.go) gắn. Quét cú pháp mọi tệp .go không phải test của gói.
 func TestPGTicketNumF2ChiGanTuTest(t *testing.T) {
 	if s := NewPGStore(nil); s.beforeAuditInsert != nil {
 		t.Fatalf("NewPGStore phải để núm F2 là nil")
@@ -428,12 +402,8 @@ func TestPGTicketNumF2ChiGanTuTest(t *testing.T) {
 	}
 }
 
-// --- RLS, quyền chỉ-thêm, khoá ngoại (A26) -----------------------------------------------------------------------------------
-
 var newTables = []string{"commands", "discrepancy_tickets", "audit_log"}
 
-// Canary kiểu TestRLSCanaryB cho ba bảng mới: không dòng nào của B tới được từ A (đọc, hỏi đích danh, ghi chéo), và dòng của B CÓ
-// thật trong DB (đối chứng dương: số 0 của A không phải do bảng rỗng).
 func TestPGTicketRLSCanaryB(t *testing.T) {
 	e := newPGEnv(t)
 	a, b := e.tenant("rls-a"), e.tenant("rls-b")
@@ -446,7 +416,6 @@ func TestPGTicketRLSCanaryB(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// qua Store: ngữ cảnh A không thấy gì của B, dù hỏi đúng khoá của B
 	if _, ok, _ := e.pg.FindLedger(ctxOf(a), "b-caller", ub.Ledger.CommandID); ok {
 		t.Errorf("A thấy dòng sổ lệnh của B")
 	}
@@ -454,7 +423,6 @@ func TestPGTicketRLSCanaryB(t *testing.T) {
 		t.Errorf("A đọc lại được dòng của B: %+v %v", st, err)
 	}
 
-	// qua kết nối trần của vai ứng dụng
 	ctx := context.Background()
 	app, err := pgx.Connect(ctx, e.appDSN)
 	if err != nil {
@@ -477,7 +445,7 @@ func TestPGTicketRLSCanaryB(t *testing.T) {
 		}
 		return n
 	}
-	// hai chiều: A không với tới dòng của B, và B không với tới dòng của A
+
 	pairs := []struct {
 		name          string
 		viewer, owner contracts.TenantID
@@ -499,7 +467,7 @@ func TestPGTicketRLSCanaryB(t *testing.T) {
 			}
 		}
 	}
-	// ghi chéo: GUC của bên này mà dòng mang tenant của bên kia → RLS WITH CHECK chặn, từng bảng, hai chiều
+
 	inserts := map[string]string{
 		"discrepancy_tickets": `INSERT INTO discrepancy_tickets (tenant_id, id, status, entity_id, subject_key, metric, day, left_metric, left_value, left_unit,
 			right_metric, right_value, right_unit, diff, approx, formula, evidence, created_by, pack_version, code_version, command_id)
@@ -513,7 +481,7 @@ func TestPGTicketRLSCanaryB(t *testing.T) {
 		for _, pr := range pairs {
 			args := []any{string(pr.owner)}
 			if table == "commands" {
-				args = append(args, pr.ownerTicket) // phiếu có thật của bên kia: lỗi duy nhất còn lại là RLS
+				args = append(args, pr.ownerTicket)
 			}
 			err := pgx.BeginFunc(ctx, app, func(tx pgx.Tx) error {
 				if _, err := tx.Exec(ctx, "SELECT set_config('eais.tenant_id', $1, true)", string(pr.viewer)); err != nil {
@@ -528,7 +496,7 @@ func TestPGTicketRLSCanaryB(t *testing.T) {
 			}
 		}
 	}
-	// đối chứng dương của chính câu INSERT: cùng câu, tenant của GUC, phải ghi được (rồi huỷ)
+
 	err = pgx.BeginFunc(ctx, app, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT set_config('eais.tenant_id', $1, true)", string(a)); err != nil {
 			return err
@@ -543,8 +511,6 @@ func TestPGTicketRLSCanaryB(t *testing.T) {
 	}
 }
 
-// Vai ứng dụng chỉ SELECT + INSERT trên ba bảng: UPDATE, DELETE, TRUNCATE bị từ chối quyền (không phải bị RLS ém), và mọi quyền khác
-// đều vắng (REFERENCES, TRIGGER, MAINTAIN, GRANT OPTION, cả mức cột, cả qua PUBLIC). RLS ENABLE + FORCE, đúng MỘT chính sách.
 func TestPGTicketQuyenChiThemVaDoc(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("perm")
@@ -560,7 +526,7 @@ func TestPGTicketQuyenChiThemVaDoc(t *testing.T) {
 				table, priv).Scan(&got, &grant); err != nil {
 				t.Fatal(err)
 			}
-			// audit_log: SELECT chỉ theo từng cột, trừ reason_detail (migration 0005, C1) ⇒ không có SELECT mức bảng
+
 			if want := priv == "SELECT" && table != "audit_log" || priv == "INSERT"; got != want {
 				t.Errorf("eais_app %s trên %s: được %v, muốn %v", priv, table, got, want)
 			}
@@ -568,7 +534,7 @@ func TestPGTicketQuyenChiThemVaDoc(t *testing.T) {
 				t.Errorf("eais_app %s WITH GRANT OPTION trên %s: không được có", priv, table)
 			}
 		}
-		for _, priv := range []string{"SELECT", "INSERT", "UPDATE", "REFERENCES"} { // mức cột
+		for _, priv := range []string{"SELECT", "INSERT", "UPDATE", "REFERENCES"} {
 			var got bool
 			if err := e.admin.QueryRow(ctx, "SELECT has_any_column_privilege('eais_app', $1, $2)", table, priv).Scan(&got); err != nil {
 				t.Fatal(err)
@@ -595,7 +561,6 @@ func TestPGTicketQuyenChiThemVaDoc(t *testing.T) {
 		}
 	}
 
-	// hành vi thật bằng vai ứng dụng (đã đặt GUC): UPDATE, DELETE, TRUNCATE đều bị từ chối quyền
 	app, err := pgx.Connect(ctx, e.appDSN)
 	if err != nil {
 		t.Fatal(err)
@@ -626,8 +591,6 @@ func TestPGTicketQuyenChiThemVaDoc(t *testing.T) {
 	}
 }
 
-// C1 (lệnh ca chiều 23/10): reason_detail của audit_log giữ lý do THẬT của một lần từ chối (phân biệt "không tồn tại" với "ngoài phạm vi",
-// §4.4) — vai ứng dụng chỉ được GHI cột đó, không được ĐỌC; các cột khác vẫn đọc được (đọc lại sau ghi dùng chúng).
 func TestPGAuditLyDoThatChiGhi(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("lydo")
@@ -666,8 +629,6 @@ func TestPGAuditLyDoThatChiGhi(t *testing.T) {
 	}
 }
 
-// C3 (lệnh ca chiều 23/10): ba bảng của 0004 không nhận tenant_id rỗng, kể cả qua vai quản trị (vượt RLS) — ràng buộc ở lược đồ, không chỉ
-// ở tầng Go. Mỗi bảng: chép một dòng thật sang tenant rỗng phải bị CHECK chặn (23514). Chạy trong giao dịch rồi huỷ: không để lại dòng nào.
 func TestPGBaBangKhongNhanTenantRong(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("rong")
@@ -705,7 +666,7 @@ func TestPGBaBangKhongNhanTenantRong(t *testing.T) {
 			if !errors.As(err, &pe) || pe.Code != "23514" {
 				t.Errorf("%s nhận dòng tenant_id rỗng: muốn CHECK chặn (23514), được %v", st.table, err)
 			}
-			if err == nil { // lọt thì giữ dòng tới cuối giao dịch để bảng sau (khoá ngoại tới phiếu) đo đúng CHECK của nó
+			if err == nil {
 				err = sp.Commit(ctx)
 			} else {
 				err = sp.Rollback(ctx)
@@ -721,9 +682,6 @@ func TestPGBaBangKhongNhanTenantRong(t *testing.T) {
 	}
 }
 
-// A26: dòng sổ lệnh trỏ tới phiếu không có bị khoá ngoại từ chối; khoá ngoại là THƯỜNG (không DEFERRABLE) nên phiếu phải có TRƯỚC —
-// đảo thứ tự INSERT trong cùng giao dịch cũng bị từ chối ngay; không khoá ngoại ngược từ phiếu tới sổ lệnh và không khoá ngoại nào
-// tới bốn bảng mà Load thay thế.
 func TestPGTicketSoLenhMoCoiVaKhoaNgoai(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("fk")
@@ -748,7 +706,7 @@ func TestPGTicketSoLenhMoCoiVaKhoaNgoai(t *testing.T) {
 			if err := fn(tx); err != nil {
 				return err
 			}
-			return errors.New("huỷ có chủ ý") // mọi ca dưới đây chỉ thăm dò: không giữ lại dòng nào
+			return errors.New("huỷ có chủ ý")
 		})
 	}
 	fkCode := func(err error) string {
@@ -758,22 +716,22 @@ func TestPGTicketSoLenhMoCoiVaKhoaNgoai(t *testing.T) {
 		}
 		return fmt.Sprint(err)
 	}
-	// đối chứng dương: trỏ tới phiếu CÓ THẬT thì qua (rồi bị huỷ có chủ ý)
+
 	if err := inTx(func(tx pgx.Tx) error { return insertLedger(tx, cmdID(500), u.Ticket.ID) }); fkCode(err) != "huỷ có chủ ý" {
 		t.Errorf("sổ lệnh trỏ tới phiếu có thật phải ghi được: %v", err)
 	}
-	// phiếu không tồn tại → 23503
+
 	if err := inTx(func(tx pgx.Tx) error { return insertLedger(tx, cmdID(501), uuid.NewString()) }); fkCode(err) != "23503" {
 		t.Errorf("sổ lệnh trỏ tới phiếu không có: muốn 23503, được %v", err)
 	}
-	// phiếu của tenant khác (cùng mã) không thoả khoá ngoại ghép (tenant_id, ticket_id)
+
 	other := e.tenant("fk-o")
 	uo := richUnit(12, "p-1", "EX-03")
 	mustWrite(t, e, other, uo)
 	if err := inTx(func(tx pgx.Tx) error { return insertLedger(tx, cmdID(502), uo.Ticket.ID) }); fkCode(err) != "23503" {
 		t.Errorf("sổ lệnh trỏ tới phiếu của tenant khác: muốn 23503, được %v", err)
 	}
-	// khoá ngoại thường: đảo thứ tự (sổ lệnh trước, phiếu sau) trong cùng giao dịch bị từ chối ngay, không chờ COMMIT
+
 	if err := inTx(func(tx pgx.Tx) error {
 		later := richUnit(13, "p-9", "EX-04")
 		if err := insertLedger(tx, cmdID(503), later.Ticket.ID); err != nil {
@@ -784,7 +742,6 @@ func TestPGTicketSoLenhMoCoiVaKhoaNgoai(t *testing.T) {
 		t.Errorf("đảo thứ tự INSERT phải bị khoá ngoại thường từ chối ngay: %v", err)
 	}
 
-	// cấu trúc khoá ngoại trong catalog
 	var deferrable, validated bool
 	if err := e.admin.QueryRow(ctx, `SELECT condeferrable, convalidated FROM pg_constraint
 		WHERE conrelid = 'commands'::regclass AND confrelid = 'discrepancy_tickets'::regclass AND contype = 'f'`).Scan(&deferrable, &validated); err != nil {
@@ -805,8 +762,6 @@ func TestPGTicketSoLenhMoCoiVaKhoaNgoai(t *testing.T) {
 	}
 }
 
-// Kiểu cột và ràng buộc của lược đồ: số lượng / chênh lệch là numeric (không float), ngày là date; trạng thái bị CHECK = OPEN; chỉ mục
-// duy nhất từng phần đúng khoá và đúng điều kiện; fingerprint đúng dạng sha256.
 func TestPGTicketLuocDoKieuVaRangBuoc(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("schema")
@@ -856,7 +811,6 @@ func TestPGTicketLuocDoKieuVaRangBuoc(t *testing.T) {
 		t.Errorf("khoá chính của sổ lệnh = %q (%v), muốn PRIMARY KEY (tenant_id, caller_id, command_id)", pk, err)
 	}
 
-	// CHECK qua vai ứng dụng: status khác OPEN, fingerprint sai dạng, outcome lạ, EXECUTED không có phiếu
 	app, err := pgx.Connect(ctx, e.appDSN)
 	if err != nil {
 		t.Fatal(err)
@@ -890,8 +844,6 @@ func TestPGTicketLuocDoKieuVaRangBuoc(t *testing.T) {
 	}
 }
 
-// catalogState là dấu vết trạng thái ĐÍCH của migration 0004 trong catalog: quyền từng bên nhận (kể cả PUBLIC), RLS, chính sách, chỉ mục,
-// ràng buộc của ba bảng. Hai trạng thái bằng chữ nghĩa là cùng một trạng thái.
 const catalogStateSQL = `
 SELECT string_agg(x, E'\n' ORDER BY x) FROM (
   SELECT 'acl ' || c.relname || ' ' || coalesce(nullif(a.grantee, 0)::regrole::text, 'PUBLIC') || ' ' || a.privilege_type || ' ' || a.is_grantable
@@ -907,10 +859,6 @@ SELECT string_agg(x, E'\n' ORDER BY x) FROM (
   UNION ALL SELECT 'constraint ' || conrelid::regclass || ' ' || pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = ANY ($2::regclass[])
 ) s(x)`
 
-// Migration 0004 chạy lại được (đầu tệp 0004 hứa vậy): trên database tạm, chạy lại trần tệp hai lần không lỗi và không đổi trạng thái đích;
-// rồi cho database "trôi" khỏi trạng thái đích (quyền cấp thêm, tắt FORCE hay RLS, xoá hoặc mở toang chính sách) — mỗi kiểu trôi phải
-// THẤY được trong catalogState (ca âm của chính bộ so) — và chạy lại tệp phải đưa về đúng trạng thái đích. Từ 0005 (C1, C3 của lệnh ca
-// chiều 23/10) trạng thái đích của ba bảng là 0004 cộng 0005, nên "chạy lại" là chạy chuỗi 0004 rồi 0005.
 func TestPGTicketMigration0004ChayLai(t *testing.T) {
 	e := newScratchEnv(t, "mig")
 	ctx := context.Background()
@@ -968,15 +916,11 @@ func TestPGTicketMigration0004ChayLai(t *testing.T) {
 	}
 }
 
-// --- phân loại lỗi: thuần, không cần PG -------------------------------------------------------------------------------------
-
-// retryableErr giả một lỗi "chưa gửi gì tới máy chủ" theo đúng giao diện mà pgconn.SafeToRetry tìm (ví dụ ngữ cảnh đã huỷ trước COMMIT).
 type retryableErr struct{ safe bool }
 
 func (e retryableErr) Error() string     { return "lỗi giả" }
 func (e retryableErr) SafeToRetry() bool { return e.safe }
 
-// lockLikeErr giả pgconn.connLockError "conn closed": SafeToRetry() = true và mở ra pgconn.ErrConnClosed.
 type lockLikeErr struct{}
 
 func (lockLikeErr) Error() string     { return "conn closed" }
@@ -987,16 +931,13 @@ func pgErr(code, severity string) error {
 	return &pgconn.PgError{Code: code, Severity: severity, SeverityUnlocalized: severity, Message: "lỗi giả"}
 }
 
-// Bảng phân loại khớp bảng ĐO của U1 (HOP-DONG §15): lỗi một câu lệnh trước COMMIT luôn là "chắc chắn chưa ghi"; lỗi của chính
-// COMMIT chỉ là "chắc chắn chưa ghi" khi COMMIT chưa rời máy (SafeToRetry) hoặc PG trả một lỗi mức ERROR (giao dịch đã huỷ); mọi
-// trường hợp còn lại là không biết. Vi phạm khoá duy nhất 23505 ở đâu cũng là ErrUniqueViolation.
 func TestPGTicketPhanLoaiLoi(t *testing.T) {
 	deadline := context.DeadlineExceeded
 	type row struct {
 		name   string
 		err    error
-		stmt   error // sentinel mong đợi khi lỗi đến từ MỘT CÂU LỆNH trước COMMIT
-		commit error // sentinel mong đợi khi lỗi đến từ chính COMMIT
+		stmt   error
+		commit error
 	}
 	for _, c := range []row{
 		{"23505", pgErr("23505", "ERROR"), ErrUniqueViolation, ErrUniqueViolation},
@@ -1014,12 +955,12 @@ func TestPGTicketPhanLoaiLoi(t *testing.T) {
 		{"conn closed bọc nhiều lớp", fmt.Errorf("COMMIT: %w", lockLikeErr{}), ErrBeforeCommit, ErrCommitUnknown},
 		{"đã gửi một phần (không SafeToRetry)", retryableErr{safe: false}, ErrBeforeCommit, ErrCommitUnknown},
 		{"COMMIT trả tag ROLLBACK", pgx.ErrTxCommitRollback, ErrBeforeCommit, ErrBeforeCommit},
-		// C7 (lệnh ca chiều 23/10): chỉ mức ERROR mới là "chắc chắn chưa ghi"; mức rỗng, lạ hay chỉ có bản dịch ⇒ không biết
+
 		{"mức nghiêm trọng rỗng", pgErr("40001", ""), ErrBeforeCommit, ErrCommitUnknown},
 		{"mức nghiêm trọng lạ", pgErr("XX000", "WEIRD"), ErrBeforeCommit, ErrCommitUnknown},
 		{"WARNING", pgErr("01000", "WARNING"), ErrBeforeCommit, ErrCommitUnknown},
 		{"chỉ có mức đã dịch", &pgconn.PgError{Code: "40001", Severity: "LỖI", Message: "lỗi giả"}, ErrBeforeCommit, ErrCommitUnknown},
-		// C17S-10: bản không dịch thắng bản đã dịch (máy chủ khác ngôn ngữ), và khi thiếu bản không dịch thì lùi về bản đã dịch "ERROR"
+
 		{"bản dịch FEHLER, bản gốc ERROR", &pgconn.PgError{Code: "40001", Severity: "FEHLER", SeverityUnlocalized: "ERROR", Message: "lỗi giả"}, ErrBeforeCommit, ErrBeforeCommit},
 		{"chỉ có Severity ERROR (không bản gốc)", &pgconn.PgError{Code: "40001", Severity: "ERROR", Message: "lỗi giả"}, ErrBeforeCommit, ErrBeforeCommit},
 	} {

@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// Cổng hướng import (F-029): phần chung của việc nạp pack không import gói nào của repo — nhất là data/ và intelligence/ (động cơ
-// QUERY). Thêm một import nội bộ vào đây là kéo động cơ vào mọi pack, kể cả pack chỉ-tài-liệu.
 func TestMetaKhongImportGoiNoiBo(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {

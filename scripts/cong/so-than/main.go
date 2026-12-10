@@ -1,15 +1,3 @@
-// Lệnh so-than: so THÂN test giữa hai cây mã (F-034). scripts/cong/so_ten.py chỉ so (gói, tên test) + trạng thái, nên đảo kỳ vọng mà
-// giữ tên (ddf4037) vẫn ra "0 đổi". Ở đây mọi khai báo mức gói của tệp *_test.go — hàm Test* / Benchmark* / Fuzz*, và cả bảng kỳ vọng,
-// hàm trợ giúp — được tách bằng go/parser (không vỡ vì ngoặc trong chuỗi) rồi so theo DÃY TOKEN (go/scanner, bỏ comment và dấu chấm
-// phẩy tự chèn): đổi comment, định dạng hay chỗ đặt không tính; đổi một chữ trong thân thì tính.
-//
-// Dùng (từ gốc repo; cây gốc dựng bằng git worktree add --detach <thư mục> <mốc>):
-//
-//	go run ./scripts/cong/so-than <cây gốc> <cây mới> [tệp đổi có chủ ý]
-//
-// Tệp đổi có chủ ý: mỗi dòng "<tên> <lý do>" — tên là tên hàm test / khai báo (khớp ở mọi gói); dòng trống và dòng bắt đầu bằng # bỏ
-// qua. Mã thoát: 0 mọi khai báo đổi đều có trong tệp · 1 có khai báo đổi mà không khai, hoặc mục khai không đổi (thừa) · 2 lỗi dùng,
-// mục không lý do, cây không có test, hay không đọc / không dịch được tệp.
 package main
 
 import (
@@ -31,7 +19,6 @@ import (
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
-// khai là một khai báo mức gói của tệp _test.go: thân dạng dãy token, và có phải hàm test hay không.
 type khai struct {
 	than string
 	test bool
@@ -129,8 +116,6 @@ func run(args []string, out, errw io.Writer) int {
 	return 0
 }
 
-// docCay đọc mọi tệp _test.go dưới root (bỏ thư mục ẩn và testdata/, như công cụ go) thành bản đồ "<thư mục gói> <tên>" → khai báo.
-// Hai khai báo cùng khoá (gói p và p_test cùng thư mục, nhiều hàm init) được nối thân: đổi ở bất kỳ bản nào vẫn hiện.
 func docCay(root string) (map[string]khai, error) {
 	out := map[string]khai{}
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -192,7 +177,6 @@ func docCay(root string) (map[string]khai, error) {
 	return out, err
 }
 
-// laTest theo luật của go test: tiền tố Test / Benchmark / Fuzz, chữ ngay sau (nếu có) không phải chữ thường.
 func laTest(ten string) bool {
 	for _, p := range []string{"Test", "Benchmark", "Fuzz"} {
 		if rest, ok := strings.CutPrefix(ten, p); ok {
@@ -203,7 +187,6 @@ func laTest(ten string) bool {
 	return false
 }
 
-// tenKieu trả tên kiểu nhận của phương thức (bỏ * và tham số kiểu).
 func tenKieu(e ast.Expr) string {
 	switch x := e.(type) {
 	case *ast.StarExpr:
@@ -218,7 +201,6 @@ func tenKieu(e ast.Expr) string {
 	return fmt.Sprintf("%T", e)
 }
 
-// dayToken: dãy token của src, bỏ comment và dấu chấm phẩy tự chèn ở cuối dòng — đổi định dạng hay comment không đổi dãy.
 func dayToken(src []byte) string {
 	fset := token.NewFileSet()
 	var s scanner.Scanner
@@ -241,7 +223,6 @@ func dayToken(src []byte) string {
 	return sb.String()
 }
 
-// docCoY đọc tệp đổi có chủ ý: "<tên> <lý do>" mỗi dòng.
 func docCoY(path string) (map[string]string, error) {
 	f, err := os.Open(path)
 	if err != nil {

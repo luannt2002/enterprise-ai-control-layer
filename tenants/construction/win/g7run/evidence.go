@@ -21,18 +21,13 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-// Bằng chứng thô của một lần chạy G7 (ADR-0005 §7, -out): không có bằng chứng thô thì không có kết
-// luận G7. Mọi đường dẫn trong bằng chứng là tương đối hoặc chỉ tên tệp; không ghi tên máy, người dùng,
-// khoá. Khoá nằm ở header HTTP, không bao giờ ở thân yêu cầu.
-
-// modelCall là một lần gửi HTTP tới model (models.MessagesTrace).
 type modelCall struct {
 	Attempt      int             `json:"attempt"`
 	Status       int             `json:"status"`
 	LatencyMS    float64         `json:"latency_ms"`
 	Request      json.RawMessage `json:"request,omitempty"`
 	Response     json.RawMessage `json:"response,omitempty"`
-	RawResponse  string          `json:"raw_response,omitempty"` // phản hồi không phải JSON
+	RawResponse  string          `json:"raw_response,omitempty"`
 	Error        string          `json:"error,omitempty"`
 	InputTokens  int             `json:"input_tokens"`
 	OutputTokens int             `json:"output_tokens"`
@@ -40,7 +35,6 @@ type modelCall struct {
 	CacheWrite   int             `json:"cache_creation_input_tokens"`
 }
 
-// askRecord là bằng chứng thô của MỘT câu hỏi trong MỘT lượt của MỘT hệ.
 type askRecord struct {
 	System     string   `json:"system"`
 	Run        int      `json:"run"`
@@ -51,24 +45,18 @@ type askRecord struct {
 	Outcome    string   `json:"outcome"`
 	Answer     string   `json:"answer"`
 	Candidates []string `json:"candidates,omitempty"`
-	Conflicts  []string `json:"conflicts,omitempty"` // khoá xung đột; "*" = chờ người duyệt
-	Citations  []string `json:"citations,omitempty"` // id bằng chứng được trích
+	Conflicts  []string `json:"conflicts,omitempty"`
+	Citations  []string `json:"citations,omitempty"`
 	ModelCalls int      `json:"model_calls"`
 	LatencyMS  float64  `json:"latency_ms"`
 	Error      string   `json:"error,omitempty"`
-	// ModelError: câu cần model mà lời gọi model hỏng sau thử lại (hoặc baseline lỗi khi hỏi). Ca đó
-	// trượt với nhãn PROVIDER; quá 2% câu như vậy trong một lượt của một hệ thì lượt VÔ HIỆU.
+
 	ModelError bool        `json:"model_error,omitempty"`
 	Calls      []modelCall `json:"calls,omitempty"`
-	// Decision: bản ghi quyết định của EAIS cho câu này (S2–S10), để phân loại tầng sai đầu tiên mà không
-	// phải gọi lại model (hợp đồng §8; bản soát lượt 2, C-11). Baseline không có.
+
 	Decision *traces.Decision `json:"decision,omitempty"`
 }
 
-// path là đường tất định của câu trả lời EAIS: giữa các lượt nó phải giống nhau, khác là lượt vô hiệu
-// (ADR-0005 §5). Câu KHÔNG gọi model thì so đủ route, outcome, ứng viên, xung đột, trích dẫn. Câu CÓ gọi
-// model thì chỉ so route (chọn trước khi gọi model): trích dẫn là id do model chọn, outcome phụ thuộc
-// việc kiểm bản nháp ngẫu nhiên (bản soát mã độc lập, S2-5).
 func (r askRecord) path() string {
 	if r.ModelCalls > 0 {
 		return r.Route
@@ -76,15 +64,12 @@ func (r askRecord) path() string {
 	return strings.Join([]string{r.Route, r.Outcome, strings.Join(r.Candidates, ","), strings.Join(r.Conflicts, ","), strings.Join(r.Citations, ",")}, " | ")
 }
 
-// evidenceSink gom bằng chứng thô. Các hệ chạy TUẦN TỰ, nên vết lời gọi model (đến qua
-// models.Messages.Trace) thuộc về đúng câu hỏi đang chạy.
 type evidenceSink struct {
 	mu     sync.Mutex
 	cur    *askRecord
 	recs   []askRecord
-	caseOf map[string]string // askKey → id ca
-	// Ngân sách: tiền đã tiêu tính từ usage của từng phản hồi × bảng giá; chạm trần thì mọi lời gọi sau
-	// bị chặn (budgetGateway) và lần chạy VÔ HIỆU.
+	caseOf map[string]string
+
 	price     [2]float64
 	capUSD    float64
 	spentUSD  float64
@@ -97,7 +82,6 @@ func newEvidenceSink(cases []evals.WinCase) *evidenceSink {
 	return s
 }
 
-// setCases dựng bảng (người hỏi, câu hỏi) → id ca.
 func (s *evidenceSink) setCases(cases []evals.WinCase) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -105,21 +89,19 @@ func (s *evidenceSink) setCases(cases []evals.WinCase) {
 	for _, c := range cases {
 		k := askKey(c.Principal, c.Question)
 		if _, dup := s.caseOf[k]; dup {
-			s.caseOf[k] = "?" // hai ca cùng người hỏi + câu hỏi: không gán được, ghi rõ
+			s.caseOf[k] = "?"
 			continue
 		}
 		s.caseOf[k] = c.ID
 	}
 }
 
-// spent trả tiền đã tiêu và cờ chạm trần.
 func (s *evidenceSink) spent() (float64, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.spentUSD, s.budgetHit
 }
 
-// trace là models.Messages.Trace.
 func (s *evidenceSink) trace(tr models.MessagesTrace) {
 	c := modelCall{Attempt: tr.Attempt, Status: tr.Status, LatencyMS: ms(tr.Latency), Error: tr.Err}
 	if json.Valid(tr.Request) {
@@ -152,7 +134,6 @@ func (s *evidenceSink) trace(tr models.MessagesTrace) {
 	}
 }
 
-// budgetGateway chặn mọi lời gọi model sau khi chi tiêu chạm trần (hợp đồng G7 §9; bản soát S3-4).
 type budgetGateway struct {
 	inner models.Gateway
 	sink  *evidenceSink
@@ -167,7 +148,6 @@ func (g *budgetGateway) Generate(ctx context.Context, req models.Request) (contr
 
 func ms(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 }
 
-// recorder bọc Asker của một hệ để ghi bằng chứng thô; không đổi hành vi của hệ được bọc.
 type recorder struct {
 	inner evals.Asker
 	mc    evals.ModelCounter
@@ -176,7 +156,6 @@ type recorder struct {
 	sink  *evidenceSink
 }
 
-// decision gắn bản ghi quyết định của EAIS vào câu đang chạy (các hệ chạy tuần tự, như trace).
 func (s *evidenceSink) decision(d traces.Decision) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -220,15 +199,14 @@ func (r *recorder) Ask(ctx context.Context, pr contracts.Principal, q string) (c
 		rec.Citations = append(rec.Citations, c.EvidenceID)
 	}
 	sort.Strings(rec.Citations)
-	rec.ModelCalls = r.mc.ModelCalls() // RunWin đặt lại bộ đếm trước mỗi câu hỏi
+	rec.ModelCalls = r.mc.ModelCalls()
 	if err != nil {
 		rec.Error = err.Error()
 	}
 	r.sink.mu.Lock()
 	lastFailed := len(rec.Calls) > 0 && rec.Calls[len(rec.Calls)-1].Error != ""
 	r.sink.mu.Unlock()
-	// Baseline lỗi khi hỏi = lỗi gọi model / hạ tầng của lượt chạy, không phải câu trả lời của nó. EAIS lỗi
-	// khi hỏi mà không do nhà cung cấp là lỗi của chính EAIS: tính là ca trượt bình thường.
+
 	rec.ModelError = lastFailed || (err != nil && (r.sys != sysEAIS || strings.HasPrefix(contracts.FaultOf(err), "third_party:")))
 	r.sink.mu.Lock()
 	r.sink.cur = nil
@@ -240,12 +218,11 @@ func (r *recorder) Ask(ctx context.Context, pr contracts.Principal, q string) (c
 func (r *recorder) ModelCalls() int  { return r.mc.ModelCalls() }
 func (r *recorder) ResetModelCalls() { r.mc.ResetModelCalls() }
 
-// unstablePaths trả các ca mà đường tất định của EAIS khác nhau giữa các lượt (ADR-0005 §5).
 func unstablePaths(recs []askRecord) []string {
 	first := map[string]string{}
 	bad := map[string]bool{}
 	for _, r := range recs {
-		if r.System != sysEAIS || r.ModelError { // lỗi nhà cung cấp tính riêng (invalidRuns), không là bất ổn đường tất định
+		if r.System != sysEAIS || r.ModelError {
 			continue
 		}
 		if p, ok := first[r.CaseID]; !ok {
@@ -262,7 +239,6 @@ func unstablePaths(recs []askRecord) []string {
 	return out
 }
 
-// passCounts đếm số lượt đạt của từng ca, mỗi hệ (ADR-0005 §5: điểm từng ca là pass_count / k).
 func passCounts(graded map[string][]evals.Report) map[string]map[string]int {
 	out := map[string]map[string]int{}
 	for sys, runs := range graded {
@@ -281,8 +257,6 @@ func passCounts(graded map[string][]evals.Report) map[string]map[string]int {
 	return out
 }
 
-// flakyCases trả, cho từng hệ, các ca CHẬP CHỜN: đạt ở một số lượt nhưng không phải mọi lượt
-// (0 < pass_count < k). Đã sắp theo id.
 func flakyCases(counts map[string]map[string]int, k int) map[string][]string {
 	out := map[string][]string{}
 	for sys, byCase := range counts {
@@ -296,8 +270,6 @@ func flakyCases(counts map[string]map[string]int, k int) map[string][]string {
 	return out
 }
 
-// pilotK là luật chọn k đăng ký trước (ADR-0006 §6): pilot chạy k = 5; hệ nào trong EAIS, B2+, B1 có
-// ≥ 2 ca chập chờn thì lượt chính k = 5, không thì k = 3.
 func pilotK(flaky map[string][]string) int {
 	for _, g := range append([]string{sysEAIS}, gateSystems...) {
 		if len(flaky[g]) >= 2 {
@@ -307,8 +279,6 @@ func pilotK(flaky map[string][]string) int {
 	return 3
 }
 
-// invalidRuns trả các lượt VÔ HIỆU vì lỗi gọi model (hợp đồng G7 §10): trong một lượt của một hệ, quá 2%
-// câu cần model bị lỗi khi gọi model.
 func invalidRuns(recs []askRecord) []string {
 	type key struct {
 		sys string
@@ -338,7 +308,6 @@ func invalidRuns(recs []askRecord) []string {
 	return out
 }
 
-// costRow là token + tiền của một hệ.
 type costRow struct {
 	System       string  `json:"system"`
 	HTTPCalls    int     `json:"http_calls"`
@@ -347,11 +316,11 @@ type costRow struct {
 	CacheRead    int     `json:"cache_read_input_tokens"`
 	CacheWrite   int     `json:"cache_creation_input_tokens"`
 	USD          float64 `json:"usd"`
-	Priced       bool    `json:"priced"` // false = model không có trong bảng giá: USD = 0 không có nghĩa
+	Priced       bool    `json:"priced"`
 }
 
 func costs(recs []askRecord, model string, systems []string) []costRow {
-	table, _ := priceTable() // bảng sai đã bị run() chặn trước lời gọi model đầu tiên
+	table, _ := priceTable()
 	price, priced := table[model]
 	rows := map[string]*costRow{}
 	for _, s := range systems {
@@ -381,7 +350,6 @@ func costs(recs []askRecord, model string, systems []string) []costRow {
 	return out
 }
 
-// gitState trả revision và cờ "cây bẩn" của repo nơi lệnh chạy; không có git thì "unknown".
 func gitState() (rev string, dirty bool) {
 	out, err := exec.Command("git", "rev-parse", "HEAD").Output()
 	if err != nil {
@@ -405,7 +373,6 @@ func textSHA256(s string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// manifestInfo là manifest.json của bằng chứng.
 type manifestInfo struct {
 	Schema         int               `json:"schema"`
 	Tool           string            `json:"tool"`
@@ -416,7 +383,7 @@ type manifestInfo struct {
 	GoVersion      string            `json:"go_version"`
 	OS             string            `json:"os"`
 	NumCPU         int               `json:"num_cpu"`
-	FakeModel      bool              `json:"fake_model"` // true = model giả tất định: KHÔNG phải bằng chứng G7
+	FakeModel      bool              `json:"fake_model"`
 	Provider       string            `json:"provider"`
 	Model          string            `json:"model"`
 	ModelParams    map[string]any    `json:"model_params"`
@@ -425,12 +392,11 @@ type manifestInfo struct {
 	TopK           int               `json:"topk"`
 	Systems        []string          `json:"systems"`
 	GateSystems    []string          `json:"gate_systems"`
-	Blocked        []string          `json:"blocked,omitempty"` // hệ cổng không chạy được và lý do
+	Blocked        []string          `json:"blocked,omitempty"`
 	Cases          int               `json:"cases"`
-	Files          map[string]string `json:"files_sha256"` // đường dẫn tương đối → sha256
+	Files          map[string]string `json:"files_sha256"`
 	DataManifest   string            `json:"data_manifest_sha256"`
-	// Grade, ScorerFrozen, Pilot: cách chấm, bộ chấm đã đóng băng chưa, có phải pilot — để bằng chứng tự nói nó có
-	// được dùng làm kết luận G7 hay không (soát C2, F-01).
+
 	Grade        string                `json:"grade"`
 	ScorerFrozen bool                  `json:"scorer_frozen"`
 	Pilot        bool                  `json:"pilot"`
@@ -440,7 +406,7 @@ type manifestInfo struct {
 	Invalid      []string              `json:"invalid_runs,omitempty"`
 	PackVersion  string                `json:"pack_version"`
 	Endpoint     string                `json:"endpoint,omitempty"`
-	DryRun       bool                  `json:"dry_run"` // endpoint không phải API chính thức: KHÔNG phải bằng chứng G7
+	DryRun       bool                  `json:"dry_run"`
 	SpentUSD     float64               `json:"spent_usd"`
 	BudgetHit    bool                  `json:"budget_hit"`
 }
@@ -462,12 +428,9 @@ type failureRow struct {
 	CaseID          string   `json:"case_id"`
 	Class           string   `json:"class"`
 	Problems        []string `json:"problems"`
-	FirstWrongLayer string   `json:"first_wrong_layer"` // điền khi phân tích; máy không tự quyết
+	FirstWrongLayer string   `json:"first_wrong_layer"`
 }
 
-// writeEvidence ghi bộ bằng chứng của một lần chạy vào dir.
-// checkOutDir: thư mục bằng chứng chưa có hoặc rỗng. run() gọi nó TRƯỚC lời gọi model đầu tiên (C-04, soát lượt 2):
-// trước đây lỗi này chỉ lộ sau khi đã gọi model hết k lượt — tiền đã tiêu mà không còn bằng chứng thô.
 func checkOutDir(dir string) error {
 	if ents, err := os.ReadDir(dir); err == nil && len(ents) > 0 {
 		return fmt.Errorf("thư mục bằng chứng %s đã có tệp: không ghi đè bằng chứng cũ", filepath.Base(dir))
@@ -519,8 +482,6 @@ func writeEvidence(dir string, m manifestInfo, recs []askRecord, scored []scored
 	return nil
 }
 
-// newManifest điền phần tĩnh của manifest. Tham số model lấy từ chính gateway (giá trị hiệu lực, kể cả
-// mặc định do models.New điền), không từ cấu hình thô.
 func newManifest(cfg config, mc models.Config, gw models.Gateway, fake bool, systems []string, cases int, files []string) manifestInfo {
 	rev, dirty := gitState()
 	m := manifestInfo{
@@ -531,12 +492,12 @@ func newManifest(cfg config, mc models.Config, gw models.Gateway, fake bool, sys
 		Files: map[string]string{}, BudgetUSD: cfg.budget,
 		ModelParams: map[string]any{},
 	}
-	m.PriceTable, _ = priceTable() // bảng sai đã bị run() chặn
+	m.PriceTable, _ = priceTable()
 	if bg, ok := gw.(*budgetGateway); ok {
 		gw = bg.inner
 	}
 	if g, ok := gw.(*models.Messages); ok {
-		m.Endpoint = models.EndpointForLog(g.BaseURL) // chỉ scheme://host: khoá có thể nằm trong path / query (C3-08)
+		m.Endpoint = models.EndpointForLog(g.BaseURL)
 		m.ModelParams = map[string]any{
 			"max_tokens": g.MaxTokens, "temperature": g.Temperature, "thinking": g.Thinking,
 			"effort": g.Effort, "max_retries": g.MaxRetries,
@@ -548,7 +509,7 @@ func newManifest(cfg config, mc models.Config, gw models.Gateway, fake bool, sys
 			continue
 		}
 		name := f
-		if filepath.IsAbs(f) { // không ghi đường dẫn tuyệt đối của máy vào bằng chứng công khai
+		if filepath.IsAbs(f) {
 			if rel, err := filepath.Rel(cwd, f); err == nil && !strings.HasPrefix(rel, "..") {
 				name = rel
 			} else {

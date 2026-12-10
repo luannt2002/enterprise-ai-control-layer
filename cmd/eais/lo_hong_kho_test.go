@@ -13,9 +13,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// `eais gaps` trên PG thật: lượt hỏi qua HTTP của app với pack ví dụ (vết lưu bền như lượt thật) → báo cáo đếm đúng từng kết cục lỗ hổng
-// (INSUFFICIENT_EVIDENCE, OUT_OF_SCOPE, SOURCE_CONFLICT) theo ngày và theo chủ đề, đánh dấu lượt có bản bị cổng nạp giữ, không tính lượt
-// đã trả lời; tenant khác không lọt vào (RLS); tenant chưa có lượt nào thì báo rõ, mã 1; dùng sai thì mã 2.
 func TestLoHongKho(t *testing.T) {
 	st, _ := openPG(t)
 	docs := t.TempDir()
@@ -29,9 +26,9 @@ func TestLoHongKho(t *testing.T) {
 	ban := func(id, ver string) string {
 		return "---\nid: " + id + "\nversion: " + ver + "\nstatus: approved\neffective_from: \"2025-01-01\"\n---\n"
 	}
-	// bảng mất dòng phân cách: cổng chất lượng giữ bản này lại (chờ soát, không phục vụ)
+
 	viet("cong-tac.md", ban("QT-CONG-TAC", "1")+"# Quy trình thanh toán công tác phí\n1. Nộp đề nghị kèm chứng từ.\n| Vùng | Mức |\n| Nội thành | A |\n")
-	// hai bản cùng hiệu lực: xung đột phiên bản
+
 	viet("dao-tao-v1.md", ban("QT-DAO-TAO", "1")+"# Quy trình đào tạo nhân viên mới\n1. Học nội quy trong tuần đầu.\n")
 	viet("dao-tao-v2.md", ban("QT-DAO-TAO", "2")+"# Quy trình đào tạo nhân viên mới\n1. Học nội quy trong ngày đầu.\n")
 	acl := map[string][]string{}
@@ -53,16 +50,16 @@ func TestLoHongKho(t *testing.T) {
 	a, b := serve(tnA), serve(tnB)
 	for q, want := range map[string]contracts.Outcome{
 		"Căng tin mở cửa vào cuối tuần không?":       contracts.OutcomeOutOfScope,
-		"Quy trình đăng ký làm thêm giờ thế nào?":    contracts.OutcomeInsufficientEvidence, // chỉ có bản nháp
-		"Quy trình thanh toán công tác phí thế nào?": contracts.OutcomeInsufficientEvidence, // bản bị cổng giữ
+		"Quy trình đăng ký làm thêm giờ thế nào?":    contracts.OutcomeInsufficientEvidence,
+		"Quy trình thanh toán công tác phí thế nào?": contracts.OutcomeInsufficientEvidence,
 		"Quy trình đào tạo nhân viên mới thế nào?":   contracts.OutcomeSourceConflict,
-		"Nghỉ ốm đột xuất thì báo cho ai?":           contracts.OutcomeResolved, // đã trả lời: không phải lỗ hổng
+		"Nghỉ ốm đột xuất thì báo cho ai?":           contracts.OutcomeResolved,
 	} {
 		if r := decodeAs[contracts.AskResponse](t, a.ask("t-nv", q)); r.Outcome != want {
 			t.Fatalf("%q: muốn %s, được %s → %q", q, want, r.Outcome, r.Answer)
 		}
 	}
-	a.ask("t-nv", "Căng tin mở cửa vào cuối tuần không?") // câu lặp: lên đầu danh sách
+	a.ask("t-nv", "Căng tin mở cửa vào cuối tuần không?")
 	b.ask("t-nv", "Thời tiết hôm nay thế nào?")
 
 	rc, out, errOut := runCLI("gaps", "-tenant", tnA)
@@ -71,8 +68,8 @@ func TestLoHongKho(t *testing.T) {
 	}
 	for _, want := range []string{
 		"5 / 6 lượt hỏi", "1 lượt có bản tài liệu bị cổng nạp giữ",
-		"\n2026-10-20\t2\t2\t1\t1\n",                // ngày: INSUFFICIENT_EVIDENCE 2, OUT_OF_SCOPE 2, SOURCE_CONFLICT 1, giữ lại 1
-		"\n-\t0\t2\t0\t0\nhoi_so_tay\t2\t0\t1\t1\n", // chủ đề: ý định S4; "-" = luật không nhận ra ý định
+		"\n2026-10-20\t2\t2\t1\t1\n",
+		"\n-\t0\t2\t0\t0\nhoi_so_tay\t2\t0\t1\t1\n",
 		"\n2\tOUT_OF_SCOPE\t-\tCăng tin mở cửa vào cuối tuần không?\n",
 		"\t" + "INSUFFICIENT_EVIDENCE · giữ lại\thoi_so_tay\tQuy trình thanh toán công tác phí thế nào?\n",
 		"\tINSUFFICIENT_EVIDENCE\thoi_so_tay\tQuy trình đăng ký làm thêm giờ thế nào?\n",

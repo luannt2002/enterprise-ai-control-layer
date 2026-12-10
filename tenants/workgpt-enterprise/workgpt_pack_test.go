@@ -12,7 +12,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
 )
 
-func TestWorkGPTPackLoadAndNormalization(t *testing.T) {
+func TestEnterprisePackLoadAndNormalization(t *testing.T) {
 	rt, err := tenant.Load("pack")
 	if err != nil {
 		t.Fatalf("tenant.Load(workgpt-enterprise/pack) thất bại: %v", err)
@@ -24,7 +24,6 @@ func TestWorkGPTPackLoadAndNormalization(t *testing.T) {
 	now := time.Date(2026, 12, 10, 14, 0, 0, 0, loc)
 	opt := normalization.Options{Now: now}
 
-	// 1. Câu hỏi đa kênh viết thường không dấu (Zalo + Payment + Code)
 	in := rt.Normalizer.Normalize("hom qua bot042 gui khoang 5k tin nhan, don ord100234 thanh toan 2,5tr", opt)
 	for _, sp := range in.Spans {
 		if err := sp.Validate(); err != nil {
@@ -44,23 +43,19 @@ func TestWorkGPTPackLoadAndNormalization(t *testing.T) {
 		t.Fatalf("moneys = %+v; muốn 2500000 VND", moneys)
 	}
 
-	// 2. Quy đổi thời lượng tổng đài (15 phút → 900 giây)
 	callIn := rt.Normalizer.Normalize("khach cid0099 goi tong dai 15 phut", opt)
 	sec, err := rt.Normalizer.Convert(callIn.SpansOf(contracts.ValueQuantity)[0].Value, "sec")
 	if err != nil || sec.Number != "900" {
 		t.Fatalf("15 phút → sec = %+v, err=%v", sec, err)
 	}
 
-	// 3. Viết tắt đa nghĩa CD đứng trước số trần → bắt Ambiguity
 	ambIn := rt.Normalizer.Normalize("CD: 120", opt)
 	if !ambIn.HasBlockingIssues() || len(ambIn.Ambiguities) != 1 {
 		t.Fatalf("kỳ vọng Ambiguity cho 'CD: 120', nhận: %+v", ambIn.Ambiguities)
 	}
 }
 
-// TestWorkGPTLiveUATMessagesNormalization chạy READ-ONLY trên 50 tin nhắn thật từ bảng zalo_workgpt_messages
-// (chỉ chạy khi đặt ENV WORKGPT_UAT_DSN; tuyệt đối không ghi sửa DB UAT).
-func TestWorkGPTLiveUATMessagesNormalization(t *testing.T) {
+func TestEnterpriseLiveUATMessagesNormalization(t *testing.T) {
 	dsn := os.Getenv("WORKGPT_UAT_DSN")
 	if dsn == "" {
 		t.Skip("chưa đặt WORKGPT_UAT_DSN — bỏ qua test đọc UAT thật")

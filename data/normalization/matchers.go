@@ -2,8 +2,6 @@ package normalization
 
 import (
 	"math/big"
-	"slices"
-	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -56,7 +54,7 @@ func (e *Engine) matchCode(s string, toks []token, i int) (contracts.Span, int, 
 
 func (e *Engine) matchApprox(s string, t token) (int, bool) {
 	if t.kind == tokSym {
-		if t.text == "~" || slices.Contains(e.approx, t.text) {
+		if e.approxSym[t.text] {
 			return t.end, true
 		}
 		return 0, false
@@ -214,10 +212,8 @@ func (e *Engine) matchMultiplier(s string, pos int) (end int, factor string, fra
 	if p := skipGap(s, pos); p > pos {
 		starts = append(starts, p)
 	}
-	all := append(append([]multAlias{}, e.mults...), builtinMultipliers...)
-	sort.SliceStable(all, func(a, b int) bool { return len(all[a].alias) > len(all[b].alias) })
 	for _, p := range starts {
-		for _, m := range all {
+		for _, m := range e.allMults {
 			mEnd, ok := matchAliasPrefix(s, p, m.alias, false)
 			if !ok {
 				continue

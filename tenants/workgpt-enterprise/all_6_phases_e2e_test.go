@@ -17,9 +17,7 @@ import (
 	workgpt "github.com/luannt2002/enterprise-ai-control-layer/tenants/workgpt-enterprise"
 )
 
-// TestWorkGPTAll6PhasesOfflinePG chạy kiểm chứng TRỌN BỘ 6 PHASE LỚN của EAIS 100% OFFLINE
-// trên PostgreSQL local (eais_workgpt_e2e đã nạp dữ liệu WorkGPT, KHÔNG call về UAT).
-func TestWorkGPTAll6PhasesOfflinePG(t *testing.T) {
+func TestEnterpriseAll6PhasesOfflinePG(t *testing.T) {
 	appDSN := os.Getenv("EAIS_APP_DSN")
 	if appDSN == "" {
 		t.Skip("chưa đặt EAIS_APP_DSN — bỏ qua test offline PG 6 phase")
@@ -28,9 +26,6 @@ func TestWorkGPTAll6PhasesOfflinePG(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
-	// =========================================================================
-	// PHASE 1 — Control Kernel: Tenant Pack + Policy + SSO Login / Thin JWT / AI Agent
-	// =========================================================================
 	rt, err := tenant.Load("pack")
 	if err != nil {
 		t.Fatalf("[Phase 1] tenant.Load: %v", err)
@@ -43,11 +38,29 @@ func TestWorkGPTAll6PhasesOfflinePG(t *testing.T) {
 	}
 	defer st.Close()
 
+	tctx := contracts.WithTenant(ctx, "workgpt-enterprise")
+	for _, u := range []struct{ email, pass string }{
+		{"admin@workgpt.local", "Admin#Corp2026"},
+		{"sales@workgpt.local", "Sales#Corp2026"},
+	} {
+		entry, ok, err := st.FindByEmail(tctx, u.email)
+		if err != nil || !ok {
+			t.Fatalf("[Phase 1] FindByEmail %s: ok=%v err=%v", u.email, ok, err)
+		}
+		entry.PasswordHash, err = auth.HashPassword(u.pass)
+		if err != nil {
+			t.Fatalf("[Phase 1] HashPassword: %v", err)
+		}
+		if err := st.UpsertUser(tctx, entry); err != nil {
+			t.Fatalf("[Phase 1] UpsertUser %s: %v", u.email, err)
+		}
+	}
+
 	signer, _ := auth.NewHS256Signer([]byte("workgpt-offline-6phase-key"), "workgpt-sso", nil)
 	sso, _ := auth.NewDirectorySSOProvider(signer, st, st, nil)
 	jwtAuth := auth.NewJWTAuthenticator(signer, st)
 
-	adminLogin, err := sso.Login(ctx, auth.SSOLoginRequest{Email: "admin@workgpt.local", Password: "Admin#WorkGPT2026"})
+	adminLogin, err := sso.Login(ctx, auth.SSOLoginRequest{Email: "admin@workgpt.local", Password: "Admin#Corp2026"})
 	if err != nil {
 		t.Fatalf("[Phase 1] Admin Login PG: %v", err)
 	}
@@ -55,7 +68,7 @@ func TestWorkGPTAll6PhasesOfflinePG(t *testing.T) {
 	if err != nil {
 		t.Fatalf("[Phase 1] Admin Authenticate PG: %v", err)
 	}
-	salesLogin, err := sso.Login(ctx, auth.SSOLoginRequest{Email: "sales@workgpt.local", Password: "Sales#WorkGPT2026"})
+	salesLogin, err := sso.Login(ctx, auth.SSOLoginRequest{Email: "sales@workgpt.local", Password: "Sales#Corp2026"})
 	if err != nil {
 		t.Fatalf("[Phase 1] Sales Login PG: %v", err)
 	}
@@ -76,9 +89,6 @@ func TestWorkGPTAll6PhasesOfflinePG(t *testing.T) {
 	t.Logf("[PHASE 1 OK] Pack=%s | Admin=%s | Sales=%s | Agent=%s",
 		rt.Meta.ID, adminPr.ExecutionMode(), salesPr.ExecutionMode(), agentPr.AuditIdentity())
 
-	// =========================================================================
-	// PHASE 2 — Data Digestion & Source of Truth (PostgreSQL Local có RLS)
-	// =========================================================================
 	tenantCtx := contracts.WithTenant(ctx, workgpt.TenantID)
 	entities, err := st.Entities(tenantCtx)
 	if err != nil || len(entities) == 0 {
@@ -89,9 +99,6 @@ func TestWorkGPTAll6PhasesOfflinePG(t *testing.T) {
 	}
 	t.Logf("[PHASE 2 OK] Đọc từ PG local RLS: %d entities (fail-closed khi thiếu tenant)", len(entities))
 
-	// =========================================================================
-	// PHASE 3 — Decision Pipeline S0 → S5 (SQL_QUERY, ABAC, Clarification, Out-of-Scope)
-	// =========================================================================
 	ask := &pipeline.Ask{
 		RT: rt,
 		Deps: pipeline.Deps{
@@ -134,14 +141,11 @@ func TestWorkGPTAll6PhasesOfflinePG(t *testing.T) {
 	}
 	t.Logf("[PHASE 3 OK] SQL_QUERY=923s | Agent=10 tin | ABAC=PERMISSION_DENIED | OOS=OUT_OF_SCOPE")
 
-	// =========================================================================
-	// PHASE 4 — AI Capability: RAG có kiểm soát ACL & Trạng thái tài liệu trên PG
-	// =========================================================================
 	docs := []rag.Document{
 		{
 			ID: "SOP-ADMIN-01", Tenant: string(workgpt.TenantID), Version: 1, Status: rag.StatusApproved,
 			Title: "Quy trình xử lý sự cố tổng đài nội bộ",
-			Body:  "Khi tổng đài WorkGPT bị nghẽn cước gọi hoặc lỗi kết nối SIP trunk, quản trị viên phải kiểm tra nhật ký callcenter_cdrs trong vòng 15 phút.",
+			Body:  "Khi tổng đài doanh nghiệp bị nghẽn cước gọi hoặc lỗi kết nối SIP trunk, quản trị viên phải kiểm tra nhật ký callcenter_cdrs trong vòng 15 phút.",
 			ACL:   []string{"admin"},
 		},
 		{
@@ -169,9 +173,6 @@ func TestWorkGPTAll6PhasesOfflinePG(t *testing.T) {
 	}
 	t.Logf("[PHASE 4 OK] PG RAG Retrieve: Admin thấy %d đoạn SOP-ADMIN-01 | Sales bị lọc ACL sạch (0 rò rỉ)", len(adminEvs))
 
-	// =========================================================================
-	// PHASE 5 — Control & Proof: S9 Validation + S10 Trace bền trên PG + Sanitize
-	// =========================================================================
 	rec := traces.Record{
 		Decision:      outSQL.Decision,
 		Spans:         outSQL.Spans,
@@ -188,9 +189,6 @@ func TestWorkGPTAll6PhasesOfflinePG(t *testing.T) {
 	}
 	t.Logf("[PHASE 5 OK] S9 Validation PASS | S10 SaveDecision → PG interactions OK | Sanitize OK")
 
-	// =========================================================================
-	// PHASE 6 — Platform, PG RLS Isolation, Readiness & Instant Session Revocation
-	// =========================================================================
 	if err := st.Ready(ctx); err != nil {
 		t.Fatalf("[Phase 6] st.Ready thất bại: %v", err)
 	}

@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// R-03 — lượng nghiệp vụ trong TÀI LIỆU lọt khi số và đơn vị bị chen một dấu trang trí (Markdown, HTML, ô bảng, dấu phẩy) hoặc đơn vị đứng trong ngoặc kèm nhãn
-// ("(đơn vị: lít)"). Bản 6f23ff3 (và cha) để lọt cả hai lớp; nay lớp kiểm ĐỘC LẬP (ForbidUnitWords) bắt — lớp chuẩn hoá (ForbidDimensions) vẫn viết riêng, không đụng.
 func TestLuongTaiLieuBiTrangTriVaNhanDonViBiChanOLopDocLap(t *testing.T) {
 	e := packEngine(t)
 	words := packUnitWords(e)
@@ -29,14 +27,14 @@ func TestLuongTaiLieuBiTrangTriVaNhanDonViBiChanOLopDocLap(t *testing.T) {
 		"|Máy xúc|4.000|lít|",
 		"Định mức cấp phát cho máy xúc: 4.000, lít, mỗi ca.",
 		"Định mức cấp phát cho máy xúc: **5** mét khối mỗi ngày.",
-		// đối chứng — các dạng đã bị chặn từ trước vẫn bị chặn
+
 		"Định mức cấp phát cho máy xúc: **4.000 lít** mỗi ca.", "Định mức cấp phát cho máy xúc là 5.000 (lít/ngày).", "lít/ca: 4.000",
 	} {
 		if got := ForbidUnitWords(text, words); len(got) == 0 {
 			t.Errorf("%q: lớp độc lập phải chặn lượng của tài liệu", text)
 		}
 	}
-	// không chặn oan: số rồi tới một ô / chữ không phải đơn vị, hoặc trang trí quanh một số không có đơn vị
+
 	for _, text := range []string{
 		"| Bước | 2 | Khối Kế hoạch lập biên bản |",
 		"| Bước | 2 | Lập biên bản đối soát |",
@@ -55,7 +53,6 @@ func TestLuongTaiLieuBiTrangTriVaNhanDonViBiChanOLopDocLap(t *testing.T) {
 	}
 }
 
-// skipDecoration / cellEndsAfter / skipUnitLabel — các bước nhỏ của luật trên.
 func TestSkipDecorationVaNhanDonVi(t *testing.T) {
 	for _, c := range []struct {
 		in, rest string
@@ -82,7 +79,6 @@ func TestSkipDecorationVaNhanDonVi(t *testing.T) {
 	}
 }
 
-// Chuỗi ngẫu nhiên (số, đơn vị, dấu Markdown / HTML / ô bảng / ngoặc / nhãn đơn vị): ForbidUnitWords không panic và mọi vi phạm có Detail.
 func TestForbidUnitWordsKhongPanicTrenChuoiNgauNhien(t *testing.T) {
 	e := packEngine(t)
 	words := packUnitWords(e)

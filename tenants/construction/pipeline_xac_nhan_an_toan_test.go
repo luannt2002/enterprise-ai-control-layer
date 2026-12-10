@@ -7,10 +7,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// Câu xác nhận có HAI con số trở lên (lượng ngữ cảnh, dải, lựa chọn) không được phán quyết theo một con số do hệ tự chọn: hỏi lại,
-// như trước bản sửa A (1276b5f). Luật A-02 ("số trần cạnh lượng viết rõ đơn vị là nhãn") đổi các câu này thành "Không." SAI; bản sửa R
-// vá bằng danh sách đóng và hai người soát độc lập vẫn tìm ra biến thể (R-A06, R-A07, B-02, B-03). Hôm nay = 19/10/2026; EX-03 được cấp
-// 3.850 L, đội báo 4.000 L.
 func TestCauXacNhanNhieuConSoKhongPhanQuyetSai(t *testing.T) {
 	a := newAsk(t)
 	for _, q := range []string{
@@ -29,8 +25,6 @@ func TestCauXacNhanNhieuConSoKhongPhanQuyetSai(t *testing.T) {
 	}
 }
 
-// Câu xác nhận nêu một MỐC THỜI GIAN chưa đọc được (số đứng sau từ chỉ kỳ, kể cả khi ngay sau đó là danh từ đếm / nhãn hay chen
-// "thứ" / "số") thì hỏi lại, không phán quyết cho hôm nay hay cho kỳ khác (R-A01, R-A02, R-A03, R-A04, B-01).
 func TestCauXacNhanMocChuaDocDuocThiHoiLai(t *testing.T) {
 	a := newAsk(t)
 	for _, q := range []string{
@@ -41,8 +35,7 @@ func TestCauXacNhanMocChuaDocDuocThiHoiLai(t *testing.T) {
 		"EX-03 tháng 9 2025 được cấp 3500 L đúng không?",
 		"Hôm 15 máy xúc 03 đã nhận 3850 L đúng không?",
 		"EX-03 15 thg 9 được cấp 3850 L đúng không?",
-		// "N-M" sau từ nhãn: số hiệu hay ngày dd-mm? Không phân định được ⇒ hỏi lại (soát 37e8a08, F6: bản miễn của R-A14 làm "phiếu 15-9"
-		// rơi im lặng về hôm nay). Hỏi lại thừa ở "phiếu 12-10" là giá đã chấp nhận.
+
 		"RL-02 phiếu 20-9 được cấp 1100 L đúng không?",
 		"EX-03 phiếu 15-9 được cấp 3500 L đúng không?",
 		"EX-03 đợt 12-10 được cấp 3850 L đúng không?",
@@ -55,8 +48,6 @@ func TestCauXacNhanMocChuaDocDuocThiHoiLai(t *testing.T) {
 	}
 }
 
-// Đối chứng: câu xác nhận rõ nghĩa một vế vẫn được phán quyết, kể cả khi có số hiệu sau từ nhãn ("phiếu 912", "ca 2", "phiếu 12-45" — "N-M"
-// không có dạng ngày thì phần "-M" thuộc số hiệu).
 func TestCauXacNhanMotVeVanPhanQuyet(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct{ q, prefix string }{
@@ -71,10 +62,6 @@ func TestCauXacNhanMotVeVanPhanQuyet(t *testing.T) {
 	}
 }
 
-// Số trần đứng SAU một lượng và nối với nó bằng từ nối dùng chung đơn vị của lượng đó (joinClaims): "3,85 m3 hay 3,85" là MỘT con số
-// (3.850 L) nên vẫn phán quyết; số đứng trước một danh từ ("3,85 bể") thì không nối nên là con số thứ hai — hỏi lại. Sau khi gỡ luật A-02
-// (37e8a08), nối chỉ còn đổi được KẾT QUẢ ở những câu này (hai vế trùng giá trị sau khi dùng chung đơn vị); đột biến R02c, R02d, R02p,
-// R02q của n35 sống trên 37e8a08 vì thiếu đúng các ca này.
 func TestCauXacNhanSoNoiSauLuongDungChungDonVi(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct{ q, prefix string }{

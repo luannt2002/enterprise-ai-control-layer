@@ -6,8 +6,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// S9 không chặn oan "tỷ lệ": trước đây chữ "tỷ" của "tỷ lệ" thành số 1 000 000 000 không có bằng chứng nên câu trả lời đúng bị giữ lại (audit KO 02/11).
-// Số tỷ thật mà không có bằng chứng vẫn bị chặn.
 func TestFidelityTyLeKhongPhaiSo(t *testing.T) {
 	e := testEngine(t)
 	pkg := contracts.ContextPackage{Evidence: []contracts.Evidence{{ID: "doc:1", Values: []contracts.Value{{Kind: contracts.ValueNumber, Number: "2"}}}}}

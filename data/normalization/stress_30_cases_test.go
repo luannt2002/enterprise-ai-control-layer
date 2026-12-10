@@ -35,7 +35,6 @@ func TestNormalization30RealWorldCases(t *testing.T) {
 	now := time.Date(2026, 10, 20, 9, 0, 0, 0, time.FixedZone("ICT", 7*3600))
 	opt := normalization.Options{Now: now}
 
-	// Nhóm 1: Tiếng Việt bẩn, không dấu, NFD macOS, dấu cũ/mới, full-width, ZWSP
 	t.Run("01_NoAccentVietnamese", func(t *testing.T) {
 		in := eng.Normalize("hom qua cap 4k dau cho ex03", opt)
 		if len(in.SpansOf(contracts.ValueDate)) != 1 || len(in.SpansOf(contracts.ValueCode)) != 1 {
@@ -90,7 +89,6 @@ func TestNormalization30RealWorldCases(t *testing.T) {
 		}
 	})
 
-	// Nhóm 2: Định dạng số liệu, hệ số nhân khẩu ngữ & số viết bằng chữ
 	t.Run("06_VietnameseThousandsDot", func(t *testing.T) {
 		in := eng.Normalize("thanh toán 1.602.000 đồng", opt)
 		moneys := in.SpansOf(contracts.ValueMoney)
@@ -143,7 +141,6 @@ func TestNormalization30RealWorldCases(t *testing.T) {
 		}
 	})
 
-	// Nhóm 3: Dấu ước lượng Approx vs Số đo chính thức
 	t.Run("11_ApproxWord_Khoang", func(t *testing.T) {
 		in := eng.Normalize("khoảng 4k dầu", opt)
 		qtys := in.SpansOf(contracts.ValueQuantity)
@@ -184,7 +181,6 @@ func TestNormalization30RealWorldCases(t *testing.T) {
 		}
 	})
 
-	// Nhóm 4: Ngày tháng, khoảng thời gian, giờ & bắt cứng ngày phi lý
 	t.Run("16_RelativeDate_Yesterday", func(t *testing.T) {
 		in := eng.Normalize("hôm qua cấp bao nhiêu dầu?", opt)
 		dates := in.SpansOf(contracts.ValueDate)
@@ -229,7 +225,6 @@ func TestNormalization30RealWorldCases(t *testing.T) {
 		}
 	})
 
-	// Nhóm 5: Viết tắt đa nghĩa, Mã định danh & Chống nhận nhầm
 	t.Run("21_AbbrDisambiguatedByNextDimension", func(t *testing.T) {
 		in := eng.Normalize("DA 4.000L", opt)
 		terms := in.SpansOf(contracts.ValueTerm)
@@ -269,7 +264,6 @@ func TestNormalization30RealWorldCases(t *testing.T) {
 		}
 	})
 
-	// Nhóm 6: Đa ngành Zero-Hardcode & Toán học biên core/decimal
 	t.Run("26_SpaDomainUnitConversion", func(t *testing.T) {
 		spaEng, err := normalization.Compile(normalization.Lexicon{
 			Units: []normalization.UnitDef{
@@ -342,7 +336,6 @@ func TestNormalization30RealWorldCases(t *testing.T) {
 		}
 	})
 
-	// Nhóm 7: Biến tướng đa ngành mở rộng (Y tế, Logistics, E-commerce, Fail-Fast Compile)
 	t.Run("31_Healthcare_CaseInsensitiveCodeAndUnits", func(t *testing.T) {
 		medEng, err := normalization.Compile(normalization.Lexicon{
 			Units: []normalization.UnitDef{

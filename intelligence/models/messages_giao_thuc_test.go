@@ -11,8 +11,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// F-015: mã chỉ biết GIAO THỨC. Giao thức Messages không có endpoint mặc định (thiếu EAIS_MODEL_BASE_URL là lỗi cấu hình); header
-// bổ sung mà dịch vụ đòi (ví dụ phiên bản API) đến từ EAIS_MODEL_HEADERS, không hard code; giao thức chat không nhận biến này.
 func TestMessagesTheoGiaoThuc(t *testing.T) {
 	if _, err := New(Config{Provider: ProtocolMessages, Model: "m", APIKey: "k"}); contracts.FaultOf(err) != contracts.FaultCode ||
 		!strings.Contains(err.Error(), "EAIS_MODEL_BASE_URL") {

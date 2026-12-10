@@ -10,7 +10,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// renderTurn dựng Turn của một lượt số liệu; route / outcome / verdict do ca chọn.
 func renderTurn(route contracts.RouteKind, outcome contracts.Outcome, verdict string, pass bool, action contracts.Action) Turn {
 	d := Decision{
 		TraceID: "t-render", Tenant: "tenant-x", Principal: "u-1", Kind: "user", Roles: []string{"director"},
@@ -28,8 +27,6 @@ func renderTurn(route contracts.RouteKind, outcome contracts.Outcome, verdict st
 	return Turn{Decision: d, Spans: spans, TotalMs: 9, UnaccountedMs: 2, Plan: plan, Response: resp}
 }
 
-// row trả dòng của bảng bước ứng với mã bước (dòng bắt đầu bằng "<số> <mã bước> "), để kiểm đúng DÒNG chứ không phải đâu đó trong
-// chi tiết.
 func row(t *testing.T, out, stage string) string {
 	t.Helper()
 	re := regexp.MustCompile(`(?m)^\d+\s+` + regexp.QuoteMeta(stage) + `\s.*$`)
@@ -40,7 +37,6 @@ func row(t *testing.T, out, stage string) string {
 	return m
 }
 
-// CHO PHÉP: lượt thẳng — đủ 11 bước S0…S10 theo thứ tự, không bước nào bị đánh dấu LỆCH / LỖI, dòng chốt nói không có bước lệch.
 func TestFormatTableLuotThang(t *testing.T) {
 	rec := NewRecord(renderTurn(contracts.RouteSQLQuery, contracts.OutcomeResolved, "true|accept", true, contracts.ActionAccept))
 	out := FormatTable(rec)
@@ -72,7 +68,6 @@ func TestFormatTableLuotThang(t *testing.T) {
 	}
 }
 
-// CA ÂM của cổng "đánh dấu bước lệch": hỏi lại (CLARIFICATION) làm S5 và S10 lệch — bước đầu tiên là S5 và dòng chốt chỉ đúng nó.
 func TestFormatTableBuocLech(t *testing.T) {
 	tu := renderTurn(contracts.RouteClarification, contracts.OutcomeClarificationRequired, "true|clarify", true, contracts.ActionClarify)
 	rec := NewRecord(tu)
@@ -88,7 +83,6 @@ func TestFormatTableBuocLech(t *testing.T) {
 	}
 }
 
-// Phán quyết hỏng: kiểm trượt ở S9 phải có dấu riêng, và bước lệch đầu tiên là S9 chứ không phải S10 (hệ quả).
 func TestFormatTablePhanQuyetHong(t *testing.T) {
 	tu := renderTurn(contracts.RouteSQLQuery, contracts.OutcomeSystemFailure, "false|fallback|NUMBER_UNSUPPORTED", false, contracts.ActionFallback)
 	tu.Response.Verdict.Violations = []contracts.Violation{{Validator: "bound", Code: "NUMBER_UNSUPPORTED", Severity: "high", Detail: "số 4000 không có bằng chứng"}}
@@ -107,7 +101,6 @@ func TestFormatTablePhanQuyetHong(t *testing.T) {
 	}
 }
 
-// Lượt lỗi: có dấu LỖI, nhãn fault và thông điệp đã làm sạch; bước S? là bước lệch đầu tiên.
 func TestFormatTableLuotLoi(t *testing.T) {
 	pr := contracts.Principal{ID: "u-1", TenantID: "tenant-x", Kind: contracts.PrincipalUser, Roles: []string{"director"}}
 	rec := NewErrorRecord("t-loi", pr, "câu hỏi", time.Date(2026, 10, 20, 10, 0, 0, 0, time.UTC), Versions{Pack: "p", Code: "c", Data: "d"},
@@ -121,14 +114,13 @@ func TestFormatTableLuotLoi(t *testing.T) {
 			t.Errorf("thiếu %q:\n%s", want, out)
 		}
 	}
-	// lỗi không nhãn tính là lỗi của mã, và thông điệp nhạy cảm đã bị che trước khi tới bảng
+
 	rec2 := NewErrorRecord("t-loi2", pr, "q", time.Now(), Versions{}, errors.New("dial postgres://u:hunter2pw@db:5432/x thất bại"))
 	if out2 := FormatTable(rec2); strings.Contains(out2, "hunter2pw") || !strings.Contains(out2, "code") {
 		t.Errorf("lỗi không nhãn: muốn nhãn code và mật khẩu bị che:\n%s", out2)
 	}
 }
 
-// Khoảng trống: chỗ luồng hỏi chưa xuất ra được ghi rõ là TRỐNG — và bước có lý do thật thì KHÔNG bị gắn dấu đó (không đánh dấu bừa).
 func TestFormatTableKhoangTrong(t *testing.T) {
 	out := FormatTable(NewRecord(renderTurn(contracts.RouteSQLQuery, contracts.OutcomeResolved, "true|accept", true, contracts.ActionAccept)))
 	if !strings.Contains(row(t, out, "S2"), MarkGap) {

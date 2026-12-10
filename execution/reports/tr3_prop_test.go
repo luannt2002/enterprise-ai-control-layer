@@ -1,15 +1,5 @@
 package reports
 
-// R6-01 và R6-02 (giấy khoá ở vòng 6; ADR-0012 "Ghi chú soát", HOP-DONG đầu tệp): hai nợ có mã, chặn bằng test đỏ.
-//
-//	R6-01  bất biến theo SỰ KIỆN: bản được giữ k THÔI được tính vì BẤT KỲ lý do gì thì mọi bản đang REJECTED bởi MARK_DUPLICATE trỏ tới k quay
-//	       lại HELD possible_duplicate trong CÙNG giao dịch. Kiểm bằng phép kiểm TÍNH CHẤT chạy sau MỌI sự kiện (oracle bên dưới) và bộ sinh chuỗi sự
-//	       kiện ngẫu nhiên, hạt giống cố định.
-//	R6-02  các câu "không bản nào rơi khỏi tổng" đúng cho MỌI đường rời nhóm mà mã có: bảng (đường rời nhóm × trạng thái của bản được giữ).
-//
-// Phép kiểm viết theo chữ của HOP-DONG §5.1 và §5.6, KHÔNG gọi hàm nào của engine (groupOf, inGroup, before, settle): để người viết engine không tự
-// chấm bài của mình bằng chính cách hiểu của mình.
-
 import (
 	"context"
 	"fmt"
@@ -22,9 +12,6 @@ import (
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/decimal"
 )
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Phép kiểm tính chất (oracle)
 
 func containsKey(xs []string, k string) bool {
 	for _, x := range xs {
@@ -39,13 +26,11 @@ func oracleGroupKey(r *Record) string {
 	return strings.Join([]string{r.Entity, string(r.Kind), r.OccurredOn, r.Value.Number, r.Value.Unit}, "\x1f")
 }
 
-// oracleMember: bản thuộc nhóm nghi trùng (§5.1): có sent_at, đang ACCEPTED hoặc HELD possible_duplicate.
 func oracleMember(r *Record) bool {
 	return !r.SentAt.IsZero() && r.Entity != "" && r.OccurredOn != "" && r.Value.Number != "" &&
 		(r.Disposition == DispAccepted || (r.Disposition == DispHeld && r.Reason == ReasonPossibleDuplicate))
 }
 
-// oracle trả mọi chỗ vi phạm của một trạng thái kho (rỗng = đúng). w là W.
 func oracle(recs []Record, w time.Duration) []string {
 	byKey := map[string]*Record{}
 	for i := range recs {
@@ -130,7 +115,6 @@ func oracle(recs []Record, w time.Duration) []string {
 	return bad
 }
 
-// oracleTotals tính lại tổng đọc từ bản ghi (BB3): chỉ ACCEPTED loại OCCURRED.
 func oracleTotals(recs []Record) map[string]string {
 	out := map[string]string{}
 	for i := range recs {
@@ -164,14 +148,11 @@ func checkTotals(t *testing.T, ctx context.Context, st Store, recs []Record, whe
 	}
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// Bộ sinh chuỗi sự kiện ngẫu nhiên (hạt giống cố định)
-
 type genRun struct {
 	rng     *rand.Rand
 	st      Store
 	ctx     context.Context
-	n       int // số khoá đã cấp
+	n       int
 	amends  int
 	minutes []int
 	log     []string
@@ -183,11 +164,8 @@ func newGenRun(seed int64, st Store, ctx context.Context) *genRun {
 
 func (g *genRun) pick(xs []string) string { return xs[g.rng.Intn(len(xs))] }
 
-// steps là số sự kiện của một chuỗi: 6 đến 15.
 func (g *genRun) steps() int { return 6 + g.rng.Intn(10) }
 
-// coreItem: ba sự kiện đầu của mỗi chuỗi là ba lần nạp ACCEPTED cùng nhóm (cùng thực thể, ngày, giá trị) ở các giờ gần nhau, để chuỗi nghi trùng ba bản (a, b, c) và các đường bản được giữ rời
-// nhóm xảy ra thường xuyên: nếu để hoàn toàn ngẫu nhiên thì chuỗi này hiếm.
 func (g *genRun) coreItem() Item {
 	g.n++
 	return mk(fmt.Sprintf("k%d", g.n), []int{0, 20, 40, 55, 70}[g.rng.Intn(5)])
@@ -201,7 +179,7 @@ func (g *genRun) newItem() Item {
 		mods = append(mods, withDay("2026-10-20"))
 	}
 	switch p := g.rng.Intn(100); {
-	case p < 62: // ACCEPTED
+	case p < 62:
 	case p < 80:
 		reason := []Reason{ReasonAmbiguousEntity, ReasonSenderNotAuthorized, ReasonNumberReadingUncertain, ReasonDateConflict, ReasonAmbiguousKind, ReasonIDConflict}[g.rng.Intn(6)]
 		mods = append(mods, heldFor(reason))
@@ -228,8 +206,6 @@ func (g *genRun) records(t *testing.T) []Record {
 	return rs
 }
 
-// chooseKept như choose nhưng nửa số lần ưu tiên bản đang là "bản được giữ" của một bản REJECTED bởi MARK_DUPLICATE: bộ sinh phải thật sự đẩy các bản đó rời nhóm, vì chuỗi này hiếm
-// khi tự dựng ngẫu nhiên (số đo của chính hợp đồng: "bộ sinh hiếm khi dựng chuỗi này").
 func (g *genRun) chooseKept(rs []Record, pred func(*Record) bool) *Record {
 	keptKeys := map[string]bool{}
 	for i := range rs {
@@ -258,8 +234,6 @@ func (g *genRun) choose(rs []Record, pred func(*Record) bool) *Record {
 	return c[g.rng.Intn(len(c))]
 }
 
-// step chạy MỘT sự kiện ngẫu nhiên. Trả mô tả, tập khoá được phép chuyển sang ACCEPTED trong sự kiện này (quyết định của người, sửa tin, nạp mới;
-// mọi chuyển khác sang ACCEPTED là máy nhả: vi phạm BB6, BB7) và lỗi của sự kiện (từ chối).
 func (g *genRun) step(t *testing.T) (string, map[string]bool, error) {
 	rs := g.records(t)
 	allow := map[string]bool{}
@@ -281,7 +255,7 @@ func (g *genRun) step(t *testing.T) (string, map[string]bool, error) {
 		g.log = append(g.log, "deliver "+it.Key)
 		_, err := g.st.Deliver(g.ctx, fmt.Sprintf("lo-%d", g.n), 1, it)
 		return fmt.Sprintf("deliver %s (min %d, %s %s)", it.Key, int(it.SentAt.Sub(t0)/time.Minute), it.Verdict.Outcome, it.Verdict.Reason), allow, err
-	case roll < 48: // KEEP_BOTH hoặc MARK_DUPLICATE
+	case roll < 48:
 		r := g.choose(rs, heldPD)
 		if r == nil {
 			return "bỏ qua (không có bản HELD possible_duplicate)", allow, nil
@@ -291,13 +265,13 @@ func (g *genRun) step(t *testing.T) (string, map[string]bool, error) {
 			d = DecMarkDuplicate
 		}
 		seen := r.DuplicateOf
-		if g.rng.Intn(100) < 12 { // màn hình cũ
+		if g.rng.Intn(100) < 12 {
 			seen = g.pick([]string{"", "k1", "k2", "k3", "k4"})
 		}
 		allow[r.Key] = d == DecKeepBoth
 		_, err := g.st.Decide(g.ctx, Command{Key: r.Key, Decision: d, Actor: "pm-1", Why: "ngẫu nhiên", SeenDuplicateOf: &seen})
 		return fmt.Sprintf("%s %s (thấy %q, hiện tại %q)", d, r.Key, seen, r.DuplicateOf), allow, err
-	case roll < 58: // CHOOSE, CORRECT, AUTHORIZE, REJECT cho bản HELD vì lý do khác
+	case roll < 58:
 		r := g.choose(rs, heldOther)
 		if r == nil {
 			return "bỏ qua (không có bản HELD vì lý do khác)", allow, nil
@@ -316,7 +290,7 @@ func (g *genRun) step(t *testing.T) (string, map[string]bool, error) {
 		allow[r.Key] = cmd.Decision != DecReject
 		_, err := g.st.Decide(g.ctx, cmd)
 		return fmt.Sprintf("%s %s", cmd.Decision, r.Key), allow, err
-	case roll < 64: // APPLY / REJECT đính chính
+	case roll < 64:
 		q := g.choose(rs, func(r *Record) bool { return r.Disposition == DispHeld && r.Reason == ReasonCorrectionUnconfirmed })
 		if q == nil {
 			return "bỏ qua (không có đính chính chờ)", allow, nil
@@ -332,13 +306,13 @@ func (g *genRun) step(t *testing.T) (string, map[string]bool, error) {
 		allow[q.Key] = cmd.Decision == DecApply
 		_, err := g.st.Decide(g.ctx, cmd)
 		return fmt.Sprintf("%s %s → %s", cmd.Decision, q.Key, cmd.Target), allow, err
-	case roll < 76: // thu hồi (nguyên thủy áp dụng: cũng là cách người APPLY một lần giao thu hồi)
+	case roll < 76:
 		r := g.chooseKept(rs, live)
 		if r == nil {
 			return "bỏ qua (không có bản còn sống)", allow, nil
 		}
 		return "retract " + r.Key, allow, g.st.Retract(g.ctx, r.Key, "ingest", "thu hồi ngẫu nhiên")
-	default: // sửa tin
+	default:
 		r := g.chooseKept(rs, live)
 		if r == nil {
 			return "bỏ qua (không có bản còn sống)", allow, nil
@@ -371,7 +345,6 @@ func (g *genRun) pickDecision(a, b Decision) Decision {
 	return a
 }
 
-// checkStep kiểm trạng thái sau MỘT sự kiện: phép kiểm tính chất, không máy nhả, lỗi thì không đổi, không bản nào biến mất.
 func checkStep(t *testing.T, where, desc string, before, after []Record, allow map[string]bool, err error, w time.Duration) {
 	t.Helper()
 	if err != nil && !reflect.DeepEqual(before, after) {
@@ -421,8 +394,6 @@ func runRandomSequences(t *testing.T, st Store, seed int64, sequences int) {
 	}
 }
 
-// R6-01: sau MỌI sự kiện của MỌI chuỗi ngẫu nhiên: 0 cộng đôi, 0 bản bị bác mà bản được giữ không còn được tính (rơi khỏi tổng), duplicate_of đúng bản đứng
-// ngay trước, không máy nhả, lệnh bị từ chối không đổi bản ghi, tổng khớp tính lại.
 func TestR601_PhepKiemTinhChat_SauMoiSuKien_BoSinhNgauNhien(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		n := 20000
@@ -433,8 +404,6 @@ func TestR601_PhepKiemTinhChat_SauMoiSuKien_BoSinhNgauNhien(t *testing.T) {
 	})
 }
 
-// Bộ sinh phải thật sự chạm các đường mà R6-01 nhắm: đếm, trên cùng hạt giống, số chuỗi có bản REJECTED bởi MARK_DUPLICATE quay lại HELD, và số chuỗi có
-// bản được giữ bị APPLY đính chính (SUPERSEDED). Nếu bộ sinh không bao giờ dựng được chuỗi đó thì phép kiểm sau mọi sự kiện chưa chứng minh gì.
 func TestR601_BoSinhCoChamDuongRoiNhom(t *testing.T) {
 	st := NewMemory(testOptions())
 	returned, superseded, rejectedChain := 0, 0, 0
@@ -469,7 +438,6 @@ func TestR601_BoSinhCoChamDuongRoiNhom(t *testing.T) {
 	}
 }
 
-// Tất định (BB5): cùng hạt giống cho cùng trạng thái cuối, hai lần chạy độc lập.
 func TestBoSinh_TatDinh_CungHatGiongCungKetQua(t *testing.T) {
 	run := func() map[string]string {
 		st := NewMemory(testOptions())
@@ -483,7 +451,7 @@ func TestBoSinh_TatDinh_CungHatGiongCungKetQua(t *testing.T) {
 			for k, v := range dispOf(g.records(t)) {
 				out[fmt.Sprintf("%d/%s", s, k)] = v
 			}
-			// dọn: tenant dùng chung cho cả 200 chuỗi nên khoá phải khác nhau; bộ sinh dùng k1, k2… nên mỗi chuỗi dùng tenant riêng bên dưới
+
 			ctx, _ = newCtx("det")
 		}
 		return out
@@ -494,7 +462,6 @@ func TestBoSinh_TatDinh_CungHatGiongCungKetQua(t *testing.T) {
 	}
 }
 
-// Đánh giá lại là điểm bất động: chạy settle lần nữa trên trạng thái đã xong không đổi bản ghi nào và không thêm dòng lịch sử.
 func TestSettle_LaDiemBatDong(t *testing.T) {
 	m := NewMemory(testOptions())
 	for s := 0; s < 600; s++ {
@@ -533,12 +500,9 @@ func TestSettle_LaDiemBatDong(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// R6-02: mọi đường rời nhóm mà mã có × trạng thái của bản được giữ
-
 type exitWay struct {
 	name string
-	// returns: bản bị bác theo k phải quay lại HELD (k thôi được tính); false: bản bị bác vẫn REJECTED (k vẫn được tính hoặc đi theo bản còn sống)
+
 	returns func(kState string) bool
 	do      func(t *testing.T, ctx context.Context, st Store, key string)
 }
@@ -569,17 +533,15 @@ func exitWays() []exitWay {
 			mustDeliver(t, ctx, st, "lo-q", 1, mk("q", 900, heldFor(ReasonCorrectionUnconfirmed), withKind(KindCorrection), withValue("3000")))
 			mustDecide(t, ctx, st, Command{Key: "q", Decision: DecApply, Actor: "pm-1", Why: "báo nhầm", Target: k})
 		}},
-		// bản được giữ rời nhóm bằng chính MARK_DUPLICATE: bản bị bác đi theo, KHÔNG quay lại (chỉ áp cho k đang HELD possible_duplicate)
+
 		{"MARK_DUPLICATE trên bản được giữ", func(s string) bool { return false }, func(t *testing.T, ctx context.Context, st Store, k string) { markDup(t, ctx, st, k) }},
 	}
 }
 
-// R6-02: với MỌI đường rời nhóm và MỌI trạng thái của bản được giữ k (ACCEPTED, HELD possible_duplicate, REJECTED bởi MARK_DUPLICATE): sau khi k rời đi,
-// bản b bị bác theo k hoặc quay lại HELD (hàng chờ có người nhận) hoặc vẫn REJECTED theo một bản còn được tính; phép kiểm tính chất đúng; tổng không cộng đôi.
 func TestR602_MoiDuongRoiNhom_KhongBanNaoRoiKhoiTong(t *testing.T) {
 	type kState struct {
 		name  string
-		build func(t *testing.T, ctx context.Context, st Store) // dựng z (nếu cần), k, b: b REJECTED theo k
+		build func(t *testing.T, ctx context.Context, st Store)
 	}
 	states := []kState{
 		{"k ACCEPTED", func(t *testing.T, ctx context.Context, st Store) {
@@ -588,19 +550,19 @@ func TestR602_MoiDuongRoiNhom_KhongBanNaoRoiKhoiTong(t *testing.T) {
 		}},
 		{"k HELD possible_duplicate", func(t *testing.T, ctx context.Context, st Store) {
 			mustBatch(t, ctx, st, mk("z", 0), mk("k", 30), mk("b", 60))
-			markDup(t, ctx, st, "b") // b REJECTED theo k (k HELD theo z)
+			markDup(t, ctx, st, "b")
 		}},
 		{"k REJECTED bởi MARK_DUPLICATE", func(t *testing.T, ctx context.Context, st Store) {
 			mustBatch(t, ctx, st, mk("z", 0), mk("k", 30), mk("b", 60))
-			markDup(t, ctx, st, "b") // b theo k
-			markDup(t, ctx, st, "k") // k theo z; b đi theo k
+			markDup(t, ctx, st, "b")
+			markDup(t, ctx, st, "k")
 		}},
 	}
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		for _, ks := range states {
 			for _, w := range exitWays() {
 				if w.name == "MARK_DUPLICATE trên bản được giữ" && ks.name != "k HELD possible_duplicate" {
-					continue // chỉ bản HELD possible_duplicate mới MARK_DUPLICATE được
+					continue
 				}
 				ctx, _ := newCtx("r602")
 				name := ks.name + " / " + w.name

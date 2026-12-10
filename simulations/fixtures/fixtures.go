@@ -1,9 +1,3 @@
-// Package fixtures nạp dữ liệu giả lập ĐÃ ĐÓNG BĂNG thành tệp (thực thể, fact) vào kho
-// trong bộ nhớ. Dữ liệu sinh một lần rồi lưu tệp có phiên bản — bộ ca đánh giá không
-// được phụ thuộc vào số ngẫu nhiên sinh lúc chạy.
-//
-// Đây là cửa nạp I2 rút gọn: mỗi giá trị được đổi về đơn vị chuẩn của chỉ số và kiểm miền
-// giá trị như dữ liệu thật — dữ liệu giả lập không được đi đường tắt qua các cổng.
 package fixtures
 
 import (
@@ -36,14 +30,14 @@ type factsFile struct {
 		ID     string `yaml:"id"`
 		Metric string `yaml:"metric"`
 		Entity string `yaml:"entity"`
-		On     string `yaml:"on"` // YYYY-MM-DD theo múi giờ tenant
+		On     string `yaml:"on"`
 		Value  string `yaml:"value"`
 		Unit   string `yaml:"unit"`
 		Approx bool   `yaml:"approx"`
 		Source string `yaml:"source"`
 		Ref    string `yaml:"ref"`
 		Raw    string `yaml:"raw"`
-		At     string `yaml:"at"` // RFC3339
+		At     string `yaml:"at"`
 		By     string `yaml:"by"`
 	} `yaml:"facts"`
 }
@@ -61,7 +55,6 @@ func decode(path string, out any) error {
 	return nil
 }
 
-// LoadDirectory nạp danh mục thực thể.
 func LoadDirectory(path string) (entityresolution.MemoryDirectory, error) {
 	var f entitiesFile
 	if err := decode(path, &f); err != nil {
@@ -91,7 +84,6 @@ func LoadDirectory(path string) (entityresolution.MemoryDirectory, error) {
 	return dir, nil
 }
 
-// LoadFacts nạp fact, đổi về đơn vị chuẩn của chỉ số và kiểm miền giá trị.
 func LoadFacts(path string, rt *tenant.Runtime, dir entityresolution.MemoryDirectory) (sourceoftruth.MemoryStore, error) {
 	var f factsFile
 	if err := decode(path, &f); err != nil {
@@ -137,8 +129,6 @@ func LoadFacts(path string, rt *tenant.Runtime, dir entityresolution.MemoryDirec
 	return store, nil
 }
 
-// inRange kiểm một lần đo nằm trong miền giá trị của chỉ số — "400000000 L dầu một ngày"
-// là JSON hợp lệ nhưng vô lý về nghiệp vụ.
 func inRange(n string, def sourceoftruth.MetricDef) error {
 	if def.Min != "" {
 		if c, err := decimal.Cmp(n, def.Min); err != nil || c < 0 {

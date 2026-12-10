@@ -6,7 +6,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-// Bước ĐẦU TIÊN (S2→S9) mà hai bản ghi khác nhau: mỗi chặng một ca, cặp chặng thì chặng sớm thắng, và hai quy ước của hàm.
 func TestFirstDifferentStep(t *testing.T) {
 	base := traces.NewRecord(sampleTurn())
 	with := func(f func(d *traces.Decision)) traces.Record {
@@ -32,7 +31,7 @@ func TestFirstDifferentStep(t *testing.T) {
 		{"chỉ câu trả lời khác (verdict giữ nguyên) là S8", with(func(d *traces.Decision) { d.Answer = "câu khác" }), "S8", "answer", true},
 		{"chỉ verdict khác", with(func(d *traces.Decision) { d.Verdict = "false|fallback|X" }), "S9", "verdict", true},
 		{"verdict và câu cùng khác thì lỗi bắt đầu từ S9", with(func(d *traces.Decision) { d.Verdict, d.Answer = "false|fallback|X", "mẫu thay thế" }), "S9", "verdict", true},
-		// R1-01: kiểm trượt (S9) ghi đè outcome, bằng chứng và câu — ba thứ đó khác chỉ là hệ quả, lỗi bắt đầu từ S9
+
 		{"verdict thắng outcome", with(func(d *traces.Decision) { d.Verdict, d.Outcome = "false|fallback|X", "SYSTEM_FAILURE" }), "S9", "verdict", true},
 		{"verdict thắng bằng chứng", with(func(d *traces.Decision) { d.Verdict, d.Evidence = "false|fallback|X", nil }), "S9", "verdict", true},
 		{"verdict thắng cả outcome, bằng chứng và câu", with(func(d *traces.Decision) {
@@ -50,7 +49,7 @@ func TestFirstDifferentStep(t *testing.T) {
 		{"thực thể thắng ý định và route", with(func(d *traces.Decision) { d.Entities, d.Intent, d.Route = []string{"DZ-03"}, "fuel_reported", "REJECT" }), "S3", "resolve", true},
 		{"ý định thắng route", with(func(d *traces.Decision) { d.Intent, d.Route = "fuel_reported", "REJECT" }), "S4", "intent", true},
 		{"outcome thắng bằng chứng", with(func(d *traces.Decision) { d.Outcome, d.Evidence = "INSUFFICIENT_EVIDENCE", nil }), "S6", "outcome", true},
-		// phiên bản mã khác nhau là LÝ DO hai mốc được so, không phải kết quả của một bước
+
 		{"chỉ phiên bản mã khác", with(func(d *traces.Decision) { d.CodeVersion = "rev-khac" }), "", "", false},
 	} {
 		got, ok := traces.FirstDifferentStep(base, c.b)
@@ -64,13 +63,11 @@ func TestFirstDifferentStep(t *testing.T) {
 	}
 }
 
-// Một bên lỗi, một bên không (hoặc nhãn lỗi khác): trả S? trước mọi thứ — lượt lỗi không có Decision từ luồng hỏi nên so các chặng
-// còn lại chỉ ra khác biệt giả.
 func TestFirstDifferentStepLuotLoi(t *testing.T) {
 	ok := traces.NewRecord(sampleTurn())
 	bad := ok
 	bad.Fault = "infra:postgres"
-	bad.Decision.Normalized, bad.Decision.Route = nil, "" // lượt lỗi: các chặng trống
+	bad.Decision.Normalized, bad.Decision.Route = nil, ""
 	got, found := traces.FirstDifferentStep(ok, bad)
 	if !found || got.Stage != traces.StageUnknown || got.Name != "fault" || got.A != "" || got.B != "infra:postgres" {
 		t.Errorf("được (%+v, %v)", got, found)
@@ -85,8 +82,6 @@ func TestFirstDifferentStepLuotLoi(t *testing.T) {
 	}
 }
 
-// Băm ổn định giữa hai lần tính trên cùng nội dung và đổi ở MỌI thay đổi nội dung, dù nhỏ: kho vết dựa vào đó để phân biệt ghi lại
-// y nguyên với đụng trace_id.
 func TestDigest(t *testing.T) {
 	a, err := traces.SanitizeRecord(traces.NewRecord(sampleTurn()))
 	if err != nil {

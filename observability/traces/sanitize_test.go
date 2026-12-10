@@ -15,7 +15,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-// Bí mật GIẢ, ghép từ mảnh để tệp nguồn không chứa nguyên một chuỗi giống khoá thật (tránh máy quét bí mật báo oan).
 var (
 	fakeAPIKey = "sk-" + "ant-api03-" + strings.Repeat("A1b2", 8)
 	fakeGHP    = "gh" + "p_" + strings.Repeat("Z9", 18)
@@ -24,7 +23,6 @@ var (
 	fakePEM    = "-----BEGIN " + "RSA PRIVATE KEY-----\nMIIBOgIBAAJBAKj34GkxFhD90vcNLYLInFEX6Ppy1tPf9Cnzj4p4WGeKLs1Pt8Qu\n-----END " + "RSA PRIVATE KEY-----"
 )
 
-// Mỗi ca: chuỗi chứa bí mật, và mảnh bí mật không được còn trong kết quả (mảnh ngữ cảnh phải còn để lỗi vẫn đọc được).
 func TestSanitizeCheBiMat(t *testing.T) {
 	for _, c := range []struct{ name, in, secret, keep string }{
 		{"mật khẩu trong DSN", "lỗi kết nối postgres://eais_app:hunter2pw@127.0.0.1:5432/eais", "hunter2pw", "127.0.0.1:5432/eais"},
@@ -58,7 +56,6 @@ func TestSanitizeCheBiMat(t *testing.T) {
 	}
 }
 
-// Ca âm: nội dung thường, mã phiên bản, băm và định danh KHÔNG bị che oan — vết đọc được mới debug được.
 func TestSanitizeKhongCheOan(t *testing.T) {
 	for _, in := range []string{
 		"EX-03 hôm nay được cấp bao nhiêu lít dầu?",
@@ -78,8 +75,6 @@ func TestSanitizeKhongCheOan(t *testing.T) {
 	}
 }
 
-// Chuỗi hỏng không được lọt tới PostgreSQL: NUL và UTF-8 sai làm lệnh ghi thất bại bằng lỗi hạ tầng "thử lại được" mà không bao
-// giờ thành công, tức là lượt đó mất vết.
 func TestSanitizeSuaChuoiHong(t *testing.T) {
 	got := traces.Sanitize("a\x00b\xffc")
 	if got != "ab�c" || !utf8.ValidString(got) {
@@ -100,12 +95,11 @@ func TestSanitizeError(t *testing.T) {
 		t.Errorf("lỗi chưa gắn nhãn phải tính là lỗi của mã (như HTTPStatus), được %q", f)
 	}
 	_, long := traces.SanitizeError(errors.New(strings.Repeat("x", 5000)))
-	if n := utf8.RuneCountInString(long); n != 501 { // 500 + dấu cắt
+	if n := utf8.RuneCountInString(long); n != 501 {
 		t.Errorf("thông điệp dài phải cắt còn 500 ký tự + dấu cắt, được %d", n)
 	}
 }
 
-// fillStrings điền s vào MỌI trường chuỗi của v (kể cả phần tử slice và giá trị map), tạo phần tử khi slice / map rỗng.
 func fillStrings(v reflect.Value, s string) {
 	switch v.Kind() {
 	case reflect.String:
@@ -128,8 +122,6 @@ func fillStrings(v reflect.Value, s string) {
 	}
 }
 
-// assertCovered đòi mọi kiểu trong Record là kiểu mà SanitizeRecord biết duyệt. Thêm trường *string, map[string]any, interface…
-// vào Record mà không dạy bộ duyệt thì test này đỏ — thay vì để chuỗi mới lọt ra không che.
 func assertCovered(t *testing.T, ty reflect.Type, path string) {
 	t.Helper()
 	switch ty.Kind() {
@@ -156,8 +148,6 @@ func assertCovered(t *testing.T, ty reflect.Type, path string) {
 	}
 }
 
-// Điền bí mật vào MỌI trường chuỗi của Record (kể cả sâu trong Decision, Steps, EvidenceRef, map thuộc tính) rồi đòi sạch hoàn
-// toàn: phủ cả trường sẽ được thêm sau này.
 func TestSanitizeRecordPhuMoiTruongChuoi(t *testing.T) {
 	assertCovered(t, reflect.TypeOf(traces.Record{}), "Record")
 	const secret = "hunter2pw"
@@ -174,13 +164,12 @@ func TestSanitizeRecordPhuMoiTruongChuoi(t *testing.T) {
 	if !strings.Contains(string(b), traces.Masked) {
 		t.Errorf("không thấy dấu che: %s", b)
 	}
-	// bản gốc không bị đổi: SanitizeRecord trả BẢN SAO
+
 	if rec.Decision.Question != "password="+secret || rec.Steps[0].Evidence[0].Source.Name != "password="+secret {
 		t.Errorf("SanitizeRecord sửa bản gốc")
 	}
 }
 
-// Thuộc tính ABAC là map: khoá mang từ khoá bí mật thì che nguyên giá trị dù giá trị trông vô hại; khoá thường giữ nguyên.
 func TestSanitizeRecordCheGiaTriMapTheoKhoa(t *testing.T) {
 	rec := traces.Record{Decision: traces.Decision{TraceID: "t", Attributes: map[string]string{
 		"api_key": "AAAAAAAAAAAA", "entity_scope": "PRJ-A", "ghi_chu": "token: zzzzzzzzzzzz",
@@ -198,14 +187,11 @@ func TestSanitizeRecordCheGiaTriMapTheoKhoa(t *testing.T) {
 	}
 }
 
-// R1-04. Giá trị bí mật nằm trong nháy và CÓ khoảng trắng: bộ che phải lấy hết giá trị, không để lọt phần đuôi. Mỗi ca liệt kê MỌI mảnh
-// của bí mật; nháy không đóng thì che tới hết chuỗi (chưa biết chỗ kết thúc thì che thừa còn hơn lọt). Cookie / Set-Cookie: cả giá trị
-// của tiêu đề là bí mật phiên, không chỉ một cặp.
 func TestSanitizeCheDuoiGiaTriCoKhoangTrang(t *testing.T) {
 	for _, c := range []struct {
 		name, in string
-		secrets  []string // mọi mảnh của bí mật, không được còn
-		keep     string   // ngữ cảnh phải còn
+		secrets  []string
+		keep     string
 	}{
 		{"nháy kép, nhiều từ", `password="hunter two three" host=db`, []string{"hunter", "two", "three"}, "host=db"},
 		{"JSON, giá trị có khoảng trắng", `{"password":"hun ter2", "model": "m1"}`, []string{"hun", "ter2"}, `"model": "m1"`},
@@ -235,13 +221,12 @@ func TestSanitizeCheDuoiGiaTriCoKhoangTrang(t *testing.T) {
 			t.Errorf("%s: Sanitize không idempotent: %q → %q", c.name, got, again)
 		}
 	}
-	// nháy giữ nguyên cấu trúc: JSON có nháy quanh giá trị vẫn có nháy quanh dấu che (đọc vết không bị lẫn)
+
 	if got := traces.Sanitize(`{"api_key": "QWERTY 123456"}`); got != `{"api_key": "`+traces.Masked+`"}` {
 		t.Errorf("cấu trúc JSON bị phá: %q", got)
 	}
 }
 
-// Ca âm cho R1-04: nháy, "cookie" và khoảng trắng trong nội dung thường KHÔNG bị che oan.
 func TestSanitizeKhongCheOanNhayVaCookie(t *testing.T) {
 	for _, in := range []string{
 		`Tên "Máy xúc" và 'EX-03' đều hợp lệ`,
@@ -249,7 +234,7 @@ func TestSanitizeKhongCheOanNhayVaCookie(t *testing.T) {
 		"chính sách cookie của site",
 		`"model": "m1", "note": "hai từ"`,
 		`mật khẩu mạnh cần 12 ký tự`,
-		"password policy: chính sách mật khẩu", // "policy" chen giữa từ khoá và dấu hai chấm: không phải cặp khoá = giá trị
+		"password policy: chính sách mật khẩu",
 	} {
 		if got := traces.Sanitize(in); got != in {
 			t.Errorf("che oan: %q → %q", in, got)
@@ -257,8 +242,6 @@ func TestSanitizeKhongCheOanNhayVaCookie(t *testing.T) {
 	}
 }
 
-// Dạng lọt do soát độc lập 23/10 tìm ra: URL có người dùng RỖNG ("postgres://:mật-khẩu@máy", dạng hay gặp của Redis) — mẫu cũ đòi tên
-// người dùng ít nhất một ký tự nên cả mật khẩu lọt.
 func TestSanitizeCheURLNguoiDungRong(t *testing.T) {
 	for _, c := range []struct{ name, in, secret, keep string }{
 		{"DSN người dùng rỗng", "lỗi kết nối postgres://:hunter2pw@127.0.0.1:5432/eais", "hunter2pw", "127.0.0.1:5432/eais"},
@@ -275,7 +258,7 @@ func TestSanitizeCheURLNguoiDungRong(t *testing.T) {
 			t.Errorf("%s: Sanitize không idempotent: %q → %q", c.name, got, again)
 		}
 	}
-	// ca âm: URL không có thông tin đăng nhập thì giữ nguyên
+
 	for _, s := range []string{"gọi http://example.com:8080/path thất bại", "postgres://db:5432/eais không trả lời"} {
 		if got := traces.Sanitize(s); got != s {
 			t.Errorf("che oan: %q → %q", s, got)
@@ -283,8 +266,6 @@ func TestSanitizeCheURLNguoiDungRong(t *testing.T) {
 	}
 }
 
-// Dạng lọt do soát độc lập 23/10 tìm ra: giá trị trong nháy có NHÁY THOÁT ("password":"ab\"pw") — mẫu cũ dừng ở nháy thoát đầu tiên nên
-// đuôi sau nó lọt. Áp cho "khoá = giá trị" (nháy kép, nháy đơn) và tiêu đề Cookie.
 func TestSanitizeCheGiaTriCoNhayThoat(t *testing.T) {
 	for _, c := range []struct{ name, in, secret, keep string }{
 		{"JSON nháy thoát", `{"password":"ab\"hunter2pw","model":"m1"}`, "hunter2pw", `"model":"m1"`},
@@ -304,15 +285,12 @@ func TestSanitizeCheGiaTriCoNhayThoat(t *testing.T) {
 			t.Errorf("%s: Sanitize không idempotent: %q → %q", c.name, got, again)
 		}
 	}
-	// ca âm: nháy thoát ở khoá KHÔNG phải bí mật thì giữ nguyên
+
 	if s := `{"note":"anh ấy nói \"chào\"","model":"m1"}`; traces.Sanitize(s) != s {
 		t.Errorf("che oan: %q → %q", s, traces.Sanitize(s))
 	}
 }
 
-// Hồi quy do bản đọc nháy thoát gây ra (soát độc lập 5a-1): chữ KHÔNG phải JSON có giá trị trong nháy kết thúc bằng \ (đường dẫn
-// Windows, chữ chép tay) — đọc theo nháy thoát thì "\"" không đóng giá trị, nháy mở của bí mật KẾ TIẾP bị nuốt làm nháy đóng và
-// bí mật đó lọt. Đọc thô (nháy kế là nháy đóng) che được ca này nhưng lại lọt ca JSON ở test trên, nên phải che HỢP hai cách đọc.
 func TestSanitizeGiaTriKetThucBangGachCheo(t *testing.T) {
 	for _, c := range []struct{ name, in string }{
 		{"nháy kép rồi khoá kế", `ghi: password="ab\" token="ZQX77pw" xong`},
@@ -333,8 +311,6 @@ func TestSanitizeGiaTriKetThucBangGachCheo(t *testing.T) {
 	}
 }
 
-// Đầu ra ĐÚNG TỪNG KÝ TỰ cho các dạng mà test theo chuỗi con không khoá được (soát độc lập 5a-3: đột biến bỏ "@" khỏi dấu che, đòi mật
-// khẩu URL từ 2 ký tự, bỏ xử lý nháy thoát ở Cookie nháy đơn, "\." thay "\[\s\S]" đều sống sót) và các dạng phân biệt hai cách đọc nháy.
 func TestSanitizeDauRaChinhXac(t *testing.T) {
 	for _, c := range []struct{ name, in, want string }{
 		{"URL người dùng rỗng", "lỗi kết nối postgres://:hunter2pw@127.0.0.1:5432/eais", "lỗi kết nối postgres://:" + traces.Masked + "@127.0.0.1:5432/eais"},
@@ -354,9 +330,6 @@ func TestSanitizeDauRaChinhXac(t *testing.T) {
 	}
 }
 
-// Soát lại 5abc (5a-R1, S1): giá trị trong nháy kết thúc bằng \ rồi một tiêu đề Cookie / Set-Cookie có nháy ở sau (cùng dòng hay dòng sau). Che
-// lần lượt từng mẫu thì đọc theo nháy thoát của mẫu "khoá = giá trị" nuốt tiền tố "Cookie:" của chữ, mẫu Cookie chạy sau không còn khớp và giá trị
-// Cookie lọt nguyên văn (main che đúng; bản 5a trước lọt). Mọi mẫu "tên + giá trị" phải tính vùng trên CÙNG chữ gốc rồi gộp một lần.
 func TestSanitizeCookieSauGiaTriKetThucBangGachCheo(t *testing.T) {
 	for _, in := range []string{
 		"password=\"C:\\secret\\\"\nCookie: sid=\"ZQX77pw\"",
@@ -370,8 +343,6 @@ func TestSanitizeCookieSauGiaTriKetThucBangGachCheo(t *testing.T) {
 	}
 }
 
-// Soát lại 5abc (5a-R2): đầu ra đúng từng ký tự cho phép gộp vùng (≥ 3 cặp mà hai cách đọc nháy bất đồng — bỏ sắp xếp vùng thì lọt), giá trị trần
-// (không nhân đôi dấu che, giữ cặp kế tiếp, dừng ở "&"), Cookie trần có ";" (che cả dòng); và Sanitize là luỹ đẳng trên các đầu ra đó.
 func TestSanitizeGopVungVaGiaTriTran(t *testing.T) {
 	for _, c := range []struct{ name, in, want string }{
 		{"ba cặp, hai cách đọc bất đồng", `password="a\" secret="bZQX1\" token="ZQX2" end`, `password="` + traces.Masked + `" token="` + traces.Masked + `" end`},
@@ -389,9 +360,6 @@ func TestSanitizeGopVungVaGiaTriTran(t *testing.T) {
 	}
 }
 
-// Soát 5a vòng 3 (5a3-1, S1; 5a3-2, S2): dòng Cookie / Set-Cookie có cặp tên-bí-mật mà giá trị trong nháy kéo qua xuống dòng. Giá trị trần
-// của Cookie dừng ở xuống dòng ĐẦU TIÊN (kể cả xuống dòng nằm trong nháy), nên tính vùng một lần trên chữ gốc thì phần sau nháy đóng ở dòng
-// kế tiếp lọt và Sanitize mất luỹ đẳng; main (che tuần tự) che cả dòng. Đầu ra phải đúng từng ký tự như main và luỹ đẳng.
 func TestSanitizeCookieCoNhayQuaXuongDong(t *testing.T) {
 	for _, c := range []struct{ in, want string }{
 		{"Cookie: auth_token=\"abc\ndef\"; sid=ZQX1", "Cookie: " + traces.Masked},
@@ -399,9 +367,9 @@ func TestSanitizeCookieCoNhayQuaXuongDong(t *testing.T) {
 		{"Cookie: auth_token=\"abc\r\ndef\"; sid=ZQX1", "Cookie: " + traces.Masked},
 		{"GET / HTTP/1.1\nCookie: auth_token=\"abc\ndef\"; sid=ZQX1\nAccept: */*", "GET / HTTP/1.1\nCookie: " + traces.Masked + "\nAccept: */*"},
 		{"Cookie=apikey=\"\n\"ZQX", "Cookie=" + traces.Masked},
-		// giá trị trần bắt đầu bằng ";": vẫn là cả dòng (sau khi có kéo tới hết dòng, chỉ hình này phân biệt Cookie trần dừng ở ";")
+
 		{"Cookie: ;sid=ZQX5", "Cookie: " + traces.Masked},
-		// xuống dòng chỉ CR (soát 5a vòng 4, 5a4-3): kéo tới hết dòng dừng ở CR, không nuốt dòng sau
+
 		{"Cookie: auth_token=\"abc\rdef\"; sid=ZQX1\rAccept: KEEP", "Cookie: " + traces.Masked + "\rAccept: KEEP"},
 	} {
 		got := traces.Sanitize(c.in)
@@ -412,10 +380,9 @@ func TestSanitizeCookieCoNhayQuaXuongDong(t *testing.T) {
 			t.Errorf("không luỹ đẳng: %q → %q", got, again)
 		}
 	}
-	// hình lai: giá trị kết thúc bằng \ (5a-R1) rồi dòng Cookie có cặp nháy qua xuống dòng — vùng gộp bắt đầu ở cặp TRƯỚC Cookie vẫn phải kéo
-	// tới hết dòng (chỉ khẳng định không lọt và luỹ đẳng: tên "Cookie:" bị nuốt là che thừa đã ghi ở chú thích của Sanitize)
+
 	for _, in := range []string{"x password=\"a\\\" Cookie: auth_token=\"b\nc\"; sid=ZQX1", "password='a\\' Set-Cookie: session_token='b\r\nc'; sid=ZQX1; Path=/",
-		// giá trị có nháy thoát qua xuống dòng ở dòng Cookie: che tuần tự (main) cũng lọt phần sau — chỉ kéo vùng gộp tới hết dòng che được
+
 		"Cookie: x=1; token=\"a\\\"b\nc\"; sid=ZQX1", "password=\"a\\\" Cookie: tok=1\nx\"; sid=ZQX1"} {
 		got := traces.Sanitize(in)
 		if strings.Contains(got, "ZQX") {
@@ -427,8 +394,6 @@ func TestSanitizeCookieCoNhayQuaXuongDong(t *testing.T) {
 	}
 }
 
-// Soát 5a vòng 3 (5a3-3): quét tổ hợp nhỏ của họ lọt 5a3-1 — khoá bí mật × nháy kép / đơn × tiêu đề Cookie / Set-Cookie × dấu nối trong
-// nháy (LF, CRLF, khoảng trắng) × vị trí cặp bí mật trong dòng × dòng đứng riêng / giữa khối HTTP: không marker nào lọt, Sanitize luỹ đẳng.
 func TestSanitizeQuetCookieCapBiMatQuaDong(t *testing.T) {
 	n := 0
 	for _, key := range []string{"password", "auth_token", "api_key", "secret"} {
@@ -457,8 +422,6 @@ func TestSanitizeQuetCookieCapBiMatQuaDong(t *testing.T) {
 	}
 }
 
-// sanitizeTuanTu là che TUẦN TỰ của main trước 5a cho hai mẫu mà 5a đổi ("tên + giá trị" rồi Cookie / Set-Cookie, mẫu sau chạy trên chữ đã
-// thay) — trọng tài của TestSanitizeKhongCheItHonCheTuanTu.
 func sanitizeTuanTu(s string) string {
 	for _, m := range []struct {
 		re   *regexp.Regexp
@@ -472,10 +435,6 @@ func sanitizeTuanTu(s string) string {
 	return s
 }
 
-// Soát 5a vòng 4 (5a4-1, S1): gộp vùng một lần không mô phỏng được mọi hiệu ứng của che tuần tự — (A) giá trị Cookie mở bằng nháy chứa cặp
-// bí mật có nháy khác loại / không đóng; (B / C) "Cookie:" nằm trong giá trị của khoá bí mật rồi còn một tiêu đề Cookie nữa (kể cả ở dòng
-// sau). Che tuần tự che các marker đó; Sanitize không được che ÍT hơn. Phần quét: mọi chuỗi tới 5 mảnh của bảng dưới, marker nào che tuần tự
-// che thì Sanitize cũng phải che.
 func TestSanitizeKhongCheItHonCheTuanTu(t *testing.T) {
 	for _, in := range []string{
 		"Cookie: 'sid=QZ1X; token=\"a ' QZ2X\"; tail=QZ3X'",
@@ -534,8 +493,6 @@ func TestSanitizeKhongCheItHonCheTuanTu(t *testing.T) {
 	}
 }
 
-// Soát 5a vòng 4 (5a4-2, S3): ghim đầu ra hiện tại của chuỗi ngắn có vùng khoá và vùng Cookie kề nhau — không lọt, nhưng chưa luỹ đẳng
-// (lần hai gộp hai dấu che); đổi cách gộp vùng kề thì phải đo lại luỹ đẳng trên các bộ fuzz (người soát đo: gộp vùng kề làm xấu bộ mix / doc).
 func TestSanitizeVungKheKeNhauChuaLuyDang(t *testing.T) {
 	got := traces.Sanitize("token=Cookie: ")
 	if want := "token=" + traces.Masked + traces.Masked; got != want {

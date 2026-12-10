@@ -1,15 +1,5 @@
 package commands
 
-// Thí nghiệm U1 (HOP-DONG §15; ADR-0011 "Chứng minh" bước 4). KHÔNG phải mã sản phẩm: đo trên PostgreSQL THẬT xem trình điều khiển
-// pgx trả gì ở các điểm quanh COMMIT, rồi khẳng định rằng phân loại của pgticket.go (classifyStatement, classifyCommit, WriteTicket)
-// khớp bảng đo. Nếu một bản pgx sau này đổi hình dạng lỗi, ca ở đây đỏ và buộc đo lại thay vì phân loại sai âm thầm.
-//
-// Mọi bẫy dựng trong MỘT database tạm do chính test tạo (tên bắt đầu bằng tên database đang test, xoá khi xong), không đụng database
-// đang dùng chung: trigger gài ở bảng audit_log (BEFORE INSERT để tự kết thúc backend hoặc báo lỗi giữa giao dịch; CONSTRAINT
-// TRIGGER DEFERRABLE INITIALLY DEFERRED để mở một cửa sổ chạy ngay TRONG lệnh COMMIT bằng pg_sleep), kích hoạt bởi dấu hiệu nằm ở
-// reason_detail của dòng audit EXECUTED. Lệnh pg_terminate_backend chỉ nhắm backend có application_name riêng của ca và thuộc đúng
-// database tạm.
-
 import (
 	"bytes"
 	"context"
@@ -56,7 +46,6 @@ END $f$;
 CREATE CONSTRAINT TRIGGER k2_commit_hazard AFTER INSERT ON audit_log DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION k2_commit_hazard();
 `
 
-// u1Row là một dòng của bảng đo.
 type u1Row struct {
 	id, how, raw, safe, class, truth string
 }
@@ -67,7 +56,6 @@ type u1Lab struct {
 	rows []u1Row
 }
 
-// newU1Lab dựng database tạm (newScratchEnv) rồi gài bẫy; dọn khi test xong.
 func newU1Lab(t *testing.T) *u1Lab {
 	t.Helper()
 	lab := &u1Lab{pgEnv: newScratchEnv(t, "u1")}
@@ -77,8 +65,6 @@ func newU1Lab(t *testing.T) *u1Lab {
 	return lab
 }
 
-// withParams trả DSN dạng URL với các tham số kết nối bổ sung (application_name, lock_timeout...); tham số lạ với pgx.Connect trần
-// (pool_max_conns) chỉ dùng cho pgstore.Open.
 func withParams(t *testing.T, dsn string, params map[string]string) string {
 	t.Helper()
 	u, err := url.Parse(dsn)
@@ -93,13 +79,12 @@ func withParams(t *testing.T, dsn string, params map[string]string) string {
 	return u.String()
 }
 
-// newPG mở một Store riêng (pool 2 kết nối) mang application_name của ca và các tham số phiên (lock_timeout, statement_timeout).
 func (l *u1Lab) newPG(app string, session map[string]string) *PGStore {
 	l.t.Helper()
 	params := map[string]string{"application_name": app, "pool_max_conns": "2"}
 	dsn := l.appDSN
 	for k, v := range session {
-		if k == "@host" { // không phải tham số phiên: đổi địa chỉ tới (cầu TCP của thí nghiệm)
+		if k == "@host" {
 			u, err := url.Parse(dsn)
 			if err != nil {
 				l.t.Fatal(err)
@@ -118,14 +103,12 @@ func (l *u1Lab) newPG(app string, session map[string]string) *PGStore {
 	return NewPGStore(st)
 }
 
-// unit dựng đơn vị ghi phiếu mang dấu hiệu kích hoạt bẫy ở reason_detail của dòng audit EXECUTED.
 func (l *u1Lab) unit(n int, key, marker string) WriteUnit {
 	u := richUnit(n, "p-1", key)
 	u.Audit.ReasonDetail = marker
 	return u
 }
 
-// begin mở giao dịch đã đặt tenant bằng chính cách mà WriteTicket mở (BeginTenantTx).
 func (l *u1Lab) begin(ctx context.Context, st *PGStore) pgx.Tx {
 	l.t.Helper()
 	tx, err := st.db.BeginTenantTx(ctx)
@@ -135,7 +118,6 @@ func (l *u1Lab) begin(ctx context.Context, st *PGStore) pgx.Tx {
 	return tx
 }
 
-// pidOf hỏi backend của giao dịch.
 func (l *u1Lab) pidOf(ctx context.Context, tx pgx.Tx) int {
 	l.t.Helper()
 	var pid int
@@ -145,7 +127,6 @@ func (l *u1Lab) pidOf(ctx context.Context, tx pgx.Tx) int {
 	return pid
 }
 
-// kill kết thúc đúng backend pid, và chỉ khi nó thuộc database tạm (kết nối quản trị của lab nối vào database tạm).
 func (l *u1Lab) kill(pid int) {
 	l.t.Helper()
 	var ok bool
@@ -154,7 +135,6 @@ func (l *u1Lab) kill(pid int) {
 	}
 }
 
-// waitGone đợi backend pid biến mất khỏi pg_stat_activity.
 func (l *u1Lab) waitGone(pid int) {
 	l.t.Helper()
 	l.eventually(5*time.Second, "backend vẫn còn", func() bool {
@@ -166,7 +146,6 @@ func (l *u1Lab) waitGone(pid int) {
 	})
 }
 
-// waitBackend đợi một backend của ca (theo application_name) thoả điều kiện cond và trả pid của nó.
 func (l *u1Lab) waitBackend(app, cond string) int {
 	l.t.Helper()
 	var pid int
@@ -191,28 +170,23 @@ func (l *u1Lab) eventually(limit time.Duration, msg string, ok func() bool) {
 	l.t.Fatalf("quá %v: %s", limit, msg)
 }
 
-// use đổi *testing.T mà các hàm trợ giúp của lab báo lỗi vào: mỗi ca con chạy trong goroutine riêng và chỉ được gọi Fatal của chính nó.
-// Các ca con chạy tuần tự nên việc đổi này không đua nhau.
 func (l *u1Lab) use(t *testing.T) { t.Helper(); l.pgEnv.t = t }
 
-// ticketsOf đếm phiếu của tenant bằng kết nối quản trị.
 func (l *u1Lab) ticketsOf(tn contracts.TenantID) int {
 	return l.countWhere("discrepancy_tickets", tn, "")
 }
 
-// settle đợi một nhịp ngắn rồi đếm lại: dùng cho ca "không được xuất hiện" để bắt dòng hiện muộn.
 func (l *u1Lab) settle(tn contracts.TenantID, d time.Duration) int {
 	time.Sleep(d)
 	return l.ticketsOf(tn)
 }
 
-// chain mô tả chuỗi kiểu lỗi pgx trả về, từ ngoài vào trong, kèm SQLSTATE và mức nghiêm trọng của lỗi PG.
 func chain(err error) string {
 	var parts []string
 	var walk func(error)
 	walk = func(e error) {
 		if e == nil || e == ErrBeforeCommit || e == ErrCommitUnknown || e == ErrUniqueViolation {
-			return // sentinel của Store không phải lỗi pgx: bỏ, để bảng chỉ cho thấy cái pgx trả
+			return
 		}
 		if pe, ok := e.(*pgconn.PgError); ok {
 			parts = append(parts, fmt.Sprintf("PgError{%s %s}", pe.SeverityUnlocalized, pe.Code))
@@ -225,7 +199,7 @@ func chain(err error) string {
 			}
 			return
 		case interface{ Unwrap() error }:
-			if name := fmt.Sprintf("%T", e); !strings.HasPrefix(name, "*fmt.wrap") { // lớp bọc của fmt.Errorf không phải pgx
+			if name := fmt.Sprintf("%T", e); !strings.HasPrefix(name, "*fmt.wrap") {
 				parts = append(parts, name)
 			}
 			walk(x.Unwrap())
@@ -237,7 +211,6 @@ func chain(err error) string {
 	return strings.Join(parts, " > ")
 }
 
-// sentinel nói lỗi đã được phân loại thành loại nào của Store.
 func sentinel(err error) string {
 	switch {
 	case err == nil:
@@ -265,7 +238,6 @@ func truthOf(n int) string {
 	return fmt.Sprintf("%d phiếu", n)
 }
 
-// Bảng đo U1. Mỗi ca khẳng định cả hình dạng lỗi pgx (chỗ phân loại dựa vào) lẫn kết cục phân loại lẫn sự thật ở DB.
 func TestU1RanhGioiCommit(t *testing.T) {
 	lab := newU1Lab(t)
 	ctx := context.Background()
@@ -288,7 +260,6 @@ func TestU1RanhGioiCommit(t *testing.T) {
 		return nil
 	}
 
-	// (a) backend bị kết thúc TRƯỚC COMMIT -------------------------------------------------------------------------------
 	t.Run("a1 backend tự kết thúc ở INSERT audit", func(t *testing.T) {
 		lab.use(t)
 		st, tn := lab.newPG("k2_u1_a1", nil), lab.tenant("a1")
@@ -333,8 +304,7 @@ func TestU1RanhGioiCommit(t *testing.T) {
 		}
 		got := classifyCommit(raw)
 		lab.record("a2", "admin pg_terminate_backend sau INSERT cuối, rồi tx.Commit", raw, got, truthOf(lab.ticketsOf(tn)))
-		// Đo: lời FATAL 57P01 của máy chủ đã nằm sẵn trong bộ đệm nhận và COMMIT vẫn "gửi được" vào ổ cắm, nên pgx trả PgError FATAL,
-		// KHÔNG SafeToRetry. Từ phía bên gọi không phân biệt được với "COMMIT đã tới rồi mới bị kết thúc" ⇒ không biết.
+
 		if pe := asPg(raw); pe == nil || pe.SeverityUnlocalized != "FATAL" || pe.Code != "57P01" || pgconn.SafeToRetry(raw) {
 			t.Errorf("a2: muốn PgError FATAL 57P01, không SafeToRetry; được %v (SafeToRetry=%v)", chain(raw), pgconn.SafeToRetry(raw))
 		}
@@ -344,7 +314,6 @@ func TestU1RanhGioiCommit(t *testing.T) {
 		}
 	})
 
-	// (b) backend bị kết thúc ĐANG COMMIT -----------------------------------------------------------------------------------
 	t.Run("b backend bị kết thúc đang chạy COMMIT", func(t *testing.T) {
 		lab.use(t)
 		st, tn := lab.newPG("k2_u1_b", nil), lab.tenant("b")
@@ -365,7 +334,6 @@ func TestU1RanhGioiCommit(t *testing.T) {
 		}
 	})
 
-	// (c) ngữ cảnh hết hạn trước / trong COMMIT -------------------------------------------------------------------------------
 	t.Run("c1 ngữ cảnh bị huỷ ngay trước COMMIT", func(t *testing.T) {
 		lab.use(t)
 		st, tn := lab.newPG("k2_u1_c1", nil), lab.tenant("c1")
@@ -403,8 +371,7 @@ func TestU1RanhGioiCommit(t *testing.T) {
 		if took < 2*time.Second || took > 5500*time.Millisecond {
 			t.Errorf("c2: WriteTicket phải trả quanh hạn chót 2,5 s (cửa sổ COMMIT dài 6 s), mất %v", took)
 		}
-		// Đo: pgx gửi CancelRequest trước khi đóng kết nối (asyncClose), máy chủ đang ở pg_sleep của trigger hoãn nên bị cắt ngang và
-		// huỷ giao dịch. Bên gọi chỉ thấy lỗi hết hạn; sự thật ở DB là CHƯA ghi. Đợi backend biến mất rồi mới đếm.
+
 		lab.eventually(10*time.Second, "c2: backend của ca chưa kết thúc", func() bool {
 			var n int
 			if err := lab.admin.QueryRow(context.Background(), "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'k2_u1_c2' AND state <> 'idle'").Scan(&n); err != nil {
@@ -414,8 +381,7 @@ func TestU1RanhGioiCommit(t *testing.T) {
 		})
 		lab.record("c2", "ngữ cảnh 2,5 s; trigger hoãn pg_sleep(6) trong COMMIT; pgx gửi CancelRequest", err, err, truthOf(lab.ticketsOf(tn))+" (máy chủ bị cắt ngang và huỷ)")
 	})
-	// c3, c4: cùng hình dạng lỗi với c2 nhưng sự thật ngược lại. Một cầu TCP đứng giữa bên gọi và PG: nó chuyển tiếp COMMIT cho máy
-	// chủ (máy chủ commit XONG) rồi giữ hoặc cắt phản hồi. Đây là cửa sổ "ghi rồi mà báo lỗi" thật, không giả bằng mã.
+
 	for _, c := range []struct {
 		id, how string
 		mode    proxyMode
@@ -436,8 +402,7 @@ func TestU1RanhGioiCommit(t *testing.T) {
 			if asPg(err) != nil {
 				t.Errorf("%s: muốn lỗi mạng / hết hạn, không phải PgError: %v", c.id, chain(err))
 			}
-			// Đo: hết hạn khi chờ (c3) cho errTimeout bọc DeadlineExceeded, SafeToRetry = false. Mạng đứt khi chờ (c4) cho "conn closed"
-			// mang SafeToRetry() = TRUE dù COMMIT đã tới máy chủ và đã commit (lỗi gốc bị che): bằng chứng SafeToRetry không đủ tin.
+
 			if c.mode == proxyHold && (pgconn.SafeToRetry(err) || !errors.Is(err, context.DeadlineExceeded)) {
 				t.Errorf("c3: muốn errTimeout bọc DeadlineExceeded không SafeToRetry, được %v (SafeToRetry=%v)", chain(err), pgconn.SafeToRetry(err))
 			}
@@ -459,8 +424,6 @@ func TestU1RanhGioiCommit(t *testing.T) {
 		})
 	}
 
-	// (d) lock_timeout / statement_timeout lúc chờ khoá chỉ mục duy nhất ------------------------------------------------------
-	// blocker giữ khoá khoá nghiệp vụ bằng một giao dịch chưa commit; bên chờ ghi cùng (máy, chỉ số, ngày).
 	blocker := func(t *testing.T, tn contracts.TenantID) pgx.Tx {
 		t.Helper()
 		tx := lab.begin(ctxOf(tn), lab.pg)
@@ -519,7 +482,7 @@ func TestU1RanhGioiCommit(t *testing.T) {
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Errorf("d3: lỗi phải mở ra được context.DeadlineExceeded: %v", chain(err))
 		}
-		// nhả khoá: backend mồ côi của bên chờ (kết nối đã đóng) không được tự commit gì
+
 		if err := blk.Rollback(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -556,7 +519,6 @@ func TestU1RanhGioiCommit(t *testing.T) {
 		}
 	})
 
-	// (e) PG trả lỗi cho chính lệnh COMMIT -------------------------------------------------------------------------------------
 	for _, c := range []struct {
 		id, marker, how string
 		want            error
@@ -579,8 +541,7 @@ func TestU1RanhGioiCommit(t *testing.T) {
 			}
 		})
 	}
-	// f: statement_timeout KHÔNG áp cho công việc của COMMIT (PG tắt đồng hồ statement_timeout trước khi chạy trigger hoãn), nên một COMMIT
-	// chậm không bao giờ bị máy chủ tự cắt bằng 57014; chỉ CancelRequest (pgx khi ngữ cảnh hết hạn, pg_cancel_backend) mới cắt được.
+
 	t.Run("f statement_timeout không cắt công việc của COMMIT", func(t *testing.T) {
 		lab.use(t)
 		st, tn := lab.newPG("k2_u1_f", map[string]string{"statement_timeout": "500"}), lab.tenant("f")
@@ -594,7 +555,6 @@ func TestU1RanhGioiCommit(t *testing.T) {
 		}
 	})
 
-	// (g) ngữ cảnh đã hết hạn trước cả khi mở giao dịch ------------------------------------------------------------------------
 	t.Run("g ngữ cảnh đã hết hạn trước khi mở giao dịch", func(t *testing.T) {
 		lab.use(t)
 		st, tn := lab.newPG("k2_u1_g", nil), lab.tenant("g")
@@ -608,7 +568,6 @@ func TestU1RanhGioiCommit(t *testing.T) {
 	t.Logf("\n%s", renderU1(lab.rows))
 }
 
-// renderU1 in bảng đo để dán vào báo cáo.
 func renderU1(rows []u1Row) string {
 	var b strings.Builder
 	b.WriteString("BẢNG ĐO U1 (cột: ca | cách dựng | pgx trả (chuỗi kiểu lỗi, trong ra ngoài) | SafeToRetry | phân loại của Store | sự thật ở DB)\n")
@@ -618,29 +577,25 @@ func renderU1(rows []u1Row) string {
 	return b.String()
 }
 
-// proxyMode là việc cầu làm với phản hồi của máy chủ sau khi lệnh COMMIT đã đi qua nó.
 type proxyMode int
 
 const (
-	proxyHold proxyMode = iota // giữ phản hồi (bên gọi chỉ thấy im lặng cho tới khi hết hạn)
-	proxyCut                   // nhận phản hồi rồi cắt kết nối với bên gọi mà không chuyển phản hồi
+	proxyHold proxyMode = iota
+	proxyCut
 )
 
-// commitProxy là cầu TCP một chiều tới PG, chỉ cho thí nghiệm U1. Nó chuyển tiếp mọi byte nguyên vẹn; riêng khi thấy lệnh COMMIT
-// (thông điệp Query "commit" của pgx) đi qua một kết nối thì chuyển COMMIT cho máy chủ rồi giữ hoặc cắt phản hồi theo mode. Máy chủ
-// vẫn commit xong, nên bên gọi ở trạng thái đúng như khi mạng đứt giữa COMMIT và câu trả lời: đã ghi nhưng không biết.
 type commitProxy struct {
 	ln       net.Listener
 	upstream string
 	mode     proxyMode
 	commits  atomic.Int32
 	wg       sync.WaitGroup
-	logf     func(format string, args ...any) // chỉ để gỡ lỗi thí nghiệm; nil = im lặng
+	logf     func(format string, args ...any)
 }
 
-var terminateMsg = []byte("X\x00\x00\x00\x04") // thông điệp Terminate của giao thức PG
+var terminateMsg = []byte("X\x00\x00\x00\x04")
 
-var commitQuery = []byte("Q\x00\x00\x00\x0bcommit\x00") // 'Q', độ dài 11, "commit", NUL
+var commitQuery = []byte("Q\x00\x00\x00\x0bcommit\x00")
 
 func newCommitProxy(t *testing.T, dsn string, mode proxyMode) *commitProxy {
 	t.Helper()
@@ -677,9 +632,9 @@ func (p *commitProxy) pipe(client net.Conn) {
 		client.Close()
 		return
 	}
-	var armed atomic.Bool // đã thấy COMMIT trên kết nối này
+	var armed atomic.Bool
 	done := make(chan struct{})
-	go func() { // máy chủ → bên gọi
+	go func() {
 		defer client.Close()
 		buf := make([]byte, 32<<10)
 		for {
@@ -691,11 +646,11 @@ func (p *commitProxy) pipe(client net.Conn) {
 				if armed.Load() {
 					if p.mode == proxyCut {
 						if tc, ok := client.(*net.TCPConn); ok {
-							_ = tc.SetLinger(0) // đóng bằng RST, như mạng đứt
+							_ = tc.SetLinger(0)
 						}
 						return
 					}
-					<-done // proxyHold: không bao giờ chuyển phản hồi, chờ bên gọi bỏ đi
+					<-done
 					return
 				}
 				if _, werr := client.Write(buf[:n]); werr != nil {
@@ -707,7 +662,7 @@ func (p *commitProxy) pipe(client net.Conn) {
 			}
 		}
 	}()
-	buf := make([]byte, 32<<10) // bên gọi → máy chủ
+	buf := make([]byte, 32<<10)
 	for {
 		n, err := client.Read(buf)
 		if p.logf != nil {
@@ -720,7 +675,7 @@ func (p *commitProxy) pipe(client net.Conn) {
 			}
 			_, werr := server.Write(buf[:n])
 			if werr != nil || (armed.Load() && bytes.Contains(buf[:n], terminateMsg)) {
-				break // bên gọi bỏ đi (gửi Terminate sau khi hết hạn): đóng hai đầu ngay, khỏi để pgx chờ EOF tới 15 s
+				break
 			}
 		}
 		if err != nil {

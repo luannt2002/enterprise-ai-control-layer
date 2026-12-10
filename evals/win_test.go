@@ -9,7 +9,6 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// winPrincipals đọc tập id principal của tenant A từ world.yaml.
 func winPrincipals(t *testing.T) map[string]bool {
 	t.Helper()
 	b, err := os.ReadFile("../tenants/construction/win/world.yaml")
@@ -41,8 +40,6 @@ func winPrincipals(t *testing.T) map[string]bool {
 	return out
 }
 
-// Mọi tệp ca WIN đã có phải đúng hợp đồng từng ca. (Phần đếm cả bộ — ≥ 100 ca… — là cổng G6,
-// chạy trong báo cáo WIN, không nằm ở đây để bộ test vẫn là mốc xanh trong lúc đang soạn ca.)
 func TestWinCaseFilesAreValid(t *testing.T) {
 	files, _ := filepath.Glob("../tenants/construction/win/cases-*.yaml")
 	principals := winPrincipals(t)
@@ -59,7 +56,6 @@ func TestWinCaseFilesAreValid(t *testing.T) {
 	}
 }
 
-// Cổng kiểm từng ca và cổng đếm G6 phải chặn thật.
 func TestWinGatesBlockBadSuites(t *testing.T) {
 	principals := map[string]bool{"u-director": true}
 	good := WinCase{ID: "WIN-A-001", FailureClass: "semantic", AuthoredBy: "author", Principal: "u-director",
@@ -69,7 +65,7 @@ func TestWinGatesBlockBadSuites(t *testing.T) {
 		t.Fatalf("ca đúng bị chặn oan: %v", p)
 	}
 	mismatch := good
-	mismatch.ID = "WIN-I-002" // tiền tố I nhưng authored_by = author
+	mismatch.ID = "WIN-I-002"
 	badRoute := good
 	badRoute.ID, badRoute.Expect.Route = "WIN-A-003", "MAGIC"
 	stranger := good
@@ -82,7 +78,6 @@ func TestWinGatesBlockBadSuites(t *testing.T) {
 		}
 	}
 
-	// Cổng đếm: 100 ca cùng một lớp, toàn của người viết mã → thiếu lớp + thiếu ca độc lập.
 	var many []WinCase
 	for i := 0; i < 100; i++ {
 		c := good

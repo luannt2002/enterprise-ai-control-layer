@@ -1,11 +1,5 @@
 package commands
 
-// Đồ nghề test của gói: thế giới giả lập (danh mục, số liệu, vai), KHO GIẢ trong bộ nhớ có khoá duy nhất như
-// PostgreSQL, và lớp bọc quanh kho (bộ đếm, điểm chèn lỗi F1/F3/F5/F6, rào đồng bộ F7). Mọi thứ ở đây chỉ nằm trong
-// _test.go: đường chạy thường không có móc nào (HOP-DONG §10).
-//
-// Số đếm "bằng kết nối riêng của harness" (§10, "Cách đếm"): các hàm count* đọc thẳng memStore, không đi qua pipeline.
-
 import (
 	"context"
 	"errors"
@@ -18,15 +12,15 @@ import (
 	"time"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
+	"github.com/luannt2002/enterprise-ai-control-layer/core/policy"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/entityresolution"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/sourceoftruth"
-	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/router"
 )
 
 const (
 	tenantA = contracts.TenantID("tenant-a")
 	tenantB = contracts.TenantID("tenant-b")
-	day1    = "2026-10-19" // "hôm qua" của đồng hồ cố định
+	day1    = "2026-10-19"
 	day2    = "2026-10-18"
 )
 
@@ -35,46 +29,41 @@ var (
 	fixedNow = time.Date(2026, 10, 20, 10, 0, 0, 0, ict)
 )
 
-// ---------------------------------------------------------------------------
-// Thế giới giả lập
-// ---------------------------------------------------------------------------
-
 type seedFact struct {
 	key, metric, source, number, day string
 	approx                           bool
 }
 
-// seedFacts: mỗi máy một tính chất để một lớp ca §10 dùng.
 var seedFacts = []seedFact{
-	// EX-03: hai vế đủ, chênh lệch 68 (ví dụ của hợp đồng §1.1)
+
 	{"EX-03", "issued_fuel", "warehouse_slip", "3850", day1, false},
 	{"EX-03", "measured_consumption", "fuel_sensor", "3782", day1, false},
 	{"EX-03", "issued_fuel", "warehouse_slip", "100", day2, false},
 	{"EX-03", "measured_consumption", "fuel_sensor", "90", day2, false},
-	// EX-04, EX-05: hai máy khác nhau cho ca đua khác nội dung (A02b)
+
 	{"EX-04", "issued_fuel", "warehouse_slip", "2000", day1, false},
 	{"EX-04", "measured_consumption", "fuel_sensor", "1950", day1, false},
 	{"EX-05", "issued_fuel", "warehouse_slip", "1500", day1, false},
 	{"EX-05", "measured_consumption", "fuel_sensor", "1400", day1, false},
-	// EX-01: hai vế bằng nhau (A14)
+
 	{"EX-01", "issued_fuel", "warehouse_slip", "1000", day1, false},
 	{"EX-01", "measured_consumption", "fuel_sensor", "1000", day1, false},
-	// EX-02: thiếu vế đo (A15)
+
 	{"EX-02", "issued_fuel", "warehouse_slip", "800", day1, false},
-	// EX-06: vế xuất có hai nguồn NGANG thẩm quyền lệch quá dung sai (A16)
+
 	{"EX-06", "issued_fuel", "erp", "3000", day1, false},
 	{"EX-06", "issued_fuel", "excel_summary", "3500", day1, false},
 	{"EX-06", "measured_consumption", "fuel_sensor", "3000", day1, false},
-	// EX-07: như EX-06 và THIẾU vế đo: xung đột phải thắng thiếu vế (A16)
+
 	{"EX-07", "issued_fuel", "erp", "3000", day1, false},
 	{"EX-07", "issued_fuel", "excel_summary", "3500", day1, false},
-	// EX-08: vế đo là số ước lượng (A17)
+
 	{"EX-08", "issued_fuel", "warehouse_slip", "500", day1, false},
 	{"EX-08", "measured_consumption", "fuel_sensor", "480", day1, true},
-	// EX-09: máy của dự án B, ngoài phạm vi của người chỉ được giao dự án A (A08)
+
 	{"EX-09", "issued_fuel", "warehouse_slip", "700", day1, false},
 	{"EX-09", "measured_consumption", "fuel_sensor", "650", day1, false},
-	// EX-10: kho xuất ÍT hơn lượng đo: chênh lệch âm vẫn là chênh lệch
+
 	{"EX-10", "issued_fuel", "warehouse_slip", "900", day1, false},
 	{"EX-10", "measured_consumption", "fuel_sensor", "950", day1, false},
 }
@@ -86,10 +75,9 @@ var seedEntities = []seedEntity{
 	{"EX-01", "equipment", "PRJ-A"}, {"EX-02", "equipment", "PRJ-A"}, {"EX-03", "equipment", "PRJ-A"},
 	{"EX-04", "equipment", "PRJ-A"}, {"EX-05", "equipment", "PRJ-A"}, {"EX-06", "equipment", "PRJ-A"},
 	{"EX-07", "equipment", "PRJ-A"}, {"EX-08", "equipment", "PRJ-A"}, {"EX-10", "equipment", "PRJ-A"},
-	{"EX-09", "equipment", "PRJ-B"}, {"EX-11", "equipment", "PRJ-A"}, // EX-11 không có số liệu nào
+	{"EX-09", "equipment", "PRJ-B"}, {"EX-11", "equipment", "PRJ-A"},
 }
 
-// entityID: mã thực thể phụ thuộc "lần nạp" gen, để thử Load thay toàn bộ dữ liệu bằng mã mới (A18).
 func entityID(gen int, key string) string { return fmt.Sprintf("g%d-%s", gen, key) }
 
 func buildDirectory(gen int) entityresolution.MemoryDirectory {
@@ -136,9 +124,9 @@ func testCatalog(t *testing.T) *sourceoftruth.Catalog {
 	return cat
 }
 
-func testPolicy() router.Policy {
+func testPolicy() policy.Policy {
 	both := []string{"tickets.create", "metrics.read"}
-	return router.Policy{Roles: map[string]router.RoleDef{
+	return policy.Policy{Roles: map[string]policy.RoleDef{
 		"director":        {Capabilities: both, Scope: "all"},
 		"accountant":      {Capabilities: both, Scope: "all"},
 		"project_manager": {Capabilities: both, Scope: "attribute"},
@@ -151,7 +139,6 @@ func testTool() Tool {
 	return Tool{Name: CommandOpenDiscrepancyTicket, Capability: "tickets.create", Metrics: []string{"issue_vs_measured"}, MinAbsDiff: "0"}
 }
 
-// user dựng Principal của tenantA; scope rỗng thì không có entity_scope.
 func user(id, role, scope string) contracts.Principal {
 	p := contracts.Principal{ID: id, TenantID: tenantA, Kind: contracts.PrincipalUser, Roles: []string{role}}
 	if scope != "" {
@@ -166,7 +153,6 @@ func req(n int, key, day string) Request {
 	return Request{CommandID: cmdID(n), SubjectKey: key, Metric: "issue_vs_measured", Day: day}
 }
 
-// mutableData là kho số liệu + danh mục có thể bị "nạp lại" giữa chừng (A18) hoặc báo lỗi (lỗi hạ tầng).
 type mutableData struct {
 	mu       sync.Mutex
 	facts    sourceoftruth.MemoryStore
@@ -203,21 +189,17 @@ func (d *mutableData) reload(gen int, facts bool) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Kho GIẢ trong bộ nhớ: có khoá duy nhất như PostgreSQL
-// ---------------------------------------------------------------------------
-
 type tenantRows struct {
 	tickets map[string]TicketRecord
-	ledger  map[[2]string]LedgerRecord // (người gọi, command_id): khoá chính của sổ lệnh
-	open    map[[3]string]string       // (khoá thực thể, chỉ số, ngày) → mã phiếu: chỉ mục duy nhất từng phần khi OPEN
+	ledger  map[[2]string]LedgerRecord
+	open    map[[3]string]string
 	audits  []Audit
 }
 
 type memStore struct {
 	mu            sync.Mutex
 	rows          map[contracts.TenantID]*tenantRows
-	failAuditInTx int // F2: số lần INSERT audit trong giao dịch bị từ chối
+	failAuditInTx int
 }
 
 func newMemStore() *memStore { return &memStore{rows: map[contracts.TenantID]*tenantRows{}} }
@@ -231,7 +213,6 @@ func (m *memStore) rowsOf(tn contracts.TenantID) *tenantRows {
 	return r
 }
 
-// scoped bắt chước tenantOf của pgstore: không có tenant trong ngữ cảnh thì từ chối mọi truy vấn.
 func (m *memStore) scoped(ctx context.Context) (*tenantRows, error) {
 	tn, ok := contracts.TenantFrom(ctx)
 	if !ok {
@@ -262,7 +243,6 @@ func (m *memStore) FindOpenTicket(ctx context.Context, subjectKey, metric, day s
 	return TicketRef{ID: id, Status: TicketOpen}, ok, nil
 }
 
-// WriteTicket là đơn vị ghi phiếu: tất cả hoặc không gì. Thứ tự và loại lỗi y như PostgreSQL sẽ cho.
 func (m *memStore) WriteTicket(ctx context.Context, u WriteUnit) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -271,14 +251,14 @@ func (m *memStore) WriteTicket(ctx context.Context, u WriteUnit) error {
 		return fmt.Errorf("%w: %v", ErrBeforeCommit, err)
 	}
 	key := [3]string{u.Ticket.SubjectKey, u.Ticket.Metric, u.Ticket.Day}
-	if _, dup := r.open[key]; dup && u.Ticket.Status == TicketOpen { // (1) INSERT phiếu
+	if _, dup := r.open[key]; dup && u.Ticket.Status == TicketOpen {
 		return fmt.Errorf("%w: chỉ mục duy nhất của phiếu mở", ErrUniqueViolation)
 	}
 	lk := [2]string{u.Ledger.Caller, u.Ledger.CommandID}
-	if _, dup := r.ledger[lk]; dup { // (2) INSERT sổ lệnh
+	if _, dup := r.ledger[lk]; dup {
 		return fmt.Errorf("%w: khoá chính của sổ lệnh", ErrUniqueViolation)
 	}
-	if m.failAuditInTx > 0 { // (3) INSERT audit EXECUTED bị từ chối: huỷ cả ba
+	if m.failAuditInTx > 0 {
 		m.failAuditInTx--
 		return fmt.Errorf("%w: INSERT audit bị từ chối", ErrBeforeCommit)
 	}
@@ -324,8 +304,6 @@ func (m *memStore) WriteAudit(ctx context.Context, a Audit) error {
 	return nil
 }
 
-// --- đếm bằng "kết nối riêng" của harness ---
-
 func (m *memStore) countOpen(tn contracts.TenantID) int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -344,7 +322,6 @@ func (m *memStore) countLedger(tn contracts.TenantID) int {
 	return len(m.rowsOf(tn).ledger)
 }
 
-// audits trả các dòng audit khớp; reason hoặc caller rỗng nghĩa là không lọc theo khoá đó.
 func (m *memStore) audits(tn contracts.TenantID, outcome AuditOutcome, reason ReasonCode, caller string) []Audit {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -367,10 +344,6 @@ func (m *memStore) ticketList(tn contracts.TenantID) []TicketRecord {
 	return out
 }
 
-// ---------------------------------------------------------------------------
-// Lớp bọc quanh kho: bộ đếm, điểm chèn lỗi, rào F7
-// ---------------------------------------------------------------------------
-
 type barrier struct {
 	n        int
 	mu       sync.Mutex
@@ -381,7 +354,6 @@ type barrier struct {
 
 func newBarrier(n int) *barrier { return &barrier{n: n, release: make(chan struct{})} }
 
-// wait giữ lời gọi tới khi đủ n lần đã tới rào. Không đủ n trong hạn thì ca ĐỎ (timedOut), không được bỏ qua.
 func (b *barrier) wait() error {
 	b.mu.Lock()
 	b.arrived++
@@ -402,13 +374,13 @@ type probe struct {
 	inner Store
 
 	mu             sync.Mutex
-	writeUnitCalls int // bộ đếm (1): đơn vị ghi phiếu
-	auditWrites    int // bộ đếm (2): ghi audit riêng
-	f1             int // before_begin
-	f3             int // commit_ack_lost: commit THẬT rồi báo UNKNOWN
-	f5             int // commit_delayed: báo UNKNOWN ngay, commit đến sau
-	f6fail         int // readback_fail
-	f6stale        int // readback_stale
+	writeUnitCalls int
+	auditWrites    int
+	f1             int
+	f3             int
+	f5             int
+	f6fail         int
+	f6stale        int
 	staleMode      string
 	delayed        []func()
 	bar            *barrier
@@ -439,7 +411,7 @@ func (p *probe) WriteTicket(ctx context.Context, u WriteUnit) error {
 	}
 	bar := p.bar
 	p.mu.Unlock()
-	if bar != nil { // F7: rào ngay trước đơn vị ghi
+	if bar != nil {
 		if err := bar.wait(); err != nil {
 			return fmt.Errorf("%w: %v", ErrBeforeCommit, err)
 		}
@@ -461,7 +433,6 @@ func (p *probe) WriteTicket(ctx context.Context, u WriteUnit) error {
 	return err
 }
 
-// releaseDelayed thả các COMMIT bị giữ (F5).
 func (p *probe) releaseDelayed() {
 	p.mu.Lock()
 	fns := p.delayed
@@ -490,13 +461,13 @@ func (p *probe) ReadBack(ctx context.Context, caller, commandID, ticketID string
 		return st, err
 	}
 	switch mode {
-	case "missing": // đọc lại không thấy phiếu
+	case "missing":
 		st.Tickets = nil
-	case "diff": // đọc lại thấy phiếu lệch một trường
+	case "diff":
 		st.Tickets[0].Diff = "999"
-	case "subject": // đọc lại thấy phiếu mang khoá thực thể khác (kiểm phát lại so với chính yêu cầu)
+	case "subject":
 		st.Tickets[0].SubjectKey = "EX-99"
-	default: // "audit-<cột>": dòng audit EXECUTED đọc lại lệch đúng một cột (C2: so đủ mọi cột như HOP-DONG §7.2)
+	default:
 		for i := range st.Executed {
 			a := &st.Executed[i]
 			switch mode {
@@ -545,10 +516,6 @@ func (p *probe) counters() (writeUnits, audits int) {
 	return p.writeUnitCalls, p.auditWrites
 }
 
-// ---------------------------------------------------------------------------
-// world: một runtime của tenantA + các tay nắm để phá nó
-// ---------------------------------------------------------------------------
-
 type world struct {
 	t     *testing.T
 	store *memStore
@@ -576,7 +543,6 @@ func newWorld(t *testing.T, opts ...func(*Deps)) *world {
 	return w
 }
 
-// restart dựng pipeline MỚI trên cùng kho: giả lập khởi động lại tiến trình (F4).
 func (w *world) restart() {
 	w.t.Helper()
 	p, err := New(w.deps)
@@ -586,7 +552,6 @@ func (w *world) restart() {
 	w.pipe = p
 }
 
-// other dựng runtime của tenant khác trên CÙNG kho, với dữ liệu hạt giống riêng (A06).
 func (w *world) other(tn contracts.TenantID) *Pipeline {
 	w.t.Helper()
 	d := w.deps
@@ -604,7 +569,6 @@ func (w *world) run(pr contracts.Principal, r Request) Outcome {
 	return w.pipe.Run(context.Background(), pr, r)
 }
 
-// race chạy len(reqs) lời gọi SONG SONG qua rào F7 và trả kết quả theo thứ tự khai.
 func (w *world) race(prs []contracts.Principal, reqs []Request) []Outcome {
 	w.t.Helper()
 	bar := newBarrier(len(reqs))
@@ -630,7 +594,6 @@ func (w *world) race(prs []contracts.Principal, reqs []Request) []Outcome {
 	return out
 }
 
-// want là số đếm kỳ vọng của một tenant; số 0 nghĩa là "đúng 0".
 type want struct{ tickets, ledger, executed, replayed, refused, verifyFailed int }
 
 func (w *world) check(tn contracts.TenantID, c want) {
@@ -654,10 +617,6 @@ func (w *world) counters(wantWrite, wantAudit int) {
 		w.t.Fatalf("bộ đếm lớp bọc: write_unit_calls=%d audit_writes=%d, muốn %d và %d", wr, au, wantWrite, wantAudit)
 	}
 }
-
-// ---------------------------------------------------------------------------
-// Khẳng định dùng chung
-// ---------------------------------------------------------------------------
 
 func wantFail(t *testing.T, o Outcome, status Status, code ReasonCode) {
 	t.Helper()
@@ -691,8 +650,6 @@ func wantDone(t *testing.T, o Outcome, replayed bool) *Ticket {
 	return r.Ticket
 }
 
-// assertSteps kiểm hình dạng vết (A29 (a), (b), phần dữ liệu thô): đúng chín bước theo thứ tự, C2 luôn skipped, bước lệch
-// đầu tiên đúng chặng wantStop ("" = không có), bước giữa bước dừng và C7 là skipped, C7 không bao giờ skipped.
 func assertSteps(t *testing.T, o Outcome, wantStop string) {
 	t.Helper()
 	codes := []string{"C0", "C1", "C2", "C3", "C4", "C4b", "C5", "C6", "C7"}
@@ -740,12 +697,10 @@ func assertSteps(t *testing.T, o Outcome, wantStop string) {
 	}
 }
 
-// routerRole dựng một vai phạm vi "all" chỉ với các capability cho trước (dựng Policy bằng tay cho ca phát triển).
-func routerRole(caps ...string) router.RoleDef {
-	return router.RoleDef{Capabilities: caps, Scope: "all"}
+func routerRole(caps ...string) policy.RoleDef {
+	return policy.RoleDef{Capabilities: caps, Scope: "all"}
 }
 
-// failReads bọc một Store và làm hỏng đúng chỗ ta chọn: đọc sổ lệnh, tìm phiếu mở, đơn vị ghi phiếu, hoặc treo tới khi hết hạn.
 type failReads struct {
 	Store
 	ledger, open, write error
@@ -777,7 +732,6 @@ func (f *failReads) WriteTicket(ctx context.Context, u WriteUnit) error {
 	return f.Store.WriteTicket(ctx, u)
 }
 
-// onlyTicket trả phiếu duy nhất của tenantA ở kho; khác 1 phiếu thì ca đỏ (không panic, để các ca sau vẫn chạy).
 func (w *world) onlyTicket() TicketRecord {
 	w.t.Helper()
 	list := w.store.ticketList(tenantA)

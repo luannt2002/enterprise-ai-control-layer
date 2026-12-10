@@ -16,9 +16,6 @@ import (
 	"time"
 )
 
-// Đường tệp: tệp người hỏi gửi (attachments kind=file, payload hoặc enrich từ DB chat) ⇒ cầu tải (theo chuyển hướng trong FILE_HOSTS), rút chữ, hỏi
-// model với chữ tệp, gắn FILE_LABEL; đọc lỗi ⇒ fileFailReply, không hỏi model.
-
 func zipTep(t *testing.T, parts map[string]string) []byte {
 	t.Helper()
 	var b bytes.Buffer
@@ -43,7 +40,6 @@ const docxXML = `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxm
 
 func docxTep(t *testing.T) []byte { return zipTep(t, map[string]string{"word/document.xml": docxXML}) }
 
-// docxAnh: docx có chữ, ảnh png (rId7), ảnh emf (rId8, loại không gửi được), ảnh png thứ hai (rId9) — dấu ảnh theo thứ tự trong văn bản.
 func docxAnh(t *testing.T, a, b []byte) []byte {
 	blip := func(id string) string {
 		return `<w:r><w:drawing><a:blip xmlns:a="x" xmlns:r="y" r:embed="` + id + `"/></w:drawing></w:r>`
@@ -103,7 +99,6 @@ func TestRutChuTep(t *testing.T) {
 	}
 }
 
-// noiTep trỏ bộ tải tệp f vào máy chủ giả s (như anhSrv.noi): mọi host quay số tới s qua Control thật; loopback mở IP loopback.
 func (s *anhSrv) noiTep(f *fileFetcher, loopback bool) {
 	tr := f.client.Transport.(*http.Transport)
 	dial, addr := tr.DialContext, s.srv.Listener.Addr().String()
@@ -201,7 +196,7 @@ func TestTepModelNhanChu(t *testing.T) {
 	if len(cbs) != 1 || cbs[0].Answers[0] != defaultFileLabel+"\n1. đáp câu một" {
 		t.Errorf("callback %+v", cbs)
 	}
-	// docx có ảnh dán: model nhận chữ có dấu [ẢNH n] và ảnh theo đúng thứ tự.
+
 	pa, pb := pngAnh(4, 3), pngAnh(5, 2)
 	e, s, _ = anhEnv(t, traAnh(docxAnh(t, pa, pb)), chatOK("đáp"), map[string]string{"FILE_ROOMS": "5", "FILE_HOSTS": "example.com"})
 	s.noiTep(e.b.files, true)
@@ -210,14 +205,14 @@ func TestTepModelNhanChu(t *testing.T) {
 		last[1].ImageURL == nil || last[1].ImageURL.URL != dataURI("image/png", pb) || last[2].ImageURL == nil || last[2].ImageURL.URL != dataURI("image/png", pa) {
 		t.Errorf("docx có ảnh: tin cuối %d phần", len(last))
 	}
-	// Đọc tệp lỗi: câu cố định có tên tệp, KHÔNG hỏi model, không trả lời như thể không có tệp.
+
 	e, s, _ = anhEnv(t, traAnh([]byte{0, 1, 2}), chatOK("không được gọi"), map[string]string{"FILE_ROOMS": "5", "FILE_HOSTS": "example.com"})
 	s.noiTep(e.b.files, true)
 	cbs = e.hoiAnh("5", "r-2", "tệp này nói gì", tepKem("x.bin", "recent"))
 	if e.up.hits() != 0 || len(cbs) != 1 || !strings.HasPrefix(cbs[0].Answers[0], "Em chưa đọc được tệp «x.bin»") {
 		t.Errorf("tệp hỏng: model %d, callback %+v", e.up.hits(), cbs)
 	}
-	// Phòng không trong FILE_ROOMS (7): tệp bị bỏ qua, 0 lần tải.
+
 	e, s, _ = anhEnv(t, traAnh(doc), chatOK("đáp chữ"), map[string]string{"FILE_ROOMS": "5", "FILE_HOSTS": "example.com"})
 	s.noiTep(e.b.files, true)
 	if cbs = e.hoiAnh("7", "r-3", "hỏi thường", tepKem("a.docx", "quoted")); s.hits.Load() != 0 || len(cbs) != 1 || strings.HasPrefix(cbs[0].Answers[0], defaultFileLabel) {
@@ -265,7 +260,6 @@ func TestKhoQueries(t *testing.T) {
 	}
 }
 
-// eaisKho là EAIS giả: /v1/evidence trả một đoạn cố định (mọi câu cùng mã đoạn ⇒ cầu phải bỏ trùng); /v1/ask thì 500 (lượt có tệp không được hỏi /v1/ask).
 func eaisKho(status int) func(int, http.ResponseWriter, *http.Request) {
 	return func(_ int, w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/evidence" || status != http.StatusOK {
@@ -292,7 +286,7 @@ func TestTepKho(t *testing.T) {
 		paths, auth, _ := ea.snap()
 		return cbs, paths, auth, e.up.bodyN(t, 0), ea
 	}
-	// phòng EAIS: 5 lần tra (mã MT-024, 2515 + câu gọi bot + 2 dòng "Câu n"), đoạn trùng mã chỉ đưa 1 lần, nhãn / lời dặn kho
+
 	cbs, paths, auth, body, ea := run("2", http.StatusOK)
 	if len(paths) != 5 || slices.ContainsFunc(paths, func(p string) bool { return p != "/v1/evidence" }) || auth[0] != "Bearer "+testEAISTok {
 		t.Fatalf("EAIS: đường %v, auth %q", paths, auth)
@@ -312,19 +306,18 @@ func TestTepKho(t *testing.T) {
 	if len(cbs) != 1 || !strings.HasPrefix(cbs[0].Answers[0], defaultFileKhoLabel+"\n") {
 		t.Errorf("callback %+v", cbs)
 	}
-	// phòng không phải EAIS: không tra kho, nhãn tệp thường
+
 	if cbs, paths, _, body, _ = run("5", http.StatusOK); len(paths) != 0 || strings.Contains(string(body), "TÀI LIỆU KHO") ||
 		len(cbs) != 1 || !strings.HasPrefix(cbs[0].Answers[0], defaultFileLabel+"\n") {
 		t.Errorf("phòng 5: EAIS %v, callback %+v", paths, cbs)
 	}
-	// EAIS lỗi: lượt vẫn trả lời theo tệp, nhãn tệp thường
+
 	if cbs, _, _, body, _ = run("2", http.StatusBadGateway); strings.Contains(string(body), "TÀI LIỆU KHO") ||
 		len(cbs) != 1 || !strings.HasPrefix(cbs[0].Answers[0], defaultFileLabel+"\n") {
 		t.Errorf("EAIS lỗi: callback %+v", cbs)
 	}
 }
 
-// EAIS bận (503) thì thử lại; lần sau được thì đoạn kho vẫn vào lượt. Lỗi khác (502) không thử lại.
 func TestTepKhoThuLai(t *testing.T) {
 	old := khoRetry
 	khoRetry = []time.Duration{time.Millisecond, time.Millisecond, 0}
@@ -349,7 +342,7 @@ func TestTepKhoThuLai(t *testing.T) {
 			ok(n, w, r)
 		}, chatOK("đáp"), map[string]string{"FILE_ROOMS": "2", "FILE_HOSTS": "example.com"})
 		s.noiTep(e.b.files, true)
-		e.hoiAnh("2", "r-1", "trả lời câu trong tệp", tepKem("a.docx", "quoted")) // câu gọi bot + 1 dòng "Câu 1": 2 câu tra; câu đầu gặp lỗi
+		e.hoiAnh("2", "r-1", "trả lời câu trong tệp", tepKem("a.docx", "quoted"))
 		paths, _, _ := ea.snap()
 		if len(paths) != tc.calls+1 || strings.Contains(string(e.up.bodyN(t, 0)), "TÀI LIỆU KHO") != true {
 			t.Errorf("%s: %d lần gọi EAIS (muốn %d), có đoạn kho %v", tc.name, len(paths), tc.calls+1, tc.kho)

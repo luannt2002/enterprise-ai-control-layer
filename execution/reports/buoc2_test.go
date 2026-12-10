@@ -1,8 +1,5 @@
 package reports
 
-// Bước 2 (HOP-DONG §14.2): kho bản ghi, sổ lần giao, biên nhận lô, bốn kết cục, mã lý do. Các test chạy trên mọi kho có sẵn (forEachStore).
-// Tên test mang mã lớp ca (LC) của §10 để bảng "lớp ca → test" ở lc_map_test.go tra được.
-
 import (
 	"bytes"
 	"context"
@@ -15,7 +12,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// Bảng §3.4 chép nguyên văn thành một bảng độc lập với reasonOutcome của mã: hai bảng phải trùng.
 var specReasons = map[Reason]Outcome{
 	"missing_value": OutcomeQuarantined, "unknown_entity": OutcomeQuarantined, "ambiguous_entity": OutcomeHeld,
 	"out_of_range": OutcomeQuarantined, "unit_dimension": OutcomeQuarantined, "unparseable": OutcomeQuarantined,
@@ -46,7 +42,6 @@ func TestMaLyDo_DanhSachDongKhopBang34(t *testing.T) {
 	}
 }
 
-// LC07, BB8: đầu vào không có đường nào để chọn tenant.
 func TestLC07_DauVaoKhongCoTruongTenant(t *testing.T) {
 	for _, typ := range []reflect.Type{reflect.TypeOf(Item{}), reflect.TypeOf(Command{})} {
 		for i := 0; i < typ.NumField(); i++ {
@@ -75,7 +70,6 @@ func TestBB8_KhongTenantTrongNguCanh_TuChoiKhongChamDuLieu(t *testing.T) {
 	})
 }
 
-// LC01 (phần kho): lô hỗn hợp, mỗi đơn vị vào khớp đúng một dòng sổ (BB1).
 func TestLC01_LoHonHop_SoDonViVaoBangSoDongSoBangTongKetCuc(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc01")
@@ -97,7 +91,7 @@ func TestLC01_LoHonHop_SoDonViVaoBangSoDongSoBangTongKetCuc(t *testing.T) {
 		if rc.ByReason[ReasonUnrecognizedLine] != 1 || rc.ByReason[ReasonAmbiguousEntity] != 1 {
 			t.Errorf("biên nhận theo mã lý do = %v", rc.ByReason)
 		}
-		// sổ đọc lại từ kho khớp biên nhận: nguồn sự thật của BB1 là kho, không phải giá trị trả về
+
 		led, err := env.st.Ledger(ctx, rc.BatchID)
 		if err != nil || len(led) != len(items) {
 			t.Fatalf("Ledger: %d dòng (lỗi %v), muốn %d", len(led), err, len(items))
@@ -117,7 +111,6 @@ func TestLC01_LoHonHop_SoDonViVaoBangSoDongSoBangTongKetCuc(t *testing.T) {
 	})
 }
 
-// LC02, LC03, LC06 (phần kho): mọi mã QUARANTINED hợp lệ được lưu kèm lý do, chi tiết và người nhận; không vào tổng.
 func TestLC02_LC03_LC06_CachLyLuuBenCoLyDoVaNguoiNhan(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc02")
@@ -127,7 +120,7 @@ func TestLC02_LC03_LC06_CachLyLuuBenCoLyDoVaNguoiNhan(t *testing.T) {
 		}
 		for i, r := range ReasonsOf(OutcomeHeld) {
 			if r == ReasonPossibleDuplicate {
-				continue // do TR3 sở hữu, luật đọc không đề xuất được
+				continue
 			}
 			items = append(items, mk("h-"+string(r), 100+i*100, heldFor(r)))
 		}
@@ -150,7 +143,6 @@ func TestLC02_LC03_LC06_CachLyLuuBenCoLyDoVaNguoiNhan(t *testing.T) {
 	})
 }
 
-// §6.3: người nhận do bên gọi tính theo thực thể; không xác định được thì director.
 func TestNguoiNhan_TheoThucTheVaMacDinhDirector(t *testing.T) {
 	opt := testOptions()
 	opt.Recipient = func(entity string) string {
@@ -170,7 +162,6 @@ func TestNguoiNhan_TheoThucTheVaMacDinhDirector(t *testing.T) {
 	}
 }
 
-// LC04, LC05: tham chiếu đính kèm được giữ, kể cả khi chữ rỗng; không bỏ im lặng.
 func TestLC04_LC05_GiuThamChieuDinhKem(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc04")
@@ -188,7 +179,6 @@ func TestLC04_LC05_GiuThamChieuDinhKem(t *testing.T) {
 	})
 }
 
-// LC08: tin rất dài, ký tự điều khiển, ký tự vô hình, UTF-8 hỏng, NUL: vẫn đúng một kết cục, không panic, raw giữ từng byte (BB4).
 func TestLC08_KyTuLaVaTinRatDai_RawGiuTungByte(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc08")
@@ -204,7 +194,7 @@ func TestLC08_KyTuLaVaTinRatDai_RawGiuTungByte(t *testing.T) {
 		i := 0
 		for k, raw := range raws {
 			items = append(items, mk("lc08-"+k, i, withRaw(raw)))
-			i += 200 // cách xa hơn W để không vướng TR3
+			i += 200
 		}
 		rc := mustBatch(t, ctx, env.st, items...)
 		if err := rc.Conserved(keysOf(items)); err != nil {
@@ -219,7 +209,6 @@ func TestLC08_KyTuLaVaTinRatDai_RawGiuTungByte(t *testing.T) {
 	})
 }
 
-// §2.4: khoá đơn vị chứa ký tự không lưu được kiểu text vẫn được xử lý, và khoá được làm sạch tất định.
 func TestKhoaDonVi_KyTuKhongLuuDuocDuocLamSach(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("khoa")
@@ -233,7 +222,6 @@ func TestKhoaDonVi_KyTuKhongLuuDuocDuocLamSach(t *testing.T) {
 	})
 }
 
-// Đầu vào sai là lỗi của bên gọi, không bao giờ rơi im lặng: bên gọi thấy lỗi, kho không đổi, sổ không có dòng.
 func TestDeliver_DauVaoSaiBiTuChoiKhongDoiKho(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("bad")
@@ -265,7 +253,6 @@ func TestDeliver_DauVaoSaiBiTuChoiKhongDoiKho(t *testing.T) {
 	})
 }
 
-// §7.5: lô dừng giữa chừng chỉ có dòng của đơn vị đã xử lý xong; lô chạy lại là lô mới.
 func TestLo_DungGiuaChung_ChiCoDongCuaDonViDaXong(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("dung")
@@ -284,15 +271,14 @@ func TestLo_DungGiuaChung_ChiCoDongCuaDonViDaXong(t *testing.T) {
 		if _, ok, _ := env.st.Record(ctx, "d4"); ok {
 			t.Error("đơn vị sau chỗ dừng không được xử lý")
 		}
-		// chạy lại là một lô MỚI (mã lô cấp mới, không suy từ nội dung: §3.8)
-		rc2, err := env.st.DeliverBatch(ctx, []Item{mk("d5", 800, withEntity("E5"))}) // giao lại cùng khoá là việc của TR1 (bước 3 tiếp theo)
+
+		rc2, err := env.st.DeliverBatch(ctx, []Item{mk("d5", 800, withEntity("E5"))})
 		if err != nil || rc2.BatchID == rc.BatchID {
 			t.Errorf("lô chạy lại phải có mã lô mới: %q so với %q (lỗi %v)", rc2.BatchID, rc.BatchID, err)
 		}
 	})
 }
 
-// Receipt.Conserved là chính cái đo BB1: phải đỏ khi thiếu dòng, sai thứ tự, hoặc dòng không trỏ bản ghi nào.
 func TestBB1_Conserved_BatDuocThieuDongVaSaiThuTu(t *testing.T) {
 	good := []DeliveryEntry{
 		{BatchID: "b", Ordinal: 1, Key: "a", Outcome: OutcomeAccepted, RecordRef: "a"},
@@ -318,7 +304,6 @@ func TestBB1_Conserved_BatDuocThieuDongVaSaiThuTu(t *testing.T) {
 	}
 }
 
-// BB3, LC57: chỉ ACCEPTED loại OCCURRED vào tổng; HELD, QUARANTINED, PLAN, CORRECTION thì không.
 func TestBB3_ChiAcceptedOccurredVaoTong(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("bb3")
@@ -335,7 +320,6 @@ func TestBB3_ChiAcceptedOccurredVaoTong(t *testing.T) {
 	})
 }
 
-// BB8, LC28 (phần kho): cùng unit_key ở hai tenant là hai bản ghi riêng; không rò sang nhau.
 func TestBB8_HaiTenantCungKhoaKhongRoSangNhau(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctxA, _ := newCtx("ta")

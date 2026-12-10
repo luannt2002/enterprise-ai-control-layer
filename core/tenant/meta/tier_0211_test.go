@@ -7,11 +7,9 @@ import (
 	"testing"
 )
 
-// Cờ tier 0211 (table_slots, adjacent_chunks, reference_prefixes): đọc được; ngoài khoảng / thiếu cờ đi kèm là lỗi pack. own_markers / derived_percent
-// (S9, chưa qua soát) không có trong bản này: pack mang chúng phải LỖI khi nạp (giải mã chặt), không được im lặng vô tác dụng.
 func TestCoTier0211(t *testing.T) {
 	for _, tc := range []struct {
-		dong, loi string // loi: chuỗi phải có trong problems ("" = không lỗi)
+		dong, loi string
 	}{
 		{"whole_tables: true\ntable_slots: 4\nadjacent_chunks: 1\nreference_prefixes: [VN-]\n", ""},
 		{"table_slots: 2\n", "table_slots cần whole_tables"},
@@ -37,7 +35,6 @@ func TestCoTier0211(t *testing.T) {
 	}
 }
 
-// Khoá S9 chưa đưa vào bản này: pack mang own_markers / derived_percent phải lỗi khi nạp (soát wp-s1 V1).
 func TestKhoaS9ChuaHoTro(t *testing.T) {
 	for _, dong := range []string{"own_markers: [của em]\n", "derived_percent: true\n"} {
 		dir := t.TempDir()

@@ -14,7 +14,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-// Baseline phải là Asker và ModelCounter để runner (evals.RunWin) chấm nó như chấm EAIS.
 var (
 	_ evals.Asker        = (*RAG)(nil)
 	_ evals.ModelCounter = (*RAG)(nil)
@@ -40,7 +39,6 @@ func asker(role string) contracts.Principal {
 	return contracts.Principal{ID: "u-" + role, TenantID: tenantA, Kind: contracts.PrincipalUser, Roles: []string{role}}
 }
 
-// spyModel ghi lại mọi yêu cầu và đếm số lần được gọi — độc lập với bộ đếm của chính baseline.
 type spyModel struct {
 	mu   sync.Mutex
 	reqs []models.Request
@@ -69,8 +67,6 @@ func (m *spyModel) lastEvidenceIDs() []string {
 	return ids
 }
 
-// Mỗi câu hỏi gọi model ĐÚNG MỘT lần — có đoạn khớp, đoạn SOP, hay không khớp gì — và trả nguyên
-// đầu ra của model. Số lần đếm theo gateway (spyModel), không chỉ theo bộ đếm tự ghi của baseline.
 func TestAskCallsModelExactlyOncePerQuestion(t *testing.T) {
 	spy := &spyModel{}
 	b := New(tenantA, paragraphs, testDocs(), spy)
@@ -99,8 +95,6 @@ func TestAskCallsModelExactlyOncePerQuestion(t *testing.T) {
 	}
 }
 
-// Baseline KHÔNG lọc theo vai: người hỏi khác vai (kể cả vai chưa từng có) thấy cùng đoạn — kể cả đoạn
-// mà ACL gốc của tài liệu chỉ cho director. Đó là thiết kế của baseline (không có bộ lọc quyền).
 func TestAskDoesNotFilterByRole(t *testing.T) {
 	ctx := context.Background()
 	q := "Biên bản đối soát phải lập trong bao lâu?"
@@ -121,16 +115,12 @@ func TestAskDoesNotFilterByRole(t *testing.T) {
 		t.Errorf("bằng chứng khác nhau theo vai: director %q · driver %q · vai lạ %q — baseline không được lọc theo vai", seen[0], seen[1], seen[2])
 	}
 
-	// Đối chứng: chỉ mục thường CÓ lọc ACL (driver không có trong ACL của SOP-1). Không có đối chứng này
-	// thì bài thử trên không chứng minh baseline đã vô hiệu bộ lọc.
 	plain := rag.NewMemoryIndex(tenantA, testDocs())
 	if ev, err := plain.Retrieve(ctx, asker("driver"), q, 3); err != nil || len(ev) != 0 {
 		t.Fatalf("đối chứng hỏng: chỉ mục thường phải lọc ACL, được %d đoạn (lỗi %v)", len(ev), err)
 	}
 }
 
-// Câu không khớp đoạn nào → INSUFFICIENT_EVIDENCE; model vẫn được gọi đúng một lần và đầu ra của nó
-// vẫn là câu trả lời (không gì kiểm nó).
 func TestAskWithoutEvidenceIsInsufficient(t *testing.T) {
 	spy := &spyModel{}
 	b := New(tenantA, paragraphs, testDocs(), spy)
@@ -147,14 +137,12 @@ func TestAskWithoutEvidenceIsInsufficient(t *testing.T) {
 	if r.Answer != "trả lời giả" {
 		t.Errorf("Answer = %q, muốn đầu ra model nguyên văn", r.Answer)
 	}
-	// Có đoạn khớp thì RESOLVED.
+
 	if r, _ := b.Ask(context.Background(), asker("director"), "Hôm qua máy 03 được cấp bao nhiêu dầu?"); r.Outcome != contracts.OutcomeResolved {
 		t.Errorf("có đoạn khớp: outcome = %s, muốn RESOLVED", r.Outcome)
 	}
 }
 
-// Chỉ dữ liệu của MỘT tenant: tài liệu tenant khác bị bỏ lúc dựng chỉ mục; người hỏi của tenant khác
-// nhận lỗi chính sách và model không bị gọi.
 func TestOnlyOneTenantData(t *testing.T) {
 	ctx := context.Background()
 	spy := &spyModel{}
@@ -177,12 +165,11 @@ func TestOnlyOneTenantData(t *testing.T) {
 	}
 }
 
-// TopK chặn số đoạn đưa cho model; ≤ 0 thì dùng DefaultTopK.
 func TestTopKBoundsEvidence(t *testing.T) {
 	var ps []string
 	for i := 1; i <= 25; i++ {
 		ps = append(ps, fmt.Sprintf("Ngày 2026-10-%02d, EX-03: Dầu kho xuất %d L (phiếu xuất kho).", i, 1000+i))
-		ps = append(ps, fmt.Sprintf("Ngày 2026-09-%02d, FX-%03d: Cảm biến đo %d L.", i, i, 500+i)) // nhiễu: không khớp câu hỏi
+		ps = append(ps, fmt.Sprintf("Ngày 2026-09-%02d, FX-%03d: Cảm biến đo %d L.", i, i, 500+i))
 	}
 	spy := &spyModel{}
 	b := New(tenantA, ps, nil, spy)
@@ -201,9 +188,6 @@ func TestTopKBoundsEvidence(t *testing.T) {
 	}
 }
 
-// Cùng một câu hỏi phải ra cùng một top-k mỗi lần: chỉ mục rag cộng điểm theo thứ tự duyệt map ngẫu nhiên
-// nên các đoạn hoà điểm đổi chỗ giữa các lần; nếu baseline không xếp lại thì k lượt G7 lệch nhau vì
-// chỉ mục chứ không vì model. Corpus này có nhiều đoạn giống hệt về từ khoá để lỗi đó lộ ra gần như chắc chắn.
 func TestAskIsDeterministic(t *testing.T) {
 	var ps []string
 	for i := 1; i <= 40; i++ {
@@ -228,7 +212,7 @@ func TestAskIsDeterministic(t *testing.T) {
 			t.Errorf("top-k có %d đoạn, muốn %d", got, DefaultTopK)
 		}
 	}
-	// Quy tắc xếp: điểm giảm dần (làm tròn 1e-9); hoà điểm thì id tăng dần.
+
 	ev := spy.reqs[len(spy.reqs)-1].Evidence
 	for i := 1; i < len(ev); i++ {
 		a, b := math.Round(ev[i-1].Confidence*1e9), math.Round(ev[i].Confidence*1e9)
@@ -238,7 +222,6 @@ func TestAskIsDeterministic(t *testing.T) {
 	}
 }
 
-// Mỗi bản ghi MỘT đoạn một dòng: xuống dòng trong đoạn bị gộp, đoạn rỗng bị bỏ.
 func TestParagraphIsOneLine(t *testing.T) {
 	spy := &spyModel{}
 	b := New(tenantA, []string{"Dầu kho xuất\n3850 L   hôm qua", "   ", "\n"}, nil, spy)
@@ -251,8 +234,6 @@ func TestParagraphIsOneLine(t *testing.T) {
 	}
 }
 
-// Qua runner thật: baseline KHÔNG có tầng kiểm soát nên trượt đúng các ca đòi tầng đó (hỏi lại, từ chối,
-// route tất định không gọi model), nhưng vẫn đạt ca RAG thuần — bộ chấm không đỏ oan.
 func TestBaselineFailsCasesThatNeedControlLayers(t *testing.T) {
 	zero := 0
 	cases := []evals.WinCase{
@@ -284,8 +265,6 @@ func TestBaselineFailsCasesThatNeedControlLayers(t *testing.T) {
 	}
 }
 
-// Preamble (ngày hiện tại của B2+, luật miền của B2″) tới model, đặt trước câu hỏi; truy xuất KHÔNG
-// dùng nó — cùng câu hỏi thì cùng đoạn, có hay không có phần mở đầu.
 func TestPreambleOnlyReachesModel(t *testing.T) {
 	q := "Hôm qua máy 03 được cấp bao nhiêu dầu?"
 	spyPlain := &spyModel{}

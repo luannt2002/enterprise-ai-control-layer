@@ -16,24 +16,15 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/db"
 )
 
-// migrateLockKey là khoá tư vấn (pg_advisory_lock) mà Migrate giữ suốt lúc chạy: "EAISMIGR" viết thành số.
 const migrateLockKey int64 = 0x454149534d494752
 
-// Migrate áp các migration chưa áp, theo thứ tự tên tệp, mỗi tệp một giao dịch, ghi vào
-// schema_migrations. Chạy bằng vai QUẢN TRỊ (tạo vai eais_app, bật RLS), không bằng eais_app.
-// Danh tính của migration là tên tệp CỘNG checksum nội dung (F-036, ADR-0017). Trước khi áp gì, Migrate đối chiếu schema_migrations với
-// các tệp và dừng hẳn (lỗi, không áp tệp nào) khi: (a) tệp đã áp mà nội dung đổi; (b) tệp chưa áp theo tên nhưng đã áp dưới tên khác —
-// cùng checksum, hoặc trùng phần tên sau số (nhận được cả dòng ghi trước khi có checksum). Dòng cũ chưa có checksum được điền khi gặp
-// lại tệp cùng tên.
 func Migrate(ctx context.Context, adminDSN string) error {
 	conn, err := pgx.Connect(ctx, adminDSN)
 	if err != nil {
 		return contracts.Label(contracts.Infra("postgres"), err)
 	}
 	defer conn.Close(ctx)
-	// Các Migrate chạy CÙNG LÚC (go test chạy song song nhiều gói đều gọi Migrate; nhiều bản app khởi động một lượt) phải xếp hàng:
-	// không có khoá thì hai phiên cùng CREATE TABLE trên database trống và một phiên chết với "duplicate key value violates unique
-	// constraint pg_type_typname_nsp_index". Khoá mức phiên, nhả khi đóng kết nối.
+
 	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock($1)", migrateLockKey); err != nil {
 		return contracts.Label(contracts.Infra("postgres"), err)
 	}
@@ -41,7 +32,7 @@ func Migrate(ctx context.Context, adminDSN string) error {
 		version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
 		return contracts.Label(contracts.Infra("postgres"), err)
 	}
-	// Cột thêm sau (F-036): bảng do bản cũ dựng thì có dòng checksum NULL, điền ở dưới.
+
 	if _, err := conn.Exec(ctx, "ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum text"); err != nil {
 		return contracts.Label(contracts.Infra("postgres"), err)
 	}
@@ -49,7 +40,7 @@ func Migrate(ctx context.Context, adminDSN string) error {
 	if err != nil {
 		return contracts.Label(contracts.Infra("postgres"), err)
 	}
-	var applied [][2]string // {version, checksum}; checksum "" = dòng ghi trước F-036
+	var applied [][2]string
 	var row [2]string
 	if _, err := pgx.ForEachRow(rows, []any{&row[0], &row[1]}, func() error { applied = append(applied, row); return nil }); err != nil {
 		return contracts.Label(contracts.Infra("postgres"), err)
@@ -118,8 +109,6 @@ func Migrate(ctx context.Context, adminDSN string) error {
 	return nil
 }
 
-// checksum là danh tính nội dung của một migration: sha256 hex. Bỏ \r của CRLF để bản checkout trên Windows (core.autocrlf) không thành
-// "nội dung đã đổi".
 func checksum(sql []byte) string {
 	h := sha256.Sum256(bytes.ReplaceAll(sql, []byte("\r\n"), []byte("\n")))
 	return hex.EncodeToString(h[:])

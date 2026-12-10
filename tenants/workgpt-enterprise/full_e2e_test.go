@@ -17,13 +17,7 @@ import (
 	workgpt "github.com/luannt2002/enterprise-ai-control-layer/tenants/workgpt-enterprise"
 )
 
-// TestWorkGPTFullE2EFromUATToPGStore chứng minh trọn bộ kiến trúc nhúng AI vào doanh nghiệp WorkGPT qua EAIS:
-//
-//	[1] Read-Only Bridge kéo dữ liệu thật từ uat_workgpt_ai (customer, bot, callcenter_cdrs, zalo_workgpt_messages)
-//	[2] Nạp vào PostgreSQL EAIS local dưới role eais_app (bị ràng buộc bởi RLS)
-//	[3] Đăng nhập SSO (1.1.1) → Thin JWT → PostgreSQL eais_auth_sessions → Principal (Admin, Sales ABAC, AI Agent)
-//	[4] Chạy trọn Pipeline S0 → S1 → S2 → S3 → S4 → S5 → S6 (SQL_QUERY) → S9 (Validation) → S10 (Trace)
-func TestWorkGPTFullE2EFromUATToPGStore(t *testing.T) {
+func TestEnterpriseFullE2EFromUATToPGStore(t *testing.T) {
 	uatDSN := os.Getenv("WORKGPT_UAT_DSN")
 	adminDSN := os.Getenv("EAIS_ADMIN_DSN")
 	appDSN := os.Getenv("EAIS_APP_DSN")
@@ -34,7 +28,6 @@ func TestWorkGPTFullE2EFromUATToPGStore(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	// 1. Nạp Tenant Pack WorkGPT Enterprise
 	rt, err := tenant.Load("pack")
 	if err != nil {
 		t.Fatalf("tenant.Load: %v", err)
@@ -44,7 +37,6 @@ func TestWorkGPTFullE2EFromUATToPGStore(t *testing.T) {
 		t.Fatalf("LoadLocation: %v", err)
 	}
 
-	// 2. Migrate & mở PostgreSQL EAIS local bằng role eais_app (NOSUPERUSER NOBYPASSRLS)
 	if err := pgstore.Migrate(ctx, adminDSN); err != nil {
 		t.Fatalf("pgstore.Migrate: %v", err)
 	}
@@ -54,7 +46,6 @@ func TestWorkGPTFullE2EFromUATToPGStore(t *testing.T) {
 	}
 	defer st.Close()
 
-	// 3. Kéo dữ liệu thật READ-ONLY từ uat_workgpt_ai và nạp vào PostgreSQL local có RLS
 	snap, err := workgpt.ExtractFromUAT(ctx, uatDSN)
 	if err != nil {
 		t.Fatalf("ExtractFromUAT: %v", err)
@@ -68,13 +59,12 @@ func TestWorkGPTFullE2EFromUATToPGStore(t *testing.T) {
 	}
 	t.Logf("[BRIDGE OK] Trích từ uat_workgpt_ai → nạp PG RLS: %d entities, %d facts", len(snap.Entities), len(snap.Facts))
 
-	// 4. Đăng ký user vào eais_auth_users + Login SSO (1.1.1) → Thin JWT + AI Agent Delegation
-	adminHash, _ := auth.HashPassword("Admin#WorkGPT2026")
-	salesHash, _ := auth.HashPassword("Sales#WorkGPT2026")
+	adminHash, _ := auth.HashPassword("Admin#Corp2026")
+	salesHash, _ := auth.HashPassword("Sales#Corp2026")
 	if err := st.UpsertUser(ctx, auth.DirectoryEntry{
 		Profile: auth.UserProfile{
 			UserID: "u-admin", TenantID: workgpt.TenantID, WorkspaceID: "ws-exec",
-			DisplayName: "WorkGPT Admin", Email: "admin@workgpt.local",
+			DisplayName: "Tenant Admin", Email: "admin@workgpt.local",
 		},
 		PasswordHash: adminHash,
 		Principal: contracts.Principal{
@@ -87,7 +77,7 @@ func TestWorkGPTFullE2EFromUATToPGStore(t *testing.T) {
 	if err := st.UpsertUser(ctx, auth.DirectoryEntry{
 		Profile: auth.UserProfile{
 			UserID: "u-sales", TenantID: workgpt.TenantID, WorkspaceID: "ws-sales",
-			DisplayName: "WorkGPT Sales", Email: "sales@workgpt.local",
+			DisplayName: "Tenant Sales", Email: "sales@workgpt.local",
 		},
 		PasswordHash: salesHash,
 		Principal: contracts.Principal{
@@ -103,7 +93,7 @@ func TestWorkGPTFullE2EFromUATToPGStore(t *testing.T) {
 	sso, _ := auth.NewDirectorySSOProvider(signer, st, st, nil)
 	jwtAuth := auth.NewJWTAuthenticator(signer, st)
 
-	adminLogin, err := sso.Login(ctx, auth.SSOLoginRequest{Email: "admin@workgpt.local", Password: "Admin#WorkGPT2026"})
+	adminLogin, err := sso.Login(ctx, auth.SSOLoginRequest{Email: "admin@workgpt.local", Password: "Admin#Corp2026"})
 	if err != nil {
 		t.Fatalf("Admin Login: %v", err)
 	}
@@ -112,7 +102,7 @@ func TestWorkGPTFullE2EFromUATToPGStore(t *testing.T) {
 		t.Fatalf("Admin Authenticate: %v", err)
 	}
 
-	salesLogin, err := sso.Login(ctx, auth.SSOLoginRequest{Email: "sales@workgpt.local", Password: "Sales#WorkGPT2026"})
+	salesLogin, err := sso.Login(ctx, auth.SSOLoginRequest{Email: "sales@workgpt.local", Password: "Sales#Corp2026"})
 	if err != nil {
 		t.Fatalf("Sales Login: %v", err)
 	}
@@ -132,7 +122,6 @@ func TestWorkGPTFullE2EFromUATToPGStore(t *testing.T) {
 		t.Fatalf("Agent Authenticate: %v", err)
 	}
 
-	// 5. Chạy trọn Pipeline EAIS (S0 → S10) trên dữ liệu thật của WorkGPT!
 	ask := &pipeline.Ask{
 		RT: rt,
 		Deps: pipeline.Deps{
@@ -142,7 +131,6 @@ func TestWorkGPTFullE2EFromUATToPGStore(t *testing.T) {
 		},
 	}
 
-	// Flow A: Admin hỏi thời lượng tổng đài thật từ callcenter_cdrs
 	if snap.CallCustomerKey != "" {
 		qCall := fmt.Sprintf("Thời lượng gọi tổng đài của %s ngày %s là bao nhiêu?",
 			snap.CallCustomerKey, snap.CallSampleDay.Format("02/01/2006"))
@@ -159,7 +147,6 @@ func TestWorkGPTFullE2EFromUATToPGStore(t *testing.T) {
 		}
 		t.Logf("[FLOW A — CALLCENTER SQL_QUERY OK] Q=%q → A=%q (Route=%s, Spans=%d)", qCall, out.Response.Answer, out.Plan.Route, len(out.Spans))
 
-		// Flow B: Sales bị chặn ABAC khi hỏi khách ngoài entity_scope của mình
 		if snap.OtherCustomerKey != "" {
 			denied, err := ask.Handle(ctx, salesPr, contracts.AskRequest{ConversationID: "conv-workgpt", MessageID: "msg-2", Text: qCall})
 			if err != nil {
@@ -173,7 +160,6 @@ func TestWorkGPTFullE2EFromUATToPGStore(t *testing.T) {
 		}
 	}
 
-	// Flow C: AI Agent thay mặt Admin hỏi sản lượng tin nhắn Zalo thật từ zalo_workgpt_messages
 	if snap.MsgBotKey != "" {
 		qMsg := fmt.Sprintf("Sản lượng tin nhắn Zalo của %s ngày %s là bao nhiêu?",
 			snap.MsgBotKey, snap.MsgSampleDay.Format("02/01/2006"))
@@ -189,7 +175,6 @@ func TestWorkGPTFullE2EFromUATToPGStore(t *testing.T) {
 			agentPr.AuditIdentity(), qMsg, out.Response.Answer)
 	}
 
-	// Flow D: Hỏi ngày phi lý "31/02" → chặn đoán mò
 	badOut, err := ask.Handle(ctx, adminPr, contracts.AskRequest{
 		ConversationID: "conv-workgpt",
 		MessageID:      "msg-4",

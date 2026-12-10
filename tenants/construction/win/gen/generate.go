@@ -7,13 +7,6 @@ import (
 	"path/filepath"
 )
 
-// Generate đọc worldPath và ghi bộ dữ liệu WIN vào outDir theo CONTRACT.md §1–§5:
-// <outDir>/manifest.json, một thư mục cho mỗi tenant của world, và variants/.
-//
-// profile là functional hoặc smoke. Cùng world + profile + seed thì mọi tệp giống hệt byte.
-// Dữ liệu nền chỉ sinh cho tenant ĐẦU TIÊN của world (tenant "đủ bộ dữ liệu"); các tenant sau là
-// canary cách ly, chỉ mang bản ghi và tài liệu của world. Nền không chạm vào world: thiết bị mã FX
-// thuộc các dự án nền riêng PRJ-F01…, và bỏ trống mọi ngày xuất hiện trong world (CONTRACT §5).
 func Generate(worldPath, outDir, profile string, seed uint64) error {
 	spec, ok := profiles[profile]
 	if !ok {
@@ -29,7 +22,7 @@ func Generate(worldPath, outDir, profile string, seed uint64) error {
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return err
 	}
-	// Chỉ dọn những chỗ bộ sinh sở hữu, để chạy lại vào thư mục cũ vẫn ra đúng cùng một cây tệp.
+
 	owned := []string{"manifest.json", "variants"}
 	for _, t := range w.Tenants {
 		owned = append(owned, t.ID)

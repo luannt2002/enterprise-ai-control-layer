@@ -12,8 +12,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// Lượt lỗi hạ tầng / bên thứ ba (hay vết ghi lỗi bên thứ ba bị nuốt giữa lượt) là KHÔNG CHẤM ĐƯỢC, không phải "sai": tách khỏi bảng đạt /
-// tổng và khỏi danh sách câu trượt, ket-qua.jsonl mang KhongCham + HaTang để bộ chấm bỏ qua. Lỗi của mã và lượt bị S9 chặn vẫn là sai.
 func TestHaTangKhongChamDuoc(t *testing.T) {
 	hoi := caChung{Ma: "q", Hoi: "Phạm vi?", Chua: []string{"phạm vi"}}
 	rag := func(o contracts.Outcome, ans string) pipeline.Outcome {
@@ -30,7 +28,7 @@ func TestHaTangKhongChamDuoc(t *testing.T) {
 	}{
 		"bên thứ ba lỗi":         {contracts.Errorf(contracts.ThirdParty(models.ProtocolChat, "http_503"), "503"), pipeline.Outcome{}, nil, true, ""},
 		"hạ tầng lỗi":            {contracts.Errorf(contracts.Infra("postgres"), "mất kết nối"), pipeline.Outcome{}, nil, true, ""},
-		"lỗi bên thứ ba bị nuốt": {nil, rag(contracts.OutcomeResolved, "Phạm vi điều chỉnh là…"), nuot, false, ""}, // vẫn chấm (soát 26/10)
+		"lỗi bên thứ ba bị nuốt": {nil, rag(contracts.OutcomeResolved, "Phạm vi điều chỉnh là…"), nuot, false, ""},
 		"model sai khuôn":        {contracts.Errorf(contracts.ThirdParty(models.ProtocolChat, contracts.KindBadResponse), "rác"), pipeline.Outcome{}, nil, false, "lỗi hệ thống"},
 		"hết hạn mức":            {contracts.Errorf(contracts.ThirdParty(models.ProtocolChat, contracts.KindRateLimit), "429"), pipeline.Outcome{}, nil, true, ""},
 		"lỗi của mã: vẫn là sai": {contracts.Errorf(contracts.FaultCode, "panic"), pipeline.Outcome{}, nil, false, "lỗi hệ thống"},
@@ -64,8 +62,6 @@ func TestHaTangKhongChamDuoc(t *testing.T) {
 	}
 }
 
-// Dấu cấu hình: chỉ các biến của động cơ, không phụ thuộc thứ tự, đổi khi một giá trị / cấu hình model hiệu lực / phiên bản pack đổi,
-// không in giá trị (khoá).
 func TestDauCauHinh(t *testing.T) {
 	env := []string{"EAIS_MODEL=m-1", "EAIS_MODEL_API_KEY=khoa-bi-mat-123", "EAIS_EMBED_PROVIDER=", "PATH=/bin", "EAIS_PG_DSN=x"}
 	mo := models.Config{Provider: models.ProtocolChat, Model: "m-1", APIKey: "khoa-bi-mat-123"}
@@ -77,7 +73,7 @@ func TestDauCauHinh(t *testing.T) {
 		t.Error("đổi thứ tự / thêm biến ngoài động cơ không được đổi dấu")
 	}
 	khac := mo
-	khac.Model = "m-2" // model đổi qua đường không phải biến EAIS_ (tiền tố tương thích cũ): biến EAIS_ y nguyên
+	khac.Model = "m-2"
 	for name, d := range map[string]string{
 		"đổi model":          first(dauCauHinh("p1", append([]string{"EAIS_MODEL=m-2"}, env[1:]...), mo)),
 		"đổi pack":           first(dauCauHinh("p2", env, mo)),
@@ -96,8 +92,6 @@ func TestDauCauHinh(t *testing.T) {
 
 func first(a string, _ []string) string { return a }
 
-// "Model thật, truy hồi từ khoá": EAIS_EMBED_PROVIDER trống thì không đòi embedding (không dựng Semantic); rerank không có embedding là lỗi
-// cấu hình, không lặng lẽ bỏ. Không gọi mạng: chỉ dựng gateway.
 func TestDongCoTuKhoaKhongCanEmbedding(t *testing.T) {
 	t.Setenv("EAIS_MODEL_PROVIDER", models.ProtocolChat)
 	t.Setenv("EAIS_MODEL_BASE_URL", "https://api.example.com")

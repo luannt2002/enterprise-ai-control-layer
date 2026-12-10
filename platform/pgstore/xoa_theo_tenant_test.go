@@ -13,9 +13,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-// Phòng thủ chiều sâu (F-037): lệnh xoá của Load và LoadDocuments lọc theo tenant ngay trong câu lệnh, không chỉ dựa vào RLS. Store
-// dựng thẳng trên pool của vai quản trị (vượt RLS — Open từ chối vai này, đúng thứ mà lớp thứ hai phải chịu được khi lớp thứ nhất
-// hỏng): nạp lại tenant A không được xoá dòng nào của tenant B.
 func TestXoaChiDongCuaTenantKhiVuotRLS(t *testing.T) {
 	admin, app := EnvDSN()
 	if admin == "" || app == "" {
@@ -74,9 +71,6 @@ func TestXoaChiDongCuaTenantKhiVuotRLS(t *testing.T) {
 	}
 }
 
-// Như trên cho lệnh xoá vector của EmbedKnowledge (soát độc lập cuối, S4): nhúng tenant A bằng vai vượt RLS không được xoá vector của
-// tenant B — kể cả vector cũ mà B chưa dọn (B nạp tài liệu mới, chưa nhúng lại: việc dọn là của lần nhúng của chính B). Không gian vector
-// riêng cho mỗi lần chạy, để bản lỗi (xoá theo không gian, mọi tenant) không chạm dữ liệu của test khác.
 func TestNhungChiXoaVectorCuaTenantKhiVuotRLS(t *testing.T) {
 	admin, app := EnvDSN()
 	if admin == "" || app == "" {
@@ -95,7 +89,7 @@ func TestNhungChiXoaVectorCuaTenantKhiVuotRLS(t *testing.T) {
 	su := &Store{pool: pool, Semantic: &rag.Semantic{Embedder: &nhungDem{ten: fmt.Sprintf("xoa-vec-%d/3", n)}}}
 	a, b := contracts.TenantID(fmt.Sprintf("xoa-vec-a-%d", n)), contracts.TenantID(fmt.Sprintf("xoa-vec-b-%d", n))
 	actx, bctx := contracts.WithTenant(ctx, a), contracts.WithTenant(ctx, b)
-	t.Cleanup(func() { // xoá tài liệu của CẢ hai trước khi nhúng: vai vượt RLS đọc tài liệu của mọi tenant
+	t.Cleanup(func() {
 		_ = su.Load(actx, nil, nil, nil)
 		_ = su.Load(bctx, nil, nil, nil)
 		_, _, _ = su.EmbedKnowledge(ctx, a)

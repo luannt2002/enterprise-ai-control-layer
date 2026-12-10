@@ -1,16 +1,3 @@
-// Lệnh eais là ứng dụng EAIS: MỘT binary, các lệnh con. Nó chỉ lắp ráp những gì có sẵn (luồng hỏi pipeline.Ask, bộ nạp ingestion,
-// kho pgstore, vết traces) thành thứ chạy được và quan sát được; không thêm luật nào vào câu trả lời. Mặc định KHÔNG gọi model: luồng
-// hỏi dùng model extractive tất định, và không có cờ hay đường nào tới model trả tiền (docs/PROMPT-BUILD-EAIS.md §9.3).
-//
-//	eais migrate                                          áp migration (vai quản trị: EAIS_PG_ADMIN_DSN)
-//	eais ingest   -pack P -data D                         nạp dữ liệu nguồn của tenant của pack P (vai ứng dụng: EAIS_PG_DSN)
-//	eais serve    -dev -pack P -world W -data D           chạy HTTP (chỉ chế độ dev, chỉ loopback)
-//	eais trace    -tenant T <trace_id>                    in bảng vết S0→S10 của một lượt
-//	eais trace diff -tenant T <id1> <id2>                 chỉ bước ĐẦU TIÊN mà hai lượt cho kết quả khác nhau
-//	eais quarantine -tenant T <mã lần nạp>                báo cáo bản ghi cách ly của một lần nạp
-//	eais gaps     -tenant T                               báo cáo lỗ hổng kho: lượt chưa trả lời được từ kho, theo ngày / chủ đề
-//
-// Cờ đứng TRƯỚC đối số (quy ước gói flag). Mã thoát: 0 xong · 1 không tìm thấy / hai vết khác nhau / lỗi chạy · 2 dùng sai hoặc cấu hình sai.
 package main
 
 import (
@@ -52,7 +39,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return runCtx(context.Background(), args, stdout, stderr)
 }
 
-// runCtx là run với ngữ cảnh do nơi gọi đưa vào: test dùng nó để giới hạn thời gian của lệnh chạy mãi (serve).
 func runCtx(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		fmt.Fprint(stderr, usageText)
@@ -88,7 +74,6 @@ func newFlags(name string, stderr io.Writer) *flag.FlagSet {
 	return fs
 }
 
-// openStore mở kho bằng vai ứng dụng (EAIS_PG_DSN) và kiểm kho sẵn sàng (đã migrate, đủ quyền).
 func openStore(ctx context.Context, stderr io.Writer) (*pgstore.Store, bool) {
 	_, dsn := pgstore.EnvDSN()
 	if dsn == "" {
@@ -166,8 +151,6 @@ func cmdIngest(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	return 0
 }
 
-// cmdServe chạy HTTP. Chưa có cơ chế xác thực cho môi trường thật, nên serve CHỈ chạy với -dev: token dev suy từ world.yaml, địa chỉ
-// nghe phải là loopback (kiểm hai lần: theo chuỗi đưa vào, và theo địa chỉ hệ điều hành thực sự gắn), Host phải là loopback.
 func cmdServe(parent context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := newFlags("serve", stderr)
 	var cfg config
@@ -212,7 +195,7 @@ func serveDev(ctx context.Context, cfg config, addr string, principals map[strin
 		return 1
 	}
 	defer st.Close()
-	cfg.Answer = true // serve là lệnh hỏi duy nhất: chỉ ở đây mới dựng model sinh câu S8 (D-RAG-08)
+	cfg.Answer = true
 	a, err := newApp(cfg, st, log)
 	if err != nil {
 		fmt.Fprintln(stderr, "serve:", traces.Sanitize(err.Error()))
@@ -242,8 +225,7 @@ func serveDev(ctx context.Context, cfg config, addr string, principals map[strin
 		fmt.Fprintln(stderr, "serve:", err)
 		return 2
 	}
-	// Truy hồi lai bật (D-RAG-09): nhúng phần còn thiếu SAU khi cấu hình và cổng nghe đã qua kiểm, TRƯỚC khi báo địa chỉ — thiếu vector thì
-	// lượt hỏi tri thức lỗi. Ngữ cảnh của serve: Ctrl-C / tín hiệu dừng cắt được lần nhúng dài; phần đã nhúng vẫn được giữ (EmbedKnowledge).
+
 	ectx, ecancel := context.WithTimeout(ctx, ingestTimeout)
 	_, err = a.embed(ectx)
 	ecancel()
@@ -252,11 +234,10 @@ func serveDev(ctx context.Context, cfg config, addr string, principals map[strin
 		fmt.Fprintln(stderr, "serve:", traces.Sanitize(err.Error()))
 		return 1
 	}
-	// code_version cũng là GIAO DIỆN với scripts/chay-thu.sh: script đối chiếu nó với phiên bản đã nhúng bằng -ldflags (TestServeDevChayThat canh).
+
 	log.Warn("CHẾ ĐỘ DEV — CHỈ DEV: token dev là thông tin công khai (dev-<tenant>-<principal>), chỉ nghe loopback, không dùng ngoài máy dev",
 		"tenant", a.tenantID(), "principals", len(principals), "model", a.model.name, "code_version", buildRevision())
-	// Dòng này là GIAO DIỆN với scripts/chay-thu.sh: script chỉ gọi địa chỉ mà chính server của nó báo ở đây (cổng "0" do hệ điều hành chọn,
-	// và một server khác đang giữ cổng không bị gọi nhầm). Đổi định dạng dòng này phải đổi cả script (TestServeDevChayThat canh định dạng).
+
 	fmt.Fprintf(stdout, "đang nghe http://%s\n", ln.Addr())
 	hs := &http.Server{Handler: srv.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
 		MaxHeaderBytes: 16 << 10, ErrorLog: slog.NewLogLogger(log.Handler(), slog.LevelWarn)}
@@ -279,8 +260,6 @@ func serveDev(ctx context.Context, cfg config, addr string, principals map[strin
 	return 0
 }
 
-// listenLoopback mở cổng nghe rồi kiểm địa chỉ THỰC SỰ được gắn (không chỉ chuỗi đưa vào: "localhost" có thể phân giải ra địa chỉ khác
-// loopback): không phải loopback thì đóng ngay và từ chối.
 func listenLoopback(addr string) (net.Listener, error) {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {

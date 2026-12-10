@@ -1,14 +1,3 @@
-// Lệnh cong: cổng WIN đường bộ nhớ. Chạy winreport -v trên 117 / H1 / H3 / H4 của MỘT cây rồi so danh sách ca ĐỎ theo TÊN với mốc
-// do-moc.txt cạnh tệp này. Nằm trong tenants/ (không ở scripts/cong) vì biết đường dẫn của tenant tham chiếu — mã dùng chung thì không. TestWinRatchet chỉ chấm bộ 117: thiếu bước này thì hồi quy ở H1 / H3 / H4 lọt qua cổng dù go test xanh.
-// Dữ liệu sinh như TestWinRatchet: functional, seed 42. gen và winreport được dựng TỪ CÂY ĐANG KIỂM, mốc đọc từ thư mục chạy lệnh: kiểm
-// được một cây khác (vd main sạch) mà không đụng cây đó.
-//
-// Dùng (từ gốc repo):
-//
-//	go run ./tenants/construction/win/winreport/cong [-moc tenants/construction/win/winreport/cong/do-moc.txt] [-ra <thư mục>] <cây>
-//
-// Mã thoát: 0 không ca đỏ mới và mọi bộ có ca được chấm · 1 có ca đỏ mới, hoặc một bộ không có dòng TỔNG / tổng 0 (rỗng không phải xanh),
-// hoặc số tên ca đỏ đọc được lệch dòng TỔNG · 2 lỗi dùng / dựng / sinh dữ liệu. Ca hết đỏ: in lời nhắc xoá dòng khỏi mốc, không đỏ.
 package main
 
 import (
@@ -25,7 +14,6 @@ import (
 	"time"
 )
 
-// boCa là bốn bộ ca của cổng; tên bộ trong mốc = tên tệp bỏ .yaml.
 var boCa = []string{"tenants/construction/win/cases-independent.yaml", "docs/g7/holdout/h1.yaml", "docs/g7/holdout-h3/h3.yaml", "docs/g7/holdout-h4/h4.yaml"}
 
 func main() {
@@ -75,7 +63,7 @@ func run(cay, mocPath, ra string, w io.Writer) int {
 	outs := map[string]string{}
 	for _, c := range boCa {
 		b := strings.TrimSuffix(filepath.Base(c), ".yaml")
-		out, _ := lenh(rep, "-v", "-data", data, "-cases", c) // thoát 1 khi có ca đỏ sẵn: chỉ tin dòng TỔNG và tên ca
+		out, _ := lenh(rep, "-v", "-data", data, "-cases", c)
 		if err := os.WriteFile(filepath.Join(ra, b+".txt"), out, 0o644); err != nil {
 			fmt.Fprintln(w, "win-cong:", err)
 			return 2
@@ -92,7 +80,6 @@ var (
 	reDo   = regexp.MustCompile(`(?m)^  ĐỎ  (WIN-[A-Za-z0-9-]+)`)
 )
 
-// cham đọc đầu ra winreport -v của từng bộ, so tập ca đỏ với mốc theo tên, in kết luận; trả mã thoát.
 func cham(moc string, bo []string, outs map[string]string, w io.Writer) int {
 	code := 0
 	do, biet := map[string]bool{}, map[string]bool{}
@@ -105,7 +92,7 @@ func cham(moc string, bo []string, outs map[string]string, w io.Writer) int {
 			continue
 		}
 		dat, tong := atoi(m[1]), atoi(m[2])
-		// khuôn in đổi thì không đọc được tên nào và cổng xanh giả: số tên đọc được phải bằng số trượt của dòng TỔNG
+
 		if len(ten) != tong-dat {
 			fmt.Fprintf(w, "win-cong: %s đọc được %d tên ca đỏ, dòng TỔNG %d/%d báo %d — khuôn đầu ra winreport đổi?\n", b, len(ten), dat, tong, tong-dat)
 			code = 1
@@ -132,7 +119,6 @@ func cham(moc string, bo []string, outs map[string]string, w io.Writer) int {
 	return code
 }
 
-// tru trả các phần tử của a không có trong b, đã sắp xếp.
 func tru(a, b map[string]bool) []string {
 	var out []string
 	for k := range a {

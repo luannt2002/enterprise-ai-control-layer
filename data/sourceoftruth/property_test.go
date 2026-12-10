@@ -10,10 +10,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/decimal"
 )
 
-// Thuộc tính G6 trên dữ liệu ngẫu nhiên có seed (tái lập được):
-//  1. tổng của chỉ số có min ≥ 0 không bao giờ âm;
-//  2. fact dẫn xuất ĐƯỢC âm (không bị kẹp về 0), và giá trị = a − b với a, b là tổng hai vế lấy
-//     từ chính bằng chứng "calc:" đi kèm — tức |giá trị| = |a − b|.
 func TestThuocTinhTongKhongAmVaDanXuat(t *testing.T) {
 	metrics := append([]MetricDef(nil), testMetrics...)
 	for i := range metrics {
@@ -78,7 +74,7 @@ func TestThuocTinhTongKhongAmVaDanXuat(t *testing.T) {
 			negatives++
 		}
 	}
-	// đối chứng: bộ sinh thật sự tạo ra ca dẫn xuất âm — thuộc tính "được âm" không đúng một cách rỗng
+
 	if derived == 0 || negatives == 0 {
 		t.Fatalf("bộ sinh không phủ: %d ca dẫn xuất, %d ca âm", derived, negatives)
 	}

@@ -1,15 +1,5 @@
 package reports
 
-// Kho PostgreSQL của bước 2 và 3 (migration kho_bao_cao_ngay): cài giao diện Store trên bốn bảng report_records, report_versions, report_history, delivery_ledger. CÙNG engine với kho
-// bộ nhớ (engine.go, tr3.go, decide.go): gói này chỉ nói SQL, nên hai kho không thể lệch nhau về luật. Mở giao dịch đã đặt tenant là việc của platform/pgstore (TxBeginner), nên tenant luôn
-// đến từ ngữ cảnh (contracts.TenantFrom) và RLS chặn phần còn lại.
-//
-// MỖI thao tác (một lần giao, một quyết định, một thu hồi, một sửa tin) là MỘT giao dịch: khoá tư vấn các ô bị chạm (§5.6 mục 2) và các bản ghi có sẵn bị sửa (getLocked, không khoá
-// hàng: R-01), đọc, tính, rồi ghi một lượt (bản ghi, phiên bản, lịch sử, dòng sổ) trước khi COMMIT; lỗi ở đâu cũng huỷ cả giao dịch, nên không có đơn vị nửa ghi (§7.5, LC67).
-// Va chạm khoá duy nhất (hai giao dịch cùng tạo một unit_key ở hai ô khác nhau) và nhu cầu lấy khoá theo thứ tự làm giao dịch bị bỏ và chạy lại (retryOp): bên thua đọc lại, thấy bản của bên thắng và đi theo đường TR1.
-//
-// Lỗi: lỗi của bên gọi và lỗi đã gắn nhãn giữ nguyên; lỗi PostgreSQL được phân loại như platform/pgstore (tạm thời ⇒ hạ tầng; vi phạm ràng buộc ⇒ dữ liệu; còn lại ⇒ mã).
-
 import (
 	"context"
 	"encoding/json"
@@ -23,22 +13,18 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// TxBeginner là phần của platform/pgstore (Store.BeginTenantTx) mà kho PG cần: mở một giao dịch đã đặt GUC tenant từ ngữ cảnh và trả giao dịch để kho tự Commit / Rollback.
-// Khai tại chỗ dùng nên gói này không import platform/pgstore.
 type TxBeginner interface {
 	BeginTenantTx(ctx context.Context) (pgx.Tx, error)
 }
 
-// PG là kho bản ghi báo cáo trên PostgreSQL. An toàn cho nhiều goroutine và nhiều tiến trình: không có trạng thái riêng ngoài cấu hình.
 type PG struct {
 	db  TxBeginner
 	opt Options
-	// Chỉ test đặt (pg_test.go, tr3_lock_test.go): điểm dừng giữa lúc đọc nhóm và lúc ghi (DB26); hook gọi ngay trước mỗi câu lệnh ghi (op là tên câu lệnh) để chèn lỗi hay kết thúc backend (LC67).
+
 	afterSlotRead func()
 	hook          func(ctx context.Context, tx pgx.Tx, op string) error
 }
 
-// NewPG dựng kho PG trên db (thường là *pgstore.Store).
 func NewPG(db TxBeginner, opt Options) *PG { return &PG{db: db, opt: opt} }
 
 var _ Store = (*PG)(nil)
@@ -64,7 +50,6 @@ const (
 	sqlInsertVersion = `INSERT INTO report_versions (tenant_id, unit_key, version, content_sha256, fingerprint, raw, snapshot)
 		VALUES (current_setting('eais.tenant_id'), $1, $2, $3, $4, $5, $6::jsonb)`
 
-	// seq tính ngay trong câu lệnh: các thao tác cùng một bản ghi đã xếp hàng bằng khoá ô và khoá bản ghi (getLocked), nên không đua.
 	sqlInsertHistory = `INSERT INTO report_history (tenant_id, unit_key, seq, at, actor, event, from_disposition, to_disposition, reason, detail, version, duplicate_of, decision, pack_version)
 		VALUES (current_setting('eais.tenant_id'), $1, (SELECT coalesce(max(seq), 0) + 1 FROM report_history WHERE unit_key = $1), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`
 
@@ -72,8 +57,6 @@ const (
 		VALUES (current_setting('eais.tenant_id'), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
 )
 
-// classifyPG gắn nhãn "lỗi do ai" cho lỗi của một giao dịch, cùng quy tắc với platform/pgstore: tạm thời ⇒ hạ tầng (thử lại có ích); vi phạm ràng buộc ⇒ dữ liệu; còn lại ⇒ mã. Lỗi đã có
-// nhãn giữ nguyên (contracts.Label giữ nhãn gần nhất); hai lỗi nội bộ của việc chạy lại đi qua nguyên vẹn.
 func classifyPG(err error) error {
 	if err == nil {
 		return nil
@@ -103,7 +86,6 @@ func classifyPG(err error) error {
 	}
 }
 
-// run chạy fn như MỘT giao dịch (có chạy lại khi va chạm khoá hoặc cần lấy khoá theo thứ tự).
 func (s *PG) run(ctx context.Context, fn func(c *opctx) error) error {
 	tenant, err := tenantFrom(ctx)
 	if err != nil {
@@ -114,7 +96,7 @@ func (s *PG) run(ctx context.Context, fn func(c *opctx) error) error {
 		if err != nil {
 			return err
 		}
-		defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }() // sau Commit thành công là no-op
+		defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
 		c := newOpctx(tenant, s.opt, &pgTx{ctx: ctx, tx: tx, tenant: tenant, s: s})
 		c.afterSlotRead = s.afterSlotRead
 		err = c.ensureLocks(want)
@@ -131,7 +113,6 @@ func (s *PG) run(ctx context.Context, fn func(c *opctx) error) error {
 	})
 }
 
-// read chạy fn trong một giao dịch chỉ đọc đã đặt tenant rồi huỷ nó (không có gì để commit).
 func (s *PG) read(ctx context.Context, fn func(x *pgTx) error) error {
 	tenant, err := tenantFrom(ctx)
 	if err != nil {
@@ -271,9 +252,6 @@ func (s *PG) Totals(ctx context.Context) ([]Total, error) {
 	return totalsOf(rs), nil
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// pgTx cài txn trên một giao dịch PG đã đặt tenant.
-
 type pgTx struct {
 	ctx    context.Context
 	tx     pgx.Tx
@@ -313,7 +291,6 @@ func (x *pgTx) slotRecords(entity, day string) ([]*Record, error) {
 	return x.scanRecords(rows)
 }
 
-// scanRecords đọc hết rows rồi đóng nó. Danh sách rỗng trả về nil, mảng rỗng trả về nil: cùng dạng với bản chép của kho bộ nhớ.
 func (x *pgTx) scanRecords(rows pgx.Rows) ([]*Record, error) {
 	defer rows.Close()
 	var out []*Record
@@ -387,7 +364,6 @@ func nullTime(t time.Time) *time.Time {
 	return &t
 }
 
-// recordArgs là các tham số $1.. của sqlInsertRecord và sqlUpdateRecord (cùng thứ tự: khoá, rồi các cột còn lại).
 func recordArgs(r *Record) ([]any, error) {
 	att := r.Attachments
 	if att == nil {
@@ -423,7 +399,7 @@ func (x *pgTx) insertRecord(r *Record) error {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
-		return errKeyRace // ON CONFLICT DO NOTHING: giao dịch khác vừa tạo khoá này; giao dịch không bị huỷ, bên gọi bỏ nó và chạy lại
+		return errKeyRace
 	}
 	return nil
 }

@@ -6,14 +6,11 @@ import (
 	"sync"
 )
 
-// Memory là kho bộ nhớ cho test. Chạy cùng engine với kho PG; khác ở chỗ tuần tự hoá bằng một khoá toàn kho (đủ cho một tiến trình),
-// nên không cần khoá tư vấn.
 type Memory struct {
 	mu   sync.Mutex
 	opt  Options
 	data map[string]*memTenant
 
-	// Chỉ test đặt (xem tr3_lock_test.go): bọc giao dịch để ghi lại thứ tự khoá và đọc nhóm; điểm dừng giữa lúc đọc nhóm và lúc ghi (DB26).
 	wrapTx        func(txn) txn
 	afterSlotRead func()
 }
@@ -26,7 +23,6 @@ type memTenant struct {
 	ledger   []DeliveryEntry
 }
 
-// NewMemory dựng kho bộ nhớ.
 func NewMemory(opt Options) *Memory { return &Memory{opt: opt, data: map[string]*memTenant{}} }
 
 var _ Store = (*Memory)(nil)
@@ -40,7 +36,6 @@ func (m *Memory) tenantData(id string) *memTenant {
 	return t
 }
 
-// run chạy fn như một giao dịch: chỉ khi fn xong (hoặc lỗi mang audit) thì mới ghi vào kho.
 func (m *Memory) run(ctx context.Context, fn func(c *opctx) error) error {
 	tenant, err := tenantFrom(ctx)
 	if err != nil {
@@ -165,10 +160,9 @@ func (m *Memory) Totals(ctx context.Context) ([]Total, error) {
 	return totalsOf(rs), nil
 }
 
-// memTx cài txn trên một tenant của kho bộ nhớ. Đọc trả bản chép; ghi chép vào kho: engine không giữ con trỏ vào dữ liệu của kho.
 type memTx struct{ t *memTenant }
 
-func (x *memTx) lock(int64) error { return nil } // khoá toàn kho (Memory.mu) đã giữ suốt thao tác
+func (x *memTx) lock(int64) error { return nil }
 
 func (x *memTx) getRecord(key string) (*Record, error) {
 	if r, ok := x.t.recs[key]; ok {

@@ -13,56 +13,48 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/decimal"
 )
 
-// Observation là điều một nguồn đã nói/ghi: nguyên văn, nguồn, thời điểm.
 type Observation struct {
 	ID         string
-	SourceType string // warehouse_slip, chat_message, fuel_sensor, invoice, erp…
-	SourceRef  string // mã phiếu, mã tin nhắn
-	Raw        string // nguyên văn
+	SourceType string
+	SourceRef  string
+	Raw        string
 	ObservedAt time.Time
 	ReportedBy string
-	// Note: suy luận đã áp khi nạp ("đơn hàng kế thừa từ tin trước của Lan cùng ngày"); rỗng = số đọc thẳng từ nguồn (F-008).
+
 	Note string
 }
 
-// Fact là một lần đo đã gắn chỉ số ngữ nghĩa, thực thể và ngày.
 type Fact struct {
 	ID         string
 	Metric     string
 	EntityID   string
-	OccurredOn time.Time       // ngày xảy ra, 00:00 theo múi giờ tenant
-	Value      contracts.Value // ĐÃ ở đơn vị chuẩn của chỉ số
+	OccurredOn time.Time
+	Value      contracts.Value
 	Source     Observation
 }
 
-// Store đọc fact của MỘT tenant. Cài bằng PostgreSQL khi chạy thật, bằng bộ nhớ trong test.
 type Store interface {
 	Facts(ctx context.Context, metric string, entityIDs []string, from, to time.Time) ([]Fact, error)
 }
 
-// MetricQuery hỏi một chỉ số trên một tập thực thể trong một khoảng ngày (gồm hai đầu).
-// EntityIDs ĐÃ được lọc theo quyền của người hỏi trước khi tới đây.
 type MetricQuery struct {
 	Metric    string
 	EntityIDs []string
 	From, To  time.Time
 }
 
-// Result là kết quả một truy vấn chỉ số.
 type Result struct {
 	Metric string
-	// Total là tổng đã hoà giải; nil khi không có dữ liệu hoặc còn xung đột chưa giải được
-	// — khi đó KHÔNG được trả một con số như thể nó là sự thật.
+
 	Total       *contracts.Value
-	Approx      bool // có ước lượng ("khoảng 4k") trong số đã dùng
-	NeedsReview bool // còn xung đột không tự giải được
+	Approx      bool
+	NeedsReview bool
 	Evidence    []contracts.Evidence
 	Conflicts   []contracts.Conflict
-	// UsedSources: các loại nguồn thực sự tạo nên Total (nguồn được chọn ở từng cặp thực thể – ngày), sắp xếp, không trùng.
+
 	UsedSources []string
 }
 
-// Query trả tổng đã hoà giải của một chỉ số.
 func (c *Catalog) Query(ctx context.Context, store Store, q MetricQuery) (Result, error) {
 	def, ok := c.metrics[q.Metric]
 	if !ok {
@@ -77,7 +69,6 @@ func (c *Catalog) Query(ctx context.Context, store Store, q MetricQuery) (Result
 		return res, nil
 	}
 
-	// Gom theo (thực thể, ngày) rồi theo loại nguồn.
 	type groupKey struct {
 		entity string
 		day    string
@@ -100,6 +91,7 @@ func (c *Catalog) Query(ctx context.Context, store Store, q MetricQuery) (Result
 	})
 
 	total := "0"
+	lastByEntity := map[string]string{}
 	var used []string
 	usedSources := map[string]bool{}
 	for _, k := range keys {
@@ -111,8 +103,7 @@ func (c *Catalog) Query(ctx context.Context, store Store, q MetricQuery) (Result
 			ids       []string
 		}
 		var cands []candidate
-		// Duyệt nguồn theo thứ tự cố định: thứ tự bằng chứng (và trích dẫn) phải tái lập được
-		// giữa hai lần chạy — duyệt map thẳng thì mỗi lần một thứ tự (bản ghi quyết định G6 lệch).
+
 		for _, src := range slices.Sorted(maps.Keys(bySource)) {
 			fs := bySource[src]
 			v, ids, approx, err := aggregate(def, fs)
@@ -153,11 +144,11 @@ func (c *Catalog) Query(ctx context.Context, store Store, q MetricQuery) (Result
 				Others: []contracts.SourceValue{{SourceType: other.source, Number: other.value, Unit: def.Unit, EvidenceIDs: other.ids}},
 			}
 			if other.authority == best.authority {
-				// Ngang thẩm quyền: không có căn cứ để chọn — người quyết.
+
 				conf.NeedsReview = true
 				unresolved = true
 			} else {
-				// Trỏ về bằng chứng có thật của nguồn được chọn (nhiều fact thì nối bằng dấu phẩy).
+
 				conf.ChosenID = strings.Join(best.ids, ",")
 			}
 			res.Conflicts = append(res.Conflicts, conf)
@@ -167,7 +158,8 @@ func (c *Catalog) Query(ctx context.Context, store Store, q MetricQuery) (Result
 			continue
 		}
 		if def.Aggregate == "last" {
-			total = best.value
+
+			lastByEntity[k.entity] = best.value
 		} else {
 			t, err := decimal.Add(total, best.value)
 			if err != nil {
@@ -181,6 +173,16 @@ func (c *Catalog) Query(ctx context.Context, store Store, q MetricQuery) (Result
 
 	if res.NeedsReview {
 		return res, nil
+	}
+	if def.Aggregate == "last" {
+		total = "0"
+		for _, ent := range slices.Sorted(maps.Keys(lastByEntity)) {
+			t, err := decimal.Add(total, lastByEntity[ent])
+			if err != nil {
+				return Result{}, contracts.Label(contracts.FaultData, err)
+			}
+			total = t
+		}
 	}
 	v := contracts.Value{Kind: contracts.ValueQuantity, Number: total, Unit: def.Unit, Approx: res.Approx}
 	res.Total = &v
@@ -198,8 +200,6 @@ func (c *Catalog) Query(ctx context.Context, store Store, q MetricQuery) (Result
 	return res, nil
 }
 
-// aggregate gộp các fact CÙNG loại nguồn trong một (thực thể, ngày): nhiều lần cấp trong
-// ngày là nhiều sự kiện, không phải nhiều phiên bản của một số.
 func aggregate(def MetricDef, fs []Fact) (value string, ids []string, approx bool, err error) {
 	sort.Slice(fs, func(i, j int) bool { return fs[i].Source.ObservedAt.Before(fs[j].Source.ObservedAt) })
 	value = "0"
@@ -239,8 +239,6 @@ func factEvidence(def MetricDef, f Fact) contracts.Evidence {
 	}
 }
 
-// PeriodKey là dạng chuẩn của một kỳ trong bằng chứng và claim: "YYYY-MM-DD" cho một ngày,
-// "YYYY-MM-DD/YYYY-MM-DD" cho một khoảng.
 func PeriodKey(from, to time.Time) string {
 	f, t := from.Format(time.DateOnly), to.Format(time.DateOnly)
 	if f == t {
@@ -249,7 +247,6 @@ func PeriodKey(from, to time.Time) string {
 	return f + "/" + t
 }
 
-// Derive tính một chỉ số dẫn xuất. Kết quả luôn ghi công thức và bằng chứng đầu vào.
 func (c *Catalog) Derive(ctx context.Context, store Store, id string, entityIDs []string, from, to time.Time) (Result, error) {
 	d, ok := c.derived[id]
 	if !ok {
@@ -258,11 +255,8 @@ func (c *Catalog) Derive(ctx context.Context, store Store, id string, entityIDs 
 	return c.combine(ctx, store, id, d.Label, d.Op, d.Left, d.Right, entityIDs, from, to)
 }
 
-// CompareID là mã của phép so hai chỉ số (trái − phải) — mã bằng chứng phép tính là "calc:" + mã này.
 func CompareID(left, right string) string { return "compare:" + left + ":" + right }
 
-// Compare tính hiệu hai chỉ số ĐÃ KHAI BÁO cùng đơn vị (trái − phải) trên cùng thực thể và kỳ — câu
-// hỏi "đội báo nhiều hơn kho xuất bao nhiêu". Mỗi vế vẫn theo thẩm quyền trong chính nghĩa của nó.
 func (c *Catalog) Compare(ctx context.Context, store Store, left, right string, entityIDs []string, from, to time.Time) (Result, error) {
 	l, okL := c.metrics[left]
 	r, okR := c.metrics[right]
@@ -275,7 +269,6 @@ func (c *Catalog) Compare(ctx context.Context, store Store, left, right string, 
 	return c.combine(ctx, store, CompareID(left, right), l.Label+" − "+r.Label, "subtract", left, right, entityIDs, from, to)
 }
 
-// combine tính trái (op) phải trên hai truy vấn chỉ số, ghi bằng chứng phép tính có công thức.
 func (c *Catalog) combine(ctx context.Context, store Store, id, label, opName, leftID, rightID string, entityIDs []string, from, to time.Time) (Result, error) {
 	left, err := c.Query(ctx, store, MetricQuery{Metric: leftID, EntityIDs: entityIDs, From: from, To: to})
 	if err != nil {
@@ -293,10 +286,9 @@ func (c *Catalog) combine(ctx context.Context, store Store, id, label, opName, l
 		Conflicts:   append(append([]contracts.Conflict{}, left.Conflicts...), right.Conflicts...),
 	}
 	if res.NeedsReview || left.Total == nil || right.Total == nil {
-		return res, nil // thiếu một vế thì không có chênh lệch nào để báo
+		return res, nil
 	}
-	// Cấp nhóm cũng vậy: thực thể chỉ có một vế mà vẫn cộng vào vế đó thì "chênh lệch" gồm cả phần thiếu dữ liệu (máy không gắn cảm biến
-	// làm cả lượng kho xuất của nó thành chênh lệch). Có thực thể thiếu một vế trong kỳ ⇒ báo thiếu như khi hỏi riêng thực thể đó.
+
 	if !slices.Equal(subjects(left.Evidence), subjects(right.Evidence)) {
 		return res, nil
 	}
@@ -323,7 +315,6 @@ func (c *Catalog) combine(ctx context.Context, store Store, id, label, opName, l
 	return res, nil
 }
 
-// subjects trả các thực thể có fact trong bằng chứng của một truy vấn chỉ số, sắp xếp, không trùng.
 func subjects(ev []contracts.Evidence) []string {
 	var out []string
 	for _, e := range ev {
@@ -335,10 +326,8 @@ func subjects(ev []contracts.Evidence) []string {
 	return slices.Compact(out)
 }
 
-// MemoryStore là Store trong bộ nhớ — cho test và dữ liệu giả lập.
 type MemoryStore []Fact
 
-// Facts lọc theo chỉ số, thực thể (rỗng = không lọc) và ngày.
 func (m MemoryStore) Facts(_ context.Context, metric string, entityIDs []string, from, to time.Time) ([]Fact, error) {
 	allowed := map[string]bool{}
 	for _, id := range entityIDs {

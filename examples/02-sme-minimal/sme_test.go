@@ -1,7 +1,3 @@
-// Package smeminimal_test là pack thứ hai TỐI THIỂU (F-028, bậc B của báo cáo audit vNext §06.3): một nhà phân phối nhỏ giả lập — khách
-// hàng → đơn hàng, hai chỉ số số theo ngày (số thùng xuất kho, doanh thu ghi nhận), hai vai. Dữ liệu ở data/ là dữ liệu TỰ VIẾT, giả lập.
-// Đi trọn đường nạp (sources.yaml → quan sát / cách ly → danh mục + fact) rồi trọn luồng hỏi S0–S10 trong bộ nhớ, không gọi model và
-// không đọc gì của pack tham chiếu ở tenants/.
 package smeminimal_test
 
 import (
@@ -18,10 +14,8 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/data/ingestion"
 )
 
-// ngayHoi là "bây giờ" của ví dụ: 24/10/2026 10:00 giờ Việt Nam — "hôm qua" là 23/10.
 var ngayHoi = time.Date(2026, 10, 24, 10, 0, 0, 0, time.FixedZone("ICT", 7*3600))
 
-// napVaHoi nạp pack + dữ liệu giả lập qua bộ nạp dùng chung và dựng luồng hỏi trong bộ nhớ.
 func napVaHoi(t *testing.T) (*pipeline.Ask, ingestion.Result) {
 	t.Helper()
 	rt, err := tenant.Load("pack")
@@ -52,7 +46,6 @@ func nguoi(vai, phamVi string) contracts.Principal {
 	return pr
 }
 
-// Nạp: 8 bản ghi nguồn → 8 quan sát + 1 cách ly (mã đơn không có trong danh mục), không bản ghi nào rơi im lặng.
 func TestNapDuLieuSME(t *testing.T) {
 	_, res := napVaHoi(t)
 	if len(res.Observations) != 8 || len(res.Quarantined) != 1 {
@@ -63,8 +56,6 @@ func TestNapDuLieuSME(t *testing.T) {
 	}
 }
 
-// Luồng hỏi S0–S10 trên pack SME: ba câu số liệu (theo đơn, theo khách — gom mọi đơn của khách, chỉ số tiền), một câu hỏi lại (bí danh
-// "đơn 7" của hai khách), câu cùng bí danh mà nêu khách thì router gỡ theo KIỂU CHA của pack, và vai phạm vi hẹp bị từ chối đơn của khách khác.
 func TestLuongHoiSME(t *testing.T) {
 	a, _ := napVaHoi(t)
 	for _, c := range []struct {

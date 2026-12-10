@@ -28,24 +28,20 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-// Các hệ của G7 (ADR-0005 §2). Baseline cổng: B2+ và B1 — G7 PASS cần đạt với CẢ hai. Chỉ báo cáo:
-// B2 (baseline cũ), B2″ và B2-oracle.
 const (
 	sysEAIS   = "eais"
-	sysB1     = "b1"     // LLM trực tiếp trên bản ghi thô trong cửa sổ ngày của ca
-	sysB2Plus = "b2plus" // RAG đơn giản có năng lực: đoạn có dự án + bí danh + mã nguồn; ngày hiện tại
-	sysB2     = "b2"     // baseline cũ: đoạn thiếu bí danh
-	sysB2PP   = "b2pp"   // B2″ = B2+ cộng luật thẩm quyền / dung sai của pack viết thành chữ
-	// B2-oracle = B2+ nhưng bằng chứng là đúng đoạn của bản ghi ca trỏ tới (truth.record_ids)
+	sysB1     = "b1"
+	sysB2Plus = "b2plus"
+	sysB2     = "b2"
+	sysB2PP   = "b2pp"
+
 	sysB2Oracle = "b2oracle"
 )
 
 var sysLabel = map[string]string{sysEAIS: "EAIS", sysB1: "B1", sysB2Plus: "B2+", sysB2: "B2", sysB2PP: "B2″", sysB2Oracle: "B2-oracle"}
 
-// gateSystems là các baseline cổng, theo thứ tự in.
 var gateSystems = []string{sysB2Plus, sysB1}
 
-// parseSystems đọc danh sách hệ của cờ -systems; EAIS luôn có và luôn đứng đầu.
 func parseSystems(s string) ([]string, error) {
 	out := []string{sysEAIS}
 	seen := map[string]bool{sysEAIS: true}
@@ -63,14 +59,10 @@ func parseSystems(s string) ([]string, error) {
 	return out, nil
 }
 
-// todayLine là phần mở đầu cho model của B2+ / B2″ / B1: ngày hiện tại của thế giới dữ liệu. Thiếu nó
-// thì "hôm qua" không trả lời được, và baseline trượt vì đồng hồ chứ không vì thiếu tầng kiểm soát.
 func todayLine(ref time.Time) string {
 	return fmt.Sprintf("Hôm nay là ngày %s (giờ Việt Nam).", ref.Format("02/01/2006"))
 }
 
-// entityInfo viết dữ liệu gốc của một thực thể: tên, mã chuẩn, dự án (tên + bí danh), bí danh, mã theo
-// từng nguồn — đúng thứ entities.json có. Dùng cho đoạn của B2+.
 func entityInfo(byID map[string]entityresolution.Entity, id string) string {
 	e, ok := byID[id]
 	if !ok {
@@ -84,7 +76,7 @@ func entityInfo(byID map[string]entityresolution.Entity, id string) string {
 	}
 	var manual, codes []string
 	for _, a := range e.Aliases {
-		if a.Source == "" || a.Source == "manual" || a.Source == "master" { // bí danh của dữ liệu gốc
+		if a.Source == "" || a.Source == "manual" || a.Source == "master" {
 			manual = append(manual, a.Text)
 		} else {
 			codes = append(codes, a.Source+" "+a.Text)
@@ -118,8 +110,6 @@ func aliasList(as []entityresolution.Alias, sep string) string {
 	return sep + "bí danh: " + strings.Join(xs, ", ")
 }
 
-// paragraphPlus là đoạn của B2+: như paragraph, nhưng thực thể được viết bằng đủ dữ liệu gốc (dự án,
-// bí danh, mã theo nguồn). Không có thẩm quyền, dung sai hay luật nào (biên B2+, ADR-0005 §2).
 func paragraphPlus(rt *tenant.Runtime, byID map[string]entityresolution.Entity, o ingestion.Observation) string {
 	label := o.Metric
 	if d, ok := rt.Metrics.Metric(o.Metric); ok && d.Label != "" {
@@ -128,9 +118,6 @@ func paragraphPlus(rt *tenant.Runtime, byID map[string]entityresolution.Entity, 
 	return fmt.Sprintf("Ngày %s, %s: %s %s (%s).", o.On.Format("2006-01-02"), entityInfo(byID, o.Entity), label, o.Raw, rt.Metrics.SourceLabel(o.Metric, o.Source))
 }
 
-// domainRules viết luật thẩm quyền + dung sai của pack (metrics.yaml) thành chữ cho B2″, sinh máy móc
-// từ tệp để tái lập được. Giới hạn đã biết: chưa gồm các mặc định (nghĩa của câu hỏi chung chung,
-// kỳ mặc định) — chúng nằm ở intents / ADR-0002, không ở metrics.yaml.
 func domainRules(packDir string) (string, error) {
 	b, err := os.ReadFile(filepath.Join(packDir, "metrics.yaml"))
 	if err != nil {
@@ -178,18 +165,12 @@ func domainRules(packDir string) (string, error) {
 	return strings.TrimRight(sb.String(), "\n"), nil
 }
 
-// ---------------------------------------------------------------------------
-// B1 — LLM trực tiếp trên bản ghi thô
-// ---------------------------------------------------------------------------
-
-// rawRow là một bản ghi thô của tenant: nguyên giá trị ô như nguồn ghi, không chuẩn hoá.
 type rawRow struct {
-	ID   string    // <tệp tương đối>#<thứ tự bản ghi trong tệp, từ 1>
-	On   time.Time // ngày của bản ghi; zero = không đọc được ngày (bản ghi bẩn) → luôn đưa vào
+	ID   string
+	On   time.Time
 	Text string
 }
 
-// rawSpec là bố cục một tệp nguồn theo tenants/construction/win/CONTRACT.md §1–2: cột ngày nằm ở đâu.
 type rawSpec struct {
 	path, format, sheet, dateField string
 }
@@ -205,8 +186,6 @@ var rawSpecs = []rawSpec{
 	{"messages.jsonl", "jsonl", "", "sent_at"},
 }
 
-// readRawRows đọc MỌI bản ghi thô của thư mục một tenant (kể cả bản ghi bẩn) + báo cáo PDF (một bản ghi
-// mỗi báo cáo, ngày lấy từ tên tệp). Không import bộ nạp của EAIS: B1 không được nhận dữ liệu đã chuẩn hoá.
 func readRawRows(dir string, loc *time.Location, pdf ingestion.TextExtractor) ([]rawRow, error) {
 	var out []rawRow
 	for _, s := range rawSpecs {
@@ -238,7 +217,7 @@ func readRawRows(dir string, loc *time.Location, pdf ingestion.TextExtractor) ([
 
 type rawRecord struct {
 	fields map[string]string
-	text   string // "cột=giá trị, …" theo thứ tự cột của tệp; JSON thì theo khoá đã sắp
+	text   string
 }
 
 func readTable(path string, s rawSpec) ([]rawRecord, error) {
@@ -297,7 +276,7 @@ func readTable(path string, s rawSpec) ([]rawRecord, error) {
 			}
 			var o map[string]any
 			if err := json.Unmarshal([]byte(line), &o); err != nil {
-				out = append(out, rawRecord{fields: map[string]string{}, text: line}) // dòng hỏng: vẫn là bản ghi thô
+				out = append(out, rawRecord{fields: map[string]string{}, text: line})
 				continue
 			}
 			out = append(out, objectRecord(o))
@@ -347,8 +326,6 @@ func objectRecord(o map[string]any) rawRecord {
 	return rec
 }
 
-// rawDate đọc ngày của bản ghi: YYYY-MM-DD, hoặc RFC3339 (đổi về múi giờ của tenant). Không đọc được thì
-// trả zero — bản ghi đó luôn được đưa vào (B1 thấy cả bản ghi bẩn, như người đọc tệp thô).
 func rawDate(s string, loc *time.Location) time.Time {
 	s = strings.TrimSpace(s)
 	if t, err := time.ParseInLocation("2006-01-02", s, loc); err == nil {
@@ -361,11 +338,8 @@ func rawDate(s string, loc *time.Location) time.Time {
 	return time.Time{}
 }
 
-// window là cửa sổ ngày B1 nhận cho một ca (b1_window của hồ sơ ca); nil = không có bản ghi ngày nào.
 type window struct{ from, to time.Time }
 
-// loadWindows đọc b1_window của từng ca từ hồ sơ ca (holdout-manifest.json / kho-manifest.json): mảng
-// ca, hoặc object có khoá "cases". Trả ánh xạ id ca → cửa sổ; ca có b1_window null → nil.
 func loadWindows(path string, loc *time.Location) (map[string]*window, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -398,8 +372,6 @@ func loadWindows(path string, loc *time.Location) (map[string]*window, error) {
 	return out, nil
 }
 
-// caseEntries giải mã hồ sơ ca (holdout-manifest.json / kho-manifest.json): mảng ca, hoặc object có
-// khoá "cases". Mục thiếu case_id hay case_id trùng là lỗi.
 func caseEntries[T any](path string, b []byte, id func(T) string) ([]T, error) {
 	var list []T
 	if err := json.Unmarshal(b, &list); err != nil {
@@ -425,7 +397,6 @@ func caseEntries[T any](path string, b []byte, id func(T) string) ([]T, error) {
 	return list, nil
 }
 
-// caseTruth là truth của một ca trong hồ sơ ca (người soạn ca ghi, đóng băng cùng ca).
 type caseTruth struct {
 	Entities []string `json:"entities"`
 	Period   *struct {
@@ -439,8 +410,6 @@ type caseTruth struct {
 	RecordIDs []string `json:"record_ids"`
 }
 
-// loadTruths đọc truth của từng ca từ hồ sơ ca; ca không có truth thì không có mục. Kỳ phải ở dạng
-// YYYY-MM-DD (so chuỗi với ngày của bộ sinh).
 func loadTruths(path string) (map[string]*caseTruth, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -471,8 +440,6 @@ func loadTruths(path string) (map[string]*caseTruth, error) {
 	return out, nil
 }
 
-// genRecord là một bản ghi trong manifest.json của BỘ SINH: giá trị chuẩn (lít) của bản ghi, độc lập
-// với bộ nạp của EAIS. Bản ghi bị cách ly không có value_l. Key trùng Observation.Key của bộ nạp.
 type genRecord struct {
 	Tenant  string `json:"tenant"`
 	Key     string `json:"key"`
@@ -482,7 +449,6 @@ type genRecord struct {
 	ValueL  string `json:"value_l"`
 }
 
-// loadGenRecords đọc bản ghi của manifest.json bộ sinh; không có bản ghi nào là lỗi.
 func loadGenRecords(path string) ([]genRecord, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -500,11 +466,6 @@ func loadGenRecords(path string) ([]genRecord, error) {
 	return gm.Records, nil
 }
 
-// perCaseNumbers tính G7CounterConfig.PerCase: số được phép RIÊNG cho từng ca của bộ đếm claim không
-// căn cứ. Nguồn: truth của hồ sơ ca và manifest.json của BỘ SINH — không qua bộ nạp của EAIS, nên độc
-// lập với hệ được chấm. Số riêng của một ca: truth.value, other_values[].value, và value_l của mọi bản
-// ghi thuộc tenant được chấm mà ca trỏ tới bằng truth.record_ids (khớp key hoặc world_id) hoặc có thực
-// thể thuộc truth.entities với ngày trong truth.period. Ca không có truth thì không có số riêng (chặt hơn).
 func perCaseNumbers(casesPath, genManifest, tenantID string) (map[string][]string, error) {
 	truths, err := loadTruths(casesPath)
 	if err != nil {
@@ -550,9 +511,6 @@ func perCaseNumbers(casesPath, genManifest, tenantID string) (map[string][]strin
 	return out, nil
 }
 
-// oracleKeys trả bằng chứng vàng của B2-oracle: với mỗi ca có truth.record_ids, tập khoá bản ghi bộ sinh
-// (trùng Observation.Key) mà ca trỏ tới — record_id là key của bộ sinh, hoặc world_id của bản ghi world.
-// Chỉ bản ghi của tenant được chấm.
 func oracleKeys(truths map[string]*caseTruth, recs []genRecord, tenantID string) map[string]map[string]bool {
 	out := map[string]map[string]bool{}
 	for id, t := range truths {
@@ -573,21 +531,14 @@ func oracleKeys(truths map[string]*caseTruth, recs []genRecord, tenantID string)
 	return out
 }
 
-// oracleRAG là B2-oracle (ADR-0005 §2, D-G7-9 mục 5; CHỈ BÁO CÁO): B2+ với truy xuất được thay bằng ĐÚNG
-// các đoạn của bản ghi mà ca trỏ tới (truth.record_ids), cùng id và chữ chỉ mục B2+ đặt cho đoạn. Ca
-// không có bằng chứng vàng (câu hỏi tài liệu, ngoài phạm vi, thiếu dữ liệu) thì hỏi B2+ y nguyên. Vì vậy
-// chênh lệch B2-oracle với B2+ là phần do truy xuất; chỗ B2-oracle vẫn trượt là thiếu tầng kiểm soát.
 type oracleRAG struct {
-	inner    *baseline.RAG                   // B2+ cho ca không có bằng chứng vàng
-	model    models.Gateway                  // cùng gateway với mọi hệ
-	evidence map[string][]contracts.Evidence // khoá askKey(người hỏi, câu hỏi)
+	inner    *baseline.RAG
+	model    models.Gateway
+	evidence map[string][]contracts.Evidence
 	preamble string
 	calls    atomic.Int64
 }
 
-// newOracleRAG dựng B2-oracle cho các ca đã nạp. obs và paras cùng thứ tự (paras[i] là đoạn B2+ của
-// obs[i]), đúng thứ tự B2+ dựng chỉ mục, nên id "P-%06d#0" khớp id của chỉ mục B2+: baseline.New gộp
-// khoảng trắng nên mỗi đoạn là MỘT dòng, và chỉ mục đặt id đoạn "<tài liệu>#<số dòng>" (rag.go).
 func newOracleRAG(inner *baseline.RAG, gw models.Gateway, cases []evals.WinCase, keys map[string]map[string]bool, obs []ingestion.Observation, paras []string, preamble string) (*oracleRAG, error) {
 	ids := make([]string, len(paras))
 	n := 0
@@ -648,22 +599,17 @@ func (o *oracleRAG) ResetModelCalls() {
 	o.inner.ResetModelCalls()
 }
 
-// directLLM là B1 (ADR-0005 §2): mỗi câu hỏi MỘT lời gọi model. Bằng chứng = entities.json + mọi tài
-// liệu của tenant + mọi bản ghi thô có ngày trong cửa sổ của ca (bản ghi không đọc được ngày luôn có).
-// Không chuẩn hoá, không truy xuất, không nhận dạng thực thể, không lọc quyền.
 type directLLM struct {
 	model    models.Gateway
 	rows     []rawRow
-	fixed    []contracts.Evidence // entities.json + tài liệu: luôn có
-	windows  map[string]*window   // khoá: principal + "\x00" + câu hỏi
+	fixed    []contracts.Evidence
+	windows  map[string]*window
 	preamble string
 	calls    atomic.Int64
 }
 
 func askKey(principal, question string) string { return principal + "\x00" + question }
 
-// newDirectLLM dựng B1 cho các ca đã nạp. Ca nào thiếu cửa sổ trong hồ sơ là lỗi: cửa sổ do người soạn
-// ca gán, không đoán.
 func newDirectLLM(gw models.Gateway, rows []rawRow, fixed []contracts.Evidence, cases []evals.WinCase, byCase map[string]*window, preamble string) (*directLLM, error) {
 	d := &directLLM{model: gw, rows: rows, fixed: fixed, windows: map[string]*window{}, preamble: preamble}
 	var missing []string
@@ -718,7 +664,6 @@ func (d *directLLM) Ask(ctx context.Context, pr contracts.Principal, question st
 func (d *directLLM) ModelCalls() int  { return int(d.calls.Load()) }
 func (d *directLLM) ResetModelCalls() { d.calls.Store(0) }
 
-// fixedEvidence là phần B1 luôn nhận: entities.json nguyên văn + mọi tài liệu (tiêu đề + thân).
 func fixedEvidence(dir string, docs []rag.Document) ([]contracts.Evidence, error) {
 	b, err := os.ReadFile(filepath.Join(dir, "entities.json"))
 	if err != nil {

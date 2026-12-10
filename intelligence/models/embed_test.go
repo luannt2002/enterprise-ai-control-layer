@@ -15,8 +15,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// Embeddings: chia lô, giữ thứ tự (theo index nếu có, theo thứ tự gửi nếu không), chờ theo thời gian nhà cung cấp bảo khi 429,
-// chặn phản hồi sai số vector / số chiều / chỉ số. Máy chủ giả trên máy.
 func TestEmbeddings(t *testing.T) {
 	var lots []int
 	var tasks []string
@@ -58,7 +56,7 @@ func TestEmbeddings(t *testing.T) {
 			for j := range v {
 				v[j] = "0"
 			}
-			v[0] = s[1:] // chữ "t<n>" → vector [n, 0, …]: kiểm thứ tự
+			v[0] = s[1:]
 			item := `"embedding":[` + strings.Join(v, ",") + `]`
 			if withIndex {
 				item = fmt.Sprintf(`"index":%d,`, i) + item
@@ -92,7 +90,7 @@ func TestEmbeddings(t *testing.T) {
 	if e.Name() != "m-embed/3" {
 		t.Errorf("Name = %q", e.Name())
 	}
-	// Có cấu hình kiểu nhiệm vụ: câu hỏi và đoạn gửi đúng giá trị của mình; kiểu của đoạn nằm trong Name (đổi nó là đổi vector đã lưu).
+
 	e.e.QueryTask, e.e.PassageTask, tasks = "kieu-hoi", "kieu-doan", nil
 	_, err1 := e.Embed(context.Background(), []string{"t1"}, true)
 	_, err2 := e.Embed(context.Background(), []string{"t1"}, false)
@@ -100,11 +98,11 @@ func TestEmbeddings(t *testing.T) {
 		t.Errorf("kiểu nhiệm vụ: gửi %v, Name %q, %v %v", tasks, e.Name(), err1, err2)
 	}
 	e.e.QueryTask, e.e.PassageTask = "", ""
-	reversed = true // trả ngược thứ tự nhưng có index: vẫn đúng chỗ
+	reversed = true
 	if v, err := e.Embed(context.Background(), []string{"t1", "t2"}, false); err != nil || v[0][0] != 1 || v[1][0] != 2 {
 		t.Errorf("trả ngược có index: %v %v", v, err)
 	}
-	reversed, withIndex = false, false // không index: theo thứ tự gửi
+	reversed, withIndex = false, false
 	if v, err := e.Embed(context.Background(), []string{"t1", "t2"}, false); err != nil || v[0][0] != 1 || v[1][0] != 2 {
 		t.Errorf("không index: %v %v", v, err)
 	}
@@ -114,7 +112,6 @@ func TestEmbeddings(t *testing.T) {
 	}
 }
 
-// Rerank: điểm trả về theo thứ tự đoạn gửi đi (API trả theo điểm giảm dần); thiếu / lặp / lạ chỉ số là phản hồi hỏng.
 func TestRerank(t *testing.T) {
 	reply := `{"results":[{"index":2,"relevance_score":0.9},{"index":0,"relevance_score":0.5},{"index":1,"relevance_score":0.1}]}`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -136,7 +133,7 @@ func TestRerank(t *testing.T) {
 		`{"results":[{"index":2,"relevance_score":0.9},{"index":2,"relevance_score":0.5},{"index":1,"relevance_score":0.1}]}`,
 		`{"results":[{"index":2,"relevance_score":0.9}]}`,
 		`{"results":[{"index":7,"relevance_score":0.9},{"index":0,"relevance_score":0.5},{"index":1,"relevance_score":0.1}]}`,
-		`{"results":[{"index":2,"score":0.9},{"index":0,"score":0.5},{"index":1,"score":0.1}]}`, // thiếu relevance_score: không thành 0 im lặng
+		`{"results":[{"index":2,"score":0.9},{"index":0,"score":0.5},{"index":1,"score":0.1}]}`,
 	} {
 		reply = bad
 		if _, err := r.Rerank(context.Background(), "q", []string{"a", "b", "c"}); contracts.FaultOf(err) != contracts.ThirdParty(ProtocolRerank, contracts.KindBadResponse) {
@@ -180,7 +177,6 @@ func TestServiceConfig(t *testing.T) {
 	}
 }
 
-// Kiểu hẹp (D-RAG-09, như Answerer — soát KO-5S P1-1): điểm cuối / khoá / model của vai không gán lại được sau khi dựng.
 func TestEmbedderRerankerKieuHep(t *testing.T) {
 	for _, ty := range []reflect.Type{reflect.TypeOf(Embedder{}), reflect.TypeOf(Reranker{})} {
 		if ty.NumField() != 1 || ty.Field(0).IsExported() {
@@ -189,8 +185,6 @@ func TestEmbedderRerankerKieuHep(t *testing.T) {
 	}
 }
 
-// FieldNames: nhà cung cấp cùng giao thức nhưng khác tên trường (vd output_dimension / input_type / top_k) — thân gửi đi mang tên mới, KHÔNG
-// mang tên cũ (nơi nhận từ chối trường lạ); điểm xếp lại trả ở "data" cũng đọc được như "results". Cặp viết sai là lỗi cấu hình lúc dựng.
 func TestDoiTenTruongGuiDi(t *testing.T) {
 	var got map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -227,7 +221,7 @@ func TestDoiTenTruongGuiDi(t *testing.T) {
 		t.Errorf("thân xếp lại phải đổi top_n → top_k: %v", got)
 	}
 	for _, bad := range []string{"dimensions", "dimensions:", "dimension:x", "top_n:top_k", "dimensions:a,task:a", "dimensions:a,dimensions:b",
-		"task:input", "task:model", "dimensions:task", "task:input type"} { // trùng trường của thân = ghi đè im lặng
+		"task:input", "task:model", "dimensions:task", "task:input type"} {
 		if _, err := NewEmbedder(ServiceConfig{Provider: ProtocolEmbeddings, BaseURL: "https://e.example/v1", APIKey: "k", Model: "m", Dim: 2, FieldNames: bad}); contracts.FaultOf(err) != contracts.FaultCode {
 			t.Errorf("FIELD_NAMES %q của nhúng: muốn lỗi cấu hình, được %v", bad, err)
 		}
@@ -237,7 +231,7 @@ func TestDoiTenTruongGuiDi(t *testing.T) {
 			t.Errorf("FIELD_NAMES %q của xếp lại: muốn lỗi cấu hình, được %v", bad, err)
 		}
 	}
-	// dây nối biến môi trường: EAIS_EMBED_FIELD_NAMES phải tới được constructor (bỏ đọc biến thì cặp sai lọt qua)
+
 	t.Setenv("EAIS_EMBED_PROVIDER", ProtocolEmbeddings)
 	t.Setenv("EAIS_EMBED_MODEL", "m")
 	t.Setenv("EAIS_EMBED_API_KEY", "k")
@@ -249,7 +243,6 @@ func TestDoiTenTruongGuiDi(t *testing.T) {
 	}
 }
 
-// Nhiều khoá (API_KEY "k1, k2,k3"): mỗi yêu cầu dùng khoá kế tiếp, vòng lại từ đầu; khoá rỗng là lỗi cấu hình. Một khoá: như cũ.
 func TestNhieuKhoaLuanPhien(t *testing.T) {
 	var auth []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -15,7 +15,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-// sampleTurn là một lượt số liệu giải xong, dựng tay theo đúng hình pipeline.Outcome trả về: có xung đột nguồn giải bằng thẩm quyền.
 func sampleTurn() traces.Turn {
 	d := traces.Decision{
 		TraceID: "trace-1", Tenant: "ta", Principal: "u-director", Kind: "user", Roles: []string{"director"},
@@ -58,7 +57,6 @@ func stepOf(t *testing.T, steps []traces.Step, stage string) traces.Step {
 	return traces.Step{}
 }
 
-// Mười một bước S0…S10, đúng thứ tự, mỗi bước mang trace id và ba phiên bản của lượt.
 func TestBuildStepsMuoiMotBuoc(t *testing.T) {
 	steps := traces.BuildSteps(sampleTurn())
 	if len(steps) != 11 {
@@ -77,7 +75,6 @@ func TestBuildStepsMuoiMotBuoc(t *testing.T) {
 	}
 }
 
-// Thời gian chỉ gắn vào bước có span; bước không có đồng hồ riêng là "chưa đo", không phải 0 ms.
 func TestBuildStepsThoiGian(t *testing.T) {
 	turn := sampleTurn()
 	steps := traces.BuildSteps(turn)
@@ -88,7 +85,7 @@ func TestBuildStepsThoiGian(t *testing.T) {
 			t.Errorf("%s: timed=%v ms=%d, muốn timed=%v ms=%d", s.Stage, s.Timed, s.Ms, timed, ms)
 		}
 	}
-	// route HYBRID chạy validate hai lần (số liệu, rồi tri thức): bước S9 lấy TỔNG
+
 	turn.Spans = append(turn.Spans, traces.Span{Name: "validate", Ms: 7}, traces.Span{Name: "generate", Ms: 8}, traces.Span{Name: "retrieve", Ms: 4})
 	steps = traces.BuildSteps(turn)
 	if s := stepOf(t, steps, "S6"); s.Ms != 9 {
@@ -102,7 +99,6 @@ func TestBuildStepsThoiGian(t *testing.T) {
 	}
 }
 
-// Lý do / phương án bị loại mà luồng hỏi chưa xuất thì ghi đúng NotRecorded — không bịa; cái đã xuất thì lấy nguyên văn.
 func TestBuildStepsChuaGhiKhongBia(t *testing.T) {
 	if traces.NotRecorded != "chưa ghi — cần móc trong core/pipeline (làn 1)" {
 		t.Fatalf("giá trị NotRecorded đổi: %q", traces.NotRecorded)
@@ -125,7 +121,7 @@ func TestBuildStepsChuaGhiKhongBia(t *testing.T) {
 	if r := stepOf(t, steps, "S5").Reason; r != "ý định số liệu có đủ khe" {
 		t.Errorf("S5 lấy lý do từ RoutePlan.Reason, được %q", r)
 	}
-	// Rule / Reason rỗng thì không được bịa một lý do: ghi chỗ trống
+
 	turn.Plan.Intent.Rule, turn.Plan.Reason = "", ""
 	steps = traces.BuildSteps(turn)
 	for _, stage := range []string{"S4", "S5"} {
@@ -135,7 +131,6 @@ func TestBuildStepsChuaGhiKhongBia(t *testing.T) {
 	}
 }
 
-// Xung đột nguồn giải bằng thẩm quyền: S6 lệch, và phương án đã xét rồi bị loại (bằng chứng không chọn, giá trị nguồn khác) có thật.
 func TestBuildStepsXungDot(t *testing.T) {
 	s6 := stepOf(t, traces.BuildSteps(sampleTurn()), "S6")
 	if s6.Status != traces.StatusDeviant {
@@ -150,7 +145,6 @@ func TestBuildStepsXungDot(t *testing.T) {
 	}
 }
 
-// Bằng chứng kèm nguồn gốc: S7 phản chiếu đúng các trích dẫn của câu trả lời.
 func TestBuildStepsBangChungCoNguon(t *testing.T) {
 	s7 := stepOf(t, traces.BuildSteps(sampleTurn()), "S7")
 	if len(s7.Evidence) != 2 || s7.Evidence[0].ID != "E1" || s7.Evidence[0].Source.SourceType != "warehouse_slip" || s7.Evidence[1].Source.SourceType != "erp" {
@@ -161,7 +155,6 @@ func TestBuildStepsBangChungCoNguon(t *testing.T) {
 	}
 }
 
-// Hỏi lại: không truy vấn, không kiểm — S6, S7 bỏ qua, S9 ghi verdict do route gán; chỗ mơ hồ và route kết thúc sớm bị đánh dấu lệch.
 func TestBuildStepsHoiLai(t *testing.T) {
 	turn := sampleTurn()
 	turn.Decision.Route, turn.Decision.Outcome, turn.Decision.Verdict = "CLARIFICATION", "CLARIFICATION_REQUIRED", "true|clarify"
@@ -188,9 +181,6 @@ func TestBuildStepsHoiLai(t *testing.T) {
 	}
 }
 
-// Kiểm trượt: S9 lệch, lý do là chính các vi phạm, câu nháp bị loại còn là chỗ trống ghi rõ (Draft chưa xuất). Lượt dựng đúng hình thật
-// của route RAG khi kiểm trượt: span retrieve → generate → validate, và pipeline bỏ trích dẫn (xem TestSoHaiLuotThatKiemTruotChiS9 cho
-// lượt chạy thật). Bước lệch đầu tiên phải là S9 — chặng truy vấn S6 vẫn bình thường.
 func TestBuildStepsKiemTruot(t *testing.T) {
 	turn := sampleTurn()
 	turn.Decision.Route, turn.Decision.Verdict, turn.Decision.Outcome = "RAG", "false|fallback|NUM_NOT_IN_EVIDENCE", "SYSTEM_FAILURE"
@@ -234,7 +224,6 @@ func TestValidStage(t *testing.T) {
 	}
 }
 
-// Lượt lỗi: Handle trả Outcome rỗng nên bản ghi chỉ có những gì nơi gọi biết, trong MỘT bước S? ghi rõ là chưa biết chặng nào lỗi.
 func TestNewErrorRecord(t *testing.T) {
 	pr := contracts.Principal{ID: "u1", TenantID: "ta", Kind: contracts.PrincipalUser, Roles: []string{"director"}}
 	now := time.Date(2026, 10, 19, 10, 0, 0, 0, time.UTC)
@@ -281,9 +270,6 @@ func TestRecordValidate(t *testing.T) {
 	}
 }
 
-// R1-05. Mỗi tên span mà pipeline ghi gắn vào ĐÚNG MỘT bước, thời gian không rơi và không đếm đôi. Danh sách tên lấy THẲNG từ mã
-// nguồn của pipeline (traces.Measure(tr, "tên", …)) nên span mới thêm vào pipeline mà chưa có chỗ gắn là test đỏ — không dựa vào
-// việc một lượt thật có đi qua chặng đó hay không (lượt thật đo dưới 1 ms nên không so được tổng ms).
 func TestBuildStepsMoiTenSpanGanDungMotBuoc(t *testing.T) {
 	src, err := os.ReadFile("../../core/pipeline/ask.go")
 	if err != nil {
@@ -303,7 +289,7 @@ func TestBuildStepsMoiTenSpanGanDungMotBuoc(t *testing.T) {
 		if _, ok := traces.SpanStage(name); !ok {
 			t.Errorf("pipeline ghi span %q mà BuildSteps không gắn vào bước nào", name)
 		}
-		ms := int64(10 * (i + 1)) // khác 0 và khác nhau: gắn nhầm hay đếm đôi đều làm tổng lệch
+		ms := int64(10 * (i + 1))
 		turn.Spans = append(turn.Spans, traces.Span{Name: name, Ms: ms})
 		want += ms
 	}
@@ -314,7 +300,7 @@ func TestBuildStepsMoiTenSpanGanDungMotBuoc(t *testing.T) {
 	if got != want {
 		t.Errorf("tổng ms các bước %d ≠ tổng ms span %d: có span rơi hoặc bị đếm đôi (%v)", got, want, turn.Spans)
 	}
-	// ca âm: tên lạ không gắn vào bước nào (kiểm tra có thể đỏ), và thời gian của nó không len vào bước khác
+
 	if stage, ok := traces.SpanStage("span-la"); ok {
 		t.Errorf("tên span lạ không được gắn vào bước nào, được %s", stage)
 	}

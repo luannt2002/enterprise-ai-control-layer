@@ -9,14 +9,11 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// CA ÂM + CHO PHÉP của Ready: database trống (chưa migrate) thì kho CHƯA sẵn sàng và lỗi nói rõ thiếu bảng, mang nhãn hạ tầng; sau
-// Migrate thì sẵn sàng; thu một quyền cần thiết của vai ứng dụng thì lại chưa sẵn sàng và lỗi nêu đúng quyền.
 func TestReadyKhoSanSang(t *testing.T) {
 	_, admin, app := open(t)
 	fa, fp := freshDB(t, admin, app)
 	ctx := context.Background()
 
-	// chưa migrate: Open thành công (vai eais_app có sẵn ở cụm) nhưng bảng chưa có
 	s, err := pgstore.Open(ctx, fp)
 	if err != nil {
 		t.Fatalf("Open trên DB trống: %v", err)
@@ -37,7 +34,6 @@ func TestReadyKhoSanSang(t *testing.T) {
 		t.Fatalf("sau Migrate: %v", err)
 	}
 
-	// thu quyền INSERT của vai ứng dụng trên bảng vết: kho không còn ghi được vết ⇒ KHÔNG sẵn sàng
 	conn := connect(t, fa)
 	if _, err := conn.Exec(ctx, "REVOKE INSERT ON decision_records FROM eais_app"); err != nil {
 		t.Fatal(err)
@@ -54,9 +50,6 @@ func TestReadyKhoSanSang(t *testing.T) {
 	}
 }
 
-// F-010: Ready đóng mặc định khi cách ly tenant của một bảng ứng dụng bị gỡ (RLS tắt, bỏ FORCE, mất chính sách tenant, thêm chính sách
-// không lọc tenant) — một thao tác quản trị sai không được để server khởi động rồi rò / xoá chéo tenant. Chạy trên database riêng của test:
-// các kiểu trôi chỉ sống trong nó và được trả lại ngay sau mỗi ca.
 func TestReadyDongKhiRLSTat(t *testing.T) {
 	_, admin, app := open(t)
 	fa, fp := freshDB(t, admin, app)
@@ -101,14 +94,13 @@ func TestReadyDongKhiRLSTat(t *testing.T) {
 	check("CREATE POLICY mo_toang ON facts USING (true)", "DROP POLICY mo_toang ON facts", "facts có chính sách không lọc tenant: mo_toang")
 	check("ALTER POLICY tenant_isolation ON facts WITH CHECK (true)", "ALTER POLICY tenant_isolation ON facts WITH CHECK ("+tenantPolicy+")",
 		"facts có chính sách không lọc tenant: tenant_isolation")
-	// mọi bảng ứng dụng đụng tới (readyNeeds), không chỉ facts
+
 	for _, table := range []string{"entities", "entity_aliases", "facts", "documents", "decision_records", "quarantine_records", "usage_records",
 		"discrepancy_tickets", "commands", "audit_log", "load_records"} {
 		check("ALTER TABLE "+table+" DISABLE ROW LEVEL SECURITY", "ALTER TABLE "+table+" ENABLE ROW LEVEL SECURITY", "RLS trên "+table+" đang tắt")
 	}
 }
 
-// Pool đã đóng thì Ready và Ping báo lỗi (không panic, không treo): healthz dựa vào Ping để trả 503.
 func TestReadyPoolDong(t *testing.T) {
 	_, _, app := open(t)
 	s, err := pgstore.Open(context.Background(), app)

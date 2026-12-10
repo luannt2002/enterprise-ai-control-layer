@@ -1,7 +1,0 @@
-TestRetrieveTatDinh (intelligence/rag/rag_test.go) — đổi DỮ LIỆU MỒI, không đổi kỳ vọng: 30 tài liệu D00..D29 có thân GIỐNG HỆT nhau để tạo điểm hoà; A3 (khử trùng nội dung trước top-k, theo yêu cầu) gộp 30 đoạn cùng chữ thành 1 nên test nhận 1 đoạn thay vì 10. Thêm "sổ <i>" vào thân mỗi tài liệu: chữ khác nhau, tập từ khớp câu hỏi giữ nguyên (điểm vẫn hoà) — kỳ vọng (10 đoạn, tiền tố D00#0,D01#0,D02#0, 200 lần cùng thứ tự) không đổi.
-TestNoteExitChiGhiNhanhThoatSom chỉ thêm đối số part "" theo chữ ký mới của noteExit (nhãn ý của câu hỏi nhiều ý, B2); kỳ vọng không đổi
-TestCaseStudy C3: chọn động cơ qua dongCoThat (model thật + truy hồi từ khoá khi EAIS_EMBED_PROVIDER trống, trước đây fatal), ghi dấu cấu hình (dauCauHinh) vào từng dòng ket-qua.jsonl và đầu tong-hop.md, đánh dấu lượt hạ tầng bằng haTang — C3 (a)(b)(c)
-ketQuaCa C3: thêm hai trường cuối HaTang (không chấm được — hạ tầng, luôn kèm KhongCham) và CauHinh (dấu cấu hình); các trường cũ giữ nguyên tên / thứ tự / thẻ JSON — C3 (a)(b)
-ketQuaCa.tieuDe C3: thêm nhánh "KHÔNG CHẤM ĐƯỢC — hạ tầng" đứng trước nhánh KHÔNG CHẤM; các nhánh cũ không đổi — C3 (a)
-tongHop C3: thêm tham số cauHinh (khối dấu cấu hình ở đầu), tách lượt hạ tầng khỏi bảng đạt / tổng và khỏi "Câu trượt" thành dòng đếm + mục riêng; cách đếm phần còn lại không đổi — C3 (a)(b)
-TestKhongCoDuongGoiModelThat D-RAG-04: nới cổng ĐÚNG cho models.NewRewriter + models.ServiceFromEnv("REWRITE") (thêm kiểm tham số vai), mọi vai model khác vẫn cấm — đã phá thử 2 đột biến, cổng đỏ

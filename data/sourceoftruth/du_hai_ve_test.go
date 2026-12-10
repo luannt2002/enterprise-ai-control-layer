@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// I5: phép so / chênh lệch cấp nhóm chỉ có nghĩa khi MỌI thực thể có fact trong kỳ có đủ hai vế. Đo trên bộ audit: Cầu A hôm qua ra
-// 1.278 L chênh, trong đó 1.200 L là lượng kho xuất của RL-02 (không gắn cảm biến) — trong khi hỏi riêng RL-02 thì "chưa có dữ liệu".
-// Thiếu vế ở thực thể nào (vế trái hay vế phải) ⇒ báo thiếu như khi hỏi riêng thực thể đó; đủ hai vế ⇒ hiệu như cũ.
 func TestChenhLechCapNhomChiKhiDuHaiVe(t *testing.T) {
 	c := catalog(t)
 	s := MemoryStore{
@@ -15,14 +12,14 @@ func TestChenhLechCapNhomChiKhiDuHaiVe(t *testing.T) {
 		fact("m3", "measured_consumption", "EX-03", lit("3782"), "fuel_sensor", 18),
 		fact("x7", "issued_fuel", "EX-07", lit("1500"), "warehouse_slip", 8),
 		fact("m7", "measured_consumption", "EX-07", lit("1490"), "fuel_sensor", 18),
-		fact("x2", "issued_fuel", "RL-02", lit("1200"), "warehouse_slip", 8),       // không có cảm biến
-		fact("m9", "measured_consumption", "EX-09", lit("700"), "fuel_sensor", 18), // không có phiếu kho
+		fact("x2", "issued_fuel", "RL-02", lit("1200"), "warehouse_slip", 8),
+		fact("m9", "measured_consumption", "EX-09", lit("700"), "fuel_sensor", 18),
 	}
 	ctx := context.Background()
 	for _, k := range []struct {
 		name     string
 		entities []string
-		want     string // "" = báo thiếu (Total nil)
+		want     string
 	}{
 		{"đủ hai vế", []string{"EX-03", "EX-07"}, "78"},
 		{"một thực thể thiếu vế phải", []string{"EX-03", "EX-07", "RL-02"}, ""},

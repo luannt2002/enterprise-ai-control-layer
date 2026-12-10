@@ -1,12 +1,3 @@
-// Lệnh mcnemar: so hai lượt case study (ket-qua.jsonl của evals/rag TestCaseStudy) trên CÙNG bộ câu bằng phép kiểm McNemar chính xác hai
-// phía — "60 → 62 / 80" chưa nói hai lượt khác nhau thật hay do may. Ghép câu theo (bộ, mã); câu không chấm (KhongCham, kể cả hạ tầng) ở
-// một trong hai bên bị loại khỏi phép kiểm và được đếm riêng. Tệp chạy nhiều lần (EAIS_RAG_LAP) chỉ lấy lần đầu của mỗi câu.
-//
-// Dùng (từ gốc repo):
-//
-//	go run ./evals/mcnemar <ket-qua.jsonl A> <ket-qua.jsonl B>
-//
-// In: số cặp, b (A đạt, B trượt), c (A trượt, B đạt), p hai phía, mã câu của b và c. Mã thoát: 0 · 2 lỗi dùng / đọc / hai tệp khác bộ câu.
 package main
 
 import (
@@ -88,7 +79,6 @@ func run(args []string, w io.Writer) int {
 	return 0
 }
 
-// doc đọc ket-qua.jsonl: mỗi dòng một câu; lần đầu của mỗi (bộ, mã) thắng.
 func doc(path string) (map[cau]ketQua, error) {
 	f, err := os.Open(path)
 	if err != nil {

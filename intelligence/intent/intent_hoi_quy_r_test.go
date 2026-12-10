@@ -6,8 +6,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// R-06 — câu QUY TRÌNH thuần nêu nhiều thực thể cùng loại không bị hỏi lại "máy hoặc dự án" chỉ vì một từ khoá số liệu yếu: hỏi lại chỉ khi câu có dấu hiệu
-// hỏi SỐ LIỆU (cụm hỏi lượng, cụm xác nhận, mốc ngày, hay một mệnh đề riêng chỉ có từ khoá số liệu).
 func TestCauQuyTrinhThuanNhieuThucTheKhongHoiLaiOan(t *testing.T) {
 	yes := func(string) bool { return true }
 	set, err := Compile([]Def{
@@ -26,7 +24,6 @@ func TestCauQuyTrinhThuanNhieuThucTheKhongHoiLaiOan(t *testing.T) {
 	res := contracts.Resolution{Entities: []contracts.EntityRef{ex, rl}}
 	in := func(raw string) contracts.NormalizedInput { return contracts.NormalizedInput{Raw: raw} }
 
-	// pack chưa khai dấu hiệu hỏi số liệu nào (SetOptions chưa gọi): không có căn cứ coi là câu thuần quy trình → hỏi lại như A-04
 	if r := set.Classify(in("Khi lệch phiếu kho của EX-03 và RL-02 thì phải làm gì?"), res, testNow); r.Intent.Name != "q" {
 		t.Errorf("không có dấu hiệu nào khai: ý định = %q, muốn q (hỏi lại, an toàn)", r.Intent.Name)
 	}
@@ -34,7 +31,7 @@ func TestCauQuyTrinhThuanNhieuThucTheKhongHoiLaiOan(t *testing.T) {
 	set.SetOptions(Options{QuantityMarkers: []string{"bao nhiêu", "định mức"}, FocusMarkers: []string{"đúng không"}})
 	for _, c := range []struct {
 		raw  string
-		want string // ý định thắng: "sop" = câu quy trình thuần (RAG), "q" = hỏi lại về số liệu
+		want string
 		why  string
 	}{
 		{"Khi lệch phiếu kho của EX-03 và RL-02 thì phải làm gì?", "sop", "một mệnh đề: từ khoá số liệu yếu cạnh từ khoá quy trình"},
@@ -44,7 +41,7 @@ func TestCauQuyTrinhThuanNhieuThucTheKhongHoiLaiOan(t *testing.T) {
 		{"Cấp dầu cho EX-03 và RL-02 cần thủ tục gì?", "sop", "một mệnh đề"},
 		{"Quy trình định mức cấp dầu cho EX-03 và RL-02 là gì?", "q", "cụm hỏi lượng 'định mức' (đứng một mình trong câu quy trình)"},
 		{"Xin chào, khi lệch phiếu kho của EX-03 và RL-02 thì phải làm gì?", "sop", "lời chào không phải từ khoá số liệu"},
-		// có dấu hiệu hỏi số liệu → hỏi lại
+
 		{"Thủ tục xin cấp dầu cho EX-03 và RL-02 là gì, mỗi máy được cấp bao nhiêu?", "q", "cụm hỏi lượng"},
 		{"Khi lệch phiếu kho thì phải làm gì, EX-03 và RL-02 được cấp 3850 L đúng không?", "q", "cụm xác nhận"},
 		{"EX-03 và RL-02 được cấp thế nào, quy trình xử lý khi lệch là gì?", "q", "mệnh đề riêng chỉ có từ khoá số liệu"},
@@ -55,7 +52,7 @@ func TestCauQuyTrinhThuanNhieuThucTheKhongHoiLaiOan(t *testing.T) {
 			t.Errorf("%q (%s): ý định = %q, muốn %q", c.raw, c.why, r.Intent.Name, c.want)
 		}
 	}
-	// ngày hỏng / mốc ngày hợp lệ vẫn hỏi lại dù không có dấu hiệu nào khác (A-04)
+
 	if r := set.Classify(contracts.NormalizedInput{Raw: "Khi lệch phiếu kho của EX-03 và RL-02 thì phải làm gì?", InvalidDates: []string{"31/02"}}, res, testNow); r.Intent.Name != "q" {
 		t.Errorf("ngày hỏng: ý định = %q, muốn q", r.Intent.Name)
 	}
@@ -65,7 +62,6 @@ func TestCauQuyTrinhThuanNhieuThucTheKhongHoiLaiOan(t *testing.T) {
 	}
 }
 
-// clausesOf cắt câu thành mệnh đề ở , ; . ? ! theo sau là khoảng trắng hoặc hết câu — "3.850", "0,5" không cắt.
 func TestClausesOf(t *testing.T) {
 	for _, c := range []struct {
 		text string

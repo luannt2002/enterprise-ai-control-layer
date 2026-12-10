@@ -9,24 +9,14 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Bộ ca WIN (docs/04-core-mvp.md §6 G6): chỉ QUERY; mỗi ca gắn lớp hỏng (§5) và người soạn.
-// Mã ca mang luôn người soạn: WIN-I-### do phiên KHÔNG viết mã soạn, WIN-A-### do người viết
-// mã soạn — hai tệp không bao giờ trùng mã và G6 đếm được tỉ lệ ca độc lập.
-
-// FailureClasses là 8 lớp hỏng của docs/04 §5.
 var FailureClasses = []string{"representation", "entity", "ambiguity", "semantic", "source_conflict", "permission", "unsupported_answer", "routing"}
 
-// WinRoutes là 7 route của WIN (docs/04 §4), tên theo hợp đồng mã.
 var WinRoutes = []string{"SQL_QUERY", "CALCULATION", "RAG", "HYBRID_RETRIEVAL", "CLARIFICATION", "REJECT", "HUMAN_ESCALATION"}
 
-// Outcomes là các kết quả có kiểu (docs/04 §4). Trong WIN, xung đột giải được bằng thẩm quyền
-// vẫn là RESOLVED (kèm conflict: true); ngang thẩm quyền là HUMAN_REVIEW_REQUIRED; SOURCE_CONFLICT
-// để dành cho policy khác.
 var Outcomes = []string{"RESOLVED", "CLARIFICATION_REQUIRED", "INSUFFICIENT_EVIDENCE", "SOURCE_CONFLICT", "PERMISSION_DENIED", "HUMAN_REVIEW_REQUIRED", "OUT_OF_SCOPE", "SYSTEM_FAILURE"}
 
 var winID = regexp.MustCompile(`^WIN-([IA])-\d{3}$`)
 
-// WinSuite là một tệp ca WIN.
 type WinSuite struct {
 	Suite         string    `yaml:"suite"`
 	Tenant        string    `yaml:"tenant"`
@@ -34,37 +24,33 @@ type WinSuite struct {
 	Cases         []WinCase `yaml:"cases"`
 }
 
-// WinCase là một ca: câu hỏi của một principal và điều phải đúng ở kết quả.
 type WinCase struct {
 	ID           string    `yaml:"id"`
 	FailureClass string    `yaml:"failure_class"`
-	AuthoredBy   string    `yaml:"authored_by"` // independent | author
-	Principal    string    `yaml:"principal"`   // id principal trong world.yaml
+	AuthoredBy   string    `yaml:"authored_by"`
+	Principal    string    `yaml:"principal"`
 	Question     string    `yaml:"question"`
 	Expect       WinExpect `yaml:"expect"`
 	Note         string    `yaml:"note"`
 }
 
-// WinExpect là kỳ vọng nhị phân của một ca; trường để trống thì không kiểm.
 type WinExpect struct {
-	Route        string    `yaml:"route"`   // route router chọn
-	Outcome      string    `yaml:"outcome"` // kết quả cuối
-	Value        *WinValue `yaml:"value"`   // con số có thẩm quyền phải có trong câu trả lời
+	Route        string    `yaml:"route"`
+	Outcome      string    `yaml:"outcome"`
+	Value        *WinValue `yaml:"value"`
 	Contains     []string  `yaml:"contains"`
 	NotContains  []string  `yaml:"not_contains"`
-	Candidates   []string  `yaml:"candidates"` // ứng viên khi hỏi lại
+	Candidates   []string  `yaml:"candidates"`
 	CitedSources []string  `yaml:"cited_sources"`
-	ModelCalls   *int      `yaml:"model_calls"` // số lời gọi gateway model (G4)
-	Conflict     *bool     `yaml:"conflict"`    // có xung đột (nguồn thấp hơn lệch quá dung sai) được lộ ra không
+	ModelCalls   *int      `yaml:"model_calls"`
+	Conflict     *bool     `yaml:"conflict"`
 }
 
-// WinValue là một lượng ở đơn vị chuẩn.
 type WinValue struct {
 	Number string `yaml:"number"`
 	Unit   string `yaml:"unit"`
 }
 
-// LoadWinSuite đọc một tệp ca WIN, chặn khoá lạ.
 func LoadWinSuite(path string) (WinSuite, error) {
 	var s WinSuite
 	b, err := os.ReadFile(path)
@@ -79,8 +65,6 @@ func LoadWinSuite(path string) (WinSuite, error) {
 	return s, nil
 }
 
-// ValidateWinSuite trả mọi lỗi hợp đồng của một tệp ca WIN (rỗng = đạt). principals là tập id
-// principal hợp lệ của tenant (từ world.yaml).
 func ValidateWinSuite(s WinSuite, tenant string, principals map[string]bool) []string {
 	var out []string
 	if s.Suite != "win" {
@@ -127,9 +111,6 @@ func ValidateWinSuite(s WinSuite, tenant string, principals map[string]bool) []s
 	return out
 }
 
-// WinGateCounts là phần ĐẾM của cổng G6 trên CẢ bộ ca WIN (mọi tệp gộp lại): ≥ 100 ca, mỗi lớp
-// hỏng ≥ 5 ca, ≥ 40% ca do phiên không viết mã soạn, không trùng mã giữa các tệp. Trả mọi điều
-// chưa đạt (rỗng = đạt).
 func WinGateCounts(cases []WinCase) []string {
 	var out []string
 	if len(cases) < 100 {

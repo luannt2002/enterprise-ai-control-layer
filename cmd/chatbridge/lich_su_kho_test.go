@@ -8,11 +8,6 @@ import (
 	"time"
 )
 
-// Lịch sử có lượt kho (KO-16): phòng EAIS, cầu lai bật — lượt EAIS đã giao cũng vào lịch sử llm của phòng, để câu nối tiếp ("tiếp", "còn sơn mờ
-// thì sao") rơi xuống model dự phòng vẫn thấy lượt trước.
-
-// Lượt 1 EAIS RESOLVED (route RAG) đã giao, lượt 2 câu nối tiếp EAIS REJECT ⇒ dự phòng: model nhận lượt 1 — câu hỏi đã bỏ @bot, gắn nhãn người nói,
-// và ĐÚNG chữ đã giao (sau chia tin, bỏ markdown) — rồi câu hỏi mới. Lịch sử phòng sau hai lượt có cả hai lượt.
 func TestLichSuKhoCoLuotEAIS(t *testing.T) {
 	ea := func(n int, w http.ResponseWriter, r *http.Request) {
 		if n == 1 {
@@ -46,8 +41,6 @@ func TestLichSuKhoCoLuotEAIS(t *testing.T) {
 	}
 }
 
-// MODE=eais: answererFor trả MỘT eaisAnswerer dùng chung cho mọi worker, nên ask không được ghi trường nào của nó (ghi là đua dữ liệu giữa các worker,
-// chỉ go test -race thấy). Kiểm thẳng, không cần -race: sau một lượt, các trường theo việc của bộ dùng chung vẫn rỗng.
 func TestLichSuKhoBoDungChungKhongGhi(t *testing.T) {
 	ea := newRecorder(t, eaisWith("đáp kho", "RESOLVED", "RAG", true))
 	e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"MODE": "eais", "EAIS_URL": ea.srv.URL})
@@ -59,10 +52,6 @@ func TestLichSuKhoBoDungChungKhongGhi(t *testing.T) {
 	}
 }
 
-// Bảng chân trị một lượt ở phòng EAIS: lượt nào vào lịch sử (đúng một cặp [câu hỏi gắn nhãn, chữ đã giao]), lượt nào không (lịch sử rỗng) — ghi TAY
-// từng dòng. Vào: lượt EAIS đã giao ở route RAG / REJECT / CLARIFICATION (cả câu "không có" khi S9 không thông qua). Không vào: cờ tắt; route số liệu
-// (D-RAG-08: số liệu nghiệp vụ không ra model), HUMAN_ESCALATION, route lạ / vắng; câu hỏi hay câu giao có chuỗi giống bí mật (looksSecret; câu giao
-// có dạng chỉ lộ sau khi vô hiệu nhãn giả và dạng chỉ lộ ở nguyên văn; câu hỏi có dạng chỉ lộ sau khi gắn nhãn); câu cố định "quá dài"; câu bận khi EAIS lỗi. Mọi dòng đều có đúng một callback (lượt đã giao).
 func TestLichSuKhoBangChanTri(t *testing.T) {
 	const binhThuong = "chống lắng dùng gì"
 	biMatSauNhan, biMatTruocNhan := "sk-AAAAAAAAAAAAAA【người 1】 ở mục 3.", "【người 1】sk-AAAAAAAAAAAAAAAAAAAA ở mục 3."
@@ -121,8 +110,6 @@ func TestLichSuKhoBangChanTri(t *testing.T) {
 	}
 }
 
-// Một lượt tự nó dài quá trần lịch sử (maxHistoryBytes; lượt kho có thể tới ~60 KiB, trần callback) KHÔNG xoá lịch sử cũ: lượt đó không vào, hai lượt
-// cũ còn nguyên, lượt thường sau đó vẫn vào. Lượt dài đúng bằng trần vẫn vào (đẩy lượt cũ ra theo trần tổng byte, như trước).
 func TestLichSuKhoLuotQuaTranKhongXoaLichSu(t *testing.T) {
 	t0 := time.Now()
 	h := newHistory(6, 10, time.Hour)

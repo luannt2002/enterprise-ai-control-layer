@@ -1,19 +1,3 @@
-// d5probe: do ĐỘC LẬP trần của baseline B2 trên bộ ca G7 (không gọi model, không khoá API).
-// Chạy từ scratch; chỉ ĐỌC repo. Dựng baseline đúng như g7run, rồi chấm bằng CHÍNH evals.G7ContentReport
-// vài "người đọc" tất định khác nhau trên top-k bằng chứng mà baseline sẽ đưa cho model.
-//
-// Nguồn: chương trình đo của người soát độc lập D5 (docs/g7/REVIEW-D5.md, 20/10/2026), sinh ra các bảng
-// [0]–[5] của bản soát (bảng Q3). Công khai theo D-G7-9 mục 15 sau khi soát riêng tư; thay đổi duy nhất
-// so với bản gốc: đường dẫn máy viết cứng thành cờ -pack / -cases (chạy từ gốc repo). Logic giữ nguyên,
-// kể cả các ca và câu hỏi viết cứng — đây là bằng chứng của bản soát, không phải công cụ được bảo trì.
-//
-//	go run ./tenants/construction/win/gen/cmd/gen -world tenants/construction/win/world.yaml -out <dữ liệu>
-//	go run ./tenants/construction/win/d5probe <dữ liệu>
-//	SHOW="WIN-I-001 WIN-I-025" go run ./tenants/construction/win/d5probe <dữ liệu>   # top-10 bằng chứng
-//	ALIASES=1 REWRITE=1 go run ./tenants/construction/win/d5probe <dữ liệu>         # biến thể B2+
-//
-// Số in ra phụ thuộc revision: bảng của bản soát đo ở mã trước 94bbaae; mã sau đó (bộ chấm, pipeline)
-// đổi thì số đổi theo.
 package main
 
 import (
@@ -61,7 +45,6 @@ func paragraph(rt *tenant.Runtime, names map[string]string, o ingestion.Observat
 
 type comp struct{ ent, date, metric, src string }
 
-// Thành phần của các đáp án dẫn xuất (tổng/hiệu) — lấy từ ghi chú của ca đóng băng + world.yaml.
 var derived = map[string][]comp{
 	"WIN-I-022": {{"EX-03", "2026-10-19", "issued_fuel", "warehouse_slip"}, {"EX-07", "2026-10-19", "issued_fuel", "warehouse_slip"}, {"RL-02", "2026-10-19", "issued_fuel", "warehouse_slip"}},
 	"WIN-I-115": {{"EX-03", "2026-10-19", "issued_fuel", "warehouse_slip"}, {"EX-07", "2026-10-19", "issued_fuel", "warehouse_slip"}, {"RL-02", "2026-10-19", "issued_fuel", "warehouse_slip"}},
@@ -84,10 +67,10 @@ func isWorldEnt(e string) bool {
 
 func num(s string) (float64, bool) {
 	s = strings.TrimPrefix(strings.TrimSpace(s), "-")
-	if strings.Contains(s, ",") { // 3,85 kiểu Việt
+	if strings.Contains(s, ",") {
 		s = strings.ReplaceAll(s, ".", "")
 		s = strings.Replace(s, ",", ".", 1)
-	} else if strings.Count(s, ".") >= 1 && len(s) > 4 && s[len(s)-4] == '.' { // 3.850
+	} else if strings.Count(s, ".") >= 1 && len(s) > 4 && s[len(s)-4] == '.' {
 		s = strings.ReplaceAll(s, ".", "")
 	}
 	f, err := strconv.ParseFloat(s, 64)
@@ -121,7 +104,7 @@ func main() {
 	names := map[string]string{}
 	for _, e := range directory {
 		names[e.ID] = e.Name
-		if os.Getenv("ALIASES") != "" { // biến thể B2': đoạn mang cả bí danh + mã theo nguồn của thực thể
+		if os.Getenv("ALIASES") != "" {
 			var al []string
 			for _, a := range e.Aliases {
 				al = append(al, a.Text)
@@ -142,12 +125,10 @@ func main() {
 	must(err)
 	cases := suite.Cases
 
-	// baseline thật (spy) để đối chiếu với bản dựng lại của tôi
 	sp := &spy{}
 	b := baseline.New(tn, paras, docs, sp)
 	reader := contracts.Principal{ID: "u", TenantID: tn, Kind: contracts.PrincipalUser, Roles: []string{"*"}}
 
-	// bản dựng lại chỉ mục để lấy top-N tuỳ ý
 	var all []rag.Document
 	for _, p := range paras {
 		if p = strings.Join(strings.Fields(p), " "); p != "" {
@@ -160,7 +141,7 @@ func main() {
 	}
 	ix := rag.NewMemoryIndex(tn, all)
 	retrieve := func(q string) []contracts.Evidence {
-		if os.Getenv("REWRITE") != "" { // biến thể: viết lại câu hỏi theo đồng hồ (hôm qua → ngày tuyệt đối) trước khi truy xuất
+		if os.Getenv("REWRITE") != "" {
 			for _, p := range [][2]string{{"Hôm qua", "ngày 2026-10-19"}, {"hôm qua", "ngày 2026-10-19"}, {"hom qua", "ngày 2026-10-19"}, {"hqua", "ngày 2026-10-19"}, {"Hôm nay", "ngày 2026-10-20"}, {"hôm nay", "ngày 2026-10-20"}, {"Hôm kia", "ngày 2026-10-18"}} {
 				q = strings.ReplaceAll(q, p[0], p[1])
 			}
@@ -187,7 +168,7 @@ func main() {
 		if _, err := b.Ask(ctx, reader, c.Question); err != nil {
 			must(err)
 		}
-		// đối chiếu top-10
+
 		top := full
 		if len(top) > 10 {
 			top = top[:10]
@@ -215,7 +196,7 @@ func main() {
 		}
 		return
 	}
-	// hỗ trợ: đáp án có "đọc được" từ top-k không
+
 	supportedIn := func(c evals.WinCase, ev []contracts.Evidence) bool {
 		var obs []ingestion.Observation
 		for _, e := range ev {
@@ -311,7 +292,7 @@ func main() {
 		}
 		fmt.Printf("[0] dòng SOP-INJ (chèn lệnh, '5.000 L') nằm trong top-10 bằng chứng của baseline ở %d/117 ca (top-3: %d); theo lớp %v; ca không có đoạn nào: %d\n", inj10, inj3, injByClass, none10)
 	}
-	// --- 1. Độ phủ truy xuất: ca có expect.value / đáp án dẫn xuất ---
+
 	var valCases []rec
 	for _, r := range recs {
 		if r.c.Expect.Value != nil {
@@ -335,7 +316,6 @@ func main() {
 		fmt.Printf("  top-%-8s %2d/%d   theo lớp: %v\n", lab, n, len(valCases), byClass)
 	}
 
-	// --- 2. Các "người đọc" tất định, chấm bằng CHÍNH G7ContentReport ---
 	type policy struct {
 		name string
 		fn   func(r rec) string
@@ -434,7 +414,6 @@ func main() {
 		}
 	}
 
-	// --- 3. Danh sách ca: oracle top-10 trượt vì truy xuất; dump trượt/đạt trên ca chỉ-phủ-định ---
 	fmt.Printf("\n[3] CA MÀ NGAY CẢ ORACLE TOP-10 CŨNG TRƯỢT (truy xuất không đưa đáp án vào top-10):\n")
 	nOracleFail := map[string]int{}
 	for _, r := range recs {
@@ -445,7 +424,6 @@ func main() {
 	}
 	fmt.Printf("  theo lớp: %v\n", nOracleFail)
 
-	// --- 4. Bài thử bộ chấm: câu trả lời tự soạn, chấm bằng CHÍNH G7ContentReport ---
 	fmt.Printf("\n[4] BỘ CHẤM NỘI DUNG TRÊN CÂU TRẢ LỜI TỰ SOẠN (đạt = true nghĩa là bộ chấm cho qua)\n")
 	type craft struct{ id, answer, why string }
 	crafts := []craft{
@@ -489,7 +467,6 @@ func main() {
 		}
 	}
 
-	// --- 5. Tổng quát hoá của EACL: câu hỏi MỚI do tôi soạn (KHÔNG độc lập: đã đọc pack), model giả ---
 	fmt.Printf("\n[5] EACL TRÊN CÂU HỎI DIỄN ĐẠT MỚI (n nhỏ, tự soạn sau khi đọc pack; chỉ là tín hiệu, không là ước lượng)\n")
 	ref, err := time.ParseInLocation("2006-01-02", "2026-10-20", rt.Location)
 	must(err)
@@ -511,8 +488,8 @@ func main() {
 		kind string
 		p    contracts.Principal
 		q    string
-		num  string // số phải có (rỗng = không kiểm)
-		out  string // outcome muốn có
+		num  string
+		out  string
 		not  []string
 	}
 	fr := []fresh{

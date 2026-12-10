@@ -19,10 +19,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/simulations/fixtures"
 )
 
-// R2-03. Giải thích của vết (why.go) chỉ đọc và định dạng những gì luồng hỏi đã quyết; các test này khoá từng phần với dữ liệu dựng tay để
-// một dòng bị bỏ hay đổi nguồn là test đỏ ngay tại gói này (không đợi test dựng vết cả lượt ở observability/traces).
-
-// Mỗi mã chiều mà cổng phán quyết (claim.go) có thể trả đều phải có lời giải nghĩa, và không có lời giải nghĩa nào cho mã không tồn tại.
 func TestGapMeaningDuMaChieu(t *testing.T) {
 	src, err := os.ReadFile("claim.go")
 	if err != nil {
@@ -64,12 +60,12 @@ func TestExplainNormalizeGiuMoiThu(t *testing.T) {
 	if !slices.Equal(n.Rejected, wantX) {
 		t.Errorf("cách đọc khác và ngày hỏng: %q, muốn %q", n.Rejected, wantX)
 	}
-	// chữ của người hỏi đi qua contracts.Quote: nháy kép trong chữ KHÔNG bị thoát (thoát \" làm hỏng mẫu che bí mật của traces.Sanitize)
+
 	q := explainNormalize(contracts.NormalizedInput{Spans: []contracts.Span{{Kind: contracts.ValueTerm, Raw: `a"b`, Rule: "r", Confidence: 1}}})
 	if want := `term “a"b” ← r`; len(q.Reasons) != 1 || q.Reasons[0] != want {
 		t.Errorf("nháy kép phải giữ nguyên trong cặp “…”: %q, muốn %q", q.Reasons, want)
 	}
-	// câu không có đoạn nào: vẫn có MỘT ý ở Reasons để phân biệt "đã ghi, không có gì" với "chưa ghi"
+
 	if e := explainNormalize(contracts.NormalizedInput{}); !e.Recorded() || len(e.Rejected) != 0 {
 		t.Errorf("câu rỗng đoạn: %+v", e)
 	}
@@ -85,7 +81,6 @@ func TestExplainResolveKhongKeTrangThaiPhamViTungUngVien(t *testing.T) {
 		hidden: []hiddenCandidate{{dz, "ngoài phạm vi dữ liệu của người hỏi"}, {dz, "ngoài phạm vi dữ liệu của người hỏi"}}}
 	nar := contracts.Narrowing{Slot: "subject", By: contracts.NarrowByScope, Before: []string{"DZ-03", "EX-03"}, After: []string{"EX-03"}, Chosen: "EX-03"}
 
-	// phạm vi dữ liệu không hạn chế: đọc đủ tên và loại; ứng viên bị loại chỉ kể SỐ LƯỢNG và lý do chung (DZ-03 trùng hai lần chỉ tính một)
 	n := explainResolve(in, res, nar, ci, true)
 	if want := []string{
 		"cụm “EX-03” (khoá so khớp “ex 3”) khớp EX-03 (Máy xúc EX-03, loại equipment)",
@@ -101,25 +96,25 @@ func TestExplainResolveKhongKeTrangThaiPhamViTungUngVien(t *testing.T) {
 	}; !slices.Equal(n.Rejected, want) {
 		t.Errorf("loại:\n%q\nmuốn:\n%q", n.Rejected, want)
 	}
-	// phạm vi hạn chế: chỉ khoá, không tên, không loại
+
 	if got := explainResolve(in, res, nar, ci, false).Reasons[0]; got != "cụm “EX-03” (khoá so khớp “ex 3”) khớp EX-03" {
 		t.Errorf("người hỏi phạm vi hạn chế không được thấy tên / loại: %q", got)
 	}
-	// gỡ theo dự án nói đúng lý do loại
+
 	p := explainResolve(in, res, contracts.Narrowing{Slot: "subject", By: "project", ByLabel: "dự án", Before: []string{"DZ-03", "EX-03"}, After: []string{"EX-03"}, Chosen: "EX-03"}, clarifyInfo{}, true)
 	if want := []string{"1 ứng viên bị loại khi gỡ mơ hồ: không thuộc dự án đã nêu trong câu (vết không nêu trạng thái phạm vi của từng ứng viên)"}; !slices.Equal(p.Rejected, want) {
 		t.Errorf("gỡ theo dự án: %q", p.Rejected)
 	}
-	// khoá trùng (một thực thể là ứng viên của hai cụm mơ hồ) được nói ra: số đếm khớp với bước "đúng một ứng viên" của router
+
 	d := explainResolve(in, res, contracts.Narrowing{Slot: "subject", By: contracts.NarrowByScope, Before: []string{"DZ-03", "EX-03", "DZ-03", "EX-03"}, After: []string{"EX-03", "EX-03"}}, clarifyInfo{}, true)
 	if want := "gỡ mơ hồ cho khe subject bằng phạm vi dữ liệu của người hỏi: trước lọc 4 ứng viên (2 khoá khác nhau) → sau lọc 2 ứng viên (1 khoá khác nhau) [EX-03] → giữ nguyên mơ hồ"; d.Reasons[2] != want {
 		t.Errorf("khoá trùng: %q", d.Reasons[2])
 	}
-	// lọc xong không còn ai
+
 	if e := explainResolve(in, res, contracts.Narrowing{Slot: "subject", By: contracts.NarrowByScope, Before: []string{"DZ-03"}}, clarifyInfo{}, true); !strings.HasSuffix(e.Reasons[2], "sau lọc không còn ứng viên nào → giữ nguyên mơ hồ") {
 		t.Errorf("không còn ứng viên: %q", e.Reasons[2])
 	}
-	// hai lý do loại khỏi câu hỏi lại: mỗi lý do một dòng với số ứng viên riêng
+
 	ex8, ex9 := contracts.EntityRef{ID: "EX-08", Key: "EX-08"}, contracts.EntityRef{ID: "EX-09", Key: "EX-09"}
 	two := explainResolve(in, contracts.Resolution{}, contracts.Narrowing{}, clarifyInfo{used: true, hidden: []hiddenCandidate{
 		{dz, "ngoài phạm vi dữ liệu của người hỏi"}, {ex8, "không tra được tổ tiên trong danh mục (đóng mặc định)"}, {ex9, "không tra được tổ tiên trong danh mục (đóng mặc định)"}}}, true)
@@ -127,7 +122,7 @@ func TestExplainResolveKhongKeTrangThaiPhamViTungUngVien(t *testing.T) {
 		"2 ứng viên bị loại khỏi câu hỏi lại: không tra được tổ tiên trong danh mục (đóng mặc định) (vết không nêu trạng thái phạm vi của từng ứng viên)"}; !slices.Equal(two.Rejected, want) {
 		t.Errorf("hai lý do: %q", two.Rejected)
 	}
-	// bí danh có 42 ứng viên: danh sách bị cắt, số thực thể vẫn đúng
+
 	var cands []contracts.EntityRef
 	for i := range 42 {
 		id := fmt.Sprintf("MX-%02d", i+1)
@@ -140,13 +135,12 @@ func TestExplainResolveKhongKeTrangThaiPhamViTungUngVien(t *testing.T) {
 	}
 }
 
-// Nguồn của ứng viên hỏi lại chỉ kể tối đa maxListed ứng viên (khoá trùng chỉ tính một), phần còn lại gộp một dòng.
 func TestExplainIntentCatNguonUngVien(t *testing.T) {
 	var shown []contracts.EntityRef
 	var origins []intent.Origin
 	for i := range 10 {
 		id := fmt.Sprintf("MX-%02d", i+1)
-		shown = append(shown, contracts.EntityRef{ID: id, Key: id}, contracts.EntityRef{ID: id, Key: id}) // mỗi ứng viên hiện hai lần (nhắc hai lần)
+		shown = append(shown, contracts.EntityRef{ID: id, Key: id}, contracts.EntityRef{ID: id, Key: id})
 		origins = append(origins, intent.Origin{ID: id, From: intent.OriginS3, Note: "ghi chú " + id})
 	}
 	n := explainIntent(intent.Result{Why: intent.Why{Reasons: []string{"r"}, Origins: origins}}, clarifyInfo{used: true, shown: shown})
@@ -156,7 +150,6 @@ func TestExplainIntentCatNguonUngVien(t *testing.T) {
 	}
 }
 
-// Các bậc kiểm router giống hệt nhau (vòng lặp qua nhiều lần nhắc cùng một thực thể) gộp một bậc kèm số lần, ở cả thang bậc lẫn phương án bị loại.
 func TestExplainRouteGopBacKiemGiongNhau(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
@@ -175,7 +168,6 @@ func TestExplainRouteGopBacKiemGiongNhau(t *testing.T) {
 	}
 }
 
-// failingDir là danh mục không đọc được: ứng viên không tra được tổ tiên thì bị loại (đóng mặc định) và vết nói đúng lý do đó.
 type failingDir struct{}
 
 func (failingDir) Entities(context.Context, ...string) ([]entityresolution.Entity, error) {
@@ -200,12 +192,12 @@ func TestVisibleCandidatesGhiLyDoBiLoai(t *testing.T) {
 	if len(shown) != 1 || shown[0].ID != "EX-03" || len(hidden) != 1 || hidden[0].ref.ID != "DZ-03" || !strings.Contains(hidden[0].why, "ngoài phạm vi dữ liệu") {
 		t.Errorf("kỹ sư PRJ-A: hiển thị %v, loại %+v", shown, hidden)
 	}
-	// vai xem được tất cả: không loại ai
+
 	director := contracts.Principal{ID: "d", TenantID: "abc-infra", Kind: contracts.PrincipalUser, Roles: []string{"director"}}
 	if shown, hidden = a.visibleCandidates(ctx, director, []contracts.EntityRef{dz, ex}); len(shown) != 2 || len(hidden) != 0 {
 		t.Errorf("giám đốc: hiển thị %v, loại %+v", shown, hidden)
 	}
-	// danh mục lỗi: đóng mặc định, lý do là không tra được tổ tiên
+
 	broken := &Ask{RT: rt, Deps: Deps{Directory: failingDir{}}}
 	if shown, hidden = broken.visibleCandidates(ctx, director, []contracts.EntityRef{ex}); len(shown) != 0 || len(hidden) != 1 || !strings.Contains(hidden[0].why, "không tra được tổ tiên") {
 		t.Errorf("danh mục lỗi: hiển thị %v, loại %+v", shown, hidden)
@@ -223,7 +215,7 @@ func TestExplainRouteGhiDeVaRouteKhaiBiChan(t *testing.T) {
 			{Rule: "capability của ý định", Route: contracts.RouteReject, Detail: "metrics.read: có (vai director)"},
 			{Rule: "route khai của ý định", Route: contracts.RouteSQLQuery, Fired: true, Detail: "fuel_issued → SQL_QUERY"},
 		}}
-	// không ghi đè: không có dòng ghi đè
+
 	plain := a.explainRoute(routed, routed)
 	if strings.Contains(strings.Join(plain.Reasons, "|"), "ghi đè") || len(plain.Rejected) != 1 || !strings.Contains(plain.Rejected[0], "REJECT (capability của ý định): không áp dụng — metrics.read: có") {
 		t.Errorf("không ghi đè: %+v", plain)
@@ -231,7 +223,7 @@ func TestExplainRouteGhiDeVaRouteKhaiBiChan(t *testing.T) {
 	if got := plain.Reasons[1]; got != "đã kiểm theo thứ tự: 1) capability của ý định: qua · 2) route khai của ý định — fuel_issued → SQL_QUERY → chọn SQL_QUERY" {
 		t.Errorf("thang bậc kiểm: %q", got)
 	}
-	// luồng hỏi ghi đè sang CLARIFICATION: route của router nằm trong phương án bị loại kèm lý do ghi đè
+
 	over := routed
 	over.Route, over.Reason = contracts.RouteClarification, "câu xác nhận nêu nhiều con số khác nhau"
 	n := a.explainRoute(routed, over)
@@ -239,7 +231,7 @@ func TestExplainRouteGhiDeVaRouteKhaiBiChan(t *testing.T) {
 		!slices.ContainsFunc(n.Rejected, func(r string) bool { return strings.HasPrefix(r, "SQL_QUERY (route của router): bị ghi đè") }) {
 		t.Errorf("ghi đè: %+v", n)
 	}
-	// route khai của ý định bị bậc kiểm chặn (route cuối khác route khai): kể lý do chặn của router
+
 	deny := contracts.RoutePlan{Route: contracts.RouteReject, Reason: "thiếu capability metrics.read", Intent: contracts.Intent{Name: "fuel_issued"}}
 	if n := a.explainRoute(deny, deny); !slices.ContainsFunc(n.Rejected, func(r string) bool {
 		return r == "SQL_QUERY (route khai của ý định fuel_issued): không đi — thiếu capability metrics.read"
@@ -248,9 +240,6 @@ func TestExplainRouteGhiDeVaRouteKhaiBiChan(t *testing.T) {
 	}
 }
 
-// N3 (soát vòng 2): các bậc "qua" LIÊN TIẾP cùng tên gộp một bậc kèm số lần dù dữ kiện khác nhau (mỗi thực thể một dữ kiện): câu nêu hàng trăm
-// thực thể khác nhau không làm dòng thang bậc dài theo. Dữ kiện từng bậc vẫn nằm ở dòng phương án bị loại (đã có trần số ý). Bậc đã chặn và bậc
-// "qua" cách nhau bởi bậc khác không gộp.
 func TestExplainRouteGopBacQuaLienTiepKhacDuKien(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
@@ -269,11 +258,11 @@ func TestExplainRouteGopBacQuaLienTiepKhacDuKien(t *testing.T) {
 	if len(n.Reasons) != 2 || n.Reasons[1] != want {
 		t.Errorf("thang bậc:\n  được: %q\n  muốn: %q", n.Reasons, want)
 	}
-	// mỗi dữ kiện khác nhau vẫn có dòng phương án bị loại riêng (trần số ý do Compact lo)
+
 	if len(n.Rejected) != 6 || n.Rejected[0] != "REJECT (phạm vi dữ liệu (câu hỏi nghĩa số liệu)): không áp dụng — EX-01: trong phạm vi" {
 		t.Errorf("phương án bị loại: %q", n.Rejected)
 	}
-	// hai bậc "qua" cùng tên nhưng khác route không gộp; bậc đã chọn không gộp với bậc "qua" liền sau dù cùng tên và cùng route
+
 	passA1 := contracts.RouteCheck{Rule: "bậc A", Route: contracts.RouteReject, Detail: "d1"}
 	passA2 := contracts.RouteCheck{Rule: "bậc A", Route: contracts.RouteClarification, Detail: "d2"}
 	pickedB := contracts.RouteCheck{Rule: "bậc B", Route: contracts.RouteSQLQuery, Fired: true, Detail: "d3"}
@@ -282,10 +271,10 @@ func TestExplainRouteGopBacQuaLienTiepKhacDuKien(t *testing.T) {
 	if got, want := sep.Reasons[1], "đã kiểm theo thứ tự: 1) bậc A: qua · 2) bậc A: qua · 3) bậc B — d3 → chọn SQL_QUERY · 4) bậc B: qua"; got != want {
 		t.Errorf("bậc khác route / bậc đã chọn không gộp: %q, muốn %q", got, want)
 	}
-	// 280 bậc khác dữ kiện: vẫn MỘT bậc kèm số lần, dòng ngắn
+
 	var many []contracts.RouteCheck
 	for i := range 280 {
-		many = append(many, scope(fmt.Sprintf("MX-%03d", i%140+1))) // mỗi dữ kiện lặp hai lần (không liền nhau): bậc giống hệt gộp trước, rồi các bậc "qua" liền nhau gộp tiếp, cộng dồn số lần
+		many = append(many, scope(fmt.Sprintf("MX-%03d", i%140+1)))
 	}
 	m := a.explainRoute(contracts.RoutePlan{Route: contracts.RouteClarification, Reason: "r", Checked: many}, contracts.RoutePlan{Route: contracts.RouteClarification, Reason: "r"})
 	if got, want := m.Reasons[1], "đã kiểm theo thứ tự: 1) phạm vi dữ liệu (câu hỏi nghĩa số liệu): qua (×280)"; got != want {
@@ -293,9 +282,6 @@ func TestExplainRouteGopBacQuaLienTiepKhacDuKien(t *testing.T) {
 	}
 }
 
-// N1 (S1, soát vòng 2): con số của người hỏi là chữ lấy từ câu — ở cả ba dòng nó đi vào (đầu vào của cổng, phép so sánh, bằng chứng của người hỏi
-// ở S7) nó đi qua contracts.Quote, kể cả khi bị định dạng lại ("48.291.637"), nên Why.WithholdQuoted che được khi câu mang bí mật. Dựng thẳng đầu
-// vào của noteGate / noteMetricContext vì lượt thật có chữ bí mật luôn dừng ở chiều "residual" trước khi tới hai dòng sau.
 func TestSoCuaNguoiHoiQuaQuoteOCaBaDong(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
@@ -316,7 +302,7 @@ func TestSoCuaNguoiHoiQuaQuoteOCaBaDong(t *testing.T) {
 	if !slices.Contains(why.Validate.Reasons, wantInputs) || !slices.Contains(why.Validate.Reasons, wantCompare) || !slices.Contains(why.Context.Reasons, wantQuestion) {
 		t.Fatalf("ba dòng có số của người hỏi phải đặt số trong cặp “…”:\n%s\n%s", strings.Join(why.Validate.Reasons, "\n"), strings.Join(why.Context.Reasons, "\n"))
 	}
-	// câu mang bí mật nhận ra được: mọi đoạn trong cặp “…” bị che, không còn chữ số nào của người hỏi (dạng thô lẫn dạng định dạng lại)
+
 	masked := why.WithholdQuoted()
 	for _, line := range slices.Concat(masked.Validate.Reasons, masked.Context.Reasons) {
 		if d := strings.NewReplacer(".", "", ",", "").Replace(line); strings.Contains(d, "48291637") {
@@ -328,8 +314,6 @@ func TestSoCuaNguoiHoiQuaQuoteOCaBaDong(t *testing.T) {
 	}
 }
 
-// N2 (soát vòng 2: X6): lời giải nghĩa của TỪNG chiều khoá nguyên chữ — đổi lời của chiều này thành lời của chiều khác (hay sửa một chữ) là test đỏ.
-// TestGapMeaningDuMaChieu chỉ đòi mỗi mã có lời giải nghĩa; test này đòi lời đó đúng với chiều.
 func TestGapMeaningNguyenChu(t *testing.T) {
 	want := map[string]string{
 		"metric":   "chỉ số không do người hỏi nêu rõ (ý định chung theo quy ước của pack), hay có cụm chỉ số / lượng khác ở ngữ cảnh có thể là chỉ số của con số",
@@ -351,8 +335,6 @@ func TestGapMeaningNguyenChu(t *testing.T) {
 	}
 }
 
-// S7 của route số liệu kể cả bằng chứng đi kèm thêm sau truy vấn: con số của người hỏi, số chỗ lệch không kê ra, chỉ số khác cùng kỳ — từng dòng khoá nguyên văn
-// (đếm chỗ lệch chỉ xuất hiện khi một tổng có hơn 3 chỗ lệch, seed không có ca như thế nên dựng thẳng đầu vào).
 func TestNoteMetricContextBangChungDiKemThemSauTruyVan(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {

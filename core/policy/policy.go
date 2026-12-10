@@ -1,8 +1,3 @@
-// Package policy là ranh giới quyền của lõi: vai nghiệp vụ → capability + phạm vi dữ liệu (policy.yaml của pack). Quyền ở đây là
-// quyền của PHẦN MỀM, không phải "vai" trong prompt.
-//
-// Gói chỉ biết core/contracts: định tuyến hỏi (intelligence/router), lệnh ghi (execution/commands) và xác thực (cmd/eais) dùng CHUNG
-// một cài đặt, nên sửa chặng định tuyến không thể lặng lẽ đổi quyền của lệnh ghi (F-031).
 package policy
 
 import (
@@ -13,32 +8,63 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// CapMetricsRead là capability đọc số liệu — tên chung của nền tảng, không của tenant nào. Phạm vi dữ liệu thực thể mà luồng hỏi xét ngoài
-// router (ứng viên của câu hỏi lại, che phạm vi trong vết) đi với nó: chỉ vai có nó mới cho phạm vi (Q11).
-const CapMetricsRead = "metrics.read"
+type ScopeKind string
 
-// RoleDef là một vai nghiệp vụ trong pack (policy.yaml).
+const (
+	CapMetricsRead           = "metrics.read"
+	ScopeAll       ScopeKind = "all"
+	ScopeAttribute ScopeKind = "attribute"
+)
+
+func (s ScopeKind) Valid() bool {
+	return s == ScopeAll || s == ScopeAttribute
+}
+
 type RoleDef struct {
 	Capabilities []string `yaml:"capabilities"`
-	// Scope: "all" = xem mọi thực thể; "attribute" = chỉ thực thể có khoá nằm trong thuộc
-	// tính entity_scope của principal. Không có giá trị mặc định nào mở toang.
-	Scope string `yaml:"scope"`
+	Scope        string   `yaml:"scope"`
 }
 
-// Policy là chính sách vai → capability + phạm vi dữ liệu.
 type Policy struct {
-	Roles map[string]RoleDef `yaml:"roles"`
+	Roles    map[string]RoleDef             `yaml:"roles"`
+	capIndex map[string]map[string]struct{} `yaml:"-"`
+	allRoles map[string]struct{}            `yaml:"-"`
 }
 
-// Validate kiểm chính sách.
+func (p *Policy) Compile() {
+	if p == nil {
+		return
+	}
+	p.capIndex = make(map[string]map[string]struct{}, len(p.Roles))
+	p.allRoles = make(map[string]struct{}, len(p.Roles))
+	for name, rd := range p.Roles {
+		if ScopeKind(rd.Scope) == ScopeAll {
+			p.allRoles[name] = struct{}{}
+		}
+		caps := make(map[string]struct{}, len(rd.Capabilities))
+		for _, c := range rd.Capabilities {
+			caps[c] = struct{}{}
+		}
+		p.capIndex[name] = caps
+	}
+}
+
 func (p Policy) Validate() error {
 	var errs []string
 	if len(p.Roles) == 0 {
 		errs = append(errs, "policy không có vai nào")
 	}
 	for name, r := range p.Roles {
-		if r.Scope != "all" && r.Scope != "attribute" {
-			errs = append(errs, fmt.Sprintf("vai %s: scope phải là all hoặc attribute, đang là %q", name, r.Scope))
+		if strings.TrimSpace(name) == "" {
+			errs = append(errs, "policy có tên vai rỗng")
+		}
+		if !ScopeKind(r.Scope).Valid() {
+			errs = append(errs, fmt.Sprintf("vai %s: scope phải là %s hoặc %s, đang là %q", name, ScopeAll, ScopeAttribute, r.Scope))
+		}
+		for _, cap := range r.Capabilities {
+			if strings.TrimSpace(cap) == "" {
+				errs = append(errs, fmt.Sprintf("vai %s: chứa capability rỗng", name))
+			}
 		}
 	}
 	if len(errs) > 0 {
@@ -47,55 +73,81 @@ func (p Policy) Validate() error {
 	return nil
 }
 
-// Allows báo principal có capability không (qua bất kỳ vai nào của họ). Đóng mặc định:
-// capability rỗng không cấp quyền cho ai.
+func (p Policy) roleHasCapability(role, capability string) bool {
+	if p.capIndex != nil {
+		_, ok := p.capIndex[role][capability]
+		return ok
+	}
+	return slices.Contains(p.Roles[role].Capabilities, capability)
+}
+
+func (p Policy) roleHasAllScope(role string) bool {
+	if p.allRoles != nil {
+		_, ok := p.allRoles[role]
+		return ok
+	}
+	return ScopeKind(p.Roles[role].Scope) == ScopeAll
+}
+
 func (p Policy) Allows(pr contracts.Principal, capability string) bool {
-	if capability == "" {
+	if capability == "" || !pr.DelegationAllows(capability) {
 		return false
 	}
 	for _, role := range pr.Roles {
-		for _, c := range p.Roles[role].Capabilities {
-			if c == capability {
-				return true
-			}
+		if p.roleHasCapability(role, capability) {
+			return true
 		}
 	}
 	return false
 }
 
-// Holding trả principal chỉ còn các vai có capability: quyền và phạm vi / ACL phải đến từ CÙNG một vai (Q11), nên vai thiếu capability
-// không cho vai khác mượn ACL hay phạm vi của nó. capability rỗng (ý định không đòi capability — router cũng không kiểm) thì giữ nguyên.
 func (p Policy) Holding(pr contracts.Principal, capability string) contracts.Principal {
 	if capability == "" {
 		return pr
 	}
 	out := pr
 	out.Roles = nil
+	if !pr.DelegationAllows(capability) {
+		return out
+	}
 	for _, role := range pr.Roles {
-		if slices.Contains(p.Roles[role].Capabilities, capability) {
+		if p.roleHasCapability(role, capability) {
 			out.Roles = append(out.Roles, role)
 		}
 	}
 	return out
 }
 
-// InScope báo principal có được xem một thực thể không. lineage là khoá của thực thể và mọi
-// tổ tiên của nó: được giao dự án PRJ-A thì xem được máy thuộc PRJ-A.
 func (p Policy) InScope(pr contracts.Principal, lineage []string) bool {
 	for _, role := range pr.Roles {
-		if p.Roles[role].Scope == "all" {
+		if p.roleHasAllScope(role) {
 			return true
 		}
 	}
-	for _, k := range strings.Split(pr.Attributes["entity_scope"], ",") {
-		k = strings.TrimSpace(k)
-		if k == "" {
+	rawScope := pr.Attributes["entity_scope"]
+	if rawScope == "" || len(lineage) == 0 {
+		return false
+	}
+	var lineageSet map[string]struct{}
+	if len(lineage) > 2 {
+		lineageSet = make(map[string]struct{}, len(lineage))
+		for _, k := range lineage {
+			lineageSet[k] = struct{}{}
+		}
+	}
+	for _, raw := range strings.Split(rawScope, ",") {
+		scopeKey := strings.TrimSpace(raw)
+		if scopeKey == "" {
 			continue
 		}
-		for _, key := range lineage {
-			if key == k {
+		if lineageSet != nil {
+			if _, ok := lineageSet[scopeKey]; ok {
 				return true
 			}
+			continue
+		}
+		if slices.Contains(lineage, scopeKey) {
+			return true
 		}
 	}
 	return false

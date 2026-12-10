@@ -18,9 +18,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/simulations/fixtures"
 )
 
-// Các test dưới đây chạy lượt hỏi THẬT (pack + dữ liệu giả lập đã đóng băng của tenant cầu đường, không gọi model trả tiền) rồi dựng
-// vết từ chính pipeline.Outcome — thứ duy nhất chứng minh BuildSteps khớp hình dữ liệu thật chứ không chỉ khớp bản dựng tay.
-
 var today = time.Date(2026, 10, 19, 10, 0, 0, 0, time.FixedZone("ICT", 7*3600))
 
 func realAsk(t testing.TB) *pipeline.Ask {
@@ -158,8 +155,7 @@ func TestBuocTuLuotThat(t *testing.T) {
 					t.Errorf("bước %d: %+v", i, s)
 				}
 			}
-			// Span của pipeline ↔ bước được đánh dấu đã đo: hai chiều, KHÔNG so tổng ms. Pipeline đo bằng đồng hồ thật nhưng chạy trong
-			// bộ nhớ dưới 1 ms nên mọi span = 0 ms, phép so tổng thành 0 == 0 và không bắt được span chưa gắn vào bước nào (R1-05).
+
 			for _, sp := range turn.Spans {
 				stage, ok := traces.SpanStage(sp.Name)
 				if !ok {
@@ -190,7 +186,7 @@ func TestBuocTuLuotThat(t *testing.T) {
 				t.Errorf("S10 phải mang đúng câu trả lời: %+v", s10)
 			}
 			c.check(t, rec.Steps)
-			// qua làm sạch + JSON ra đúng dạng sẽ nằm trong DB, và băm của hai lần làm sạch như nhau
+
 			clean, err := traces.SanitizeRecord(rec)
 			if err != nil {
 				t.Fatal(err)
@@ -205,7 +201,6 @@ func TestBuocTuLuotThat(t *testing.T) {
 	}
 }
 
-// So hai lượt THẬT: bước đầu tiên khác phải là bước mà nguyên nhân thật nằm ở đó.
 func TestSoHaiLuotThat(t *testing.T) {
 	a := realAsk(t)
 	rec := func(pr contracts.Principal, text string) traces.Record {
@@ -215,21 +210,20 @@ func TestSoHaiLuotThat(t *testing.T) {
 	q := "EX-03 hôm nay được cấp bao nhiêu dầu?"
 	base := rec(director, q)
 
-	// cùng câu, cùng người, hai lần chạy (trace id khác nhau): khớp hoàn toàn
 	if d, ok := traces.FirstDifferentStep(base, rec(director, q)); ok {
 		t.Errorf("hai lần chạy y nhau phải khớp, được %+v", d)
 	}
-	// cùng câu, người hỏi khác phạm vi: router đổi route (S5) — chuẩn hoá, thực thể, ý định vẫn như nhau
+
 	d, ok := traces.FirstDifferentStep(base, rec(person("site_engineer", "PRJ-B"), q))
 	if !ok || d.Stage != "S5" || d.Name != "route" || d.A != "SQL_QUERY" || d.B != "REJECT" {
 		t.Errorf("khác quyền: được (%+v, %v), muốn S5 route SQL_QUERY→REJECT", d, ok)
 	}
-	// hai câu hỏi hai nghĩa nghiệp vụ khác nhau của cùng một máy: khác ở ý định (S4), thực thể vẫn như nhau
+
 	d, ok = traces.FirstDifferentStep(base, rec(director, "EX-03 hôm nay đội báo bao nhiêu dầu?"))
 	if !ok || d.Stage != "S4" || d.Name != "intent" {
 		t.Errorf("khác ý định: được (%+v, %v), muốn S4 intent", d, ok)
 	}
-	// lượt lỗi thật (principal của tenant khác): S? — không có Decision từ luồng hỏi để so
+
 	other := director
 	other.TenantID = "xyz-sports"
 	_, err := a.Handle(context.Background(), other, contracts.AskRequest{ConversationID: "c", MessageID: "m", Text: q})
@@ -242,15 +236,12 @@ func TestSoHaiLuotThat(t *testing.T) {
 	}
 }
 
-// unboundModel là model "bịa nguồn" (cùng ý với unboundModel ở tenants/construction): câu đúng chữ tài liệu nhưng claim trỏ tới bằng
-// chứng không có trong ngữ cảnh — chặng kiểm (S9) phải chặn.
 type unboundModel struct{}
 
 func (unboundModel) Generate(_ context.Context, req models.Request) (contracts.Draft, error) {
 	return contracts.Draft{Text: req.Evidence[0].Text, Claims: []contracts.Claim{{Text: req.Evidence[0].Text, EvidenceIDs: []string{"KHONG-CO#0"}}}}, nil
 }
 
-// firstDeviant là mã bước ĐẦU TIÊN không ở trạng thái ok / skipped — thứ mà người soát đọc vết sẽ nhìn trước (brief §9.3).
 func firstDeviant(steps []traces.Step) string {
 	for _, s := range steps {
 		if s.Status == traces.StatusDeviant || s.Status == traces.StatusError {
@@ -260,9 +251,6 @@ func firstDeviant(steps []traces.Step) string {
 	return ""
 }
 
-// R1-01. Hai lượt THẬT cùng câu: mốc A model tất định, mốc B model bịa nguồn. Chặng truy vấn y hệt ở hai bên; chỉ S9 trượt ở B, và
-// pipeline đổi outcome sang SYSTEM_FAILURE, bỏ trích dẫn, thay câu — nên Diff báo cả bốn thứ khác. Bước đầu tiên khác phải là S9,
-// không phải S6 (outcome) mà nguyên nhân thật chưa hề nằm ở đó; và bước lệch đầu tiên trong vết của B cũng là S9.
 func TestSoHaiLuotThatKiemTruotChiS9(t *testing.T) {
 	a := realAsk(t)
 	q, director := "Quy trình xử lý chênh lệch nhiên liệu là gì?", person("director", "")
@@ -288,9 +276,6 @@ func TestSoHaiLuotThatKiemTruotChiS9(t *testing.T) {
 	}
 }
 
-// R1-02 + R1-03. Lượt THẬT kết thúc sớm: không gọi model (S8 không được ghi là "model diễn đạt") và truy vấn không ra dữ liệu thì bước
-// lệch đầu tiên là chặng truy vấn S6, không phải S10 (chỉ là hệ quả). Mỗi ca nói rõ cách thoát sớm của pipeline ([CODE] ask.go
-// answerMetric: result.Total == nil; answerKnowledge: asksFactQuantity, len(ev) == 0, phần tri thức của HYBRID rỗng).
 func TestBuocTuLuotThatKetThucSom(t *testing.T) {
 	a := realAsk(t)
 	hybrid := "EX-03 hôm nay được cấp bao nhiêu dầu, và theo quy trình thì khi lệch phải làm gì?"
@@ -300,9 +285,9 @@ func TestBuocTuLuotThatKetThucSom(t *testing.T) {
 		text         string
 		route        contracts.RouteKind
 		outcome      string
-		wantGenerate bool   // pipeline có gọi model (có span generate)
-		s6, s8       string // trạng thái muốn có
-		first        string // bước lệch đầu tiên
+		wantGenerate bool
+		s6, s8       string
+		first        string
 		check        func(t *testing.T, steps []traces.Step)
 	}{
 		{"HYBRID: phần số liệu không có dữ liệu", person("director", ""), "EX-07 hôm nay được cấp bao nhiêu dầu, và theo quy trình thì khi lệch phải làm gì?",
@@ -330,7 +315,7 @@ func TestBuocTuLuotThatKetThucSom(t *testing.T) {
 					t.Errorf("S6 phải nói phần tri thức không truy xuất được đoạn nào: %+v", s6.Output)
 				}
 			}},
-		// đối chứng: model THẬT có được gọi thì S8 vẫn là "model diễn đạt" và có thời gian (sửa không được bỏ qua oan)
+
 		{"HYBRID: model được gọi", person("director", ""), hybrid, contracts.RouteHybrid, "RESOLVED", true, traces.StatusDeviant, traces.StatusOK, "S6", nil},
 		{"RAG: model được gọi", person("director", ""), "Quy trình xử lý chênh lệch nhiên liệu là gì?", contracts.RouteRAG, "RESOLVED", true, traces.StatusOK, traces.StatusOK, "", nil},
 	} {
@@ -369,7 +354,6 @@ func TestBuocTuLuotThatKetThucSom(t *testing.T) {
 
 func route(t traces.Turn) contracts.RouteKind { return contracts.RouteKind(t.Decision.Route) }
 
-// Lượt thật mà người hỏi dán nhầm bí mật vào câu: bản ghi đã làm sạch không còn nó ở BẤT KỲ chỗ nào (câu hỏi, đầu vào các bước…).
 func TestLuotThatDanBiMatKhongLotVaoVet(t *testing.T) {
 	a := realAsk(t)
 	secret := "tuyetmat" + strings.Repeat("7", 6)
@@ -390,8 +374,6 @@ func TestLuotThatDanBiMatKhongLotVaoVet(t *testing.T) {
 	}
 }
 
-// BenchmarkDungBanGhi đo chi phí CPU một luồng của việc dựng bản ghi vết cho MỘT lượt thật (NewRecord + SanitizeRecord + Digest) và
-// kích thước JSON của nó — con số để chốt chính sách lưu giữ (R1-06). Chạy: go test -run '^$' -bench DungBanGhi -benchmem ./observability/traces/
 func BenchmarkDungBanGhi(b *testing.B) {
 	turn := realTurn(b, realAsk(b), person("director", ""), "EX-03 hôm nay được cấp bao nhiêu lít dầu?")
 	var size int

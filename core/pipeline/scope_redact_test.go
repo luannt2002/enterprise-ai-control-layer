@@ -14,7 +14,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/simulations/fixtures"
 )
 
-// C9 vòng 2: token chỉ bị che khi đứng riêng, token dài che trước token ngắn, và danh sách "?a|b" dồn chỗ bị che về cuối.
 func TestScopeRedactorDungRieng(t *testing.T) {
 	X := traces.OutOfScope
 	for _, c := range []struct{ in, token, want string }{
@@ -42,7 +41,7 @@ func TestScopeRedactorDungRieng(t *testing.T) {
 	if want := []string{"subject=" + X, "period=2026-10-19"}; !slices.Equal(d.Slots, want) {
 		t.Errorf("Slots = %q, muốn %q", d.Slots, want)
 	}
-	var none scopeRedactor // người toàn quyền: không che gì
+	var none scopeRedactor
 	d2 := traces.Decision{Entities: []string{"?DZ-03|EX-03"}}
 	none.decision(&d2)
 	w := traces.Why{Resolve: traces.Notes{Reasons: []string{"khớp DZ-03"}}}
@@ -51,8 +50,6 @@ func TestScopeRedactorDungRieng(t *testing.T) {
 	}
 }
 
-// newScopeRedactor trên pack và danh mục thật: kỹ sư PRJ-A gõ "DZ-03" (máy của PRJ-B) thì khoá / mã giữ nguyên nhưng TÊN bị che; không gõ thì
-// che cả khoá; thực thể trong phạm vi và người toàn quyền: không che gì.
 func TestNewScopeRedactorKhoaVaTen(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
@@ -79,7 +76,6 @@ func TestNewScopeRedactorKhoaVaTen(t *testing.T) {
 	}
 }
 
-// countingDir đếm số lần đọc danh mục; err khác nil thì mọi lần đọc đều lỗi.
 type countingDir struct {
 	entityresolution.MemoryDirectory
 	calls int
@@ -94,9 +90,6 @@ func (d *countingDir) Entities(ctx context.Context, types ...string) ([]entityre
 	return d.MemoryDirectory.Entities(ctx, types...)
 }
 
-// Soát C8–C11 vòng 2 (C9-ID-KHAC-KHOA, C9-CHI-PHI, C9-TEST-CHUA-GHIM): khoá, mã, tên xét riêng trên danh mục có MÃ KHÁC KHOÁ — gõ khoá không làm
-// lộ mã nội bộ, gõ mã không làm lộ khoá, gõ tên thì giữ tên (và khoá nằm trong tên), bí danh thì che cả ba; thực thể trong phạm vi không bị che;
-// danh mục đọc đúng MỘT lần mỗi bộ che; đọc danh mục lỗi ⇒ che cả thực thể trong phạm vi (đóng mặc định).
 func TestNewScopeRedactorKhoaMaTenRieng(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
@@ -144,8 +137,6 @@ func TestNewScopeRedactorKhoaMaTenRieng(t *testing.T) {
 	}
 }
 
-// finalWhy che TRƯỚC khi cắt dòng: khoá nằm vắt qua chỗ cắt (maxWhyLineRunes) không được còn mảnh nào ("DZ-0…") — soát C8–C11 vòng 2,
-// C9-TEST-CHUA-GHIM (đột biến Z18 "che sau Compact" từng sống sót).
 func TestFinalWhyCheTruocKhiCat(t *testing.T) {
 	line := strings.Repeat("x", maxWhyLineRunes-4) + " DZ-03 tiếp"
 	w := finalWhy(traces.Why{Resolve: traces.Notes{Reasons: []string{line}}}, scopeRedactor{tokens: []string{"DZ-03"}})
@@ -154,8 +145,6 @@ func TestFinalWhyCheTruocKhiCat(t *testing.T) {
 	}
 }
 
-// V8a: hai ô mới của vết (S8 bản nháp, S10 câu giao) đi qua CÙNG MỘT chỗ che và cắt như mọi ô khác — khoá ngoài phạm vi bị che trước khi cắt dòng, dòng dài bị
-// cắt kèm chữ báo (đột biến: Why.apply bỏ sót một ô thì ô đó lọt cả che lẫn trần).
 func TestFinalWhyPhuS8VaS10(t *testing.T) {
 	long := strings.Repeat("x", maxWhyLineRunes-4) + " DZ-03 tiếp"
 	w := finalWhy(traces.Why{
@@ -172,7 +161,7 @@ func TestFinalWhyPhuS8VaS10(t *testing.T) {
 			t.Errorf("%s: khoá phải thành %s và dòng dài phải bị cắt: %q", name, traces.OutOfScope, n.Reasons)
 		}
 	}
-	// danh sách quá dài cũng bị cắt số ý (trần maxWhyLines) ở hai ô mới
+
 	var many traces.Notes
 	for i := range maxWhyLines + 5 {
 		many.Reason("ý %d", i)

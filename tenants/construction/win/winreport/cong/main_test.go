@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// raGia dựng đầu ra winreport -v giả: dòng TỔNG và từng ca theo đúng khuôn in của winreport.
 func raGia(dat, tong int, do ...string) string {
 	var b strings.Builder
 	b.WriteString("BỘ CA WIN\nrouting               3/3  \n")

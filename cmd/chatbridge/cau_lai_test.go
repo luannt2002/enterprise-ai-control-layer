@@ -15,11 +15,8 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// Cầu lai (KO-9, EAIS_FALLBACK_LLM): phòng EAIS hỏi tiếp model khi EAIS trả lời "không có tài liệu / ngoài phạm vi".
-
 const khongCo = "Chưa có tài liệu nào trong kho trả lời được câu này."
 
-// eaisWith là EAIS giả trả answer, outcome, route và verdict.pass (như contracts.AskResponse).
 func eaisWith(answer, outcome, route string, pass bool) func(int, http.ResponseWriter, *http.Request) {
 	return func(n int, w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"answer": answer, "trace_id": fmt.Sprintf("tr-%d", n), "outcome": outcome, "route": route,
@@ -27,7 +24,6 @@ func eaisWith(answer, outcome, route string, pass bool) func(int, http.ResponseW
 	}
 }
 
-// cauLai dựng cầu MODE=llm, EAIS_ROOMS=2 với EAIS giả ea và model giả model; env đè thêm (vd. EAIS_FALLBACK_LLM).
 func cauLai(t *testing.T, ea, model func(int, http.ResponseWriter, *http.Request), env map[string]string) (*tenv, *recorder) {
 	t.Helper()
 	r := newRecorder(t, ea)
@@ -38,7 +34,6 @@ func cauLai(t *testing.T, ea, model func(int, http.ResponseWriter, *http.Request
 	return newEnv(t, model, statuses(), vars), r
 }
 
-// hoi gửi một câu vào phòng room, chờ xong, trả mọi callback mới (0 hoặc 1).
 func (e *tenv) hoi(room, reqID, q string) []callbackBody {
 	e.t.Helper()
 	before := e.chat.hits()
@@ -53,9 +48,6 @@ func (e *tenv) hoi(room, reqID, q string) []callbackBody {
 	return out
 }
 
-// Bảng chân trị: mọi kết cục EAIS × cờ (vắng / 0 / 1), cộng các điều kiện chặn khi cờ bật (S9 không thông qua, route số liệu / lạ / vắng, câu
-// EAIS rỗng). fb = cờ bật thì có dự phòng không — ghi TAY từng dòng, không tính lại bằng luật của mã. Dự phòng: model đúng 1 lời gọi, callback là
-// nhãn + câu model, một dòng log "dự phòng" kết quả model. Không dự phòng: model 0 lời gọi, callback đúng câu EAIS (rỗng thì không callback).
 func TestCauLaiBangChanTri(t *testing.T) {
 	rows := []struct {
 		outcome, route string
@@ -74,8 +66,8 @@ func TestCauLaiBangChanTri(t *testing.T) {
 		{"LẠ", "RAG", true, khongCo, false},
 		{"OUT_OF_SCOPE", "REJECT", true, "Câu này nằm ngoài tài liệu đã nạp.", true},
 		{"INSUFFICIENT_EVIDENCE", "RAG", true, khongCo, true},
-		{"INSUFFICIENT_EVIDENCE", "RAG", false, khongCo, false},        // S9 chặn (SUBJECT_MISMATCH — câu bẫy B1–B3 của mock)
-		{"OUT_OF_SCOPE", "REJECT", false, "Câu này nằm ngoài.", false}, // không thông qua là không thông qua, kết cục nào cũng vậy
+		{"INSUFFICIENT_EVIDENCE", "RAG", false, khongCo, false},
+		{"OUT_OF_SCOPE", "REJECT", false, "Câu này nằm ngoài.", false},
 		{"INSUFFICIENT_EVIDENCE", "SQL_QUERY", true, "Chưa có số liệu.", false},
 		{"INSUFFICIENT_EVIDENCE", "CALCULATION", true, "Chưa có số liệu.", false},
 		{"INSUFFICIENT_EVIDENCE", "HYBRID_RETRIEVAL", true, "Chưa có số liệu.", false},
@@ -124,8 +116,6 @@ func TestCauLaiBangChanTri(t *testing.T) {
 	}
 }
 
-// Cờ BẬT mà EAIS lỗi (500, 401, 400, treo tới hạn, 200 không phải JSON, câu rỗng — kể cả rỗng kèm OUT_OF_SCOPE): như khi cờ tắt
-// (TestPhongEAISLoiKhongRoiVeModel) — câu bận, hoặc không gửi gì khi rỗng; model KHÔNG nhận lời gọi nào.
 func TestCauLaiEAISLoiKhongGoiModel(t *testing.T) {
 	for name, reply := range map[string]func(int, http.ResponseWriter, *http.Request){
 		"500":                 statuses(500),
@@ -137,7 +127,7 @@ func TestCauLaiEAISLoiKhongGoiModel(t *testing.T) {
 		"rỗng OUT_OF_SCOPE":   eaisWith("", "OUT_OF_SCOPE", "REJECT", true),
 	} {
 		e, ea := cauLai(t, reply, chatOK("đáp model"), map[string]string{"EAIS_FALLBACK_LLM": "1"})
-		e.b.reserve = 2 * time.Second // như TestPhongEAISLoiKhongRoiVeModel: ca treo bị huỷ 1 giây sau khi gửi, còn 2 giây cho callback
+		e.b.reserve = 2 * time.Second
 		e.post(e.body(map[string]any{"conversation_id": "2", "expires_at": time.Now().Add(3 * time.Second).Format(time.RFC3339Nano)}))
 		e.b.wg.Wait()
 		if ea.hits() != 1 || e.up.hits() != 0 {
@@ -151,7 +141,7 @@ func TestCauLaiEAISLoiKhongGoiModel(t *testing.T) {
 			t.Errorf("%s: callback %d lần, muốn đúng 1 câu bận:\n%s", name, e.chat.hits(), e.logs)
 		}
 	}
-	// EAIS chết (cổng đóng, lỗi mạng ngay — còn nhiều thời gian trước hạn): vẫn câu bận, model 0 lời gọi
+
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -164,8 +154,6 @@ func TestCauLaiEAISLoiKhongGoiModel(t *testing.T) {
 	}
 }
 
-// Dự phòng mà model lỗi (5xx hết lượt thử, 4xx, không phải JSON) hoặc rỗng (chuỗi rỗng, chỉ khoảng trắng, chỉ ký tự markdown, không có lựa chọn nào): gửi ĐÚNG câu
-// "không có" của EAIS — không câu bận, không nhãn; lịch sử llm ghi lượt đó với đúng câu EAIS đã giao (KO-16), không có câu model; dòng log nói model lỗi / rỗng.
 func TestCauLaiModelLoiGuiCauEAIS(t *testing.T) {
 	for name, tc := range map[string]struct {
 		model func(int, http.ResponseWriter, *http.Request)
@@ -194,8 +182,6 @@ func TestCauLaiModelLoiGuiCauEAIS(t *testing.T) {
 	}
 }
 
-// Nhãn ở dòng đầu của TIN ĐẦU, đúng một lần, dù câu model bị chia nhiều tin, gộp (quá maxAnswerParts đoạn), cắt theo trần byte, hay mở đầu bằng
-// tiêu đề markdown; nhãn tự đặt (FALLBACK_LABEL) cũng vậy.
 func TestCauLaiNhanOTinDau(t *testing.T) {
 	many := make([]string, 12)
 	for i := range many {
@@ -203,7 +189,7 @@ func TestCauLaiNhanOTinDau(t *testing.T) {
 	}
 	for name, tc := range map[string]struct {
 		answer, label string
-		parts         int // số tin muốn (0 = không kiểm)
+		parts         int
 	}{
 		"ba đoạn":       {"Ý một.\n\nÝ hai.\n\nÝ ba.", defaultFallbackLabel, 3},
 		"mười hai đoạn": {strings.Join(many, "\n\n"), defaultFallbackLabel, maxAnswerParts},
@@ -228,8 +214,6 @@ func TestCauLaiNhanOTinDau(t *testing.T) {
 	}
 }
 
-// Lịch sử: nhánh dự phòng dùng lịch sử llm của chính phòng đó, có lượt dự phòng VÀ lượt EAIS đã giao (KO-16: trước đây lượt RESOLVED không vào —
-// tên test giữ cho so_ten), câu model lưu không nhãn; lời dặn hệ thống = LLM_SYSTEM_PROMPT + FALLBACK_SYSTEM_PROMPT (mặc định) + ghi chú nhãn người nói / định dạng.
 func TestCauLaiLichSuChiLuotDuPhong(t *testing.T) {
 	ea := func(n int, w http.ResponseWriter, r *http.Request) {
 		switch n {
@@ -267,7 +251,6 @@ func TestCauLaiLichSuChiLuotDuPhong(t *testing.T) {
 	}
 }
 
-// Cờ bật không đổi gì ở phòng ngoài EAIS_ROOMS: đi thẳng model với lời dặn của chế độ llm (không lời dặn dự phòng), không nhãn, EAIS 0 lời gọi.
 func TestCauLaiPhongKhacKhongDoi(t *testing.T) {
 	e, ea := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK("đáp model"), map[string]string{"EAIS_FALLBACK_LLM": "1"})
 	cbs := e.hoi("5", "r-5", "hỏi phòng 5")
@@ -282,8 +265,6 @@ func TestCauLaiPhongKhacKhongDoi(t *testing.T) {
 	}
 }
 
-// EAIS_FALLBACK_LLM: vắng / 0 = tắt, 1 = bật; giá trị khác, hoặc 1 mà không có EAIS_ROOMS (kể cả MODE=eais), là lỗi khởi động. Lời dặn và nhãn
-// có mặc định, đặt được qua env.
 func TestCauHinhCauLai(t *testing.T) {
 	load := func(vars map[string]string) (config, error) {
 		return loadConfig(func(k string) string { return vars[strings.TrimPrefix(k, envPrefix)] })
@@ -319,11 +300,6 @@ func TestCauHinhCauLai(t *testing.T) {
 	}
 }
 
-// Câu mang chuỗi giống bí mật (D-RAG-06 / KO-5T; ca M126 của mock điều phối): nhánh dự phòng KHÔNG gọi model, gửi đúng câu "không có" của EAIS, dòng
-// log ghi lý do mà không chép câu. Bộ nhận diện là traces.Sanitize (như S8 của EAIS), xét câu nguyên văn, chữ thật gửi model (labeled: defuse bỏ ngoặc
-// của nhãn giả nên token có thể dính vào chữ trước hoặc dài thêm — mỗi dạng bắt một ca dạng kia lọt), và bản NFKC của cả hai (khoá viết toàn chiều rộng /
-// khoảng trắng lạ chỉ lộ sau khi gấp), và bản gấp CHUNG với S8 (normalization.Raw: U+2028 sau "Bearer", ZWSP giữa chữ số của khoá — NFKC không gấp hai
-// ca này), cộng bản NFKC (rộng hơn: chữ số khoanh tròn chỉ NFKC gấp). Câu thường vẫn dự phòng. Khoá giả trung tính như observability/traces/vet_du_s8_test.go.
 func TestCauLaiCauCoBiMatKhongRaModel(t *testing.T) {
 	const thuong = "cái key này để gọi model đúng ko e"
 	gap := func(s string) bool {
@@ -336,7 +312,7 @@ func TestCauLaiCauCoBiMatKhongRaModel(t *testing.T) {
 	}
 	for name, tc := range map[string]struct {
 		q               string
-		raw, sent, fold bool // tiền đề: bộ che nhận ra ở câu nguyên văn / ở chữ gửi model / CHỈ sau khi gấp NFKC
+		raw, sent, fold bool
 	}{
 		"M126 api_key=sk-":              {"api_key=sk-abcdefghij0123456789zzzz " + thuong, true, true, false},
 		"sk- trần":                      {"key sk-abcdefghij0123456789zzzz còn dùng được không", true, true, false},
@@ -368,7 +344,7 @@ func TestCauLaiCauCoBiMatKhongRaModel(t *testing.T) {
 		if e.up.hits() != 0 || len(cbs) != 1 || !slices.Equal(cbs[0].Answers, []string{khongCo}) {
 			t.Errorf("%s: model %d lần, callback %+v; muốn 0 và đúng câu EAIS", name, e.up.hits(), cbs)
 		}
-		if h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now()); len(h) != 0 { // KO-16: lượt EAIS đã giao vào lịch sử, trừ lượt có bí mật
+		if h := e.b.ans.(*llmAnswerer).hist.get("2", time.Now()); len(h) != 0 {
 			t.Errorf("%s: câu có bí mật mà lịch sử có %d tin", name, len(h))
 		}
 		if !strings.Contains(logs, `"kết quả"="dự phòng bỏ qua: câu có chuỗi giống bí mật"`) || strings.Contains(logs, "abcdefghij") || strings.Contains(logs, "Abcd1234") {
@@ -377,8 +353,6 @@ func TestCauLaiCauCoBiMatKhongRaModel(t *testing.T) {
 	}
 }
 
-// Lịch sử của lượt dự phòng là chữ ĐÃ GIAO (sau chia / bỏ markdown / cắt theo trần byte), bỏ nhãn — như chế độ llm lưu strings.Join(parts) — không phải câu
-// thô của model: câu thô ở đây dài ~49 KB, quá trần lịch sử 24 KiB nên lưu thô thì lượt đó rơi khỏi lịch sử.
 func TestCauLaiLichSuLaChuDaGiao(t *testing.T) {
 	raw := "**Ý một** ngắn.\n\n" + strings.Repeat("ạ", maxAnswerBytes)
 	e, _ := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK(raw), map[string]string{"EAIS_FALLBACK_LLM": "1"})
@@ -393,7 +367,6 @@ func TestCauLaiLichSuLaChuDaGiao(t *testing.T) {
 	}
 }
 
-// Câu dài quá trần của EAIS (2000 ký tự) ở phòng EAIS, cờ bật: cầu trả câu cố định báo dài, không gọi EAIS, KHÔNG gọi model.
 func TestCauLaiCauHoiDaiKhongGoiModel(t *testing.T) {
 	e, ea := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK("đáp chung"), map[string]string{"EAIS_FALLBACK_LLM": "1"})
 	cbs := e.hoi("2", "r-1", strings.Repeat("a", eaisMaxQuestion+1))
@@ -402,11 +375,10 @@ func TestCauLaiCauHoiDaiKhongGoiModel(t *testing.T) {
 	}
 }
 
-// Model treo ở lượt dự phòng: lời gọi bị huỷ ở hạn của việc (expires_at − reserve), cầu vẫn giao đúng câu "không có" của EAIS TRƯỚC expires_at.
 func TestCauLaiModelTreoVanGiaoCauEAIS(t *testing.T) {
 	treo := func(_ int, _ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }
 	e, _ := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), treo, map[string]string{"EAIS_FALLBACK_LLM": "1"})
-	e.b.reserve = 2 * time.Second // như TestPhongEAISLoiKhongRoiVeModel: huỷ 1 giây sau khi gửi, còn 2 giây cho callback
+	e.b.reserve = 2 * time.Second
 	exp := time.Now().Add(3 * time.Second)
 	e.post(e.body(map[string]any{"conversation_id": "2", "expires_at": exp.Format(time.RFC3339Nano)}))
 	e.b.wg.Wait()

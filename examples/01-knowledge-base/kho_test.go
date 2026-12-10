@@ -1,6 +1,3 @@
-// Package knowledgebase_test là ví dụ kho tri thức TRUNG TÍNH (F-028): sổ tay quy trình nội bộ giả lập — nghỉ phép, mua sắm, bảo mật —
-// chạy qua động cơ RAG, qua PostgreSQL (nạp chỉ tài liệu) và qua trọn luồng hỏi S0–S10 với một pack chỉ có tài liệu. Không đọc gì của
-// pack tham chiếu ở tenants/: RAG không cần dữ liệu của miền nào để chạy.
 package knowledgebase_test
 
 import (
@@ -22,19 +19,16 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// ngayHoi là ngày hỏi cố định của ví dụ: bản 2 của quy trình nghỉ phép đang hiệu lực.
 var ngayHoi = time.Date(2026, 10, 20, 10, 0, 0, 0, time.FixedZone("ICT", 7*3600))
 
 func nguoi(tn, vai string) contracts.Principal {
 	return contracts.Principal{ID: "u-" + vai, TenantID: contracts.TenantID(tn), Kind: contracts.PrincipalUser, Roles: []string{vai}}
 }
 
-// ca là một câu hỏi của ví dụ và kết cục truy xuất mong đợi: tài liệu của đoạn đứng đầu (mã@bản) và chữ mà một đoạn trong top-3 phải
-// chứa, hoặc thông báo phiên bản; cam = tài liệu không được có đoạn nào trong kết quả (người hỏi không được đọc).
 type ca struct {
 	ten, vai, hoi string
 	ngay          time.Time
-	dau, chua     string // dau và cam cùng rỗng = không đoạn nào
+	dau, chua     string
 	cam           string
 	thongBao      contracts.KnowledgeNoticeKind
 }
@@ -49,7 +43,6 @@ var cacCa = []ca{
 	{ten: "ngoài kho", vai: "nhan-vien", hoi: "Căng tin mở cửa vào cuối tuần không?", ngay: ngayHoi},
 }
 
-// chay chạy mọi ca trên một đường truy xuất, trả kết cục từng ca dạng chữ (để so hai đường).
 func chay(t *testing.T, tn string, truy func(ctx context.Context, pr contracts.Principal, q string, k int) ([]contracts.Evidence, error)) []string {
 	t.Helper()
 	var out []string
@@ -102,15 +95,11 @@ func napKho(t *testing.T, tn string) []rag.Document {
 	return docs
 }
 
-// Động cơ RAG trên kho trung tính, trong bộ nhớ: phiên bản theo ngày hỏi, quyền đọc theo vai, bản nháp không phục vụ, hàng bảng mang
-// tên cột, câu ngoài kho không nhận đoạn nào.
 func TestKhoTriThucTrungTinh(t *testing.T) {
 	const tn = "so-tay-mau"
 	chay(t, tn, rag.NewMemoryIndex(tn, napKho(t, tn)).Retrieve)
 }
 
-// Cùng kho qua PostgreSQL: nạp CHỈ tài liệu (LoadDocuments, không fact, không danh mục) rồi truy xuất qua RLS — cùng kết cục từng ca
-// như đường bộ nhớ.
 func TestKhoTriThucTrungTinhQuaPG(t *testing.T) {
 	admin, app := pgstore.EnvDSN()
 	if admin == "" || app == "" {
@@ -139,9 +128,6 @@ func TestKhoTriThucTrungTinhQuaPG(t *testing.T) {
 	}
 }
 
-// Trọn luồng hỏi S0–S10 với pack CHỈ có tài liệu (pack/: không chỉ số, không thực thể, model trích tất định): câu hỏi quy trình được
-// trả lời kèm trích dẫn bản đang hiệu lực; vai không có quyền đọc tài liệu bị từ chối; câu ngoài phạm vi, câu về bản nháp không được
-// trả lời từ tài liệu.
 func TestLuongHoiTrungTinh(t *testing.T) {
 	rt, err := tenant.Load("pack")
 	if err != nil {

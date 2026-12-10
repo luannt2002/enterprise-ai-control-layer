@@ -9,7 +9,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/intent"
 )
 
-// Ngữ cảnh trả lời lấy knowledge_k của pack khi có; không đặt thì giữ mặc định của lõi (knowledgeK).
 func TestContextKTheoPack(t *testing.T) {
 	if k := (&Ask{RT: &tenant.Runtime{Meta: tenant.Meta{KnowledgeK: 6}}}).contextK(); k != 6 {
 		t.Errorf("pack đặt 6, được %d", k)
@@ -19,7 +18,6 @@ func TestContextKTheoPack(t *testing.T) {
 	}
 }
 
-// ghiK: retriever bọc retriever thật, ghi k và cờ WholeTables của TỪNG lượt gọi.
 type ghiK struct {
 	inner KnowledgeRetriever
 	k     []int
@@ -32,8 +30,6 @@ func (g *ghiK) Retrieve(ctx context.Context, pr contracts.Principal, q string, k
 	return g.inner.Retrieve(ctx, pr, q, k)
 }
 
-// Pack đặt knowledge_k 6 + whole_tables: lượt lấy ngữ cảnh TRẢ LỜI nhận k = 6 và cờ cả bảng; mọi lượt DÒ (không cờ) giữ k = knowledgeK.
-// Bước dò S4 (KnowledgeProbe) luôn k = knowledgeK, không cờ — kể cả khi pack đặt khoá (nó không đọc pack).
 func TestContextKChiChoLuotTraLoi(t *testing.T) {
 	a, _ := soTayAsk(t)
 	a.RT.Meta.KnowledgeK, a.RT.Meta.WholeTables = 6, true

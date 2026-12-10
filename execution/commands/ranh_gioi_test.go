@@ -10,9 +10,6 @@ import (
 	"testing"
 )
 
-// Cổng ranh giới (F-031): lệnh ghi không phụ thuộc chặng hỏi intelligence/ — kể cả GIÁN TIẾP — nên sửa định tuyến không đổi được quyền
-// của lệnh; core/policy chỉ biết lõi (không data/, không intelligence/). Đi đồ thị import của mã không-test trong module bằng go/parser,
-// tương đương `go list -deps` mà không gọi công cụ go trong test.
 func TestRanhGioiImport(t *testing.T) {
 	for _, c := range []struct {
 		dir    string
@@ -22,7 +19,7 @@ func TestRanhGioiImport(t *testing.T) {
 		{"../../core/policy", []string{"/intelligence/", "/data/"}},
 	} {
 		deps := moduleDeps(t, c.dir)
-		if !slices.Contains(deps, modulePath+"core/contracts") { // đồ thị rỗng (đường dẫn sai) thì cổng xanh oan
+		if !slices.Contains(deps, modulePath+"core/contracts") {
 			t.Fatalf("%s: không thấy core/contracts trong phụ thuộc %v", c.dir, deps)
 		}
 		for _, d := range deps {
@@ -37,7 +34,6 @@ func TestRanhGioiImport(t *testing.T) {
 
 const modulePath = "github.com/luannt2002/enterprise-ai-control-layer/"
 
-// moduleDeps trả mọi gói của module mà mã không-test trong dir import, trực tiếp hay gián tiếp.
 func moduleDeps(t *testing.T, dir string) []string {
 	t.Helper()
 	seen := map[string]bool{}

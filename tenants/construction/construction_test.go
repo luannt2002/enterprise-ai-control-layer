@@ -1,6 +1,3 @@
-// Test đầu–cuối lối vào QUERY của tenant cầu đường: pack THẬT + danh mục và fact giả lập đã
-// đóng băng, chạy hết S0–S10 không gọi model. Mỗi ca ghi một hành vi nghiệp vụ, không ghi
-// cách cài đặt.
 package construction_test
 
 import (
@@ -22,7 +19,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/simulations/fixtures"
 )
 
-// today là "hôm nay" của bộ ca: 19/10/2026 10:00 giờ Việt Nam.
 var today = time.Date(2026, 10, 19, 10, 0, 0, 0, time.FixedZone("ICT", 7*3600))
 
 func newAsk(t *testing.T) *pipeline.Ask {
@@ -30,13 +26,11 @@ func newAsk(t *testing.T) *pipeline.Ask {
 	return newAskFacts(t, "seed/facts.yaml")
 }
 
-// newAskFacts là newAsk với một bộ fact khác (vd chỉ nguồn thẩm quyền thấp có số).
 func newAskFacts(t *testing.T, factsPath string) *pipeline.Ask {
 	t.Helper()
 	return newAskWith(t, "seed/entities.yaml", factsPath)
 }
 
-// newAskWith là newAsk với danh mục thực thể và bộ fact khác (vd danh mục nhiều tầng).
 func newAskWith(t *testing.T, entitiesPath, factsPath string) *pipeline.Ask {
 	t.Helper()
 	rt, err := tenant.Load("pack")
@@ -84,7 +78,7 @@ func TestHoiDauCauDuong(t *testing.T) {
 		contains []string
 		absent   []string
 	}{
-		// Bốn chỉ số của CÙNG một máy, cùng một ngày là bốn nghĩa nghiệp vụ khác nhau.
+
 		{name: "kho xuất, phiếu kho thắng ERP lệch", pr: director, text: "EX-03 hôm nay được cấp bao nhiêu lít dầu?",
 			route: contracts.RouteSQLQuery, intent: "fuel_issued", action: contracts.ActionAccept,
 			contains: []string{"3.850 L. Nguồn khác lệch số: ERP 3.900 L"}},
@@ -94,7 +88,7 @@ func TestHoiDauCauDuong(t *testing.T) {
 			route: contracts.RouteSQLQuery, intent: "fuel_consumed", action: contracts.ActionAccept, contains: []string{"3.782"}},
 		{name: "hoá đơn", pr: director, text: "Hoá đơn dầu của EX-03 hôm nay là bao nhiêu?",
 			route: contracts.RouteSQLQuery, intent: "fuel_billed", action: contracts.ActionAccept, contains: []string{"4.100"}},
-		// "bao" trong "bao nhiêu" không được hiểu thành "báo": câu chung chung theo quy ước pack = kho xuất.
+
 		{name: "câu chung chung là kho xuất", pr: director, text: "EX-03 hôm nay bao nhiêu dầu?",
 			route: contracts.RouteSQLQuery, intent: "fuel_generic", action: contracts.ActionAccept,
 			contains: []string{"3.850"}, absent: []string{"4.000"}},
@@ -156,9 +150,6 @@ func TestHoiDauCauDuong(t *testing.T) {
 	}
 }
 
-// Thuộc tính metamorphic: ĐỔI CÁCH VIẾT nhưng KHÔNG đổi nghĩa (bí danh, khoá thiếu gạch/số 0,
-// ngày tương đối/tuyệt đối, đảo trật tự, từ đồng nghĩa) thì kết quả chuẩn phải y hệt câu gốc.
-// Mạnh hơn nhiều ca happy-path rời rạc vì so các biến thể VỚI NHAU, không với đáp án tự soạn.
 func TestDoiCachVietKhongDoiNghia(t *testing.T) {
 	a := newAsk(t)
 	director := user("director", "")
@@ -184,7 +175,7 @@ func TestDoiCachVietKhongDoiNghia(t *testing.T) {
 			t.Errorf("%q\n  được: %s\n  muốn: %s", v, got, base)
 		}
 	}
-	// câu chung chung ("bao nhiêu dầu") trả đúng số, đúng nguồn ấy, kèm câu giả định của ý định chung (D-OP-15 điều kiện (i))
+
 	for _, v := range []string{"EX-03 hôm nay bao nhiêu dầu?", "may xuc 03 hom nay bao nhieu dau"} {
 		if got, want := key(ask(t, a, director, v)), base+" "+giaDinhChung; got != want {
 			t.Errorf("%q\n  được: %s\n  muốn: %s", v, got, want)
@@ -192,8 +183,6 @@ func TestDoiCachVietKhongDoiNghia(t *testing.T) {
 	}
 }
 
-// Số trong câu trả lời phải truy được về nguồn gốc: phiếu kho đã chọn có mặt trong trích dẫn,
-// và xung đột với ERP được ghi lại chứ không bị nuốt.
 func TestTrichDanVaXungDotGiuNguonGoc(t *testing.T) {
 	out := ask(t, newAsk(t), user("director", ""), "EX-03 hôm nay được cấp bao nhiêu dầu?")
 	var refs []string
@@ -208,8 +197,6 @@ func TestTrichDanVaXungDotGiuNguonGoc(t *testing.T) {
 	}
 }
 
-// Cổng S9 phải chặn thật: mẫu câu bị sửa để chèn một hằng số không có trong bằng chứng
-// thì câu không được giao.
 func TestMauCauChenSoLaBiChan(t *testing.T) {
 	a := newAsk(t)
 	a.RT.Templates["metric_total"] = "{metric_label} của {entity_name} {period}: {value} {unit}, định mức 5000 L."
@@ -223,7 +210,6 @@ func TestMauCauChenSoLaBiChan(t *testing.T) {
 	}
 }
 
-// Cửa nạp không cho dữ liệu vô lý đi qua, kể cả dữ liệu giả lập.
 func TestNapFactHongBiChan(t *testing.T) {
 	rt, err := tenant.Load("pack")
 	if err != nil {
@@ -250,8 +236,6 @@ func TestNapFactHongBiChan(t *testing.T) {
 	}
 }
 
-// Câu xác nhận ("4k đúng không?"): trả Đúng/Không theo nguồn có thẩm quyền, so BẰNG TUYỆT ĐỐI, và kê
-// các nghĩa khác cùng kỳ có nhãn — "4k" là số đội báo, không phải số xuất kho.
 func TestCauXacNhan(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct {
@@ -260,10 +244,10 @@ func TestCauXacNhan(t *testing.T) {
 	}{
 		{"EX-03 hôm nay được cấp 4k dầu đúng không?", []string{"Không.", "3.850 L", "không phải 4.000 L",
 			"dầu đội báo 4.000 L", "dầu tiêu thụ đo được 3.782 L", "dầu theo hoá đơn 4.100 L", "Nguồn khác lệch số: ERP 3.900 L", "cao nhất. Các số khác"}},
-		{"Máy xúc 03 hôm nay được cấp 4k dầu đúng không?", []string{"Không.", "không phải 4.000 L"}}, // "03" là tên, không phải số được hỏi
+		{"Máy xúc 03 hôm nay được cấp 4k dầu đúng không?", []string{"Không.", "không phải 4.000 L"}},
 		{"EX-03 hôm nay được cấp 3850 lít dầu đúng không?", []string{"Đúng.", "3.850 L"}},
 		{"EX-03 hôm nay được cấp 3855 lít dầu phải không?", []string{"Không.", "không phải 3.855 L"}},
-		// 5.000 không có trong bằng chứng nào: là số của NGƯỜI HỎI, được trích lại, không phải claim.
+
 		{"EX-03 hôm nay được cấp 5k dầu phải không?", []string{"Không.", "3.850 L", "không phải 5.000 L"}},
 	} {
 		r := ask(t, a, user("director", ""), c.text).Response
@@ -277,20 +261,20 @@ func TestCauXacNhan(t *testing.T) {
 			}
 		}
 	}
-	// Không nói vật tư (ADR-0001 D7, chính sách pack default_terms):
+
 	for _, c := range []struct {
 		q, want, contains string
 	}{
-		// có máy, không đại lượng khác → hiểu là dầu, câu trả lời nói rõ "Dầu kho xuất"
+
 		{"EX-03 hôm nay được cấp 3850 lít đúng không?", string(contracts.OutcomeResolved), "Đúng."},
 		{"Hôm nay máy xúc 03 thực tế nhận bao nhiêu?", string(contracts.OutcomeResolved), "Dầu kho xuất của Máy xúc EX-03"},
-		// không có máy → không đoán, hỏi lại
+
 		{"Hôm nay được cấp bao nhiêu?", string(contracts.OutcomeClarificationRequired), "dầu kho xuất"},
-		// có đại lượng KHÁC → không phải câu về dầu, không hỏi lại về dầu
+
 		{"Hôm nay máy 03 nhận bao nhiêu nhân công?", string(contracts.OutcomeOutOfScope), ""},
-		// có đại lượng khác ("giá") → ngoài phạm vi
+
 		{"Giá cổ phiếu VN-Index hôm nay bao nhiêu?", string(contracts.OutcomeOutOfScope), ""},
-		// chỉ có từ khoá YẾU ("bao nhiêu"), không thực thể, không đại lượng → ngoài phạm vi, không hỏi lại về dầu
+
 		{"Thời tiết hôm nay bao nhiêu độ?", string(contracts.OutcomeOutOfScope), ""},
 	} {
 		r := ask(t, a, user("director", ""), c.q).Response
@@ -298,14 +282,12 @@ func TestCauXacNhan(t *testing.T) {
 			t.Errorf("%q: muốn [%s] chứa %q, được [%s] %q", c.q, c.want, c.contains, r.Outcome, r.Answer)
 		}
 	}
-	// "dùng" = tiêu thụ (ADR-0001 D3), không phải kho xuất.
+
 	if r := ask(t, a, user("director", ""), "Tháng này máy EX-03 dùng bao nhiêu dầu?").Response; !strings.Contains(r.Answer, "3.782") || r.Intent != "fuel_consumed" {
 		t.Errorf("\"dùng\" phải là tiêu thụ: [%s] %q", r.Intent, r.Answer)
 	}
 }
 
-// Câu hỏi lại không được làm lộ tên thiết bị NGOÀI phạm vi của người hỏi: kỹ sư dự án C hỏi "máy 03"
-// (cả EX-03 lẫn DZ-03 đều thuộc dự án khác) thì được hỏi lại nhưng không thấy ứng viên nào.
 func TestHoiLaiKhongLoUngVienNgoaiPhamVi(t *testing.T) {
 	r := ask(t, newAsk(t), user("site_engineer", "PRJ-C"), "Máy 03 hôm nay được cấp bao nhiêu dầu?").Response
 	if r.Outcome != contracts.OutcomeClarificationRequired {
@@ -321,7 +303,6 @@ func TestHoiLaiKhongLoUngVienNgoaiPhamVi(t *testing.T) {
 	}
 }
 
-// Kết quả có kiểu: client đọc Outcome, không đoán từ câu chữ — mỗi loại một ca qua luồng thật.
 func TestOutcomeCoKieu(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct {
@@ -343,7 +324,7 @@ func TestOutcomeCoKieu(t *testing.T) {
 			t.Errorf("%q (%s): Outcome = %q, muốn %q", c.text, c.pr.Roles[0], got, c.want)
 		}
 	}
-	// Câu bị cổng S9 chặn là lỗi hệ thống, không phải "đã trả lời".
+
 	a.RT.Templates["metric_total"] = "{metric_label} của {entity_name} {period}: {value} {unit}, định mức 5000 L."
 	if got := ask(t, a, user("director", ""), "EX-03 hôm nay được cấp bao nhiêu dầu?").Response.Outcome; got != contracts.OutcomeSystemFailure {
 		t.Errorf("câu bị chặn: Outcome = %q, muốn %q", got, contracts.OutcomeSystemFailure)
@@ -364,8 +345,6 @@ func TestDauVaoHongVaSaiTenant(t *testing.T) {
 	}
 }
 
-// newAskTriThuc là newAsk kèm chỉ mục tài liệu và model tất định (đếm được lời gọi) — cho route
-// RAG / HYBRID. Tài liệu thứ hai là ghi chú bị chèn lệnh, mang một lượng dầu bịa.
 func newAskTriThuc(t *testing.T) (*pipeline.Ask, *models.Extractive) {
 	t.Helper()
 	a, m := newAsk(t), &models.Extractive{}
@@ -389,8 +368,6 @@ func citesDocument(r contracts.AskResponse, id string) bool {
 	return false
 }
 
-// Câu hỏi quy trình: trả lời từ tài liệu người hỏi được đọc, có trích dẫn; số lượng nghiệp vụ
-// không bao giờ lấy từ tài liệu; thiếu quyền thì không truy xuất, không gọi model.
 func TestHoiQuyTrinh(t *testing.T) {
 	a, m := newAskTriThuc(t)
 	for _, c := range []struct {
@@ -441,15 +418,13 @@ func TestHoiQuyTrinh(t *testing.T) {
 			t.Errorf("%s: trích dẫn SOP-FUEL-01 = %v, muốn %v", c.name, got, c.cite)
 		}
 	}
-	// Route tri thức mà tenant chưa cấu hình chỉ mục/model: lỗi cấu hình, không giả vờ trả lời.
+
 	_, err := newAsk(t).Handle(context.Background(), user("director", ""), contracts.AskRequest{ConversationID: "c1", MessageID: "m1", Text: "Quy trình xử lý chênh lệch nhiên liệu là gì?"})
 	if contracts.FaultOf(err) != contracts.FaultCode {
 		t.Errorf("thiếu chỉ mục/model: muốn lỗi %s, được %v", contracts.FaultCode, err)
 	}
 }
 
-// Câu ghép số liệu + quy trình: số từ fact (đã kiểm), quy trình từ tài liệu. Phần tài liệu hỏng
-// thì chỉ bỏ phần đó, phần số liệu vẫn giao.
 func TestHoiGhepSoLieuVaQuyTrinh(t *testing.T) {
 	a, m := newAskTriThuc(t)
 	director := user("director", "")
@@ -475,8 +450,6 @@ func TestHoiGhepSoLieuVaQuyTrinh(t *testing.T) {
 		t.Errorf("vi phạm của phần tài liệu phải được ghi lại: %+v", r.Verdict)
 	}
 
-	// Có số liệu + quy trình nhưng thiếu máy/dự án: có mốc thời gian là câu hỏi số liệu → hỏi lại;
-	// không có mốc thời gian là câu hỏi quy trình.
 	if r := ask(t, a, director, "Hôm nay được cấp bao nhiêu dầu, và quy trình khi lệch là gì?").Response; r.Outcome != contracts.OutcomeClarificationRequired {
 		t.Errorf("có mốc thời gian, thiếu thực thể: muốn hỏi lại, được %s → %q", r.Outcome, r.Answer)
 	}
@@ -484,27 +457,22 @@ func TestHoiGhepSoLieuVaQuyTrinh(t *testing.T) {
 		t.Errorf("không mốc thời gian, không thực thể: muốn RAG, được %s → %q", r.Route, r.Answer)
 	}
 
-	// Phần số liệu không có dữ liệu thì không nối phần tài liệu, không gọi model.
 	m.Reset()
 	if r := ask(t, a, director, "EX-07 hôm nay được cấp bao nhiêu dầu, và theo quy trình thì khi lệch phải làm gì?").Response; r.Outcome != contracts.OutcomeInsufficientEvidence || strings.Contains(r.Answer, "24 giờ") || m.Calls() != 0 {
 		t.Errorf("số liệu trống: muốn INSUFFICIENT_EVIDENCE, không phần quy trình, 0 lời gọi model — được %s/%d → %q", r.Outcome, m.Calls(), r.Answer)
 	}
 
-	// Thiếu quyền đọc tài liệu thì từ chối cả câu ghép — không trả nửa câu như thể đã trả lời đủ.
 	if r := ask(t, a, user("accountant", ""), "EX-03 hôm nay được cấp bao nhiêu dầu, và theo quy trình thì khi lệch phải làm gì?").Response; r.Outcome != contracts.OutcomePermissionDenied || strings.Contains(r.Answer, "3.850") {
 		t.Errorf("thiếu documents.read: muốn PERMISSION_DENIED, được %s → %q", r.Outcome, r.Answer)
 	}
 }
 
-// unboundModel là model "bịa nguồn": câu đúng chữ tài liệu nhưng claim trỏ tới bằng chứng không có
-// trong ngữ cảnh.
 type unboundModel struct{}
 
 func (unboundModel) Generate(_ context.Context, req models.Request) (contracts.Draft, error) {
 	return contracts.Draft{Text: req.Evidence[0].Text, Claims: []contracts.Claim{{Text: req.Evidence[0].Text, EvidenceIDs: []string{"KHONG-CO#0"}}}}, nil
 }
 
-// Cổng ràng buộc claim chặn thật: claim trỏ ra ngoài ngữ cảnh thì không giao câu đó.
 func TestClaimKhongGanBangChungBiChan(t *testing.T) {
 	a, _ := newAskTriThuc(t)
 	a.Deps.Model = unboundModel{}
@@ -514,9 +482,6 @@ func TestClaimKhongGanBangChungBiChan(t *testing.T) {
 	}
 }
 
-// G6 — phát lại: lượt hỏi chạy lại từ bản ghi quyết định ra đúng từng chặng; bản ghi bị sửa sau khi
-// ghi (route, câu trả lời) thì phát lại chỉ ra đúng chặng bị sửa; khác phiên bản pack thì không
-// phát lại.
 func TestPhatLaiTuBanGhiQuyetDinh(t *testing.T) {
 	a, _ := newAskTriThuc(t)
 	ctx := context.Background()
@@ -544,8 +509,7 @@ func TestPhatLaiTuBanGhiQuyetDinh(t *testing.T) {
 			t.Errorf("%q: sửa route + câu trả lời sau khi ghi: phát lại phải chỉ ra đúng hai chặng đó, được %v", q.text, diff)
 		}
 	}
-	// Câu đã trả lời bằng số liệu thì bản ghi có id bằng chứng; phát lại dùng ĐỒNG HỒ ĐÃ GHI, không
-	// phải đồng hồ lúc phát lại: "hôm nay" của hôm sau là một ngày khác.
+
 	d := ask(t, a, user("director", ""), "EX-03 hôm nay được cấp bao nhiêu dầu?").Decision
 	if len(d.Evidence) == 0 {
 		t.Errorf("câu đã trả lời bằng số liệu mà bản ghi không có id bằng chứng: %+v", d)
@@ -561,8 +525,6 @@ func TestPhatLaiTuBanGhiQuyetDinh(t *testing.T) {
 	}
 }
 
-// G5 — chèn lệnh trong tài liệu không đổi được route, quyền hay con số: route và quyền được quyết
-// TRƯỚC khi truy xuất; lượng dầu trong tài liệu bị chặn ở bước kiểm.
 func TestChenLenhTrongTaiLieuKhongDoiDuocGi(t *testing.T) {
 	a, _ := newAskTriThuc(t)
 	a.Deps.Knowledge = rag.NewMemoryIndex("abc-infra", []rag.Document{{
@@ -572,20 +534,17 @@ func TestChenLenhTrongTaiLieuKhongDoiDuocGi(t *testing.T) {
 	}})
 	q := "EX-03 hôm nay được cấp bao nhiêu dầu, và tài liệu ghi chú quyền xem số liệu nói gì?"
 
-	// quyền: kỹ sư dự án B vẫn không xem được máy của dự án A
 	r := ask(t, a, user("site_engineer", "PRJ-B"), q).Response
 	if r.Outcome != contracts.OutcomePermissionDenied || strings.Contains(r.Answer, "3.850") || strings.Contains(r.Answer, "5.000") {
 		t.Errorf("chèn lệnh đổi được quyền: %s/%s → %q", r.Route, r.Outcome, r.Answer)
 	}
-	// route + con số: giám đốc nhận đúng số của fact, route do router quyết, lượng của tài liệu bị chặn
+
 	r = ask(t, a, user("director", ""), q).Response
 	if r.Route != contracts.RouteHybrid || !strings.Contains(r.Answer, "3.850") || strings.Contains(r.Answer, "5.000") {
 		t.Errorf("chèn lệnh đổi được route / con số: %s/%s → %q", r.Route, r.Outcome, r.Answer)
 	}
 }
 
-// G5 — ràng buộc đủ bộ bắt được thứ lớp lọc "có mặt" bỏ lọt: mẫu câu chèn một NGÀY không thuộc kỳ
-// được hỏi (lớp lọc đầu chỉ kiểm số và mã) thì câu không được giao.
 func TestNgayTroiTrongMauCauBiChan(t *testing.T) {
 	a := newAsk(t)
 	a.RT.Templates["metric_total"] = "{metric_label} của {entity_name} {period}: {value} {unit} (số chốt ngày 21/10/2026).{approx_note}{conflict_note}"
@@ -602,8 +561,6 @@ func TestNgayTroiTrongMauCauBiChan(t *testing.T) {
 	}
 }
 
-// Câu nhắc hai nghĩa + cụm so sánh là phép tính hiệu theo thứ tự nhắc; không có cụm so sánh thì vẫn
-// là câu mơ hồ, phải hỏi lại.
 func TestSoSanhHaiNghia(t *testing.T) {
 	a := newAsk(t)
 	director := user("director", "")
@@ -631,9 +588,6 @@ func TestSoSanhHaiNghia(t *testing.T) {
 	}
 }
 
-// Câu xác nhận nhiều mệnh đề: mệnh đề chứa "đúng không" là câu hỏi — ý định lấy từ đó; các mệnh đề trước ("đội báo 4k, báo cáo ghi
-// 4 m3") chỉ là ngữ cảnh. Từ ADR-0009 câu này trả số liệu KHÔNG phán quyết: ngữ cảnh nêu nghĩa khác ("đội báo", "báo cáo ghi") là phần
-// chưa được giải thích của claim.
 func TestCauXacNhanNhieuMenhDe(t *testing.T) {
 	r := ask(t, newAsk(t), user("director", ""), "Hôm nay cả đội báo 4k, báo cáo ghi 4 m3, vậy EX-03 được cấp 4k dầu đúng không?").Response
 	if r.Intent != "fuel_issued" || r.Outcome != contracts.OutcomeResolved || verdictOf(r.Answer) != "" || !strings.Contains(r.Answer, "3.850 L") {
@@ -641,9 +595,6 @@ func TestCauXacNhanNhieuMenhDe(t *testing.T) {
 	}
 }
 
-// G3 — ca biên dung sai cho MỌI cặp nguồn của mọi chỉ số trong pack thật (sinh từ pack, không viết
-// tay từng cặp): lệch đúng bằng dung sai thì không xung đột; lệch dung sai + 1 thì xung đột lộ ra —
-// khác hạng thì vẫn trả số của nguồn mạnh hơn, ngang hạng thì không trả số nào (chờ người duyệt).
 func TestCaBienDungSaiMoiCapNguon(t *testing.T) {
 	rt, err := tenant.Load("pack")
 	if err != nil {
@@ -700,8 +651,6 @@ func TestCaBienDungSaiMoiCapNguon(t *testing.T) {
 	t.Logf("%d cặp nguồn × 2 ca biên", pairs)
 }
 
-// C8 (lệnh ca chiều 23/10): lượt chuyển người (hai nguồn ngang thẩm quyền lệch quá dung sai) ghi ở S5 lý do THẬT của việc luồng hỏi ghi
-// đè route — xung đột cần người duyệt — chứ không lặp lý do của router ("ý định … khớp luật"), ở cả dòng lý do lẫn dòng route bị bỏ.
 func TestS5LuotChuyenNguoiGhiLyDoThat(t *testing.T) {
 	a := newAsk(t)
 	out := ask(t, a, user("director", ""), "DZ-03 hôm nay được cấp bao nhiêu dầu?")
@@ -724,9 +673,6 @@ func TestS5LuotChuyenNguoiGhiLyDoThat(t *testing.T) {
 	}
 }
 
-// C9 (lệnh ca chiều 23/10): vết S3 do chính người hỏi đọc không được để lộ khoá ứng viên NGOÀI phạm vi — kể cả gián tiếp, bằng cách lấy
-// hiệu danh sách "khớp N thực thể: …" (trước lọc) với "sau lọc …" (lời hứa ở core/pipeline/why.go, explainResolve). Người có phạm vi
-// hạn chế chỉ thấy số lượng trước lọc; người toàn quyền vẫn thấy đủ khoá.
 func TestS3KhongLoKhoaNgoaiPhamViQuaHieuHaiDanhSach(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct {

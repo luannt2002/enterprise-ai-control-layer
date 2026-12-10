@@ -13,8 +13,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// Quyết định có kiểu: gửi đúng khuôn (model, state, câu chọn một kèm mô tả nhãn / mệnh đề có-không), đọc xác suất; chặn phản hồi thiếu
-// nhãn, thừa nhãn, không cộng thành 1, ngoài [0, 1], thiếu mệnh đề; thử lại khi 429. Máy chủ giả trên máy.
 func TestDecide(t *testing.T) {
 	var reply string
 	fail429 := 1
@@ -54,10 +52,10 @@ func TestDecide(t *testing.T) {
 		t.Fatalf("Choice: %v %v %q (429 còn %d)", p, err, m, fail429)
 	}
 	for _, sai := range []string{
-		`{"answers":{"q":{"probabilities":{"so_lieu":1}}}}`,                           // thiếu nhãn
-		`{"answers":{"q":{"probabilities":{"so_lieu":0.5,"quy_trinh":0.3,"x":0.2}}}}`, // thừa nhãn
-		`{"answers":{"q":{"probabilities":{"so_lieu":0.5,"quy_trinh":0.3}}}}`,         // không cộng thành 1
-		`{"answers":{"q":{"probabilities":{"so_lieu":1.5,"quy_trinh":-0.5}}}}`,        // ngoài [0, 1]
+		`{"answers":{"q":{"probabilities":{"so_lieu":1}}}}`,
+		`{"answers":{"q":{"probabilities":{"so_lieu":0.5,"quy_trinh":0.3,"x":0.2}}}}`,
+		`{"answers":{"q":{"probabilities":{"so_lieu":0.5,"quy_trinh":0.3}}}}`,
+		`{"answers":{"q":{"probabilities":{"so_lieu":1.5,"quy_trinh":-0.5}}}}`,
 		`{"answers":{}}`,
 	} {
 		reply = sai
@@ -84,7 +82,6 @@ func TestDecide(t *testing.T) {
 	}
 }
 
-// Trần TỔNG của một quyết định, kể cả thử lại: máy chủ chậm thì lỗi quá giờ trong trần, không chờ theo từng lần gửi × số lần thử lại.
 func TestDecideTranTong(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {

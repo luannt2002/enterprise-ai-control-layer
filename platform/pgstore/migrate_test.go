@@ -16,8 +16,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// Nhiều tiến trình Migrate CÙNG LÚC trên database trống (go test chạy song song nhiều gói đều gọi Migrate; nhiều bản app cùng khởi
-// động) phải xếp hàng, không đua nhau CREATE TABLE / ghi schema_migrations: mọi lời gọi thành công, mỗi tệp được áp đúng một lần.
 func TestMigrateDongThoiTrenDBTrong(t *testing.T) {
 	_, admin, app := open(t)
 	const rounds, workers = 3, 12
@@ -58,12 +56,6 @@ func TestMigrateDongThoiTrenDBTrong(t *testing.T) {
 	}
 }
 
-// F-036 / ADR-0017: migration nhận diện bằng checksum nội dung, không chỉ bằng tên tệp. Trên database riêng của test:
-//   - dòng ghi bởi Migrate mang checksum = sha256 của tệp; bảng schema_migrations kiểu cũ (chưa có cột) được thêm cột và điền khi gặp lại;
-//   - (a) đã áp mà nội dung tệp đổi ⇒ lỗi, không áp gì;
-//   - (b) đã áp dưới tên khác (số tệp đổi trong merge: DB dev từng có 0006_kho_bao_cao_ngay trước khi tệp thành 0009) ⇒ lỗi nêu cả hai tên,
-//     KHÔNG chạy lại — cả khi dòng cũ chưa có checksum (nhận theo phần tên sau số);
-//   - dòng thừa không trùng tệp nào đang chờ (DB dev thật có 0004/0005/0006_tai_lieu_phien_ban bên cạnh 0007) ⇒ không báo oan.
 func TestMigrateDanhTinhBangChecksum(t *testing.T) {
 	_, admin, app := open(t)
 	fa, _ := freshDB(t, admin, app)
@@ -134,14 +126,12 @@ func TestMigrateDanhTinhBangChecksum(t *testing.T) {
 	}
 	same("sau Migrate trên DB trống")
 
-	// bảng kiểu cũ (Migrate trước F-036 dựng): chưa có cột checksum ⇒ thêm cột, điền theo tệp hiện tại, không áp lại gì
 	exec("ALTER TABLE schema_migrations DROP COLUMN checksum")
 	if err := pgstore.Migrate(ctx, fa); err != nil {
 		t.Fatalf("Migrate trên schema_migrations kiểu cũ: %v", err)
 	}
 	same("sau khi điền checksum cho dòng cũ")
 
-	// (a) nội dung đổi sau khi áp
 	exec("UPDATE schema_migrations SET checksum = repeat('0', 64) WHERE version = '0003_kho_vet_ben.sql'")
 	refuse("checksum lệch", "0003_kho_vet_ben.sql", "nội dung tệp đã đổi")
 	exec("UPDATE schema_migrations SET checksum = NULL WHERE version = '0003_kho_vet_ben.sql'")
@@ -150,8 +140,6 @@ func TestMigrateDanhTinhBangChecksum(t *testing.T) {
 	}
 	same("sau khi trả checksum")
 
-	// (b) đã áp dưới tên khác: đổi số (dòng có checksum, và dòng cũ chưa có checksum — nhận theo phần tên sau số) và đổi hẳn tên (chỉ
-	// checksum nhận ra)
 	for _, c := range []struct{ old, sum string }{
 		{"0006_kho_bao_cao_ngay.sql", "checksum"}, {"0006_kho_bao_cao_ngay.sql", "NULL"}, {"0009_bao_cao_cu.sql", "checksum"},
 	} {
@@ -164,16 +152,12 @@ func TestMigrateDanhTinhBangChecksum(t *testing.T) {
 		same("sau khi trả tên")
 	}
 
-	// dòng thừa không trùng tệp đang chờ nào: không báo oan
 	exec("INSERT INTO schema_migrations (version) VALUES ('0004_tai_lieu_phien_ban.sql')")
 	if err := pgstore.Migrate(ctx, fa); err != nil {
 		t.Errorf("dòng thừa không đụng tệp nào đang chờ mà Migrate lỗi: %v", err)
 	}
 }
 
-// F-037 (phần migration, 0010): MỌI bảng có cột tenant_id chặn tenant rỗng ở lược đồ — danh sách lấy từ CATALOG, nên bảng mới quên CHECK
-// cũng đỏ ở đây. Nâng cấp kho ĐANG CÓ dữ liệu: dòng hợp lệ còn nguyên; có dòng tenant rỗng thì cả tệp hoàn tác (đóng mặc định như 0005, C3),
-// dọn xong thì áp được; chính tệp chạy lại trần không lỗi.
 func TestMigration0010TenantKhongRong(t *testing.T) {
 	_, admin, app := open(t)
 	fa, _ := freshDB(t, admin, app)
@@ -215,7 +199,6 @@ func TestMigration0010TenantKhongRong(t *testing.T) {
 		t.Errorf("vai quản trị ghi tenant rỗng vào document_vectors: muốn check_violation (23514), được %v", err)
 	}
 
-	// đưa kho về trước 0010, có dữ liệu hợp lệ và MỘT dòng tenant rỗng
 	news := []string{"entities", "entity_aliases", "facts", "documents", "decision_records", "quarantine_records", "usage_records", "document_vectors"}
 	for _, table := range news {
 		exec("ALTER TABLE " + table + " DROP CONSTRAINT " + table + "_tenant_khong_rong")

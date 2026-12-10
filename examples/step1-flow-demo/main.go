@@ -1,11 +1,3 @@
-// main.go — File chạy độc lập giúp bạn đục & nhìn tận mắt toàn bộ Step 1 (Data Digestion)
-// và luồng chạy tiếp của enterprise-ai-control-layer.
-//
-// CÁCH DÙNG:
-//  1. Tự thêm/sửa các câu bạn muốn thử vào biến danh sách `testInputs` ngay bên dưới.
-//  2. Chạy ĐÚNG 1 LỆNH NÀY (không cần truyền thêm cờ gì):
-//     cd <thư mục gốc của repo>
-//     GOMAXPROCS=2 go run ./examples/step1-flow-demo
 package main
 
 import (
@@ -29,27 +21,20 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/simulations/fixtures"
 )
 
-// ============================================================================
-// CHỌN BÀI ĐANG HỌC ("1_ingestion" | "2_normalize" | "3_source_of_truth" | "all")
-// ============================================================================
 const activeLesson = "1_ingestion"
 
-// DANH SÁCH TIN NHẮN CHO BÀI 1 (INGESTION) — TỰ DO THÊM / SỬA / XÓA TẠI ĐÂY
 var testMessages = []string{
 	`{"record_id":"msg-1","text":"máy 03 lấy 4k dầu","sent_at":"2026-10-19T08:00:00+07:00","sender":"A"}`,
-	`{"record_id":"msg-2","text":"máy 03 lấy 4k dầu","sent_at":"2026-10-19T08:05:00+07:00","sender":"A"}`,   // gửi đúp sau 5 phút
-	`{"record_id":"msg-3","text":"hôm nay trời mưa to","sent_at":"2026-10-19T09:00:00+07:00","sender":"B"}`, // không nhắc máy
-	`{"record_id":"msg-4","text":"máy 03 chạy rất êm","sent_at":"2026-10-19T10:00:00+07:00","sender":"B"}`,  // thiếu số lượng
+	`{"record_id":"msg-2","text":"máy 03 lấy 4k dầu","sent_at":"2026-10-19T08:05:00+07:00","sender":"A"}`,
+	`{"record_id":"msg-3","text":"hôm nay trời mưa to","sent_at":"2026-10-19T09:00:00+07:00","sender":"B"}`,
+	`{"record_id":"msg-4","text":"máy 03 chạy rất êm","sent_at":"2026-10-19T10:00:00+07:00","sender":"B"}`,
 }
 
-// ============================================================================
-// DANH SÁCH CÂU TEST CHO BÀI 2 (NORMALIZE & APP)
-// ============================================================================
 type testInput struct {
-	Name     string // tên gợi nhớ cho ca test
-	Text     string // câu chữ bất kỳ bạn muốn đưa vào hệ thống
-	Scope    string // để "" mặc định, hoặc "fuel_report" nếu muốn thử ngữ cảnh báo cáo dầu
-	RunAppS0 bool   // true = chạy luôn qua toàn bộ App S0 -> S10; false = chỉ chạy S2 Normalize + S3 Entity
+	Name     string
+	Text     string
+	Scope    string
+	RunAppS0 bool
 }
 
 var testInputs = []testInput{
@@ -80,7 +65,6 @@ func main() {
 	ctx := context.Background()
 	now := time.Date(2026, 10, 19, 10, 0, 0, 0, time.FixedZone("ICT", 7*3600))
 
-	// Nạp pack cấu hình nghiệp vụ của tenant mẫu (construction)
 	rt, err := tenant.Load("tenants/construction/pack")
 	must(err, "nạp pack")
 	dir, err := fixtures.LoadDirectory("tenants/construction/seed/entities.yaml")

@@ -13,7 +13,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-// nhungDem là embedder giả tất định, đếm số chữ đã nhúng; vector = (độ dài chữ, số dấu cách, 1).
 type nhungDem struct {
 	ten string
 	dem int
@@ -30,7 +29,6 @@ func (e *nhungDem) Embed(_ context.Context, texts []string, _ bool) ([][]float32
 	return out, nil
 }
 
-// nhungCho chặn lời gọi embedder đầu tiên tới khi đóng cho (boQua = các lời gọi sau không chặn).
 type nhungCho struct {
 	*nhungDem
 	cho, vao chan struct{}
@@ -45,9 +43,6 @@ func (e *nhungCho) Embed(ctx context.Context, texts []string, q bool) ([][]float
 	return e.nhungDem.Embed(ctx, texts, q)
 }
 
-// Vector của tri thức trên PG (migration 0008): chưa nhúng thì lượt hỏi báo lỗi dữ liệu nêu cách sửa; nhúng lại chỉ nhúng chữ mới và
-// xoá vector của chữ đã bỏ; chỉ mục giữ sẵn được DÙNG LẠI khi không có gì đổi (dấu nạp nhanh khớp dấu dựng) và dựng lại sau khi nhúng;
-// tenant khác và không gian vector khác không dùng được vector này.
 func TestVectorTriThucPG(t *testing.T) {
 	admin, app := EnvDSN()
 	if admin == "" || app == "" {
@@ -75,7 +70,7 @@ func TestVectorTriThucPG(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		_ = s.Load(tctx, nil, nil, nil)
-		_, _, _ = s.EmbedKnowledge(ctx, tenant) // kho rỗng ⇒ xoá mọi vector của tenant thử
+		_, _, _ = s.EmbedKnowledge(ctx, tenant)
 	})
 	if err := s.Load(tctx, nil, nil, doc("2. Lưu hồ sơ.")); err != nil {
 		t.Fatal(err)
@@ -86,7 +81,7 @@ func TestVectorTriThucPG(t *testing.T) {
 	if e.dem != 0 {
 		t.Errorf("kho chưa nhúng: lượt hỏi không được gửi câu hỏi ra embedder, đã gửi %d chữ", e.dem)
 	}
-	// nhung nhúng lại kho, trả số chữ embedder thực sự nhận (câu hỏi của các lượt hỏi không tính).
+
 	nhung := func() (added, removed, sent int, err error) {
 		truoc := e.dem
 		added, removed, err = s.EmbedKnowledge(ctx, tenant)
@@ -110,7 +105,6 @@ func TestVectorTriThucPG(t *testing.T) {
 		t.Error("nhúng lại không thêm / xoá gì mà chỉ mục bị dựng lại")
 	}
 
-	// Sửa một bước: lượt hỏi báo thiếu vector cho tới khi nhúng lại; nhúng lại chỉ nhúng chữ mới, xoá vector của chữ cũ.
 	if err := s.Load(tctx, nil, nil, doc("2. Lưu hồ sơ tại ban quản lý.")); err != nil {
 		t.Fatal(err)
 	}
@@ -128,16 +122,14 @@ func TestVectorTriThucPG(t *testing.T) {
 		t.Errorf("sau khi nhúng lại: %v", err)
 	}
 
-	// Hai lần nhúng chạy đua: lần 1 chạy trên kho cũ, kẹt lúc gọi embedder; trong lúc đó kho đổi và lần 2 nhúng xong. Lần 1 chạy tiếp
-	// không được xoá vector của kho mới (soát độc lập 23/10).
 	cham := &nhungCho{nhungDem: e, cho: make(chan struct{}), vao: make(chan struct{})}
 	s.Semantic = &rag.Semantic{Embedder: cham}
-	if err := s.Load(tctx, nil, nil, doc("2. Lưu hồ sơ bản cứng.")); err != nil { // chữ mới ⇒ lần 1 phải gọi embedder
+	if err := s.Load(tctx, nil, nil, doc("2. Lưu hồ sơ bản cứng.")); err != nil {
 		t.Fatal(err)
 	}
 	xong := make(chan error)
 	go func() { _, _, err := s.EmbedKnowledge(ctx, tenant); xong <- err }()
-	<-cham.vao // lần 1 đang trong embedder, đã chốt "kho cũ"
+	<-cham.vao
 	if err := s.Load(tctx, nil, nil, doc("2. Lưu hồ sơ bản mềm.")); err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +146,6 @@ func TestVectorTriThucPG(t *testing.T) {
 	}
 	s.Semantic = &rag.Semantic{Embedder: e}
 
-	// Tenant khác cùng tài liệu: không thấy vector của tenant này (RLS) ⇒ báo thiếu, không dùng nhờ.
 	other := contracts.TenantID(string(tenant) + "-khac")
 	octx := contracts.WithTenant(ctx, other)
 	t.Cleanup(func() { _ = s.Load(octx, nil, nil, nil) })
@@ -173,14 +164,12 @@ func TestVectorTriThucPG(t *testing.T) {
 		t.Errorf("RLS: tenant khác đọc được %d dòng vector, %v", n, err)
 	}
 
-	// Đổi model (không gian vector khác): vector cũ không bị so nhầm.
 	s.Semantic = &rag.Semantic{Embedder: &nhungDem{ten: "gia-khac/3"}}
 	if _, err := s.Retrieve(tctx, pr, "biên bản nghiệm thu", 3); contracts.FaultOf(err) != contracts.FaultData {
 		t.Errorf("đổi không gian vector mà không báo thiếu: %v", err)
 	}
 	s.Semantic = &rag.Semantic{Embedder: e}
 
-	// Kho rỗng: nhúng lại xoá HẾT vector của tenant (soát độc lập 23/10: trước đây ANY(NULL) không xoá gì, để rác).
 	if err := s.Load(tctx, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +182,6 @@ func TestVectorTriThucPG(t *testing.T) {
 		t.Errorf("kho rỗng còn %d dòng vector, %v", n, err)
 	}
 
-	// Không cấu hình embedding: EmbedKnowledge là lỗi cấu hình, không lặng lẽ không làm gì.
 	s2 := &Store{pool: s.pool}
 	if _, _, err := s2.EmbedKnowledge(ctx, tenant); contracts.FaultOf(err) != contracts.FaultCode {
 		t.Errorf("chưa cấu hình embedding: muốn lỗi cấu hình, được %v", err)

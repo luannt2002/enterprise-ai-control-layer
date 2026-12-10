@@ -1,4 +1,3 @@
-// Lệnh gen sinh bộ dữ liệu WIN từ world.yaml theo CONTRACT.md (cạnh world.yaml).
 package main
 
 import (

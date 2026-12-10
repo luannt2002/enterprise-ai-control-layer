@@ -2,7 +2,6 @@ package pgstore
 
 import "testing"
 
-// Khoá nạp theo tenant: tất định, khác nhau giữa các tenant (tenant khác nhau không chờ nhau) và không trùng khoá của Migrate.
 func TestLoadLockKey(t *testing.T) {
 	a, b := loadLockKey("abc-infra"), loadLockKey("def-build")
 	if a == b {

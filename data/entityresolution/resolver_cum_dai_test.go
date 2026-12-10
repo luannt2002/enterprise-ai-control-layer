@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// Cụm dài nhất thắng (resolver.go: "máy xúc 03" thắng "máy 03" thắng "03"): khi một bí danh là TIỀN TỐ của bí danh dài hơn
-// thì phải nhận bí danh dài. Đột biến đảo thứ tự khớp (n36 G2b) từng sống vì danh mục test không có cặp tiền tố như vậy.
 func TestResolveCumDaiNhatThang(t *testing.T) {
 	d := MemoryDirectory{
 		{ID: "a", Type: "equipment", Key: "EX-03", Name: "Máy xúc EX-03", Aliases: []Alias{{Text: "máy 03"}}},

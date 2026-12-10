@@ -1,10 +1,5 @@
 package reports
 
-// Khoá tuần tự hoá TR3 (HOP-DONG §5.6 mục 2; LC74; đột biến DB26). Ba lớp kiểm:
-//   - xác định, không cần PG: bọc giao dịch của kho bộ nhớ để GHI LẠI thứ tự khoá và lần đọc nhóm; mỗi lần đọc nhóm phải đứng sau khoá của ô đó, và các khoá của một giao dịch tăng dần;
-//   - đua thật (kho PG): hai giao dịch cùng nạp hai bản nghi trùng của hai tệp khác nhau; điểm dừng giữa lúc đọc nhóm và lúc ghi làm đua xảy ra CHẮC CHẮN nếu khoá vắng, không dựa vào lịch chạy;
-//   - tải hỗn hợp (kho PG, R-01): nạp × quyết định × thu hồi × sửa tin đồng thời trên cùng tenant, đòi 0 lần chết khoá (40P01).
-
 import (
 	"context"
 	"fmt"
@@ -32,7 +27,6 @@ func (l *lockRecorder) slotRecords(entity, day string) ([]*Record, error) {
 	return l.txn.slotRecords(entity, day)
 }
 
-// Mỗi lần đọc nhóm đứng sau khoá đúng ô của nó; các khoá của một giao dịch (một lần thử) tăng dần. Chạy trên cả bộ sinh chuỗi sự kiện, gồm sửa tin đổi ô (hai khoá một giao dịch).
 func TestKhoaTuanTu_MoiLanDocNhomCoKhoaTruoc_KhoaTangDan(t *testing.T) {
 	m := NewMemory(testOptions())
 	var attempts [][]string
@@ -85,7 +79,6 @@ func TestKhoaTuanTu_MoiLanDocNhomCoKhoaTruoc_KhoaTangDan(t *testing.T) {
 	}
 }
 
-// Một thao tác phải chạy lại khi cần khoá nhỏ hơn khoá đã giữ, và vẫn cho kết quả đúng (sửa tin đổi ô sang ô có khoá nhỏ hơn).
 func TestKhoaTuanTu_SuaTinDoiOSangOCoKhoaNhoHon_ChayLaiVanDung(t *testing.T) {
 	m := NewMemory(testOptions())
 	ctx, tenant := newCtx("relock")
@@ -116,9 +109,6 @@ func TestKhoaTuanTu_SuaTinDoiOSangOCoKhoaNhoHon_ChayLaiVanDung(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// LC74: hai tiến trình nạp ĐỒNG THỜI hai tệp khác nhau, mỗi tệp một tin; hai tin cùng (máy, ngày, giá trị, đơn vị), cách nhau dưới W; lặp 100 lần, đảo bên khởi động trước.
-
 func TestLC74_HaiTienTrinhDongThoi_DungMotBanAcceptedMotBanHeld(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		for round := 0; round < 100; round++ {
@@ -140,7 +130,6 @@ func TestLC74_HaiTienTrinhDongThoi_DungMotBanAcceptedMotBanHeld(t *testing.T) {
 	})
 }
 
-// raceDeliver cho hai goroutine nạp hai đơn vị, mỗi bên một lô riêng, bắt đầu cùng lúc.
 func raceDeliver(t *testing.T, ctx context.Context, st Store, items ...Item) {
 	t.Helper()
 	start := make(chan struct{})
@@ -151,7 +140,7 @@ func raceDeliver(t *testing.T, ctx context.Context, st Store, items ...Item) {
 		go func(i int, it Item) {
 			defer wg.Done()
 			<-start
-			_, errs[i] = st.Deliver(ctx, fmt.Sprintf("lo-%s-%d", it.Key, i), 1, it) // mã lô cấp mới cho mỗi lần gọi (§3.8), kể cả khi hai bên giao cùng một khoá
+			_, errs[i] = st.Deliver(ctx, fmt.Sprintf("lo-%s-%d", it.Key, i), 1, it)
 		}(i, it)
 	}
 	close(start)
@@ -167,8 +156,6 @@ type barrierSetter interface{ setAfterSlotRead(f func()) }
 
 func (m *Memory) setAfterSlotRead(f func()) { m.afterSlotRead = f }
 
-// DB26: điểm dừng giữa lúc đọc nhóm và lúc ghi làm đua xảy ra CHẮC CHẮN nếu khoá vắng: mỗi bên, sau khi đọc nhóm, đợi bên kia cũng đã đọc (tối đa 400 ms). Có khoá thì bên thứ hai không tới
-// được lần đọc nhóm trước khi bên thứ nhất ghi xong (điểm dừng hết hạn), nên một bản ACCEPTED và một bản HELD; bỏ khoá thì cả hai cùng đọc nhóm rỗng và cùng ACCEPTED (cộng đôi).
 func TestDB26_DiemDungGiuaDocNhomVaGhi_KhoaChanDua(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		bs, ok := env.st.(barrierSetter)
@@ -200,7 +187,6 @@ func TestDB26_DiemDungGiuaDocNhomVaGhi_KhoaChanDua(t *testing.T) {
 	})
 }
 
-// APPLY đính chính mà bản gốc nằm ở ô có khoá NHỎ hơn ô của bản đính chính: khoá thứ hai phá thứ tự tăng dần nên giao dịch phải chạy lại với cả hai ô lấy sẵn (đường getLocked của bản gốc, khác đường settle).
 func TestKhoaTuanTu_ApplyBanGocOOKhacCoKhoaNhoHon_ChayLaiVanDung(t *testing.T) {
 	m := NewMemory(testOptions())
 	ctx, tenant := newCtx("relockap")
@@ -227,15 +213,10 @@ func TestKhoaTuanTu_ApplyBanGocOOKhacCoKhoaNhoHon_ChayLaiVanDung(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// R-01 (soát 23/10): nạp × quyết định × thu hồi × sửa tin ĐỒNG THỜI trên CÙNG tenant của kho PG. Chuỗi chờ vòng cần một giao dịch giữ khoá hàng trong lúc chờ khoá tư vấn
-// của một ô (ô đích của sửa tin / CHOOSE / CORRECT / APPLY, hay ô mới của bản ghi), còn giao dịch giữ khoá ô đó chờ chính hàng ấy (UPDATE, hay khoá ngoại của dòng sổ
-// DUPLICATE trỏ bản ghi). Đòi 0 lần 40P01, 0 lỗi ngoài lệnh bị từ chối (nhãn input), và sau mỗi vòng: điểm bất động TR3, số dòng sổ = số lần giao thành công (BB1).
-// Vòng chẵn "nóng": mọi bản có ô nằm cùng MỘT ô, bản không có ô (thực thể mơ hồ, cách ly) được quyết định hay sửa vào ô đó.
 func TestPG_R01_ThaoTacHonHopDongThoi_KhongChetKhoa(t *testing.T) {
 	st, _ := pgSetup(t)
 	pg := NewPG(st, testOptions())
-	const workers, perWorker, rounds = 6, 25, 98 // 14.700 thao tác (người soát đo trên 14.608); 6 kết nối: container PG 1 GiB dùng chung, đừng tăng
+	const workers, perWorker, rounds = 6, 25, 98
 	ops, deadlocks := 0, 0
 	var others []string
 	for round := 0; round < rounds; round++ {
@@ -260,7 +241,7 @@ func TestPG_R01_ThaoTacHonHopDongThoi_KhongChetKhoa(t *testing.T) {
 						if isDeliver {
 							delivered++
 						}
-					case contracts.FaultOf(err) == contracts.FaultInput: // lệnh bị từ chối: bình thường dưới tải ngẫu nhiên
+					case contracts.FaultOf(err) == contracts.FaultInput:
 					case sqlState(err) == "40P01":
 						deadlocks++
 					default:
@@ -288,8 +269,6 @@ func TestPG_R01_ThaoTacHonHopDongThoi_KhongChetKhoa(t *testing.T) {
 	}
 }
 
-// r01Op chạy MỘT thao tác ngẫu nhiên (giao 45%, quyết định 30%, thu hồi 10%, sửa tin 15%). Giao vào sáu khoá k0..k5 (TR1, TR2, id_conflict xảy ra thường); ba loại còn
-// lại nhắm một bản ghi bất kỳ đang có. Trả true nếu là lần giao.
 func r01Op(ctx context.Context, st Store, rng *rand.Rand, hot bool, batch string) (bool, error) {
 	if rng.Intn(100) < 45 {
 		_, err := st.Deliver(ctx, batch, 1, r01Item(rng, fmt.Sprintf("k%d", rng.Intn(6)), hot))
@@ -320,8 +299,6 @@ func r01Day(rng *rand.Rand, hot bool) string {
 	return []string{"2026-10-19", "2026-10-20", "2026-10-21"}[rng.Intn(3)]
 }
 
-// r01Item: một người gửi chung và bốn nguyên văn để TR2 trỏ chéo giữa các khoá; một phần HELD không có ô hay HELD đính chính, để CHOOSE / CORRECT / APPLY và sửa tin chuyển
-// bản ghi giữa các ô.
 func r01Item(rng *rand.Rand, key string, hot bool) Item {
 	mods := []func(*Item){withSender("S1"), withRaw(fmt.Sprintf("tin %d", rng.Intn(4))), withDay(r01Day(rng, hot))}
 	if !hot && rng.Intn(2) == 0 {
@@ -341,7 +318,6 @@ func r01Item(rng *rand.Rand, key string, hot bool) Item {
 	return mk(key, []int{0, 20, 40, 55, 70}[rng.Intn(5)], mods...)
 }
 
-// r01Command chọn quyết định theo trạng thái đọc được (có thể đã cũ: lệnh bị từ chối vẫn là một giao dịch ghi audit dưới khoá).
 func r01Command(rng *rand.Rand, r Record, hot bool) Command {
 	cmd := Command{Key: r.Key, Actor: "pm-1", Why: "thử tải"}
 	switch r.Reason {

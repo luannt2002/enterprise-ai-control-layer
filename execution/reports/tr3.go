@@ -9,22 +9,8 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// Bước 3b: TR3, nghi trùng trong cửa sổ W (HOP-DONG §5.1, §5.6).
-//
-// settle là MỘT bước duy nhất chạy ở cuối MỌI thao tác làm đổi kho (nạp, quyết định, thu hồi, sửa tin), trong cùng giao dịch, dưới khoá của các ô bị chạm. Nó không biết
-// sự kiện nào vừa xảy ra: nó chỉ nhìn các ô (thực thể, ngày xảy ra) đã chạm và đưa chúng về trạng thái giữ ba điều (điểm bất động; mọi bước chỉ SIẾT, không bao giờ nới):
-//
-//	(1) hai bản liền kề trong nhóm, cách ≤ W, mà người chưa xét cặp thì bản đứng sau không ACCEPTED (§5.6 mục 1, 3, 4 (b));
-//	(2) bản HELD possible_duplicate luôn trỏ đúng bản đứng ngay trước nó trong nhóm, hoặc rỗng kèm chi tiết khi không còn (§5.6 mục 1, 4 (a));
-//	(3) bản REJECTED bởi MARK_DUPLICATE mà bản được giữ của nó thôi được tính, vì BẤT KỲ lý do gì, thì quay lại HELD possible_duplicate (§5.6 mục 4 (c); R6-01).
-//
-// "Được tính" của bản được giữ k đối với bản bị bác b: k đang ở đúng nhóm của b (ACCEPTED hoặc HELD possible_duplicate), hoặc k cũng đang REJECTED bởi MARK_DUPLICATE (khi
-// đó k đã đi theo bản được giữ của nó; nếu bản đó rời nhóm thì chính k quay lại HELD và từ đó k được tính). Mọi trạng thái khác của k (RETRACTED, SUPERSEDED, đổi nhóm, HELD vì
-// lý do khác, QUARANTINED, mất bản ghi) là "thôi được tính". Vì kiểm theo trạng thái chứ không theo đường đi, một đường rời nhóm mới thêm sau này không phải nhớ gọi thêm việc nào.
-
 const maxSettleRounds = 64
 
-// settle chạy tới điểm bất động trên các ô đã chạm. Mỗi vòng chỉ có thể: ACCEPTED hoặc REJECTED thành HELD, hoặc nối lại duplicate_of; không có bước ngược lại, nên dừng.
 func (c *opctx) settle() error {
 	for round := 0; round < maxSettleRounds; round++ {
 		slots := c.sortedSlots()
@@ -32,7 +18,7 @@ func (c *opctx) settle() error {
 		for i, s := range slots {
 			refs[i] = lockRef{slot: s}
 		}
-		if err := c.ensureLocks(refs); err != nil { // mọi ô sẽ đọc được khoá một lượt, theo thứ tự khoá tăng dần
+		if err := c.ensureLocks(refs); err != nil {
 			return err
 		}
 		changed := false
@@ -54,10 +40,9 @@ func (c *opctx) settle() error {
 	return contracts.Errorf(contracts.FaultCode, "TR3 không tới được điểm bất động sau "+strconv.Itoa(maxSettleRounds)+" vòng (mọi bước chỉ siết nên đáng lẽ phải dừng)")
 }
 
-// settleSlot đưa các bản ghi của MỘT ô về điểm bất động (một vòng); trả true nếu có bản đổi.
 func (c *opctx) settleSlot(recs []*Record) (bool, error) {
 	changed := false
-	// (3) bản bị bác mà bản được giữ thôi được tính
+
 	for _, b := range recs {
 		if b.Disposition != DispRejected || b.Decision != DecMarkDuplicate {
 			continue
@@ -72,11 +57,11 @@ func (c *opctx) settleSlot(recs []*Record) (bool, error) {
 		c.returnToHeld(b)
 		changed = true
 	}
-	// (1) và (2) theo từng nhóm, theo thứ tự chuẩn (sent_at, unit_key)
+
 	w := c.opt.window()
 	groups := map[groupKey][]*Record{}
 	var order []groupKey
-	for _, r := range recs { // recs đã sắp theo unit_key nên thứ tự các nhóm tất định
+	for _, r := range recs {
 		if !inGroup(r) {
 			continue
 		}
@@ -114,7 +99,6 @@ func (c *opctx) settleSlot(recs []*Record) (bool, error) {
 	return changed, nil
 }
 
-// keptOf tìm bản được giữ của b: trong ô trước (bản mới nhất), không có thì đọc theo khoá (bản đã chuyển ô).
 func (c *opctx) keptOf(b *Record, recs []*Record) (*Record, error) {
 	for _, r := range recs {
 		if r.Key == b.DuplicateOf {
@@ -137,8 +121,6 @@ func keptCounts(b, k *Record) bool {
 	return inGroup(k) && groupOf(k) == groupOf(b)
 }
 
-// returnToHeld đưa bản bị bác về hàng chờ: HELD possible_duplicate, có người nhận; quyết định MARK_DUPLICATE cũ còn ở bản ghi và lịch sử (BB7 ngoại lệ có tên). duplicate_of giữ tạm
-// giá trị cũ (bản được giữ đã rời nhóm) để vòng nhóm ngay sau nối lại sang bản đứng ngay trước, hoặc để trống kèm chi tiết.
 func (c *opctx) returnToHeld(b *Record) {
 	from := b.Disposition
 	c.touch(b)
@@ -150,7 +132,6 @@ func (c *opctx) returnToHeld(b *Record) {
 	c.hist(b, EventReturnedToHeld, from, ActorTR3, b.Detail+c.causeSuffix(), "")
 }
 
-// hold chuyển bản ACCEPTED thành HELD possible_duplicate trỏ bản đứng ngay trước (§5.6 mục 1: đánh giá lại chỉ siết).
 func (c *opctx) hold(r, p *Record, w time.Duration) {
 	from := r.Disposition
 	c.touch(r)
@@ -162,7 +143,6 @@ func (c *opctx) hold(r, p *Record, w time.Duration) {
 	c.hist(r, EventTR3Hold, from, ActorTR3, r.Detail+c.causeSuffix(), "")
 }
 
-// relink nối lại duplicate_of của bản HELD possible_duplicate sang bản đứng ngay trước mới (p), hoặc để trống kèm chi tiết khi không còn. Bản vẫn HELD: máy không nhả.
 func (c *opctx) relink(r, p *Record, w time.Duration) {
 	old := r.DuplicateOf
 	c.touch(r)
@@ -183,7 +163,6 @@ func (c *opctx) relink(r, p *Record, w time.Duration) {
 	}
 }
 
-// leftWhy mô tả vì sao bản oldKey không còn là bản đứng trước (đọc từ trạng thái hiện tại của nó); r là bản đang so.
 func (c *opctx) leftWhy(oldKey string, r *Record) string {
 	o, _ := c.get(oldKey)
 	switch {

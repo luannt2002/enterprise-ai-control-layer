@@ -8,15 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/luannt2002/enterprise-ai-control-layer/core/policy"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/sourceoftruth"
-	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/router"
 )
 
-// loadFakePack nạp policy.yaml và metrics.yaml của pack GIẢ trong testdata đúng như tenant.Load làm với hai tệp đó
-// (giải mã chặt, Validate, Compile): tools.go kiểm chéo với kết quả này, không đọc hai tệp ấy lần nữa.
-func loadFakePack(t *testing.T) (router.Policy, *sourceoftruth.Catalog) {
+func loadFakePack(t *testing.T) (policy.Policy, *sourceoftruth.Catalog) {
 	t.Helper()
-	var pol router.Policy
+	var pol policy.Policy
 	if err := decodeStrict(filepath.Join("testdata", "pack", "policy.yaml"), &pol); err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +35,6 @@ func loadFakePack(t *testing.T) (router.Policy, *sourceoftruth.Catalog) {
 	return pol, cat
 }
 
-// packWith dựng thư mục pack chỉ có tools.yaml với nội dung cho trước.
 func packWith(t *testing.T, toolsYAML string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -69,18 +66,17 @@ func TestLoadToolsPackGiaHopLe(t *testing.T) {
 	}
 }
 
-// A12 (phần mã): ba luật nạp của §4.3 và các luật phụ; cấu hình hỏng thì không nạp, lỗi gom đủ thông tin để sửa.
 func TestLoadToolsLuatNap(t *testing.T) {
 	const head = "tools:\n  - name: open_discrepancy_ticket\n"
-	writerOnly := router.Policy{Roles: map[string]router.RoleDef{
+	writerOnly := policy.Policy{Roles: map[string]policy.RoleDef{
 		"creator": {Capabilities: []string{"tickets.create", "metrics.read"}, Scope: "all"},
-		"writer":  {Capabilities: []string{"tickets.create"}, Scope: "all"}, // có tickets.create mà thiếu metrics.read
+		"writer":  {Capabilities: []string{"tickets.create"}, Scope: "all"},
 	}}
 	cases := []struct {
 		name    string
 		yaml    string
-		policy  *router.Policy
-		wantErr []string // mọi chuỗi con phải có trong lỗi
+		policy  *policy.Policy
+		wantErr []string
 	}{
 		{"luật 1: tool không khai capability", head + "    metrics: [issue_vs_measured]\n", nil, []string{"open_discrepancy_ticket", "capability"}},
 		{"luật 2: vai có tickets.create thiếu metrics.read", head + "    capability: tickets.create\n    metrics: [issue_vs_measured]\n", &writerOnly, []string{"writer", "metrics.read"}},
@@ -118,7 +114,6 @@ func TestLoadToolsLuatNap(t *testing.T) {
 	}
 }
 
-// Pack không có tools.yaml thì không có lệnh nào (đóng mặc định); không phải lỗi vì tenant có thể chỉ hỏi.
 func TestLoadToolsThieuTep(t *testing.T) {
 	pol, cat := loadFakePack(t)
 	tools, err := LoadTools(t.TempDir(), pol, cat)
@@ -130,7 +125,6 @@ func TestLoadToolsThieuTep(t *testing.T) {
 	}
 }
 
-// Giá trị mặc định: min_abs_diff rỗng là "0" (mọi chênh lệch khác 0); timeout vắng là không có hạn riêng của tool.
 func TestLoadToolsMacDinh(t *testing.T) {
 	pol, cat := loadFakePack(t)
 	tools, err := LoadTools(packWith(t, "tools:\n  - name: open_discrepancy_ticket\n    capability: tickets.create\n    metrics: [issue_vs_measured]\n"), pol, cat)

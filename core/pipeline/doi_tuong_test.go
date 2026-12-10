@@ -11,19 +11,14 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-// modelCauSan là model giả trả đúng câu cho sẵn, claim dẫn đoạn đầu — như model thật diễn đạt lại đoạn nó được đưa.
 type modelCauSan struct{ cau, ten string }
 
 func (m modelCauSan) Generate(_ context.Context, req models.Request) (contracts.Draft, error) {
 	return contracts.Draft{Text: m.cau, Model: m.ten, Claims: []contracts.Claim{{Text: m.cau, EvidenceIDs: []string{req.Evidence[0].ID}}}}, nil
 }
 
-// nhomNghi: nhóm đối tượng loại trừ nhau trên sổ tay ví dụ — đoạn được truy xuất thuộc "Quy trình xin nghỉ phép năm" (tên nguồn), không phải nghỉ thai sản.
 var nhomNghi = [][][]string{{{"nghỉ phép năm"}, {"nghỉ thai sản", "thai sản"}}}
 
-// S9 đối tượng: câu trả lời mang dữ kiện của đối tượng khác cùng nhóm (câu hỏi hay chính câu trả lời nêu đối tượng mà đoạn được trích không nói tới) thì
-// kho không có căn cứ cho đối tượng được hỏi ⇒ INSUFFICIENT_EVIDENCE với câu no_knowledge, vi phạm SUBJECT_MISMATCH ở S9, không trích dẫn. Ba ca không được
-// chặn: (i) không nêu đối tượng; (ii) đúng đối tượng; (iii) pack không khai nhóm thì không chạy.
 func TestKnowledgeKiemDoiTuong(t *testing.T) {
 	for _, c := range []struct {
 		ten  string
@@ -63,8 +58,6 @@ func TestKnowledgeKiemDoiTuong(t *testing.T) {
 	}
 }
 
-// Nhãn cách làm: bản nháp do model viết lại dùng mẫu <mẫu>_model khi pack khai (mẫu chính có thể ghi "trích nguyên văn"); bản nháp trích nguyên văn
-// (model tất định) vẫn dùng mẫu chính; pack cũ không khai mẫu _model thì câu giao như trước.
 func TestKnowledgeMauCauBanNhapModel(t *testing.T) {
 	const hoi = "Nghỉ phép năm phải gửi đơn trước bao lâu?"
 	const dap = "Gửi đơn trước ít nhất 5 ngày làm việc."
@@ -85,7 +78,6 @@ func TestKnowledgeMauCauBanNhapModel(t *testing.T) {
 	}
 }
 
-// khoDoan là chỉ mục giả trả đúng các đoạn cho sẵn — đoạn hàng bảng mà số hiệu bảng chỉ nằm ở TÊN NGUỒN.
 type khoDoan []contracts.Evidence
 
 func (k khoDoan) Retrieve(context.Context, contracts.Principal, string, int) ([]contracts.Evidence, error) {
@@ -97,12 +89,9 @@ func doanBang(id, ten, chu string) contracts.Evidence {
 		Source: contracts.SourceRef{SourceType: "document", Name: ten, DocumentID: id, DocumentVersion: 1}}
 }
 
-// Số hiệu trong TÊN NGUỒN không phải bằng chứng số (thiết kế sau soát KO-5a lượt 2: hai lần nới S9 theo tên nguồn đều lọt số bịa, nên gỡ hẳn). Luật (d)
-// của lời dặn S8 bảo model nêu hai SỐ ĐO và không tự viết số hiệu bảng / mục / mã tài liệu (hệ thống tự ghi nguồn). Model vẫn viết số hiệu thì S9 chặn —
-// đóng khi lỗi, cái giá chấp nhận. Kiểm số ở S9 giữ nguyên như trước KO-5a: số của tên nguồn đứng riêng với nghĩa khác cũng bị chặn.
 func TestKnowledgeSoHieuNguonKhongPhaiBangChung(t *testing.T) {
 	a, _ := soTayAsk(t)
-	// Không đoạn nào mang số 3 trong chữ: số trần của đoạn khớp mọi đơn vị (numberBacked) nên số 3 ở chữ đoạn khác sẽ nuôi "3 ngày" — không phải điều thử ở đây.
+
 	a.Deps.Knowledge = khoDoan{
 		doanBang("BANG-2-4", "Bảng 2.4. Thời hạn duyệt đơn nghỉ phép năm", "| Thời gian duyệt (ngày) | 2 |"),
 		doanBang("BANG-2-6", "Bảng 2.6. Thời hạn duyệt khi vắng trưởng nhóm", "| Thời gian duyệt (ngày) | 4 |"),
@@ -114,16 +103,16 @@ func TestKnowledgeSoHieuNguonKhongPhaiBangChung(t *testing.T) {
 		dap  string
 		want contracts.Outcome
 	}{
-		{"Trưởng nhóm duyệt trong 2 ngày; khi vắng trưởng nhóm là 4 ngày.", contracts.OutcomeResolved}, // hai số đo, không số hiệu
+		{"Trưởng nhóm duyệt trong 2 ngày; khi vắng trưởng nhóm là 4 ngày.", contracts.OutcomeResolved},
 		{"Giới hạn 50 g/L.", contracts.OutcomeResolved},
-		{"Theo Bảng 2.4: trưởng nhóm duyệt trong 2 ngày.", contracts.OutcomeSystemFailure}, // cái giá chấp nhận: model tự viết số hiệu bảng
-		{"Bảng 2.4 ghi 2 ngày; bảng 2.6 ghi 4 ngày.", contracts.OutcomeSystemFailure},      // như trên
-		{"Theo QCVN 16:2023/BXD: giới hạn 50 g/L.", contracts.OutcomeSystemFailure},        // như trên, mã tài liệu
-		{"Theo Bảng 2.5: trưởng nhóm duyệt trong 2 ngày.", contracts.OutcomeSystemFailure}, // 2.5 không có ở đâu
-		{"Trưởng nhóm duyệt trong 2,4 ngày.", contracts.OutcomeSystemFailure},              // số hiệu "Bảng 2.4" không nuôi được "2,4 ngày"
-		{"Giới hạn 16 g/L.", contracts.OutcomeSystemFailure},                               // "QCVN 16:2023" không nuôi được "16 g/L"
-		{"Giới hạn ban hành năm 2023 là 50 g/L.", contracts.OutcomeSystemFailure},          // … hay "2023" đứng riêng
-		{"Báo cáo sự cố trong 3 ngày.", contracts.OutcomeSystemFailure},                    // "trong 3 bước" của tên nguồn không nuôi được "3 ngày"
+		{"Theo Bảng 2.4: trưởng nhóm duyệt trong 2 ngày.", contracts.OutcomeSystemFailure},
+		{"Bảng 2.4 ghi 2 ngày; bảng 2.6 ghi 4 ngày.", contracts.OutcomeSystemFailure},
+		{"Theo QCVN 16:2023/BXD: giới hạn 50 g/L.", contracts.OutcomeSystemFailure},
+		{"Theo Bảng 2.5: trưởng nhóm duyệt trong 2 ngày.", contracts.OutcomeSystemFailure},
+		{"Trưởng nhóm duyệt trong 2,4 ngày.", contracts.OutcomeSystemFailure},
+		{"Giới hạn 16 g/L.", contracts.OutcomeSystemFailure},
+		{"Giới hạn ban hành năm 2023 là 50 g/L.", contracts.OutcomeSystemFailure},
+		{"Báo cáo sự cố trong 3 ngày.", contracts.OutcomeSystemFailure},
 	} {
 		t.Run(c.dap, func(t *testing.T) {
 			a.Deps.Model = modelCauSan{cau: c.dap, ten: "gia"}
@@ -134,7 +123,6 @@ func TestKnowledgeSoHieuNguonKhongPhaiBangChung(t *testing.T) {
 	}
 }
 
-// khoTheoY là chỉ mục giả trả đoạn theo chữ của câu truy xuất — mỗi ý của câu nhiều ý được đoạn riêng (đường answerParts, không gộp ý).
 type khoTheoY map[string]contracts.Evidence
 
 func (k khoTheoY) Retrieve(_ context.Context, _ contracts.Principal, q string, _ int) ([]contracts.Evidence, error) {
@@ -147,8 +135,6 @@ func (k khoTheoY) Retrieve(_ context.Context, _ contracts.Principal, q string, _
 	return out, nil
 }
 
-// Câu nhiều ý mà MỌI ý đều bị S9 chặn vì sai đối tượng: kết cục chung là "không có", nhưng vi phạm SUBJECT_MISMATCH phải còn trên phán quyết (Pass false)
-// — không thì vết đổ cho S6 (truy vấn không ra dữ liệu) và bản ghi tự mâu thuẫn (S9 có bản nháp bị loại mà phán quyết ghi "accept").
 func TestKnowledgeNhieuYDeuSaiDoiTuongGiuViPham(t *testing.T) {
 	a, _ := soTayAsk(t)
 	a.RT.ExclusiveSubjects = nhomNghi

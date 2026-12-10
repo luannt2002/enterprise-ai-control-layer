@@ -9,7 +9,7 @@ import (
 
 func TestLabelGiuNhanGanNhat(t *testing.T) {
 	inner := Label(ThirdParty("embedder", KindRateLimit), errors.New("429"))
-	// Tầng ngoài gắn nhãn chung chung thì KHÔNG được đè nhãn cụ thể của tầng trong.
+
 	outer := Label(FaultCode, fmt.Errorf("gather: %w", inner))
 	if got := FaultOf(outer); got != "third_party:embedder:rate_limit" {
 		t.Fatalf("FaultOf = %q, muốn nhãn của tầng trong", got)
@@ -67,7 +67,7 @@ func TestRouteKindDuMuoiHaiVaNeedsModel(t *testing.T) {
 	if RouteKind("SOMETHING").Valid() {
 		t.Fatal("route lạ không được Valid")
 	}
-	// Route trả lời bằng mẫu câu của tenant thì KHÔNG gọi model.
+
 	for _, r := range []RouteKind{RouteSQLQuery, RouteCalculation, RouteClarification, RouteReject, RouteHumanEscalation} {
 		if r.NeedsModel() {
 			t.Errorf("%s không được cần model", r)

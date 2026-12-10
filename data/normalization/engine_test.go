@@ -9,8 +9,6 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// testLexicon là lexicon mẫu cho test của bộ máy. Đây là DỮ LIỆU test, không phải luật
-// của core: core không biết "dầu" là gì, nó chỉ đọc lexicon được đưa vào.
 var testLexicon = Lexicon{
 	Units: []UnitDef{
 		{Unit: "L", Kind: "quantity", Dimension: "volume", ToBase: "1", Aliases: []string{"L", "l", "lít", "lit", "litre", "liter"}},
@@ -47,7 +45,6 @@ var testLexicon = Lexicon{
 	CountNouns: []string{"máy", "xe", "chuyến", "thiết bị", "dự án"},
 }
 
-// now là "hôm nay" của mọi vector: 19/10/2026, giờ Việt Nam.
 var now = time.Date(2026, 10, 19, 9, 0, 0, 0, time.FixedZone("ICT", 7*3600))
 
 type wantSpan struct {
@@ -67,8 +64,6 @@ func mustEngine(t *testing.T) *Engine {
 	return e
 }
 
-// TestNormalizeVectors là bộ vector NRM-V: mỗi dòng là một cách người Việt thật sự gõ.
-// Mỗi vector khai đủ span mong đợi theo thứ tự; span thừa hay thiếu đều là đỏ.
 func TestNormalizeVectors(t *testing.T) {
 	e := mustEngine(t)
 	q := contracts.ValueQuantity
@@ -79,7 +74,7 @@ func TestNormalizeVectors(t *testing.T) {
 	}{
 		{"NRM-V-001", "dầu 4k", "", []wantSpan{{kind: contracts.ValueTerm, text: "diesel_fuel"}, {kind: q, number: "4000", unit: "L"}}, 0},
 		{"NRM-V-002", "DA 4.000L", "", []wantSpan{{kind: contracts.ValueTerm, text: "diesel_fuel"}, {kind: q, number: "4000", unit: "L"}}, 0},
-		// Không đoán: "DA" trước số trần có thể là dầu hoặc dự án.
+
 		{"NRM-V-003", "DA: 4.000", "", []wantSpan{{kind: contracts.ValueNumber, number: "4000"}}, 1},
 		{"NRM-V-004", "DA: 4.000", "fuel_report", []wantSpan{{kind: contracts.ValueTerm, text: "diesel_fuel"}, {kind: q, number: "4000", unit: "L"}}, 0},
 		{"NRM-V-005", "cấp thêm 4 khối dầu", "", []wantSpan{{kind: q, number: "4", unit: "m3"}, {kind: contracts.ValueTerm, text: "diesel_fuel"}}, 0},
@@ -106,15 +101,15 @@ func TestNormalizeVectors(t *testing.T) {
 		{"NRM-V-026", "2025-11-28", "", []wantSpan{{kind: contracts.ValueDate, text: "2025-11-28"}}, 0},
 		{"NRM-V-027", "205/55R16", "", []wantSpan{{kind: contracts.ValueCode, text: "205/55R16"}}, 0},
 		{"NRM-V-028", "205 55 r16", "", []wantSpan{{kind: contracts.ValueCode, text: "205/55R16"}}, 0},
-		// "đầu" có dấu khác "dầu": không được hiểu thành nhiên liệu.
+
 		{"NRM-V-029", "đầu tháng 9", "", []wantSpan{{kind: contracts.ValuePeriod, text: "2026-09-01/2026-09-30"}}, 0},
-		// Gõ không dấu vẫn khớp thuật ngữ.
+
 		{"NRM-V-030", "dau 4k", "", []wantSpan{{kind: contracts.ValueTerm, text: "diesel_fuel"}, {kind: q, number: "4000", unit: "L"}}, 0},
-		// "năm" một mình là "năm (year)", không phải số 5.
+
 		{"NRM-V-031", "năm 2026", "", []wantSpan{{kind: contracts.ValueNumber, number: "2026"}}, 0},
 		{"NRM-V-032", "80%", "", []wantSpan{{kind: q, number: "80", unit: "%"}}, 0},
 		{"NRM-V-033", norm.NFD.String("dầu 4k"), "", []wantSpan{{kind: contracts.ValueTerm, text: "diesel_fuel"}, {kind: q, number: "4000", unit: "L"}}, 0},
-		// Tháng chưa tới năm nay → tháng đó năm trước (báo cáo hỏi về quá khứ).
+
 		{"NRM-V-034", "tháng 11", "", []wantSpan{{kind: contracts.ValuePeriod, text: "2025-11-01/2025-11-30"}}, 0},
 		{"NRM-V-035", "máy chạy 7h30", "", []wantSpan{{kind: q, number: "7.5", unit: "h"}}, 0},
 		{"NRM-V-036", "14:30", "", []wantSpan{{kind: contracts.ValueTime, text: "14:30"}}, 0},
@@ -124,12 +119,12 @@ func TestNormalizeVectors(t *testing.T) {
 		{"NRM-V-040", "mười hai người", "", []wantSpan{{kind: q, number: "12", unit: "person"}}, 0},
 		{"NRM-V-041", "một trăm linh năm mét", "", []wantSpan{{kind: q, number: "105", unit: "m"}}, 0},
 		{"NRM-V-042", "DA cầu Bến Lức", "", []wantSpan{{kind: contracts.ValueTerm, text: "project"}}, 0},
-		// 31/2 không phải ngày: không được sinh span ngày.
+
 		{"NRM-V-043", "31/2", "", []wantSpan{{kind: contracts.ValueNumber, number: "31"}, {kind: contracts.ValueNumber, number: "2"}}, 0},
 		{"NRM-V-044", "4000L.", "", []wantSpan{{kind: q, number: "4000", unit: "L"}}, 0},
 		{"NRM-V-045", "1.602,5 m", "", []wantSpan{{kind: q, number: "1602.5", unit: "m"}}, 0},
 		{"NRM-V-046", "~3.900 lít", "", []wantSpan{{kind: q, number: "3900", unit: "L", approx: true}}, 0},
-		// Số âm (hiệu của phép tính) đọc lại đúng dấu; gạch nối giữa hai số không phải dấu âm.
+
 		{"NRM-V-047", "chênh -150 L", "", []wantSpan{{kind: q, number: "-150", unit: "L"}}, 0},
 		{"NRM-V-048", "(−1.500 lít)", "", []wantSpan{{kind: q, number: "-1500", unit: "L"}}, 0},
 		{"NRM-V-049", "18-20 lít", "", []wantSpan{{kind: contracts.ValueNumber, number: "18"}, {kind: q, number: "20", unit: "L"}}, 0},
@@ -230,13 +225,11 @@ func TestCompileChanLexiconHong(t *testing.T) {
 	}
 }
 
-// Dấu ước lượng dạng ký hiệu chỉ được nhận khi PACK khai nó ở approx_markers (ngoài "~", nhận như trước): lexicon mẫu không có "≈" thì
-// "≈ 2,6 m3" không phải ước lượng; thêm "≈" vào lexicon thì là ước lượng, ở cả ô lẫn chữ tự do.
 func TestDauKyHieuChiKhiPackKhai(t *testing.T) {
 	lex := testLexicon
 	with := lex
 	with.ApproxMarkers = append(append([]string{}, lex.ApproxMarkers...), "≈")
-	// khai một ký hiệu KHÁC có chứa "≈" (soát xx, XXS-01): so khớp phải là bằng đúng, không phải chuỗi con hay tiền tố
+
 	other := lex
 	other.ApproxMarkers = append(append([]string{}, lex.ApproxMarkers...), "≈≈")
 	for _, c := range []struct {

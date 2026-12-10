@@ -29,7 +29,6 @@ func TestPrincipalDualIdentityAndValidation(t *testing.T) {
 		t.Fatal("HasRole / HasPermission trả sai")
 	}
 
-	// Kịch bản AI Agent hành động thay mặt con người (Dual Identity)
 	delegated := human.Clone()
 	delegated.ActedBy = &Actor{
 		ID:           "agent-assistant-01",
@@ -54,7 +53,6 @@ func TestPrincipalDualIdentityAndValidation(t *testing.T) {
 		t.Fatal("DelegationAllows không khóa đúng scope thu hẹp của AI agent")
 	}
 
-	// Clone phải độc lập bộ nhớ
 	delegated.Roles[0] = "mutated"
 	delegated.Attributes["entity_scope"] = "SCOPE-B"
 	if human.Roles[0] != "manager" || human.Attributes["entity_scope"] != "SCOPE-A" {

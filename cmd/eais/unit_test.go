@@ -13,9 +13,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/luannt2002/enterprise-ai-control-layer/core/auth"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
+	"github.com/luannt2002/enterprise-ai-control-layer/core/policy"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/tenant"
-	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/router"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -29,13 +30,12 @@ func TestBearerToken(t *testing.T) {
 		{"", "", false}, {"Bearer", "", false}, {"Bearer ", "", false}, {"Bearer    ", "", false}, {"Basic abc", "", false},
 		{"Token abc", "", false}, {"abc", "", false}, {"Bearer a b", "", false}, {"Bearerabc", "", false},
 	} {
-		if got, ok := bearerToken(c.h); got != c.want || ok != c.ok {
-			t.Errorf("bearerToken(%q) = %q, %v; muốn %q, %v", c.h, got, ok, c.want, c.ok)
+		if got, ok := auth.BearerToken(c.h); got != c.want || ok != c.ok {
+			t.Errorf("BearerToken(%q) = %q, %v; muốn %q, %v", c.h, got, ok, c.want, c.ok)
 		}
 	}
 }
 
-// Địa chỉ nghe ở chế độ dev: chỉ loopback. Các dạng "mở ra mọi giao diện" và tên máy lạ đều bị từ chối.
 func TestCheckListenAddr(t *testing.T) {
 	for addr, ok := range map[string]bool{
 		"127.0.0.1:8080": true, "127.0.0.1:0": true, "[::1]:8080": true, "localhost:8080": true, "127.1.2.3:80": true,
@@ -59,7 +59,6 @@ func TestLoopbackHost(t *testing.T) {
 	}
 }
 
-// Token dev suy từ world.yaml thật: đúng tenant, vai, phạm vi; hai tenant có principal riêng; trùng token bị từ chối.
 func TestDevPrincipalsTuWorld(t *testing.T) {
 	w, err := loadWorld(repoPath("tenants/construction/win/world.yaml"))
 	if err != nil {
@@ -97,7 +96,6 @@ func TestDevPrincipalsTuWorld(t *testing.T) {
 	}
 }
 
-// fullAccess theo policy THẬT của pack: chỉ director; không nêu tên vai nào trong mã (xem các ca tổng hợp bên dưới).
 func TestFullAccessTheoPolicy(t *testing.T) {
 	rt, err := tenant.Load(repoPath("tenants/construction/pack"))
 	if err != nil {
@@ -114,20 +112,20 @@ func TestFullAccessTheoPolicy(t *testing.T) {
 	if !fullAccess(rt.Policy, p("driver", "director")) || fullAccess(rt.Policy, p()) {
 		t.Error("nhiều vai: có director thì toàn quyền; không vai thì không")
 	}
-	pol := func(roles map[string]router.RoleDef) router.Policy { return router.Policy{Roles: roles} }
-	all := func(scope string, caps ...string) router.RoleDef {
-		return router.RoleDef{Capabilities: caps, Scope: scope}
+	pol := func(roles map[string]policy.RoleDef) policy.Policy { return policy.Policy{Roles: roles} }
+	all := func(scope string, caps ...string) policy.RoleDef {
+		return policy.RoleDef{Capabilities: caps, Scope: scope}
 	}
 	for name, c := range map[string]struct {
-		pol  router.Policy
+		pol  policy.Policy
 		role string
 		want bool
 	}{
-		"mỗi vai một capability, không ai nắm hết": {pol(map[string]router.RoleDef{"a": all("all", "x"), "b": all("all", "y")}), "a", false},
-		"vai nắm hết, scope all":                   {pol(map[string]router.RoleDef{"a": all("all", "x", "y"), "b": all("all", "y")}), "a", true},
-		"vai nắm hết nhưng scope attribute":        {pol(map[string]router.RoleDef{"a": all("attribute", "x", "y")}), "a", false},
+		"mỗi vai một capability, không ai nắm hết": {pol(map[string]policy.RoleDef{"a": all("all", "x"), "b": all("all", "y")}), "a", false},
+		"vai nắm hết, scope all":                   {pol(map[string]policy.RoleDef{"a": all("all", "x", "y"), "b": all("all", "y")}), "a", true},
+		"vai nắm hết nhưng scope attribute":        {pol(map[string]policy.RoleDef{"a": all("attribute", "x", "y")}), "a", false},
 		"policy rỗng":                              {pol(nil), "a", false},
-		"pack khác, tên vai khác":                  {pol(map[string]router.RoleDef{"owner": all("all", "read", "write")}), "owner", true},
+		"pack khác, tên vai khác":                  {pol(map[string]policy.RoleDef{"owner": all("all", "read", "write")}), "owner", true},
 	} {
 		if got := fullAccess(c.pol, p(c.role)); got != c.want {
 			t.Errorf("%s: fullAccess = %v, muốn %v", name, got, c.want)
@@ -197,15 +195,6 @@ func TestTenantSlug(t *testing.T) {
 	}
 }
 
-// CỔNG: ứng dụng này KHÔNG có đường gọi model trả tiền. Mã không-test của cmd/eais chỉ được dùng models.Extractive (và kiểu Gateway /
-// Request), không chuỗi nào nhắc biến môi trường của model thật, khoá API hay điểm cuối của giao thức model (mã chỉ biết giao thức, nên cổng
-// cũng chỉ so theo giao thức). Thêm đường gọi model thật vào đây là đổi luật chi tiền (docs/PROMPT-BUILD-EAIS.md §9.3): phải đi qua cổng,
-// không lẻn qua một cờ. Ngoại lệ đã quyết: lớp viết lại câu hỏi (D-RAG-06), S8 sinh câu theo pack (D-RAG-08), nhúng + xếp lại của truy hồi lai
-// theo pack (D-RAG-09, 30/10). Bốn hàm dựng đó CHỈ được gọi đúng dạng models.New<Vai>(models.ServiceFromEnv("<VAI>")) theo roleOf: đối
-// số khác (struct ẩn danh, biến, cấu hình của vai khác, giá trị từ gói khác) hay nhắc hàm dựng ở chỗ khác (gán hàm cho biến) đều đỏ. Cấu hình
-// không đổi được SAU khi dựng vì bốn hàm trả kiểu hẹp không có trường xuất — điều đó do trình biên dịch chặn (TestNewAnswerer,
-// TestEmbedderRerankerKieuHep giữ kiểu hẹp), không phải cổng này. Vai khác (quyết định) vẫn bị cấm. Cổng KHÔNG soát: kết quả hàm dựng được
-// đem đi đâu trong app.
 func TestKhongCoDuongGoiModelThat(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil || len(files) == 0 {
@@ -213,7 +202,7 @@ func TestKhongCoDuongGoiModelThat(t *testing.T) {
 	}
 	allowed := map[string]bool{"Extractive": true, "Gateway": true, "Request": true, "NewRewriter": true, "NewAnswerer": true, "NewEmbedder": true,
 		"NewReranker": true, "ServiceFromEnv": true}
-	// hàm dựng → vai DUY NHẤT nó được nhận; EMBED / RERANK: truy hồi lai theo pack (D-RAG-09)
+
 	roleOf := map[string]string{"NewRewriter": `"REWRITE"`, "NewAnswerer": `"ANSWER"`, "NewEmbedder": `"EMBED"`, "NewReranker": `"RERANK"`}
 	forbiddenText := []string{"EAIS_MODEL", "_API_KEY", "/v1/messages", "/chat/completions"}
 	sawExtractive := false
@@ -226,7 +215,7 @@ func TestKhongCoDuongGoiModelThat(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		pkg := "" // tên cục bộ của gói models trong tệp (kể cả bí danh); dot-import thì không soát được ⇒ cấm (soát độc lập 26/10)
+		pkg := ""
 		for _, im := range tree.Imports {
 			if strings.HasSuffix(strings.Trim(im.Path.Value, `"`), "/intelligence/models") {
 				pkg = "models"
@@ -238,8 +227,7 @@ func TestKhongCoDuongGoiModelThat(t *testing.T) {
 				}
 			}
 		}
-		// Lượt 1 đánh dấu cặp hợp lệ: hàm dựng của gói models gọi với ĐÚNG MỘT đối số là models.ServiceFromEnv(<vai của nó>). Lượt 2: selector
-		// hàm dựng hay ServiceFromEnv nào không được đánh dấu thì đỏ.
+
 		roleCall := map[*ast.SelectorExpr]bool{}
 		ast.Inspect(tree, func(n ast.Node) bool {
 			outer, ok := n.(*ast.CallExpr)
@@ -251,7 +239,7 @@ func TestKhongCoDuongGoiModelThat(t *testing.T) {
 			if !ok || !ok2 || len(inner.Args) != 1 || roleOf[ctor.Sel.Name] == "" {
 				return true
 			}
-			if id, ok := ctor.X.(*ast.Ident); !ok || id.Name != pkg { // hàm dựng phải là của gói models, không phải hàm cùng tên ở gói khác
+			if id, ok := ctor.X.(*ast.Ident); !ok || id.Name != pkg {
 				return true
 			}
 			sel, ok := inner.Fun.(*ast.SelectorExpr)
@@ -295,17 +283,6 @@ func TestKhongCoDuongGoiModelThat(t *testing.T) {
 	}
 }
 
-// CỔNG cầu chat (cmd/chatbridge): cầu ĐƯỢC gọi model (chế độ llm); cổng giữ để model, điểm cuối và khoá chỉ đến từ env. Quét mọi tệp .go
-// không-test dưới cmd/chatbridge (cả gói con). Chặn:
-//   - chuỗi chứa "://", chuỗi bắt đầu "//" có dấu chấm trong phần host, literal url.URL có Scheme / Host;
-//   - ghi các trường cấu hình mang điểm cuối / model / khoá ngoài loadConfig, hoặc không đúng dạng get("<TÊN>", "") /
-//     endpoint(get("<TÊN>", ""), …) (mặc định rỗng);
-//   - chatRequest không lấy Model từ .LLMModel; chuỗi đúng bằng "model" (khoá map, m["model"]); chuỗi chứa một chữ của chatTextCam
-//     (thẻ struct không tính);
-//   - Header.Set / Add ngoài Content-Type: application/json và Authorization: "Bearer " + .LLMKey / .EAISToken; SetBasicAuth.
-//
-// KHÔNG chặn (giới hạn đã biết): chuỗi ghép từng mảnh ("https" + ":" + "//", "mo" + "del"); url.URL dựng rồi gán Scheme / Host sau;
-// Header[...] hay http.Header{...} gán thẳng; giá trị lấy từ hằng / biến đặt tên (Model: tenModel); sửa thân bằng byte không chứa chữ cấm.
 func TestKhongCoDuongGoiModelThatCauChat(t *testing.T) {
 	var files []string
 	err := filepath.WalkDir("../chatbridge", func(p string, d os.DirEntry, err error) error {
@@ -318,7 +295,7 @@ func TestKhongCoDuongGoiModelThatCauChat(t *testing.T) {
 		t.Fatalf("không đọc được mã của cmd/chatbridge: %v", err)
 	}
 	envField := map[string]bool{"Key": true, "LLMURL": true, "LLMModel": true, "LLMKey": true, "EAISURL": true, "EAISToken": true}
-	fromEnv := func(e ast.Expr) bool { // get(<chuỗi>, "") hoặc endpoint(get(<chuỗi>, ""), …)
+	fromEnv := func(e ast.Expr) bool {
 		c, ok := e.(*ast.CallExpr)
 		if ok && len(c.Args) > 0 {
 			if f, ok := c.Fun.(*ast.Ident); ok && f.Name == "endpoint" {
@@ -337,7 +314,7 @@ func TestKhongCoDuongGoiModelThatCauChat(t *testing.T) {
 		s, ok := e.(*ast.SelectorExpr)
 		return ok && slices.Contains(names, s.Sel.Name)
 	}
-	isHeader := func(e ast.Expr) bool { // req.Header hoặc w.Header()
+	isHeader := func(e ast.Expr) bool {
 		if c, ok := e.(*ast.CallExpr); ok {
 			e = c.Fun
 		}
@@ -445,12 +422,11 @@ func TestKhongCoDuongGoiModelThatCauChat(t *testing.T) {
 			})
 		}
 	}
-	if len(written) != len(envField) || models == 0 || auths < 2 { // rỗng không phải xanh
+	if len(written) != len(envField) || models == 0 || auths < 2 {
 		t.Errorf("cổng vô nghĩa: ghi %v / %d trường cấu hình, %d chatRequest, %d Authorization — kiểm lại cách quét", written, len(envField), models, auths)
 	}
 }
 
-// Dùng sai thì thoát 2 và nói rõ, KHÔNG chạm kho (các kiểm tra tham số đứng trước việc mở kết nối).
 func TestRunDungSai(t *testing.T) {
 	t.Setenv("EAIS_PG_DSN", "")
 	t.Setenv("EAIS_PG_ADMIN_DSN", "")
@@ -474,7 +450,7 @@ func TestRunDungSai(t *testing.T) {
 		{[]string{"trace", "diff", "-tenant", "t", "a"}, 2, "đúng 2 đối số"},
 		{[]string{"trace", "-tenant", "../x", "id"}, 2, "không hợp lệ"},
 		{[]string{"quarantine", "-tenant", "t"}, 2, "đúng 1 đối số"},
-		{[]string{"trace", "-tenant", "t", "id"}, 2, "EAIS_PG_DSN"}, // hợp lệ về tham số, nhưng chưa có DSN: cấu hình sai
+		{[]string{"trace", "-tenant", "t", "id"}, 2, "EAIS_PG_DSN"},
 	} {
 		var out, errb bytes.Buffer
 		code := run(c.args, &out, &errb)
@@ -484,7 +460,6 @@ func TestRunDungSai(t *testing.T) {
 	}
 }
 
-// listenLoopback kiểm địa chỉ THỰC SỰ gắn: mở cổng ở mọi giao diện thì bị từ chối và cổng được trả lại; loopback thì nhận.
 func TestListenLoopback(t *testing.T) {
 	ln, err := listenLoopback("127.0.0.1:0")
 	if err != nil {

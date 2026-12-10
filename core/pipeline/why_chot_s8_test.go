@@ -13,9 +13,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-// V8AS-02. draftLedger.settle ghi lại dòng S8 của bản nháp ở dạng cuối: che phạm vi TRƯỚC rồi mới cắt đoạn đầu. Dòng tạm do noteDraft ghi cắt trước khi bộ che tồn tại.
-
-// Chỗ cắt 80 ký tự rơi trước tên, vào từng chỗ của tên và sau tên: không mảnh nào của tên / khoá ngoài phạm vi còn lại; số ký tự và băm vẫn của chữ làm sạch.
 func TestDraftLedgerSettleCheTruocKhiCat(t *testing.T) {
 	const name = "Máy ủi DZ-03"
 	red := scopeRedactor{tokens: []string{name, "DZ-03"}}
@@ -27,7 +24,7 @@ func TestDraftLedgerSettleCheTruocKhiCat(t *testing.T) {
 		ctx, led := withLedger(context.Background())
 		var why traces.Why
 		a.noteModelDraft(ctx, &why, "", "extractive", text)
-		if pad+2 < draftHeadRunes && pad+1+utf8.RuneCountInString(name) > draftHeadRunes { // chỗ cắt rơi sau ít nhất hai ký tự đầu của tên
+		if pad+2 < draftHeadRunes && pad+1+utf8.RuneCountInString(name) > draftHeadRunes {
 			straddled++
 			if tmp := why.Generate.Reasons[0]; !strings.Contains(tmp, "Má") {
 				t.Fatalf("pad %d, tiền đề: dòng tạm (cắt trước khi che) phải còn mảnh tên: %s", pad, tmp)
@@ -53,8 +50,6 @@ func TestDraftLedgerSettleCheTruocKhiCat(t *testing.T) {
 	}
 }
 
-// Người toàn quyền (bộ che rỗng): dòng cuối giống dòng tạm từng chữ — settle không đổi gì khi không có gì để che. Bản nháp vào sổ không kèm dòng S8 (add), chỗ dòng
-// ngoài Reasons, sổ nil: settle bỏ qua; dòng không phải bản nháp đứng nguyên chỗ. HYBRID: mỗi bản nháp ghi lại đúng dòng của nó.
 func TestDraftLedgerSettleKhongDoiKhiKhongCoGiDeChe(t *testing.T) {
 	a := &Ask{}
 	ctx, led := withLedger(context.Background())
@@ -75,14 +70,13 @@ func TestDraftLedgerSettleKhongDoiKhiKhongCoGiDeChe(t *testing.T) {
 		t.Errorf("đoạn đầu bản nháp dài phải bị cắt ở %d ký tự: %s", draftHeadRunes, why.Generate.Reasons[3])
 	}
 	var none *draftLedger
-	none.settle(&why, scopeRedactor{}) // không panic
+	none.settle(&why, scopeRedactor{})
 }
 
-// Qua Handle thật (kỹ sư PRJ-A, tài liệu nhắc máy DZ-03 của PRJ-B đúng chỗ cắt): lời gọi settle của Handle phải chạy, và bộ che nó dùng là bộ che của lượt.
 func TestVetS8KhoaVatQuaChoCatQuaHandle(t *testing.T) {
 	const name = "Máy ủi DZ-03"
 	eng := contracts.Principal{ID: "u-eng", TenantID: "abc-infra", Kind: contracts.PrincipalUser, Roles: []string{"site_engineer"}, Attributes: map[string]string{"entity_scope": "PRJ-A"}}
-	for _, pad := range []int{68, 72, 76} { // chỗ cắt 80 ký tự rơi giữa tên
+	for _, pad := range []int{68, 72, 76} {
 		a := vetAsk(t)
 		a.Deps.Knowledge = rag.NewMemoryIndex("abc-infra", []rag.Document{{ID: "SOP-FUEL-03", Tenant: "abc-infra", Title: "Quy trình xử lý chênh lệch nhiên liệu của máy 03",
 			ACL: []string{"director", "site_engineer"}, Body: strings.Repeat("x", pad) + " " + name + " lập biên bản đối soát nhiên liệu trong vòng hai ngày."}})
@@ -99,8 +93,6 @@ func TestVetS8KhoaVatQuaChoCatQuaHandle(t *testing.T) {
 	}
 }
 
-// V8AS-06. Bản nháp S9 đã loại: dòng S8 cuối giữ cách sinh, số ký tự, băm và KHÔNG có chữ nào; bản nháp S9 nhận (cùng lượt, tiền tố khác) vẫn có đoạn đầu. noteRejected đánh dấu
-// trong sổ rồi settle ghi lại dòng; chưa settle thì dòng tạm còn đoạn đầu (settle là chỗ duy nhất quyết).
 func TestDraftLedgerSettleBanNhapBiLoaiKhongInChu(t *testing.T) {
 	a := &Ask{}
 	ctx, led := withLedger(context.Background())

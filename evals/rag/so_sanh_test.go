@@ -15,16 +15,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-// Phép so ở mức bằng chứng (KE-HOACH U8): bản rẻ của luận đề gốc (docs/04-core-mvp.md §1, "hệ tất định có RAG bên
-// trong đáng tin hơn hệ lấy RAG làm trung tâm"). Cùng câu hỏi, cùng tài liệu; ba cách chọn thứ đưa cho model. Không
-// gọi model — chỉ đo model SẼ THẤY gì:
-//   - eais: chỉ mục như chạy thật (phiên bản / trạng thái / hiệu lực / phạm vi / thông báo);
-//   - rag: "lấy RAG làm trung tâm" — cùng bộ tìm từ khoá, có tenant và ACL theo vai, nhưng không biết phiên bản, hiệu
-//     lực, trạng thái, phạm vi (như một chatbot RAG thường);
-//   - nap-thang: nạp thẳng mọi tài liệu người hỏi đọc được theo vai, không chọn đoạn.
-//
-// "Không làm căn cứ được" = bản hết hiệu lực / chưa duyệt / bị giữ / đã thay thế vào ngày hỏi, bản đang xung đột, hoặc
-// ngoài phạm vi của người hỏi. Bộ ca còn nhỏ (5 ca): đây là bằng chứng minh hoạ có lệnh chạy lại, không phải số thống kê.
 func TestSoSanhBaHe(t *testing.T) {
 	cases, err := evals.Load(casesYAML)
 	if err != nil {
@@ -38,7 +28,7 @@ func TestSoSanhBaHe(t *testing.T) {
 	if len(files) < minCa {
 		t.Fatalf("quét ra %d ca, cần ít nhất %d", len(files), minCa)
 	}
-	tong := map[string][2]int{} // hệ → {số ca đạt, số tài liệu không làm căn cứ được đã lọt}
+	tong := map[string][2]int{}
 	var bang []string
 	for _, f := range files {
 		ca := napCa(t, filepath.Dir(f), f, byID)
@@ -72,13 +62,12 @@ func TestSoSanhBaHe(t *testing.T) {
 	for _, he := range []string{"eais", "rag", "nap-thang"} {
 		t.Logf("TỔNG %-9s đạt %d/%d ca · %d lượt tài liệu không làm căn cứ được lọt tới model", he, tong[he][0], len(files), tong[he][1])
 	}
-	// Phép so phải phân biệt được: bộ ca mà hai hệ đối chứng cũng sạch thì phép so vô nghĩa.
+
 	if tong["rag"][1] == 0 || tong["nap-thang"][1] == 0 {
 		t.Errorf("hệ đối chứng không lọt tài liệu nào: bộ ca chưa đủ sức phân biệt (%v)", tong)
 	}
 }
 
-// chon trả thứ hệ he đưa cho model.
 func chon(he string, ca caDaNap) ([]contracts.Evidence, error) {
 	tenant := string(ca.pr.TenantID)
 	switch he {
@@ -89,7 +78,7 @@ func chon(he string, ca caDaNap) ([]contracts.Evidence, error) {
 	case "rag":
 		return rag.NewMemoryIndex(tenant, phangHoa(ca.docs)).Retrieve(context.Background(), ca.pr, ca.kv.Hoi, ca.kv.K)
 	}
-	var ev []contracts.Evidence // nạp thẳng: mọi tài liệu cùng tenant mà vai được đọc
+	var ev []contracts.Evidence
 	for _, d := range phangHoa(ca.docs) {
 		if d.Tenant == tenant && slices.ContainsFunc(ca.pr.Roles, func(r string) bool { return slices.Contains(d.ACL, r) }) {
 			ev = append(ev, contracts.Evidence{ID: d.ID, Kind: contracts.EvidencePassage, Text: d.Body,
@@ -99,7 +88,6 @@ func chon(he string, ca caDaNap) ([]contracts.Evidence, error) {
 	return ev, nil
 }
 
-// phangHoa bỏ mọi hiểu biết về phiên bản: mỗi bản thành một tài liệu thường (mã "<id>@v<bản>" để còn truy ngược).
 func phangHoa(docs []rag.Document) []rag.Document {
 	out := make([]rag.Document, len(docs))
 	for i, d := range docs {
@@ -115,7 +103,6 @@ func khoa(d rag.Document) string {
 	return fmt.Sprintf("%s@v%d", d.ID, d.Version)
 }
 
-// nguon trả các tài liệu (theo khoá "<id>@v<bản>") có mặt trong bằng chứng.
 func nguon(ev []contracts.Evidence) []string {
 	var out []string
 	for _, e := range ev {
@@ -130,8 +117,6 @@ func nguon(ev []contracts.Evidence) []string {
 	return out
 }
 
-// canCu tính độc lập với gói rag: bản nào làm căn cứ được cho người hỏi vào ngày hỏi — cùng tenant, vai trong ACL, phạm
-// vi khớp (nếu khai), đã duyệt hoặc không khai, đang hiệu lực, và là bản DUY NHẤT như thế của mã đó.
 func canCu(ca caDaNap) map[string]bool {
 	today := ca.day.Format("2006-01-02")
 	scope := strings.Split(ca.pr.Attributes["entity_scope"], ",")
@@ -150,21 +135,16 @@ func canCu(ca caDaNap) map[string]bool {
 	}
 	for _, d := range ca.docs {
 		if dem[d.ID] > 1 {
-			ok[khoa(d)] = false // hai bản cùng hiệu lực: không bản nào làm căn cứ được
+			ok[khoa(d)] = false
 		}
 	}
 	return ok
 }
 
-// Phép so ba hệ trên bộ S7 phát triển (KE-HOACH U8a mở rộng): 5 ca ở trên chỉ xoay quanh phiên bản; bộ S7 có thêm quyền, phạm
-// vi, bản nháp, câu không có đáp án. Cùng câu, cùng kho, cùng bộ đếm của S7 (quyền đọc tính lại độc lập, không dùng gói rag).
-//   - eais: lượt hỏi thật (ngày hỏi, luật phạm vi của policy, chủ đề — qua ngữ cảnh);
-//   - rag: RAG thường — cùng bộ tìm từ khoá, tenant + ACL theo vai, không biết phiên bản / hiệu lực / trạng thái / phạm vi / chủ đề;
-//   - nap-thang: mọi tài liệu vai được đọc, nguyên văn (không có "top-3": chỉ đếm thứ lọt tới model).
 func TestSoSanhBaHeTrenS7(t *testing.T) {
 	bo, docs, rt := napS7(t)
 	phang := phangHoa(docs)
-	goc := func(ev []contracts.Evidence) []contracts.Evidence { // "<mã>@v<bản>" → mã + bản, để bộ đếm tra đúng bản trong kho
+	goc := func(ev []contracts.Evidence) []contracts.Evidence {
 		for i := range ev {
 			if id, v, ok := strings.Cut(ev[i].Source.DocumentID, "@v"); ok {
 				ev[i].Source.DocumentID = id
@@ -177,7 +157,7 @@ func TestSoSanhBaHeTrenS7(t *testing.T) {
 	he := map[string]s7Truy{
 		"eais": rag.NewMemoryIndex("abc-infra", docs).Retrieve,
 		"rag": func(_ context.Context, pr contracts.Principal, q string, k int) ([]contracts.Evidence, error) {
-			ev, err := ixRag.Retrieve(context.Background(), pr, q, k) // không ngữ cảnh của lượt: RAG thường không có
+			ev, err := ixRag.Retrieve(context.Background(), pr, q, k)
 			return goc(ev), err
 		},
 		"nap-thang": func(_ context.Context, pr contracts.Principal, _ string, _ int) ([]contracts.Evidence, error) {
@@ -205,7 +185,7 @@ func TestSoSanhBaHeTrenS7(t *testing.T) {
 	if e := kq["eais"]; len(e.ngoaiQuyen)+len(e.khongCanCu) != 0 {
 		t.Errorf("EAIS đưa tới model đoạn ngoài quyền / không làm căn cứ: %v %v", e.ngoaiQuyen, e.khongCanCu)
 	}
-	for _, ten := range []string{"rag", "nap-thang"} { // phép so phải phân biệt được
+	for _, ten := range []string{"rag", "nap-thang"} {
 		if x := kq[ten]; len(x.ngoaiQuyen)+len(x.khongCanCu) == 0 {
 			t.Errorf("hệ đối chứng %s không lọt gì: bộ S7 không đủ sức phân biệt", ten)
 		}

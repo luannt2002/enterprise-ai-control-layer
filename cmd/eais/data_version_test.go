@@ -20,18 +20,10 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// R2-01 (việc 5e). Phiên bản dữ liệu ghi vào vết phải là phiên bản của lần nạp ĐÃ COMMIT vào PG của đúng tenant đó, đọc từ PG — không phải
-// băm thư mục trên đĩa lúc server khởi động. Các test dưới đây dựng lại ba tình huống mà README từng ghi là "không kiểm tra nào phát hiện":
-// thư mục đổi sau lần nạp, server trỏ nhầm thư mục, nạp bằng CLI khi server đang chạy; cộng ca "chưa từng nạp". Chỉ chạy trên PG thật.
-// Test này cố ý chỉ dùng API có từ trước 5e (newApp, runCLI, HTTP) để chạy được — và đỏ — trên mã cũ.
-
-// noLoadMarker là chữ mà vết phải mang khi PG không có lần nạp nào được ghi nhận cho tenant: cố ý viết thẳng ở đây (không dùng hằng của mã)
-// để test cũng ghim chữ hiển thị ra người vận hành.
 const noLoadMarker = "(chưa ghi nhận lần nạp)"
 
 var hex64 = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// askedDataVersion hỏi MỘT câu qua HTTP của e và trả data_version của vết lượt đó (đọc lại từ kho vết, không từ phản hồi).
 func (e *env) askedDataVersion() string {
 	e.t.Helper()
 	r := e.ask(tokDirector, qSQL)
@@ -42,8 +34,6 @@ func (e *env) askedDataVersion() string {
 	return e.getTrace(tokDirector, resp.TraceID).Record.Decision.DataVersion
 }
 
-// restartOn dựng app + server mới trên CÙNG kho PG của e nhưng đọc thư mục dữ liệu dataRoot — như `eais serve -data dataRoot` chạy lại sau khi
-// thư mục đổi, hoặc chạy nhầm thư mục khác.
 func (e *env) restartOn(dataRoot string) *env {
 	e.t.Helper()
 	_, dsn := pgstore.EnvDSN()
@@ -64,7 +54,6 @@ func (e *env) restartOn(dataRoot string) *env {
 	return &env{t: e.t, st: st2, app: app2, srv: srv2, ts: ts2, tenantA: e.tenantA, tenantB: e.tenantB, packDir: e.packDir, dataRoot: dataRoot}
 }
 
-// addNote thêm một tệp ghi chú vào thư mục dữ liệu của tenant: đổi băm thư mục, không đổi gì mà bộ nạp đọc (như TestServer/ingest).
 func addNote(t *testing.T, dataRoot, tenantID, name string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(dataRoot, tenantID, name), []byte("ghi chú "+name), 0o644); err != nil {
@@ -72,8 +61,6 @@ func addNote(t *testing.T, dataRoot, tenantID, name string) {
 	}
 }
 
-// Thư mục đổi SAU lần nạp rồi server khởi động (lại): PG vẫn giữ dữ liệu của lần nạp cũ ⇒ vết phải khai phiên bản của lần nạp cũ,
-// không phải băm của thư mục đã đổi (thứ chưa từng được nạp).
 func TestDataVersionDirChangedAfterIngest(t *testing.T) {
 	st, _ := openPG(t)
 	e := newEnv(t, st)
@@ -94,8 +81,6 @@ func TestDataVersionDirChangedAfterIngest(t *testing.T) {
 	}
 }
 
-// Server trỏ nhầm thư mục (đúng cách README tái hiện: một bản sao thư mục có thêm một dòng trống ở một tệp, PG giữ lần nạp gốc): vết phải
-// khai phiên bản của lần nạp trong PG, không phải của bản sao.
 func TestDataVersionServeOnWrongDir(t *testing.T) {
 	st, _ := openPG(t)
 	e := newEnv(t, st)
@@ -129,8 +114,6 @@ func TestDataVersionServeOnWrongDir(t *testing.T) {
 	}
 }
 
-// Nạp bằng CLI (`eais ingest`, tiến trình khác) khi server đang chạy: server không được báo gì, nhưng PG đã đổi ⇒ vết sau đó phải khai
-// phiên bản của lần nạp mới, không phải phiên bản server nhớ từ lúc khởi động.
 func TestDataVersionCLIIngestWhileServing(t *testing.T) {
 	st, _ := openPG(t)
 	e := newEnv(t, st)
@@ -157,7 +140,6 @@ func TestDataVersionCLIIngestWhileServing(t *testing.T) {
 	}
 }
 
-// Chưa từng nạp: PG không có lần nạp nào được ghi nhận cho tenant thì vết nói rõ điều đó, KHÔNG bịa một băm từ thư mục trên đĩa.
 func TestDataVersionNeverLoaded(t *testing.T) {
 	st, _ := openPG(t)
 	tn := uniqTenant("e2e-chua-nap")
@@ -182,8 +164,6 @@ func TestDataVersionNeverLoaded(t *testing.T) {
 	}
 }
 
-// Lượt lỗi cũng mang phiên bản đọc từ PG, theo TENANT CỦA LƯỢT: thân sai (lỗi ở S0) khai phiên bản của lần nạp trong PG; principal của tenant khác bị chính sách chặn thì
-// vết của lượt đó (nằm ở tenant của nó) khai "chưa ghi nhận" của chính tenant đó — không mang phiên bản dữ liệu của tenant mà app đang phục vụ.
 func TestDataVersionErrorTurns(t *testing.T) {
 	st, _ := openPG(t)
 	e := newEnv(t, st)
@@ -204,7 +184,6 @@ func TestDataVersionErrorTurns(t *testing.T) {
 	}
 }
 
-// Lượt lệnh cũng khai phiên bản của lần nạp mới nhất trong PG (không phải phiên bản app nhớ): sau một lần nạp bằng CLI, vết của lệnh kế tiếp mang phiên bản mới.
 func TestDataVersionCommandTrace(t *testing.T) {
 	st, _ := openPG(t)
 	e := newEnv(t, st)
@@ -218,7 +197,7 @@ func TestDataVersionCommandTrace(t *testing.T) {
 		t.Fatalf("ingest CLI = %d\n%s%s", code, out, errs)
 	}
 	v1, _ := dataVersion(filepath.Join(e.dataRoot, e.tenantA))
-	second := e.cmd(tokDirector, cmdReq(2, "EX-03", dayAgo)) // trùng phiếu OPEN ⇒ 409, nhưng vẫn là một lượt có vết
+	second := e.cmd(tokDirector, cmdReq(2, "EX-03", dayAgo))
 	res := decodeAs[commands.Result](t, second)
 	if res.TraceID == "" {
 		t.Fatalf("lượt lệnh phải có vết: %d %s", second.status, second.body)
@@ -228,10 +207,6 @@ func TestDataVersionCommandTrace(t *testing.T) {
 	}
 }
 
-// Route LỆNH cũng đọc sổ nạp theo TENANT CỦA LƯỢT (của principal), không theo tenant mà app đang phục vụ: tenant A đã nạp, principal của tenant B gọi POST /v1/commands/<tool>
-// (bị chính sách chặn, 403) thì vết của lượt đó — lưu ở tenant B — khai "(chưa ghi nhận lần nạp)" của chính B, KHÁC phiên bản của A. Lượt hỏi đã có ca này
-// (TestDataVersionErrorTurns); route lệnh có điểm gọi loadedVersion riêng nên cần ca riêng: soát độc lập vòng 1 (D5ES-01) đổi tenant ở điểm gọi đó sang tenant của app mà
-// không test nào đỏ, và vết của principal tenant khác lộ băm phiên bản dữ liệu của tenant này (SN35).
 func TestDataVersionCommandForeignTenant(t *testing.T) {
 	st, _ := openPG(t)
 	e := newEnv(t, st)
@@ -248,7 +223,6 @@ func TestDataVersionCommandForeignTenant(t *testing.T) {
 	}
 }
 
-// ledgerFailStore là kho PG mà sổ nạp đọc hỏng theo ý test.
 type ledgerFailStore struct {
 	*pgstore.Store
 	fail atomic.Bool
@@ -261,8 +235,6 @@ func (l *ledgerFailStore) LatestLoad(ctx context.Context) (pgstore.LoadRecord, e
 	return l.Store.LatestLoad(ctx)
 }
 
-// Không đọc được phiên bản dữ liệu: LƯỢT HỎI đóng mặc định (503, không có câu trả lời — một câu không nói được nó dựa trên dữ liệu nào thì không phải câu trả lời của một hệ P8;
-// vết của lượt vẫn lưu và khai phiên bản "không biết" = rỗng, không bịa); LƯỢT LỆNH vẫn chạy (kết quả lệnh không đổi vì mất vết, §7.5) với vết khai rỗng.
 func TestDataVersionUnreadable(t *testing.T) {
 	st, _ := openPG(t)
 	ls := &ledgerFailStore{Store: st}
@@ -290,12 +262,11 @@ func TestDataVersionUnreadable(t *testing.T) {
 	}
 }
 
-// raceStore chèn một lần nạp (qua hook) vào đúng lúc lượt hỏi đọc kho LẦN ĐẦU, và ghi lại phiên bản mà sổ nạp báo ở lúc đó.
 type raceStore struct {
 	*pgstore.Store
 	hook       func()
 	once       sync.Once
-	seenAtRead atomic.Value // string: phiên bản của sổ nạp ngay sau khi hook chạy, tức lúc lượt đọc dữ liệu
+	seenAtRead atomic.Value
 }
 
 func (r *raceStore) Entities(ctx context.Context, types ...string) ([]entityresolution.Entity, error) {
@@ -308,16 +279,13 @@ func (r *raceStore) Entities(ctx context.Context, types ...string) ([]entityreso
 	return r.Store.Entities(ctx, types...)
 }
 
-// GIỚI HẠN ĐÃ BIẾT (README, "Giới hạn đã biết"): phiên bản được đọc MỘT lần ở đầu lượt; một lần nạp commit GIỮA lượt làm lượt đọc dữ liệu mới mà vết vẫn khai phiên bản đọc ở đầu
-// lượt. Test này ghim đúng cửa sổ đó — nó KHÔNG khẳng định hành vi mong muốn, mà khẳng định điều README nói. Ai khép được cửa sổ (đọc lại sau lượt rồi chạy lại, hay đọc dữ liệu
-// và phiên bản trong cùng một snapshot) thì test này đỏ: sửa test cùng README.
 func TestDataVersionInTurnWindowKnownLimit(t *testing.T) {
 	st, _ := openPG(t)
 	rs := &raceStore{Store: st}
 	e := newEnv(t, rs)
 	v0 := e.load.DataVersion
 	addNote(t, e.dataRoot, e.tenantA, "nap-giua-luot.txt")
-	e2 := e.restartOn(e.dataRoot) // app thứ hai trên cùng PG, đóng vai tiến trình `eais ingest`
+	e2 := e.restartOn(e.dataRoot)
 	rs.hook = func() {
 		if _, err := e2.app.ingest(context.Background()); err != nil {
 			t.Errorf("lần nạp chèn giữa lượt: %v", err)
@@ -333,8 +301,6 @@ func TestDataVersionInTurnWindowKnownLimit(t *testing.T) {
 	}
 }
 
-// Một lần nạp KHÔNG kèm phiên bản (đường Load cũ của bộ chạy winrun và test) thay dữ liệu của tenant: phiên bản của lần nạp có phiên bản trước nó không còn mô tả dữ liệu, nên
-// vết phải khai "chưa ghi nhận", KHÔNG khai lại phiên bản cũ.
 func TestDataVersionUnversionedLoadSupersedes(t *testing.T) {
 	st, _ := openPG(t)
 	e := newEnv(t, st)
@@ -349,7 +315,6 @@ func TestDataVersionUnversionedLoadSupersedes(t *testing.T) {
 	}
 }
 
-// Không đọc được sổ nạp lúc khởi động thì app không khởi động (lỗi hạ tầng, rõ nguyên nhân) — không âm thầm lùi về băm thư mục.
 func TestDataVersionStartupLedgerError(t *testing.T) {
 	st, _ := openPG(t)
 	ls := &ledgerFailStore{Store: st}

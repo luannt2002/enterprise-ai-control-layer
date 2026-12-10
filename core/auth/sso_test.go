@@ -91,7 +91,6 @@ func TestSSOAuthThinJWTAndAgentDelegationFlow(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	// 1. Sai mật khẩu hoặc sai email đều trả ErrUnauthenticated (chống dò tài khoản)
 	if _, err := sso.Login(ctx, SSOLoginRequest{Email: "alice@corp.local", Password: "wrong"}); !errors.Is(err, ErrUnauthenticated) {
 		t.Fatalf("sai password phải trả ErrUnauthenticated, nhận: %v", err)
 	}
@@ -99,7 +98,6 @@ func TestSSOAuthThinJWTAndAgentDelegationFlow(t *testing.T) {
 		t.Fatalf("sai email phải trả ErrUnauthenticated, nhận: %v", err)
 	}
 
-	// 2. Đăng nhập chuẩn: CHỈ gửi email + password → server tự lấy TenantID + WorkspaceID từ danh bạ
 	loginResp, err := sso.Login(ctx, SSOLoginRequest{
 		Email:    "alice@corp.local",
 		Password: "S3cur3-P@ss-Alice!",
@@ -120,7 +118,6 @@ func TestSSOAuthThinJWTAndAgentDelegationFlow(t *testing.T) {
 		t.Fatalf("ExecutionMode = %q; muốn %q", pr.ExecutionMode(), contracts.ModeHumanDirect)
 	}
 
-	// 3. Đổi thẻ nhân viên sang phiên ủy quyền AI Agent (Thin JWT riêng, lưu ActedBy phía server)
 	delResp, err := sso.DelegateToAgent(ctx, pr, DelegateRequest{
 		AgentID:    "agent-ops-copilot",
 		Scopes:     []string{"metrics.read", "knowledge.read"},
@@ -142,7 +139,6 @@ func TestSSOAuthThinJWTAndAgentDelegationFlow(t *testing.T) {
 		t.Fatal("AI agent không được vượt quá scope được ủy quyền")
 	}
 
-	// Chống leo thang quyền, TTL âm, và ủy quyền dây chuyền
 	if _, err := sso.DelegateToAgent(ctx, pr, DelegateRequest{AgentID: "agent-ops-copilot", Scopes: []string{"superadmin.delete"}}); err == nil {
 		t.Fatal("kỳ vọng chặn leo thang quyền")
 	}
@@ -153,7 +149,6 @@ func TestSSOAuthThinJWTAndAgentDelegationFlow(t *testing.T) {
 		t.Fatal("kỳ vọng chặn ủy quyền dây chuyền")
 	}
 
-	// 4. Logout thu hồi tức thì
 	if err := sso.Logout(ctx, loginResp.AccessToken); err != nil {
 		t.Fatalf("Logout thất bại: %v", err)
 	}
@@ -161,7 +156,6 @@ func TestSSOAuthThinJWTAndAgentDelegationFlow(t *testing.T) {
 		t.Fatal("kỳ vọng token đã logout bị từ chối ngay")
 	}
 
-	// 5. Hết hạn token AI agent
 	now = now.Add(2 * time.Hour)
 	if _, err := jwtAuth.Authenticate(ctx, delResp.AccessToken); err == nil {
 		t.Fatal("kỳ vọng từ chối token AI agent đã hết hạn")

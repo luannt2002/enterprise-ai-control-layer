@@ -7,8 +7,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/data/sourceoftruth"
 )
 
-// LoadDirectory trả danh mục thực thể của tenant cho LUỒNG HỎI: bí danh chung + mọi mã theo nguồn
-// (người dùng có thể hỏi "asset-8392" hay "EX003" như hỏi "máy 03").
 func LoadDirectory(dir string, sm SourceMap) (entityresolution.MemoryDirectory, error) {
 	ix, err := loadIndex(filepath.Join(dir, sm.EntitiesFile), sm.EntityLists)
 	if err != nil {
@@ -28,8 +26,6 @@ func LoadDirectory(dir string, sm SourceMap) (entityresolution.MemoryDirectory, 
 	return out, nil
 }
 
-// Facts đổi các quan sát thành fact cho nguồn sự thật — khoá bản ghi nguồn đi theo làm id để
-// mọi con số truy được về đúng dòng dữ liệu gốc.
 func (r Result) Facts() sourceoftruth.MemoryStore {
 	out := make(sourceoftruth.MemoryStore, 0, len(r.Observations))
 	for _, o := range r.Observations {

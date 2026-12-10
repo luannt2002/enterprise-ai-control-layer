@@ -15,10 +15,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// Đường PG của ứng dụng (cmd/eais → pgstore, KE-HOACH U6) phải trả ĐÚNG như chỉ mục trong bộ nhớ trên mọi ca tri thức: cùng
-// kết quả, cùng đoạn theo cùng thứ tự, cùng bản trong thông báo. Phía PG chỉ nhận ngày hỏi qua ngữ cảnh của lượt (như pipeline
-// đặt) — không có Now gắn vào chỉ mục. Trước U6 bảng documents chỉ giữ id / tiêu đề / thân / acl: bản nháp, bản hết hiệu lực,
-// bản ngoài phạm vi bị phục vụ như bản chính, còn hai bản cùng mã thì nạp hỏng.
 func TestCaTriThucQuaPG(t *testing.T) {
 	admin, app := pgstore.EnvDSN()
 	if admin == "" || app == "" {
@@ -52,7 +48,6 @@ func TestCaTriThucQuaPG(t *testing.T) {
 			mem.Now = func() time.Time { return ca.day }
 			evM, errM := mem.Retrieve(ctx, ca.pr, ca.kv.Hoi, ca.kv.K)
 
-			// Tenant riêng mỗi lượt chạy; người hỏi khác tenant tài liệu (ca rò chéo) thì giữ khác tenant ở phía PG.
 			docTenant := contracts.TenantID(fmt.Sprintf("ragpg-%d-%d", time.Now().UnixNano(), i))
 			pr := ca.pr
 			pr.TenantID = docTenant
@@ -63,7 +58,7 @@ func TestCaTriThucQuaPG(t *testing.T) {
 			if err := s.Load(tctx, nil, nil, ca.docs); err != nil {
 				t.Fatalf("nạp PG: %v", err)
 			}
-			t.Cleanup(func() { _ = s.Load(tctx, nil, nil, nil) }) // xoá dòng của tenant thử
+			t.Cleanup(func() { _ = s.Load(tctx, nil, nil, nil) })
 			qctx := contracts.WithKnowledgeQuery(contracts.WithTenant(ctx, pr.TenantID), contracts.KnowledgeQuery{AsOf: ca.day})
 			evP, errP := s.Retrieve(qctx, pr, ca.kv.Hoi, ca.kv.K)
 
@@ -82,9 +77,6 @@ func TestCaTriThucQuaPG(t *testing.T) {
 	}
 }
 
-// Phạm vi tài liệu qua PG: bộ ca chưa có ca chặn phạm vi trong CÙNG tenant (CON-T-071 là chéo tenant), nên đột biến "PG không
-// lưu phạm vi" sống sót qua phép so ở trên. Tài liệu của PRJ-A, luật phạm vi theo thuộc tính: người phạm vi PRJ-B không thấy gì, PRJ-A
-// thấy; luật trong ngữ cảnh (vai scope "all") thắng thuộc tính trần; không luật nào thì tài liệu có phạm vi đóng (chỉ mục không tự đoán, Q11).
 func TestPhamViQuaPG(t *testing.T) {
 	admin, app := pgstore.EnvDSN()
 	if admin == "" || app == "" {
@@ -116,7 +108,7 @@ func TestPhamViQuaPG(t *testing.T) {
 		}
 		return len(ev)
 	}
-	theoThuocTinh := policy.Policy{}.InScope // không vai nào scope "all": chỉ thuộc tính entity_scope
+	theoThuocTinh := policy.Policy{}.InScope
 	if n := hoi("PRJ-B", theoThuocTinh); n != 0 {
 		t.Errorf("phạm vi PRJ-B thấy %d đoạn của tài liệu PRJ-A", n)
 	}

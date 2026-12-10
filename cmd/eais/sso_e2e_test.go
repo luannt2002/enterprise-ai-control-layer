@@ -15,11 +15,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// TestSSOLoginThinJWTAndFullAPIFlow kiểm chứng trọn luồng 1.1.1 đơn giản, chuẩn thực tế (1 User → 1 Tenant + 1 Workspace):
-//
-//	[1] POST /v1/auth/sso/login (email + password; sai password → 401; tự lấy TenantID + WorkspaceID từ danh bạ)
-//	→ [2] Kiểm chứng Thin JWT không rò rỉ payload + GET /v1/auth/userinfo
-//	→ [3] POST /v1/evidence, POST /v1/auth/sso/delegate (AI Agent), POST /v1/auth/sso/logout (401), và chặn cross-tenant (403).
 func TestSSOLoginThinJWTAndFullAPIFlow(t *testing.T) {
 	const tenantID = "so-tay-sso-demo"
 	rt := loadExamplePack(t, tenantID)
@@ -128,13 +123,11 @@ func TestSSOLoginThinJWTAndFullAPIFlow(t *testing.T) {
 		return res.StatusCode, b
 	}
 
-	// [1a] Sai mật khẩu → 401 Unauthorized
 	code, _ := doReq(http.MethodPost, "/v1/auth/sso/login", "", `{"email":"alice@demo-corp.local","password":"wrong"}`)
 	if code != http.StatusUnauthorized {
 		t.Fatalf("sai password phải trả 401, nhận: %d", code)
 	}
 
-	// [1b] Login SSO đúng chuẩn: CHỈ gửi email + password → tự lấy TenantID + WorkspaceID ("ws-hr")
 	code, body := doReq(http.MethodPost, "/v1/auth/sso/login", "", `{"email":"alice@demo-corp.local","password":"Alice#2026"}`)
 	if code != http.StatusOK {
 		t.Fatalf("POST /v1/auth/sso/login = %d, body=%s", code, string(body))
@@ -147,7 +140,6 @@ func TestSSOLoginThinJWTAndFullAPIFlow(t *testing.T) {
 		t.Fatalf("sau login phải có sẵn TenantID + WorkspaceID (ws-hr): %+v", loginResp.Principal)
 	}
 
-	// [2] Kiểm chứng Thin JWT payload không rò rỉ thông tin riêng tư / phân quyền
 	jwtParts := strings.Split(loginResp.AccessToken, ".")
 	payloadRaw, err := base64.RawURLEncoding.DecodeString(jwtParts[1])
 	if err != nil {
@@ -160,19 +152,16 @@ func TestSSOLoginThinJWTAndFullAPIFlow(t *testing.T) {
 		}
 	}
 
-	// [2b] GET /v1/auth/userinfo → trả UserProfile kèm workspace "ws-hr"
 	code, body = doReq(http.MethodGet, "/v1/auth/userinfo", loginResp.AccessToken, "")
 	if code != http.StatusOK || !strings.Contains(string(body), "ws-hr") {
 		t.Fatalf("GET /v1/auth/userinfo = %d, body=%s", code, string(body))
 	}
 
-	// [3a] Gọi POST /v1/evidence bằng Thin JWT của Alice → 200 OK
 	code, body = doReq(http.MethodPost, "/v1/evidence", loginResp.AccessToken, `{"text":"nghỉ phép năm được bao nhiêu ngày"}`)
 	if code != http.StatusOK {
 		t.Fatalf("POST /v1/evidence (Alice) = %d, body=%s", code, string(body))
 	}
 
-	// [3b] Alice ủy quyền cho AI Agent → Agent gọi POST /v1/evidence → 200 OK
 	code, body = doReq(http.MethodPost, "/v1/auth/sso/delegate", loginResp.AccessToken, `{"agent_id":"agent-hr-copilot","scopes":["knowledge.read"],"ttl_seconds":900}`)
 	if code != http.StatusOK {
 		t.Fatalf("POST /v1/auth/sso/delegate = %d, body=%s", code, string(body))
@@ -184,7 +173,6 @@ func TestSSOLoginThinJWTAndFullAPIFlow(t *testing.T) {
 		t.Fatalf("POST /v1/evidence (Agent thay mặt Alice) = %d", code)
 	}
 
-	// [3c] Logout thu hồi phiên của Alice → token chết ngay (401)
 	code, _ = doReq(http.MethodPost, "/v1/auth/sso/logout", loginResp.AccessToken, "")
 	if code != http.StatusOK {
 		t.Fatalf("POST /v1/auth/sso/logout = %d", code)
@@ -194,7 +182,6 @@ func TestSSOLoginThinJWTAndFullAPIFlow(t *testing.T) {
 		t.Fatalf("token sau logout phải bị chặn 401, nhận: %d", code)
 	}
 
-	// [3d] Cross-tenant isolation: user công ty khác login hợp lệ nhưng gọi API công ty này bị chặn 403
 	code, body = doReq(http.MethodPost, "/v1/auth/sso/login", "", `{"email":"other@other-corp.local","password":"Other#2026"}`)
 	if code != http.StatusOK {
 		t.Fatalf("login u-other = %d, body=%s", code, string(body))

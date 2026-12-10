@@ -8,7 +8,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// Kho chưa áp 0011 (cột facts.note của F-008): Ready phải từ chối lúc khởi động và nêu cột thiếu, thay vì để Load / Facts lỗi giữa lượt.
 func TestMigration0011ReadyNeuCotThieu(t *testing.T) {
 	_, admin, app := open(t)
 	fa, fp := freshDB(t, admin, app)
@@ -17,7 +16,7 @@ func TestMigration0011ReadyNeuCotThieu(t *testing.T) {
 		t.Fatal(err)
 	}
 	conn := connect(t, fa)
-	for _, q := range []string{ // đưa kho về đúng hình dạng trước 0011
+	for _, q := range []string{
 		"ALTER TABLE facts DROP COLUMN note",
 		"DELETE FROM schema_migrations WHERE version = '0011_ghi_chu_suy_luan.sql'",
 	} {

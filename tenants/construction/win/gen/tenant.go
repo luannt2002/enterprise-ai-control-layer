@@ -9,7 +9,6 @@ import (
 	"time"
 )
 
-// Cột của các tệp bảng (CONTRACT §2).
 var (
 	slipHeader    = []string{"record_id", "slip_no", "equipment_code", "issue_date", "quantity", "unit"}
 	summaryHeader = []string{"record_id", "equipment_code", "date", "quantity_l"}
@@ -23,7 +22,7 @@ type erpRow struct {
 	AssetID     string `json:"asset_id"`
 	PostingDate string `json:"posting_date"`
 	Material    string `json:"material"`
-	Quantity    string `json:"quantity"` // chuỗi, đúng hợp đồng
+	Quantity    string `json:"quantity"`
 	UOM         string `json:"uom"`
 }
 
@@ -39,16 +38,14 @@ type entitiesFile struct {
 	Equipment []equipment `json:"equipment"`
 }
 
-// tenantInput là mọi thứ cần để ghi một thư mục tenant.
 type tenantInput struct {
 	def     tenantDef
 	records []record
 	docs    []document
-	base    *baseSpec // nil: không sinh dữ liệu nền
-	ref     time.Time // reference_date; cũng là dấu thời gian cố định của PDF
+	base    *baseSpec
+	ref     time.Time
 }
 
-// streams là ba tệp có dữ liệu nền nên ghi tuần tự thay vì giữ trong bộ nhớ.
 type streams struct {
 	slip   *csvFile
 	erp    *jsonArray
@@ -84,15 +81,13 @@ func (s *streams) close() error {
 	return first
 }
 
-// small gom các tệp chỉ có bản ghi world (vài dòng) nên giữ trong bộ nhớ rồi ghi một lần.
 type small struct {
 	slipXLSX, summary, invoices [][]string
 	msgs                        []msgRow
 	msgPerDay                   map[string]int
-	pdfLines                    map[string][]string // ngày → raw của từng dòng báo cáo, theo thứ tự world
+	pdfLines                    map[string][]string
 }
 
-// writeTenant ghi toàn bộ thư mục một tenant theo CONTRACT §1–§2 và đẩy từng mục manifest qua emit.
 func writeTenant(dir string, in tenantInput, emit func(any)) error {
 	for _, sub := range []string{"reports", "docs"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
@@ -126,8 +121,6 @@ func writeTenant(dir string, in tenantInput, emit func(any)) error {
 	return writeSmall(dir, in, sm)
 }
 
-// renderWorld render từng bản ghi world theo nguồn của nó. Bản ghi cách ly render ĐÚNG như raw gợi ý
-// (ô trống, mã lạ, kg, số khổng lồ) và vào manifest cùng reason của world.
 func renderWorld(in tenantInput, s *streams, emit func(any)) (*small, error) {
 	sm := &small{msgPerDay: map[string]int{}, pdfLines: map[string][]string{}}
 	for _, r := range in.records {
@@ -135,7 +128,7 @@ func renderWorld(in tenantInput, s *streams, emit func(any)) (*small, error) {
 		if !known && !(r.quarantined() && r.Reason == "unknown_entity") {
 			return nil, fmt.Errorf("bản ghi %s: thiết bị %q không có trong tenant %q", r.ID, r.Entity, in.def.ID)
 		}
-		code := r.Entity // thiết bị lạ ghi nguyên mã của world
+		code := r.Entity
 		if known {
 			var err error
 			if code, err = codeOf(e, r.Source); err != nil {
@@ -151,7 +144,6 @@ func renderWorld(in tenantInput, s *streams, emit func(any)) (*small, error) {
 	return sm, nil
 }
 
-// render ghi một bản ghi world và trả khoá manifest (đường dẫn trong thư mục tenant + "#" + id/số dòng).
 func (sm *small) render(r record, code string, s *streams) (string, error) {
 	switch r.Source {
 	case "warehouse_slip":
@@ -191,20 +183,16 @@ func (sm *small) render(r record, code string, s *streams) (string, error) {
 		sm.msgs = append(sm.msgs, msgRow{RecordID: r.ID, SentAt: sentAt(r.On, k), Sender: sender, Text: r.Raw})
 		return "messages.jsonl#" + r.ID, nil
 	}
-	sm.pdfLines[r.On] = append(sm.pdfLines[r.On], r.Raw) // site_report_form
+	sm.pdfLines[r.On] = append(sm.pdfLines[r.On], r.Raw)
 	return fmt.Sprintf("reports/%s.pdf#%d", r.On, len(sm.pdfLines[r.On])), nil
 }
 
-// sentAt cho tin thứ k trong ngày một giờ trong ngày (09:15, 13:15, 17:15, …) theo +07:00, luôn
-// nằm trong đúng ngày đó để "ngày quan sát = ngày của sent_at" đúng.
 func sentAt(on string, k int) string {
-	d, _ := time.Parse(dateLayout, on) // on đã được validate
+	d, _ := time.Parse(dateLayout, on)
 	tz := time.FixedZone("", 7*3600)
 	return time.Date(d.Year(), d.Month(), d.Day(), 9+4*(k%3), 15+k/3, 0, 0, tz).Format(time.RFC3339)
 }
 
-// codeOf trả mã thiết bị theo bảng mã của nguồn: bảng tổng hợp và hoá đơn dùng mã phiếu kho (khớp
-// entity_namespace của pack); ERP và cảm biến bắt buộc có mã riêng trong source_ids.
 func codeOf(e equipment, source string) (string, error) {
 	ns := source
 	if source == "excel_summary" || source == "invoice" {
@@ -219,10 +207,6 @@ func codeOf(e equipment, source string) (string, error) {
 	return e.ID, nil
 }
 
-// slipColumns dựng sáu cột phiếu kho. Ba dạng raw:
-//   - "PX-0999 | EX-03 | ??? | L": bản ghi bẩn, tách bốn phần; value_l rỗng thì ô lượng để trống;
-//   - "1,2 m3": lượng ghi theo khối, tách ở dấu cách cuối;
-//   - rỗng: lượng = value_l, đơn vị L.
 func slipColumns(r record, code string) ([]string, error) {
 	slipNo, equip, qty, unit := r.Ref, code, r.ValueL, "L"
 	switch {
@@ -248,7 +232,6 @@ func slipColumns(r record, code string) ([]string, error) {
 	return []string{r.ID, slipNo, equip, r.On, qty, unit}, nil
 }
 
-// writeSmall ghi các tệp còn lại: hai xlsx, hoá đơn, tin nhắn, báo cáo PDF, tài liệu SOP + acl.json.
 func writeSmall(dir string, in tenantInput, sm *small) error {
 	if err := writeXLSX(filepath.Join(dir, "warehouse.xlsx"), "PhieuXuat", slipHeader, sm.slipXLSX); err != nil {
 		return err
@@ -268,7 +251,7 @@ func writeSmall(dir string, in tenantInput, sm *small) error {
 	}
 	sort.Strings(dates)
 	for _, d := range dates {
-		day, _ := time.Parse(dateLayout, d) // d đã được validate
+		day, _ := time.Parse(dateLayout, d)
 		lines := make([]string, len(sm.pdfLines[d]))
 		for i, raw := range sm.pdfLines[d] {
 			lines[i] = fmt.Sprintf("%d. %s", i+1, raw)

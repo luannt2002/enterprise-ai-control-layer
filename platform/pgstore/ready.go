@@ -9,13 +9,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// readyNeeds là các bảng mà ứng dụng (cmd/eais) đụng tới và quyền vai ứng dụng cần có trên mỗi bảng. Bốn bảng dữ liệu nghiệp vụ
-// cần thêm DELETE vì Load xoá rồi ghi lại; ba bảng vết chỉ SELECT + INSERT (vết là bằng chứng, không sửa, không xoá — 0003); ba bảng của phiếu (0004:
-// phiếu, sổ lệnh, audit) cũng chỉ SELECT + INSERT (tính chỉ-thêm do quyền bảo đảm, HOP-DONG I8) — thiếu chúng thì lượt lệnh đầu tiên mới hỏng.
-// Sổ nạp load_records (0006, việc 5e) cũng chỉ SELECT + INSERT: Load ghi nó cùng giao dịch thay dữ liệu và mỗi lượt hỏi đọc nó để biết phiên bản dữ liệu —
-// thiếu bảng thì lần nạp đầu tiên và lượt hỏi đầu tiên mới hỏng.
-// Riêng audit_log từ migration 0005: INSERT mức bảng, SELECT THEO CỘT (selectCols) và reason_detail KHÔNG được đọc (noSelectCols) — lý do thật
-// của lần từ chối chỉ vai quản trị đọc (lệnh ca chiều 23/10 C1; soát C1–C7 C17S-03). Ready coi cấp lại quyền đọc cột đó là chưa sẵn sàng.
 var readyNeeds = []struct {
 	table        string
 	privs        []string
@@ -37,14 +30,11 @@ var readyNeeds = []struct {
 	{"load_records", []string{"SELECT", "INSERT"}, nil, nil},
 }
 
-// readyColumns là cột do migration thêm vào bảng ĐÃ CÓ: bảng có mặt chưa chứng minh migration đã áp, thiếu cột thì lượt
-// RAG / lần nạp đầu tiên mới lỗi.
 var readyColumns = []struct{ table, column, migration string }{
 	{"documents", "version", "0007"},
 	{"facts", "note", "0011"},
 }
 
-// Ping kiểm kết nối còn sống — rẻ, dành cho healthz gọi thường xuyên; Ready kiểm cả schema và quyền (đắt hơn, gọi lúc khởi động).
 func (s *Store) Ping(ctx context.Context) error {
 	if err := s.pool.Ping(ctx); err != nil {
 		return contracts.Label(contracts.Infra("postgres"), err)
@@ -52,12 +42,6 @@ func (s *Store) Ping(ctx context.Context) error {
 	return nil
 }
 
-// Ready kiểm Store dùng được cho ứng dụng: kết nối còn sống, mọi bảng ứng dụng cần có mặt (migration đã áp), vai ứng dụng có đủ
-// quyền trên chúng (readyNeeds) và cách ly tenant của chúng còn nguyên (RLS bật + FORCE, có chính sách tenant, không chính sách mở — F-010). Không đặt tenant nên không đọc dòng nào — chỉ hỏi catalog. Lỗi mang nhãn hạ tầng postgres và nói
-// rõ thiếu gì ("chạy eais migrate"), để server từ chối khởi động thay vì phục vụ rồi mất vết ở lượt đầu tiên.
-// Giới hạn đã biết (soát lại M4, M4R-06): has_table_privilege / has_column_privilege chỉ nhìn quyền THỪA KẾ của vai đang đăng nhập. Nếu quản trị
-// cấp cho eais_app một vai có quyền đọc reason_detail với INHERIT FALSE (hay đặt eais_app NOINHERIT) mà vẫn cho SET, Ready cho qua dù ứng
-// dụng SET ROLE được rồi đọc cột đó. Đó là cấu hình do quản trị chủ động tạo, không phải đường ứng dụng tự mở; chưa kiểm pg_has_role(…, 'SET').
 func (s *Store) Ready(ctx context.Context) error {
 	var missing []string
 	for _, n := range readyNeeds {
@@ -78,9 +62,7 @@ func (s *Store) Ready(ctx context.Context) error {
 				missing = append(missing, fmt.Sprintf("vai ứng dụng thiếu quyền %s trên %s", p, n.table))
 			}
 		}
-		// F-010: quyền đủ mà cách ly tenant bị gỡ (quản trị tắt RLS, bỏ FORCE, xoá chính sách, thêm chính sách không lọc tenant) thì
-		// Load xoá / truy vấn đọc chéo mọi tenant ⇒ chưa sẵn sàng. Chính sách PERMISSIVE cộng dồn bằng OR nên MỘT cái không lọc tenant
-		// là đủ mở toang; biểu thức NULL (lệnh không dùng USING / WITH CHECK) không mở gì.
+
 		var rls, force bool
 		var tenantPolicies int
 		var openPolicies []string

@@ -1,6 +1,0 @@
-EX-03 hôm nay được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L; đã dùng nguồn có thẩm quyền cao nhất.
-EX-03 tháng 9 được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/09/2026 đến 30/09/2026: 3.500 L.
-EX-03 quý 3 năm ngoái được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/07/2025 đến 30/09/2025: 1.000 L.
-EX-03 năm ngoái được cấp bao nhiêu lít dầu?	SQL_QUERY/RESOLVED miss=[] model=0	Dầu kho xuất của Máy xúc EX-03 từ 01/01/2025 đến 31/12/2025: 3.000 L.
-EX-03 Q3 được cấp bao nhiêu lít dầu?	CLARIFICATION/CLARIFICATION_REQUIRED miss=[period] model=0	Bạn cho biết thêm thời gian. Chưa đọc được mốc thời gian: Q3. Bạn cho biết ngày hoặc khoảng ngày cụ thể.
-Khi lệch phiếu kho thì xử lý thế nào?	RAG/RESOLVED miss=[] model=1	Trích văn bản quy trình (Quy trình xử lý chênh lệch nhiên liệu): 1. Khi lượng xuất kho và lượng tiêu thụ đo được lệch quá dung sai, tổ trưởng kho lập biên bản đối soát trong vòng 48 giờ.

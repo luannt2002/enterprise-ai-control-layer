@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// nhungGhi là embedder giả ghi lại MỌI chữ nó nhận (tức mọi chữ rời máy tới nhà cung cấp nhúng).
 type nhungGhi struct {
 	nhungGia
 	da []string
@@ -18,7 +17,6 @@ func (e *nhungGhi) Embed(ctx context.Context, texts []string, q bool) ([][]float
 	return e.nhungGia.Embed(ctx, texts, q)
 }
 
-// xepGhi là reranker giả ghi lại mọi đoạn nó nhận.
 type xepGhi struct{ da []string }
 
 func (r *xepGhi) Rerank(_ context.Context, _ string, docs []string) ([]float64, error) {
@@ -30,8 +28,6 @@ func (r *xepGhi) Rerank(_ context.Context, _ string, docs []string) ([]float64, 
 	return out, nil
 }
 
-// Chữ của bản CHƯA duyệt (nháp, chờ soát — kể cả bản bị cổng chất lượng giữ) không rời máy (F-017): không vào lô nhúng kho, không tới
-// reranker — kể cả khi kho còn vector cũ của chúng (nhúng từ trước bản sửa này). Bản đã duyệt vẫn được nhúng và trả như cũ.
 func TestNhungKhongGuiBanNhap(t *testing.T) {
 	const canary = "CANARY-7F3"
 	ks := []string{"ks"}
@@ -52,7 +48,7 @@ func TestNhungKhongGuiBanNhap(t *testing.T) {
 	if !strings.Contains(strings.Join(e.da, "\n"), "tư vấn giám sát") {
 		t.Fatalf("tiền đề: bản đã duyệt phải được nhúng: %q", e.da)
 	}
-	// Vector của MỌI đoạn, kể cả bản chưa duyệt: kho nhúng trước bản sửa còn giữ chúng — luật không được dựa vào "thiếu vector".
+
 	sem := &Semantic{Embedder: e, Vectors: map[string][]float32{}, Reranker: &xepGhi{}}
 	for i, x := range texts {
 		sem.Vectors[EmbedKey(x)] = vs[i]

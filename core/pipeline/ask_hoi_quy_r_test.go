@@ -7,13 +7,10 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
 )
 
-// Test đơn vị cho các hàm thuần của luồng hỏi sau các HỒI QUY R-01, R-02, R-10 (bản sửa 6f23ff3): đầu–cuối nằm ở tenants/construction/pipeline_hoi_quy_r_test.go.
-
-// R-10 — dấu chấm lửng "..." giữa câu không phải hết câu; một dấu chấm đơn theo sau là khoảng trắng vẫn là hết câu.
 func TestSentenceStartDauChamLung(t *testing.T) {
 	for _, c := range []struct {
 		text string
-		at   int // vị trí tính đầu câu cho (cuối chuỗi nếu < 0)
+		at   int
 		want int
 	}{
 		{"Hôm nay EX-03 được cấp 3850 L ... đúng không?", -1, 0},
@@ -36,7 +33,6 @@ func TestSentenceStartDauChamLung(t *testing.T) {
 	}
 }
 
-// R-02 — từ nối hai con số của một lời xác nhận: dải, lựa chọn, liệt kê, phủ định vế; mọi từ khác (nhãn, danh từ, dấu câu) không phải từ nối.
 func TestClaimConnector(t *testing.T) {
 	for gap, want := range map[string]bool{
 		" - ": true, "-": true, " – ": true, " đến ": true, " tới ": true, " hay ": true, " HOẶC ": true, " hay là ": true, " và ": true,
@@ -49,12 +45,11 @@ func TestClaimConnector(t *testing.T) {
 	}
 }
 
-// R-02 — mệnh đề hỏi mở đầu bằng từ nối LỰA CHỌN / PHỦ ĐỊNH ("…3850 L, hay 4000 L đúng không?") nối tiếp mệnh đề liền trước; "vậy", "và" mở mệnh đề mới.
 func TestContrastLeadingVaPrevClauseStart(t *testing.T) {
 	for clause, want := range map[string]bool{
 		" hay 4000 L đúng không": true, " hoặc 4000": true, "chứ không phải 4000 L": true, " hay là 4k": true, " không phải 4000": true,
 		" vậy tổng báo 4k đúng không": false, " và 4000 L": false, " còn 4000 thì sao": false, " hayy 4000": false, "": false,
-		// từ nối chỉ tính khi MỞ ĐẦU mệnh đề, không phải khi nằm giữa nó
+
 		" vậy 4000 hay 3850 L đúng không": false, " vậy 4000 hoặc 3850 L": false, " em nói không phải 4000": false,
 		" không phải 4000 L đúng không": true, " chứ không phải": true,
 	} {
@@ -70,13 +65,12 @@ func TestContrastLeadingVaPrevClauseStart(t *testing.T) {
 	if got := prevClauseStart("EX-03 được cấp 3850 L, hay 4000 L", len("EX-03 được cấp 3850 L,")); got != 0 {
 		t.Errorf("prevClauseStart ở mệnh đề đầu = %d, muốn 0", got)
 	}
-	// dấu chấm trong số ("3.850") không cắt mệnh đề
+
 	if got := prevClauseStart("EX-03 được cấp 3.850 L, hay 4000 L", len("EX-03 được cấp 3.850 L,")); got != 0 {
 		t.Errorf("prevClauseStart qua số có dấu chấm = %d, muốn 0", got)
 	}
 }
 
-// R-02g — lượng viết kèm MẪU SỐ ("5.000 L/ngày", "5 m3/ca") là tốc độ / định mức, không phải số lượng đã cấp.
 func TestRateAfter(t *testing.T) {
 	for _, c := range []struct {
 		text string
@@ -92,14 +86,12 @@ func TestRateAfter(t *testing.T) {
 	}
 }
 
-// R-01 — mốc thời gian người hỏi viết bằng chữ chỉ là bối cảnh vô hại khi kỳ ĐÃ ĐỌC nằm trọn trong nó; không có kỳ nào đọc được, kỳ rộng hơn / ngoài mốc,
-// hay mốc là khoảng đếm thì không khớp. 19/10/2026 là thứ Hai của tuần ISO 43, quý 4, năm 2026.
 func TestQualifierHolds(t *testing.T) {
 	d := func(y int, m time.Month, dd int) time.Time { return time.Date(y, m, dd, 0, 0, 0, 0, time.UTC) }
 	today := [2]time.Time{d(2026, 10, 19), d(2026, 10, 19)}
 	month10 := [2]time.Time{d(2026, 10, 1), d(2026, 10, 31)}
 	week43 := [2]time.Time{d(2026, 10, 19), d(2026, 10, 25)}
-	crossYearWeek := [2]time.Time{d(2025, 12, 29), d(2026, 1, 4)} // tuần ISO 1 của 2026
+	crossYearWeek := [2]time.Time{d(2025, 12, 29), d(2026, 1, 4)}
 	for _, c := range []struct {
 		name    string
 		q       normalization.Qualifier

@@ -7,8 +7,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// Bảng chân trị của kiểm đối tượng (S9): nhóm {ca ngày, ca đêm} loại trừ nhau; đoạn được trích là bảng của ca đêm (đối tượng nằm ở TÊN NGUỒN,
-// chữ của đoạn là một hàng bảng không nêu ca nào — đúng dạng đoạn hàng bảng thật).
 func TestSubjectsBangChanTri(t *testing.T) {
 	nhom := [][][]string{{{"ca ngày"}, {"ca đêm", "ca tối"}}}
 	dem := contracts.Evidence{ID: "BANG-2#7", Text: "| Sản lượng (tấn) | 13 | 14 |", Source: contracts.SourceRef{Name: "Bảng 2. Sản lượng ca đêm tháng 9"}}
@@ -23,7 +21,7 @@ func TestSubjectsBangChanTri(t *testing.T) {
 		draft   contracts.Draft
 		ev      []contracts.Evidence
 		nhom    [][][]string
-		batPhia string // rỗng = không chặn; khác rỗng = phía bị bắt ("câu hỏi" / "câu trả lời")
+		batPhia string
 	}{
 		{"câu hỏi nêu đối tượng khác đoạn", "Sản lượng ca ngày bao nhiêu?", ban("13 tấn.", dem.ID), []contracts.Evidence{dem}, nhom, "câu hỏi"},
 		{"câu trả lời gán đối tượng khác đoạn", "Sản lượng bao nhiêu?", ban("Ca ngày đạt 13 tấn.", dem.ID), []contracts.Evidence{dem}, nhom, "câu trả lời"},

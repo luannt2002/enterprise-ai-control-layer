@@ -8,9 +8,6 @@ import (
 	"time"
 )
 
-// Dấu gọi bot (KO-15): ứng dụng chat thay mỗi chỗ tag bot trong question bằng đúng "@bot". Cầu bỏ dấu gọi trước khi hỏi EAIS / model.
-
-// eaisText đọc text của yêu cầu thứ i mà EAIS giả nhận.
 func eaisText(t *testing.T, ea *recorder, i int) string {
 	t.Helper()
 	var sent struct {
@@ -22,7 +19,6 @@ func eaisText(t *testing.T, ea *recorder, i int) string {
 	return sent.Text
 }
 
-// EAIS nhận ĐÚNG câu không có "@bot" (so với chính câu đó viết không có dấu gọi); "@botanic", "@bota", "a@bot.vn", "@An" giữ nguyên.
 func TestGoiBotBoTruocKhiHoiEAIS(t *testing.T) {
 	for q, want := range map[string]string{
 		"@bot tại sao bề mặt bị rỗ?":               "tại sao bề mặt bị rỗ?",
@@ -30,7 +26,7 @@ func TestGoiBotBoTruocKhiHoiEAIS(t *testing.T) {
 		"@bot hỏi @An giúp":                        "hỏi @An giúp",
 		"hỏi giúp @bot":                            "hỏi giúp",
 		"hỏi @bot\ngiúp":                           "hỏi\ngiúp",
-		"@bot, cho hỏi lịch họp":                   "cho hỏi lịch họp", // dấu câu thừa ở đầu sau khi bỏ dấu gọi bị cắt (KO-15 lượt 2)
+		"@bot, cho hỏi lịch họp":                   "cho hỏi lịch họp",
 		"(@bot) hỏi giờ họp":                       "hỏi giờ họp",
 		"@bot@bot hỏi giờ họp":                     "hỏi giờ họp",
 		"@bot (gấp) hỏi giờ họp":                   "(gấp) hỏi giờ họp",
@@ -52,8 +48,6 @@ func TestGoiBotBoTruocKhiHoiEAIS(t *testing.T) {
 	}
 }
 
-// Câu chỉ là lời gọi (rỗng sau khi bỏ dấu gọi, dấu câu, emoji; hoặc chỉ một thán từ gọi): KHÔNG hỏi EAIS, KHÔNG hỏi model — kể cả phòng EAIS có cầu
-// lai bật và phòng llm —, trả đúng CALL_ONLY_REPLY, không ghi lịch sử. Lời chào có nội dung ("chào bạn", "hello") vẫn đi đường thường.
 func TestGoiBotChiLoiGoiKhongHoiAi(t *testing.T) {
 	for _, room := range []string{"2", "5"} {
 		for _, q := range []string{"@bot", "@bot ơi", "@bot alo", "@bot a lô!", "@bot Ê", "@bot nè 🙏", "@bot ???", "  @bot  ", "@bot\n@bot ơi",
@@ -86,7 +80,6 @@ func TestGoiBotChiLoiGoiKhongHoiAi(t *testing.T) {
 	}
 }
 
-// Phòng llm, và lượt dự phòng của phòng EAIS: model nhận câu không có "@bot"; lịch sử (cả lượt sau gửi lại cho model) không chứa "@bot".
 func TestGoiBotBoTruocKhiHoiModel(t *testing.T) {
 	for _, room := range []string{"5", "2"} {
 		e, ea := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK("đáp chung"), map[string]string{"EAIS_FALLBACK_LLM": "1"})
@@ -115,7 +108,6 @@ func TestGoiBotBoTruocKhiHoiModel(t *testing.T) {
 	}
 }
 
-// MODE=eais (mọi phòng hỏi EAIS): cũng bỏ dấu gọi, câu chỉ lời gọi cũng không hỏi EAIS.
 func TestGoiBotCheDoEAIS(t *testing.T) {
 	ea := newRecorder(t, eaisWith("đáp kho", "RESOLVED", "RAG", true))
 	e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"MODE": "eais", "EAIS_URL": ea.srv.URL})
@@ -128,9 +120,6 @@ func TestGoiBotCheDoEAIS(t *testing.T) {
 	}
 }
 
-// Câu trỏ tới ảnh / hình kèm theo (ca thật: ảnh kèm chú thích, payload không mang ảnh): KHÔNG hỏi EAIS, KHÔNG hỏi model — phòng EAIS có cầu lai bật và
-// phòng llm —, trả đúng IMAGE_REF_REPLY, không ghi lịch sử, dòng việc xong có câu_cố_định=image_ref. Tiếng Việt ghép theo âm tiết nên "hình" / "ảnh"
-// trong từ ghép ("tình hình", "mô hình", "ảnh hưởng", "hình thành"), "hình như" (= có vẻ), "anh" (đại từ) và "Ảnh 05" (tên tài liệu trong kho) đi đường thường.
 func TestGoiBotTroToiAnhKhongHoiAi(t *testing.T) {
 	that := "@bot tôi có công thức như hình trên, sau khi thử nghiệm thì lại có hiện tượng như hình trên. Bạn có thể giúp tôi tìm hiểu nguyên nhân được ko"
 	for _, room := range []string{"2", "5"} {
@@ -165,7 +154,6 @@ func TestGoiBotTroToiAnhKhongHoiAi(t *testing.T) {
 	}
 }
 
-// Câu hỏi lại mặc định về ảnh KHÔNG mời người hỏi gõ công thức / tỉ lệ / số liệu nội bộ vào nhóm chat — chỉ xin mô tả hiện tượng và lúc xuất hiện.
 func TestCauHoiLaiAnhKhongXinSoLieuNoiBo(t *testing.T) {
 	for _, cam := range []string{"tỉ lệ", "tỷ lệ", "công thức", "%", "thành phần"} {
 		if strings.Contains(strings.ToLower(defaultImageRefReply), cam) {

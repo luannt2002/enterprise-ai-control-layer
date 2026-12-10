@@ -1,9 +1,5 @@
 package reports
 
-// Bước 3b (HOP-DONG §14.2 mục 3): TR3, nghi trùng trong cửa sổ W. Thứ tự chuẩn, đánh giá lại, quyết định của người, bản rời nhóm
-// (§5.1, §5.6, §6.2). Mọi test chạy trên mọi kho có sẵn (forEachStore). Tên test mang mã lớp ca LC của §10; lc_map_test.go tra bảng
-// "lớp ca → test" từ tên. W = 60 phút (mặc định); giờ gửi = t0 + số phút.
-
 import (
 	"context"
 	"errors"
@@ -14,12 +10,8 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// ---------------------------------------------------------------------------------------------------------------------
-// Đồ nghề của người quyết
-
 func str(s string) *string { return &s }
 
-// screen là cái người quyết đang thấy trên màn hình: duplicate_of hiện tại của bản ghi (rỗng khi bản đứng trước đã rời nhóm).
 func screen(t *testing.T, ctx context.Context, st Store, key string) *string {
 	t.Helper()
 	return str(mustRecord(t, ctx, st, key).DuplicateOf)
@@ -58,7 +50,6 @@ func mustAmend(t *testing.T, ctx context.Context, st Store, key string, it Item)
 	}
 }
 
-// wantHeldPD khẳng định bản ghi đang HELD possible_duplicate và trỏ đúng bản đứng trước.
 func wantHeldPD(t *testing.T, ctx context.Context, st Store, key, dupOf string) Record {
 	t.Helper()
 	r := wantRec(t, ctx, st, key, DispHeld, ReasonPossibleDuplicate)
@@ -100,11 +91,6 @@ func wantTotal(t *testing.T, ctx context.Context, st Store, want string) {
 	}
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// LC24 đến LC27: nghi trùng trong cửa sổ W
-
-// LC24: gửi lại sau vài phút, cùng người, cùng chữ, khác mã tin: TR1 và TR2 không bắt (khác khoá, khác giờ); TR3: bản gửi sau HELD
-// possible_duplicate trỏ bản trước; không vào tổng; dòng sổ ghi kết cục lúc xử lý.
 func TestLC24_GuiLaiSauVaiPhut_CungNguoiCungChu_BanSauHeldPossibleDuplicate(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc24")
@@ -126,7 +112,6 @@ func TestLC24_GuiLaiSauVaiPhut_CungNguoiCungChu_BanSauHeldPossibleDuplicate(t *t
 	})
 }
 
-// LC25: người khác báo cùng (máy, ngày, giá trị, đơn vị) trong W: bản gửi sau HELD. Biên: đúng W vẫn HELD (≤ W); quá W thì cả hai vào.
 func TestLC25_NguoiKhacBaoCungTrongW_BanGuiSauHeld_BienW(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		for _, c := range []struct {
@@ -153,17 +138,16 @@ func TestLC25_NguoiKhacBaoCungTrongW_BanGuiSauHeld_BienW(t *testing.T) {
 	})
 }
 
-// LC26: không gộp oan. Hai tin cùng giá trị cách nhau hơn W; hoặc trong W nhưng khác giá trị, thực thể, ngày, đơn vị, loại: cả hai vào.
 func TestLC26_KhongGopOan_HaiTinKhacNhomHoacXaHonW_CaHaiAccepted(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc26")
 		items := []Item{
-			mk("far-1", 0), mk("far-2", 90, withRaw("khác chữ")), // cùng giá trị, cách 90 phút > W
-			mk("val-1", 300), mk("val-2", 301, withValue("1001")), // khác giá trị
-			mk("ent-1", 400), mk("ent-2", 401, withEntity("E2")), // khác thực thể
-			mk("day-1", 500), mk("day-2", 501, withDay("2026-10-20")), // khác ngày
-			mk("uni-1", 600), mk("uni-2", 601, func(it *Item) { it.Value.Unit = "m3" }), // khác đơn vị
-			mk("knd-1", 700), mk("knd-2", 701, withKind(KindPlan)), // khác loại
+			mk("far-1", 0), mk("far-2", 90, withRaw("khác chữ")),
+			mk("val-1", 300), mk("val-2", 301, withValue("1001")),
+			mk("ent-1", 400), mk("ent-2", 401, withEntity("E2")),
+			mk("day-1", 500), mk("day-2", 501, withDay("2026-10-20")),
+			mk("uni-1", 600), mk("uni-2", 601, func(it *Item) { it.Value.Unit = "m3" }),
+			mk("knd-1", 700), mk("knd-2", 701, withKind(KindPlan)),
 		}
 		rc := mustBatch(t, ctx, env.st, items...)
 		if rc.ByOutcome[OutcomeAccepted] != len(items) {
@@ -175,7 +159,6 @@ func TestLC26_KhongGopOan_HaiTinKhacNhomHoacXaHonW_CaHaiAccepted(t *testing.T) {
 	})
 }
 
-// LC27: hai lần cấp thật cách nhau dưới W, cùng giá trị: HELD; người KEEP_BOTH thì cả hai vào tổng; MARK_DUPLICATE thì bản bị giữ REJECTED.
 func TestLC27_HaiLanCapThat_KeepBothVaMarkDuplicate(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc27a")
@@ -194,7 +177,7 @@ func TestLC27_HaiLanCapThat_KeepBothVaMarkDuplicate(t *testing.T) {
 		if evs := events(t, ctx, env.st, "M-2"); !hasEvent(evs, EventDecision) {
 			t.Errorf("lịch sử %v thiếu %s (ai, khi nào, vì sao)", evs, EventDecision)
 		}
-		// cặp đã xét không bị giữ lại lần nữa dù có sự kiện khác chạm cùng nhóm
+
 		mustDeliver(t, ctx, env.st, "b2", 1, mk("far", 500))
 		wantRec(t, ctx, env.st, "M-2", DispAccepted, "")
 
@@ -207,9 +190,6 @@ func TestLC27_HaiLanCapThat_KeepBothVaMarkDuplicate(t *testing.T) {
 		wantTotal(t, ctx2, env.st, "1000")
 	})
 }
-
-// ---------------------------------------------------------------------------------------------------------------------
-// LC63, LC75: thứ tự chuẩn, đánh giá lại khi bản gửi sớm đến muộn
 
 func permutations(n int) [][]int {
 	var out [][]int
@@ -231,8 +211,6 @@ func permutations(n int) [][]int {
 	return out
 }
 
-// LC63 (chỉ đơn vị thường): đảo thứ tự đến của cả lô và giữa các lô không đổi tổng, cờ, tập HELD. Mọi hoán vị của sáu đơn vị gồm một chuỗi
-// ba bản nối tiếp (0, 50, 100: mỗi cặp liền kề dưới W, hai đầu cách hơn W), hai nhóm khác và một thực thể khác.
 func TestLC63_DaoThuTuDen_CungTongCungTapHeld(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		units := []Item{mk("p1", 0), mk("p2", 50), mk("p3", 100), mk("p4", 110, withEntity("E2")), mk("p5", 300, withValue("2000")), mk("p6", 330, withValue("2000"))}
@@ -242,7 +220,7 @@ func TestLC63_DaoThuTuDen_CungTongCungTapHeld(t *testing.T) {
 		}
 		step := 1
 		if env.name != "bonho" {
-			step = 17 // PG: lấy mẫu hoán vị (720 hoán vị trên PG tốn nhiều giờ giao dịch); kho bộ nhớ chạy đủ
+			step = 17
 		}
 		for i, perm := range permutations(len(units)) {
 			if i%step != 0 {
@@ -255,10 +233,10 @@ func TestLC63_DaoThuTuDen_CungTongCungTapHeld(t *testing.T) {
 			}
 			if i%2 == 0 {
 				for j, it := range order {
-					mustDeliver(t, ctx, env.st, "b-"+fmt.Sprint(j/2), j%2+1, it) // chia lô hai đơn vị
+					mustDeliver(t, ctx, env.st, "b-"+fmt.Sprint(j/2), j%2+1, it)
 				}
 			} else {
-				mustBatch(t, ctx, env.st, order...) // một lô
+				mustBatch(t, ctx, env.st, order...)
 			}
 			got := dispOf(mustRecords(t, ctx, env.st))
 			for k, w := range want {
@@ -273,8 +251,6 @@ func TestLC63_DaoThuTuDen_CungTongCungTapHeld(t *testing.T) {
 	})
 }
 
-// LC75 (i): bản gửi sớm hơn ĐẾN MUỘN. b (gửi 30) đã ACCEPTED; a (gửi 0) đến sau và đứng trước nó: a ACCEPTED, b chuyển HELD (có lịch sử),
-// tổng một lần giá trị; dòng sổ cũ của b vẫn ACCEPTED (sổ chỉ thêm, ghi kết cục lúc xử lý).
 func TestLC75_BanGuiSomDenMuon_BanDaAcceptedChuyenHeldCoLichSu(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc75a")
@@ -301,7 +277,6 @@ func TestLC75_BanGuiSomDenMuon_BanDaAcceptedChuyenHeldCoLichSu(t *testing.T) {
 	})
 }
 
-// LC75 (ii): chuỗi ba bản, mỗi cặp liền kề dưới W nhưng hai đầu cách hơn W, đến theo MỌI thứ tự: kết cục cuối giống nhau.
 func TestLC75_ChuoiBaBan_MoiThuTuDen_CungKetCuc(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		units := []Item{mk("a", 0), mk("b", 50), mk("c", 100)}
@@ -318,29 +293,23 @@ func TestLC75_ChuoiBaBan_MoiThuTuDen_CungKetCuc(t *testing.T) {
 	})
 }
 
-// LC75 (iii): cặp mà người đã KEEP_BOTH không bị giữ lại lần nữa; cặp mới (bản đến muộn chen vào) thì chưa xét nên vẫn bị giữ.
 func TestLC75_CapDaKeepBoth_KhongBiGiuLai_CapMoiThiGiu(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc75c")
 		mustBatch(t, ctx, env.st, mk("a", 0), mk("b", 30))
-		keepBoth(t, ctx, env.st, "b") // cặp đã xét: (b, a)
+		keepBoth(t, ctx, env.st, "b")
 		wantTotal(t, ctx, env.st, "2000")
-		mustDeliver(t, ctx, env.st, "b2", 1, mk("z", 500)) // chạm lại ô nhưng ở xa: không ảnh hưởng
+		mustDeliver(t, ctx, env.st, "b2", 1, mk("z", 500))
 		wantRec(t, ctx, env.st, "b", DispAccepted, "")
 		wantTotal(t, ctx, env.st, "3000")
-		// d gửi 10 phút, đến muộn, chen giữa a và b: d cách a dưới W nên HELD; b đứng ngay sau d, cặp (b, d) chưa ai xét nên b bị giữ
+
 		mustDeliver(t, ctx, env.st, "b3", 1, mk("d", 10))
 		wantHeldPD(t, ctx, env.st, "d", "a")
 		wantHeldPD(t, ctx, env.st, "b", "d")
-		wantTotal(t, ctx, env.st, "2000") // a và z
+		wantTotal(t, ctx, env.st, "2000")
 	})
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// LC77, LC78: quyết định của người không miễn TR3
-
-// LC77: bản A đã ACCEPTED; bản B cùng nhóm, gửi sau A trong W, HELD vì lý do khác; người quyết cho B (CHOOSE, AUTHORIZE, CORRECT); cả hai
-// thứ tự đến của A và B. B KHÔNG ACCEPTED: HELD possible_duplicate trỏ A; lý do trước và quyết định ghi ở lịch sử; tổng chỉ gồm A.
 func TestLC77_QuyetDinhCuaNguoiKhongMienTR3(t *testing.T) {
 	type variant struct {
 		name string
@@ -393,7 +362,6 @@ func TestLC77_QuyetDinhCuaNguoiKhongMienTR3(t *testing.T) {
 	})
 }
 
-// LC77 (phần không nghi trùng): quyết định cho ra ACCEPTED khi không có bản đứng trước cách ≤ W thì ACCEPTED, và vào tổng.
 func TestLC77_QuyetDinhKhongCoBanDungTruoc_Accepted(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc77x")
@@ -406,8 +374,6 @@ func TestLC77_QuyetDinhKhongCoBanDungTruoc_Accepted(t *testing.T) {
 	})
 }
 
-// LC78: bản B đã ACCEPTED sau quyết định (lúc quyết chưa có bản nghi trùng); sau đó bản A gửi sớm hơn B, cách ≤ W, đến muộn: A ACCEPTED, B
-// chuyển HELD possible_duplicate trỏ A, quyết định cũ còn ở bản ghi; B vào hàng chờ có người nhận (không đổi im lặng); tổng một lần.
 func TestLC78_BanDaQuyetBiDanhGiaLai_BanGuiSomDenMuon(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc78")
@@ -429,13 +395,10 @@ func TestLC78_BanDaQuyetBiDanhGiaLai_BanGuiSomDenMuon(t *testing.T) {
 	})
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// LC81: bản rời nhóm (R6-01 phần a, b)
-
 type leaveWay struct {
 	name string
 	do   func(t *testing.T, ctx context.Context, st Store, key string)
-	// totalWithout là tổng (E1, ngày, L) còn lại khi chỉ bản "kia" (giá trị 1000) rời đi: giá trị của bản rời đi, nếu còn ACCEPTED ở nhóm khác, tính thêm.
+
 	stays string
 }
 
@@ -451,8 +414,6 @@ func leaveWays() []leaveWay {
 	}
 }
 
-// LC81 (i): a, b rồi a rời nhóm. b VẪN HELD (chỉ siết, không tự nới), duplicate_of không trỏ bản đã rời mà không có lý do ở detail, tổng
-// không gồm a (giá trị cũ); không bản nào rơi khỏi tổng hay hàng chờ; người KEEP_BOTH thì b vào tổng.
 func TestLC81_i_BanRoiNhomSauKhiCapDaDen_BanSauVanHeld(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		for _, w := range leaveWays() {
@@ -476,7 +437,6 @@ func TestLC81_i_BanRoiNhomSauKhiCapDaDen_BanSauVanHeld(t *testing.T) {
 	})
 }
 
-// LC81 (i, người bác): bản đứng trước a (đang HELD) bị người MARK_DUPLICATE: bản đứng sau nối lại duplicate_of sang bản đứng trước mới.
 func TestLC81_i_NguoiBacBanDungTruoc_BanSauNoiLaiDuplicateOf(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc81b")
@@ -485,12 +445,11 @@ func TestLC81_i_NguoiBacBanDungTruoc_BanSauNoiLaiDuplicateOf(t *testing.T) {
 		wantHeldPD(t, ctx, env.st, "b", "a")
 		markDup(t, ctx, env.st, "a")
 		wantRec(t, ctx, env.st, "a", DispRejected, ReasonPossibleDuplicate)
-		wantHeldPD(t, ctx, env.st, "b", "z") // a rời nhóm: bản đứng trước mới của b là z (cách đúng W)
+		wantHeldPD(t, ctx, env.st, "b", "z")
 		wantTotal(t, ctx, env.st, "1000")
 	})
 }
 
-// LC81 (ii), (iii): a rời nhóm TRƯỚC khi b đến (a, a rời nhóm, rồi b): b ACCEPTED; tổng không gồm cả a và b.
 func TestLC81_ii_iii_BanRoiNhomTruocKhiBanSauDen_BanSauAccepted(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc81ii")
@@ -505,22 +464,20 @@ func TestLC81_ii_iii_BanRoiNhomTruocKhiBanSauDen_BanSauAccepted(t *testing.T) {
 	})
 }
 
-// LC81 (iv): a, m, c nối tiếp; m cách a ≤ W, c cách m ≤ W (m, c đều HELD); người KEEP_BOTH cho c; rồi m rời nhóm. Hai biến thể: c cách a ≤ W
-// (c chuyển HELD trỏ a, vào hàng chờ, tổng không gồm cả a và c) và c cách a hơn W (c giữ ACCEPTED).
 func TestLC81_iv_BaBanNoiTiep_KeepBothRoiMRoiNhom(t *testing.T) {
 	ways := append(leaveWays(), leaveWay{"MARK_DUPLICATE", func(t *testing.T, ctx context.Context, st Store, key string) { markDup(t, ctx, st, key) }, "0"})
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		for _, w := range ways {
 			for _, near := range []bool{true, false} {
-				cMin := 60 // cách a đúng W: vẫn ≤ W
+				cMin := 60
 				if !near {
-					cMin = 70 // cách a 70 phút (> W), cách m 40 phút (≤ W)
+					cMin = 70
 				}
 				ctx, _ := newCtx("lc81iv")
 				mustBatch(t, ctx, env.st, mk("a", 0), mk("m", 30), mk("c", cMin))
 				wantHeldPD(t, ctx, env.st, "m", "a")
 				wantHeldPD(t, ctx, env.st, "c", "m")
-				keepBoth(t, ctx, env.st, "c") // cặp đã xét: (c, m)
+				keepBoth(t, ctx, env.st, "c")
 				wantRec(t, ctx, env.st, "c", DispAccepted, "")
 				w.do(t, ctx, env.st, "m")
 				name := fmt.Sprintf("%s/c cách a ≤ W: %v", w.name, near)
@@ -529,11 +486,11 @@ func TestLC81_iv_BaBanNoiTiep_KeepBothRoiMRoiNhom(t *testing.T) {
 					if rc.Decision != DecKeepBoth {
 						t.Errorf("%s: quyết định KEEP_BOTH cũ phải còn ở bản ghi", name)
 					}
-					// tổng = a (1000) cộng giá trị của m nếu m còn ACCEPTED ở nhóm khác (w.stays); không gồm c
+
 					if got, want := totalOf(t, ctx, env.st, "E1"), map[string]string{"0": "1000", "2000": "3000"}[w.stays]; got != want {
 						t.Errorf("%s: tổng = %s, muốn %s (không gồm cả a và c)", name, got, want)
 					}
-					keepBoth(t, ctx, env.st, "c") // cặp (c, a) mới được xét
+					keepBoth(t, ctx, env.st, "c")
 					wantRec(t, ctx, env.st, "c", DispAccepted, "")
 				} else {
 					wantRec(t, ctx, env.st, "c", DispAccepted, "")
@@ -543,7 +500,6 @@ func TestLC81_iv_BaBanNoiTiep_KeepBothRoiMRoiNhom(t *testing.T) {
 	})
 }
 
-// LC81 (iv), số cụ thể: tổng không gồm cả a và c khi c cách a ≤ W, và gồm cả hai khi c cách a hơn W.
 func TestLC81_iv_TongKhongGomCaAVaC(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		for _, near := range []bool{true, false} {
@@ -555,17 +511,14 @@ func TestLC81_iv_TongKhongGomCaAVaC(t *testing.T) {
 			mustBatch(t, ctx, env.st, mk("a", 0), mk("m", 30), mk("c", cMin))
 			keepBoth(t, ctx, env.st, "c")
 			mustRetract(t, ctx, env.st, "m")
-			want := "2000" // c cách a hơn W: a + c
+			want := "2000"
 			if near {
-				want = "1000" // c bị giữ: chỉ a
+				want = "1000"
 			}
 			wantTotal(t, ctx, env.st, want)
 		}
 	})
 }
-
-// ---------------------------------------------------------------------------------------------------------------------
-// LC83: quyết định trên màn hình cũ
 
 func wantStale(t *testing.T, name string, err error, seen, current string) {
 	t.Helper()
@@ -578,14 +531,12 @@ func wantStale(t *testing.T, name string, err error, seen, current string) {
 	}
 }
 
-// LC83 (i): b HELD, duplicate_of = a; người quyết đã thấy a; a bị thu hồi (b còn HELD, duplicate_of rỗng); lệnh MARK_DUPLICATE và (ở ca
-// riêng) KEEP_BOTH mang duplicate_of đã thấy (a): bị từ chối kèm audit và lý do "màn hình cũ"; b vẫn HELD, không REJECTED, không cặp mới.
 func TestLC83_i_BanKiaDaBiThuHoi_LenhTrenManHinhCuBiTuChoi(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		for _, d := range []Decision{DecMarkDuplicate, DecKeepBoth} {
 			ctx, _ := newCtx("lc83i")
 			mustBatch(t, ctx, env.st, mk("a", 0), mk("b", 30))
-			seen := screen(t, ctx, env.st, "b") // "a"
+			seen := screen(t, ctx, env.st, "b")
 			mustRetract(t, ctx, env.st, "a")
 			before := mustRecord(t, ctx, env.st, "b")
 			_, err := env.st.Decide(ctx, Command{Key: "b", Decision: d, Actor: "pm-1", Why: "trùng", SeenDuplicateOf: seen})
@@ -600,7 +551,7 @@ func TestLC83_i_BanKiaDaBiThuHoi_LenhTrenManHinhCuBiTuChoi(t *testing.T) {
 				t.Errorf("%s: dòng audit cuối %+v, muốn %s nêu giá trị đã thấy", d, last, EventRefused)
 			}
 			wantTotal(t, ctx, env.st, "0")
-			// lệnh gửi lại mang duplicate_of hiện tại (rỗng): MARK_DUPLICATE bị từ chối vì không có bản kia; KEEP_BOTH được nhận
+
 			_, err = env.st.Decide(ctx, Command{Key: "b", Decision: DecMarkDuplicate, Actor: "pm-1", SeenDuplicateOf: str("")})
 			if !errors.Is(err, ErrNoCounterpart) {
 				t.Errorf("MARK_DUPLICATE khi duplicate_of rỗng: muốn ErrNoCounterpart, được %v", err)
@@ -615,14 +566,13 @@ func TestLC83_i_BanKiaDaBiThuHoi_LenhTrenManHinhCuBiTuChoi(t *testing.T) {
 	})
 }
 
-// LC83 (ii): một bản d gửi sớm hơn b nhưng muộn hơn a, đến muộn, chen giữa: duplicate_of của b đổi sang d; lệnh mang a bị từ chối.
 func TestLC83_ii_BanKhacChenVaoGiua_LenhTrenManHinhCuBiTuChoi(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		for _, d := range []Decision{DecMarkDuplicate, DecKeepBoth} {
 			ctx, _ := newCtx("lc83ii")
 			mustBatch(t, ctx, env.st, mk("a", 0), mk("b", 50))
 			seen := screen(t, ctx, env.st, "b")
-			mustDeliver(t, ctx, env.st, "b2", 1, mk("d", 20)) // đến muộn, chen giữa
+			mustDeliver(t, ctx, env.st, "b2", 1, mk("d", 20))
 			wantHeldPD(t, ctx, env.st, "b", "d")
 			_, err := env.st.Decide(ctx, Command{Key: "b", Decision: d, Actor: "pm-1", SeenDuplicateOf: seen})
 			wantStale(t, string(d), err, "a", "d")
@@ -633,14 +583,13 @@ func TestLC83_ii_BanKhacChenVaoGiua_LenhTrenManHinhCuBiTuChoi(t *testing.T) {
 		}
 		ctx, _ := newCtx("lc83ii2")
 		mustBatch(t, ctx, env.st, mk("a", 0), mk("b", 50), mk("d", 20))
-		got := markDup(t, ctx, env.st, "b") // màn hình mới: duplicate_of = d
+		got := markDup(t, ctx, env.st, "b")
 		if got.Disposition != DispRejected || got.DuplicateOf != "d" {
 			t.Errorf("lệnh mang duplicate_of hiện tại phải được nhận: %+v", got)
 		}
 	})
 }
 
-// LC83 (thiếu trường, R4-03): lệnh không mang seen_duplicate_of bị từ chối (đóng mặc định); "có mặt nhưng rỗng" khác "thiếu".
 func TestLC83_LenhThieuSeenDuplicateOf_BiTuChoi(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		for _, d := range []Decision{DecMarkDuplicate, DecKeepBoth} {
@@ -655,10 +604,6 @@ func TestLC83_LenhThieuSeenDuplicateOf_BiTuChoi(t *testing.T) {
 	})
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// LC84: bản được giữ của MARK_DUPLICATE rời nhóm SAU quyết định (R6-01: bất biến theo sự kiện)
-
-// bắt đầu dựng cặp a, b: b HELD (duplicate_of = a) rồi MARK_DUPLICATE b: b REJECTED theo a.
 func markedPair(t *testing.T, ctx context.Context, st Store) {
 	t.Helper()
 	mustBatch(t, ctx, st, mk("a", 0), mk("b", 30))
@@ -669,8 +614,6 @@ func markedPair(t *testing.T, ctx context.Context, st Store) {
 	wantTotal(t, ctx, st, "1000")
 }
 
-// wantReturned khẳng định b đã quay lại HELD possible_duplicate vào hàng chờ có người nhận, quyết định MARK_DUPLICATE cũ còn ở bản ghi và
-// lịch sử, rồi người KEEP_BOTH thì b vào tổng.
 func wantReturned(t *testing.T, ctx context.Context, st Store, key, dupOf string) {
 	t.Helper()
 	rb := wantHeldPD(t, ctx, st, key, dupOf)
@@ -685,8 +628,6 @@ func wantReturned(t *testing.T, ctx context.Context, st Store, key, dupOf string
 	}
 }
 
-// LC84 (i), (ii), (iii): bản được giữ a bị thu hồi / sửa sang nhóm khác / sửa thành HELD vì lý do khác: b quay lại HELD, duplicate_of rỗng kèm
-// chi tiết; tổng không gồm a ở nhóm cũ; không bản nào rơi khỏi cả tổng lẫn hàng chờ; người KEEP_BOTH thì b vào tổng.
 func TestLC84_i_ii_iii_BanDuocGiuRoiNhomSauQuyetDinh_BanBiBacQuayLaiHeld(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		for _, w := range leaveWays() {
@@ -703,16 +644,14 @@ func TestLC84_i_ii_iii_BanDuocGiuRoiNhomSauQuyetDinh_BanBiBacQuayLaiHeld(t *test
 	})
 }
 
-// LC84 (iv): bản được giữ rời nhóm bằng chính MARK_DUPLICATE thì bản bị bác đi theo bản được giữ mới, vẫn REJECTED. z, a, b mỗi bản cách bản đứng
-// trước ≤ W; b REJECTED theo a, rồi a REJECTED theo z: b vẫn REJECTED (không quay lại). z bị thu hồi: a quay lại HELD, b vẫn REJECTED theo a.
 func TestLC84_iv_BanDuocGiuRoiBangChinhMarkDuplicate_BanBiBacDiTheo(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc84iv")
 		mustBatch(t, ctx, env.st, mk("z", 0), mk("a", 30), mk("b", 60))
 		wantHeldPD(t, ctx, env.st, "a", "z")
 		wantHeldPD(t, ctx, env.st, "b", "a")
-		markDup(t, ctx, env.st, "b") // b REJECTED theo a
-		markDup(t, ctx, env.st, "a") // a REJECTED theo z
+		markDup(t, ctx, env.st, "b")
+		markDup(t, ctx, env.st, "a")
 		wantRec(t, ctx, env.st, "a", DispRejected, ReasonPossibleDuplicate)
 		rb := wantRec(t, ctx, env.st, "b", DispRejected, ReasonPossibleDuplicate)
 		if rb.DuplicateOf != "a" {
@@ -721,22 +660,20 @@ func TestLC84_iv_BanDuocGiuRoiBangChinhMarkDuplicate_BanBiBacDiTheo(t *testing.T
 		if hasEvent(events(t, ctx, env.st, "b"), EventReturnedToHeld) {
 			t.Error("b không được quay lại HELD khi bản được giữ rời nhóm bằng chính MARK_DUPLICATE")
 		}
-		wantTotal(t, ctx, env.st, "1000") // z
+		wantTotal(t, ctx, env.st, "1000")
 		mustRetract(t, ctx, env.st, "z")
 		wantReturned(t, ctx, env.st, "a", "")
-		wantRec(t, ctx, env.st, "b", DispRejected, ReasonPossibleDuplicate) // theo a, đang ở hàng chờ
+		wantRec(t, ctx, env.st, "b", DispRejected, ReasonPossibleDuplicate)
 		wantTotal(t, ctx, env.st, "0")
 	})
 }
 
-// LC84 (v): a, b, c nối tiếp; MARK_DUPLICATE b rồi c (cả hai theo a); a bị thu hồi: b và c cùng quay lại HELD, duplicate_of của b rỗng, của c là b;
-// người KEEP_BOTH cho b rồi cho c thì cả hai vào tổng.
 func TestLC84_v_HaiBanBiBacCungTheoMotBan_CungQuayLai(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc84v")
 		mustBatch(t, ctx, env.st, mk("a", 0), mk("b", 30), mk("c", 60))
 		markDup(t, ctx, env.st, "b")
-		wantHeldPD(t, ctx, env.st, "c", "a") // b rời nhóm: bản đứng trước mới của c là a
+		wantHeldPD(t, ctx, env.st, "c", "a")
 		markDup(t, ctx, env.st, "c")
 		mustRetract(t, ctx, env.st, "a")
 		wantReturned(t, ctx, env.st, "b", "")
@@ -748,7 +685,6 @@ func TestLC84_v_HaiBanBiBacCungTheoMotBan_CungQuayLai(t *testing.T) {
 	})
 }
 
-// LC84 (vi): a đã có quyết định của người (BB7); thu hồi a (nguyên thủy áp dụng, như khi người APPLY lần giao thu hồi): b quay lại HELD.
 func TestLC84_vi_BanDuocGiuDaCoQuyetDinhCuaNguoi_ThuHoiThiBanBiBacQuayLai(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc84vi")
@@ -765,16 +701,13 @@ func TestLC84_vi_BanDuocGiuDaCoQuyetDinhCuaNguoi_ThuHoiThiBanBiBacQuayLai(t *tes
 	})
 }
 
-// LC84 (vii): bản được giữ đang REJECTED rời nhóm. a, b, c nối tiếp; MARK_DUPLICATE c (theo b) rồi b (theo a); b bị thu hồi / sửa sang giá trị khác / sửa thành
-// HELD vì lý do khác (nguyên thủy áp dụng, như khi người APPLY phiên bản chờ): c quay lại HELD (duplicate_of = a), không muộn hơn lúc áp
-// dụng; ở mọi thời điểm tổng hoặc hàng chờ còn chứa giá trị của c; a bị thu hồi thì c vẫn HELD (duplicate_of rỗng); KEEP_BOTH thì c vào tổng.
 func TestLC84_vii_BanDuocGiuDangRejectedRoiNhom_BanTrungQuayLai(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		for _, w := range leaveWays() {
 			ctx, _ := newCtx("lc84vii")
 			mustBatch(t, ctx, env.st, mk("a", 0), mk("b", 30), mk("c", 60))
-			markDup(t, ctx, env.st, "c") // c REJECTED theo b
-			markDup(t, ctx, env.st, "b") // b REJECTED theo a
+			markDup(t, ctx, env.st, "c")
+			markDup(t, ctx, env.st, "b")
 			wantRec(t, ctx, env.st, "c", DispRejected, ReasonPossibleDuplicate)
 			wantTotal(t, ctx, env.st, "1000")
 			w.do(t, ctx, env.st, "b")
@@ -790,8 +723,6 @@ func TestLC84_vii_BanDuocGiuDangRejectedRoiNhom_BanTrungQuayLai(t *testing.T) {
 	})
 }
 
-// R6-01 (đường APPLY): quyết định APPLY một đính chính làm bản được giữ thành SUPERSEDED là một đường rời nhóm mà điều kiện cũ chưa kể: bản bị bác theo
-// nó phải quay lại HELD trong CÙNG giao dịch, không rơi khỏi tổng im lặng.
 func TestR601_ApplyDinhChinhLamBanDuocGiuSuperseded_BanBiBacQuayLaiHeld(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("r601")
@@ -808,20 +739,16 @@ func TestR601_ApplyDinhChinhLamBanDuocGiuSuperseded_BanBiBacQuayLaiHeld(t *testi
 			t.Fatalf("bản gốc sau APPLY: %s/%q, muốn SUPERSEDED bởi q", ra.Disposition, ra.SupersededBy)
 		}
 		wantReturned(t, ctx, env.st, "b", "")
-		wantTotal(t, ctx, env.st, "800") // chỉ q; b chờ ở hàng chờ
+		wantTotal(t, ctx, env.st, "800")
 	})
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// LC15, LC16: APPLY và REJECT đính chính; quyết định cho ra ACCEPTED cũng chạy TR3
-
-// LC15: người quyết APPLY đính chính: bản gốc SUPERSEDED, bản đính chính thành OCCURRED ACCEPTED, tổng đổi đúng, có audit.
 func TestLC15_ApplyDinhChinh_BanGocSupersededTongDoiDung(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc15")
 		mustDeliver(t, ctx, env.st, "b1", 1, mk("o", 0, withValue("3000")))
 		mustDeliver(t, ctx, env.st, "b2", 1, mk("q", 400, heldFor(ReasonCorrectionUnconfirmed), withKind(KindCorrection), withValue("2000")))
-		wantTotal(t, ctx, env.st, "3000") // chưa quyết: tổng ngày gốc không đổi
+		wantTotal(t, ctx, env.st, "3000")
 		got := mustDecide(t, ctx, env.st, Command{Key: "q", Decision: DecApply, Actor: "pm-1", Why: "báo nhầm 3k", Target: "o"})
 		if got.Disposition != DispAccepted || got.Kind != KindOccurred || got.DecidedBy != "pm-1" || got.Decision != DecApply || got.Version != 2 {
 			t.Fatalf("đính chính sau APPLY: %+v", got)
@@ -843,7 +770,6 @@ func TestLC15_ApplyDinhChinh_BanGocSupersededTongDoiDung(t *testing.T) {
 	})
 }
 
-// LC16: người quyết REJECT đính chính: tổng không đổi; đính chính REJECTED.
 func TestLC16_RejectDinhChinh_TongKhongDoi(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("lc16")
@@ -858,7 +784,6 @@ func TestLC16_RejectDinhChinh_TongKhongDoi(t *testing.T) {
 	})
 }
 
-// APPLY cho ra ACCEPTED nên cũng chạy TR3 (§6.2): đính chính 2000 mà đã có bản OCCURRED 2000 cách ≤ W thì HELD possible_duplicate.
 func TestApply_ChayTR3_DinhChinhNghiTrungBanDaCo(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("applytr3")
@@ -870,12 +795,9 @@ func TestApply_ChayTR3_DinhChinhNghiTrungBanDaCo(t *testing.T) {
 			t.Fatalf("đính chính sau APPLY: %s/%s dup=%q kind=%s, muốn HELD possible_duplicate trỏ x", got.Disposition, got.Reason, got.DuplicateOf, got.Kind)
 		}
 		wantRec(t, ctx, env.st, "o", DispSuperseded, "")
-		wantTotal(t, ctx, env.st, "2000") // chỉ x
+		wantTotal(t, ctx, env.st, "2000")
 	})
 }
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Bảng sự thật của quyết định (§6.2): đúng quyết định cho đúng mã lý do; sai thì từ chối, bản ghi không đổi, audit vẫn ghi.
 
 func TestQuyetDinh_BangSuThat_SaiQuyetDinhBiTuChoiBanGhiKhongDoi(t *testing.T) {
 	allowed := map[Reason][]Decision{
@@ -917,7 +839,7 @@ func TestQuyetDinh_BangSuThat_SaiQuyetDinhBiTuChoiBanGhiKhongDoi(t *testing.T) {
 				}
 			}
 		}
-		// bản không tồn tại, thiếu người quyết
+
 		ctx, _ := newCtx("bang2")
 		if _, err := env.st.Decide(ctx, Command{Key: "khong-co", Decision: DecReject, Actor: "pm-1"}); !errors.Is(err, ErrNotFound) {
 			t.Errorf("quyết định cho bản không có: muốn ErrNotFound, được %v", err)
@@ -926,7 +848,7 @@ func TestQuyetDinh_BangSuThat_SaiQuyetDinhBiTuChoiBanGhiKhongDoi(t *testing.T) {
 		if _, err := env.st.Decide(ctx, Command{Key: "h", Decision: DecReject}); !errors.Is(err, ErrDecisionNotAllowed) {
 			t.Errorf("quyết định không nêu người quyết: muốn bị từ chối (audit cần ai), được %v", err)
 		}
-		// bản ACCEPTED và bản QUARANTINED: chỉ CORRECT cho QUARANTINED
+
 		mustDeliver(t, ctx, env.st, "b", 2, mk("ok", 600))
 		mustDeliver(t, ctx, env.st, "b", 3, mk("q", 700, quarantinedFor(ReasonUnreadableFile), withEntity(""), withDay(""), withValue("")))
 		if _, err := env.st.Decide(ctx, Command{Key: "ok", Decision: DecReject, Actor: "pm-1"}); !errors.Is(err, ErrDecisionNotAllowed) {
@@ -942,21 +864,17 @@ func TestQuyetDinh_BangSuThat_SaiQuyetDinhBiTuChoiBanGhiKhongDoi(t *testing.T) {
 	})
 }
 
-// CORRECT thiếu trường bắt buộc cho ACCEPTED (BB6: không nhận bản đoán) bị từ chối, bản ghi không đổi.
 func TestCorrect_ThieuTruongBatBuocChoAccepted_BiTuChoi(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("corr")
 		mustDeliver(t, ctx, env.st, "b", 1, mk("q", 0, quarantinedFor(ReasonUnparseable), withEntity(""), withDay(""), withValue("")))
-		_, err := env.st.Decide(ctx, Command{Key: "q", Decision: DecCorrect, Actor: "pm-1", Entity: "E1"}) // thiếu ngày và lượng
+		_, err := env.st.Decide(ctx, Command{Key: "q", Decision: DecCorrect, Actor: "pm-1", Entity: "E1"})
 		if !errors.Is(err, ErrInvalidItem) {
 			t.Fatalf("muốn ErrInvalidItem, được %v", err)
 		}
 		wantRec(t, ctx, env.st, "q", DispQuarantined, ReasonUnparseable)
 	})
 }
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Nguyên thủy Retract và Amend
 
 func TestRetract_BanGhiThanhRetractedRoiKhoiTongVaNhom(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
@@ -1003,13 +921,12 @@ func TestAmend_PhienBanMoiVersionTangLichSuGiu(t *testing.T) {
 	})
 }
 
-// Sửa tin làm bản đổi nhóm xoá các cặp đã xét liên quan (chỉ siết): cặp người đã xét là về nội dung cũ, không phủ nội dung mới.
 func TestAmend_DoiNhom_XoaCapDaXet(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("amdp")
 		mustBatch(t, ctx, env.st, mk("a", 0), mk("c", 30))
-		keepBoth(t, ctx, env.st, "c") // cặp (c, a)
-		// c và a cùng được sửa sang 2000, vẫn cách 30 phút: cặp mới chưa ai xét thì phải bị giữ, không được miễn theo cặp cũ
+		keepBoth(t, ctx, env.st, "c")
+
 		mustAmend(t, ctx, env.st, "a", mk("a", 0, withValue("2000"), withRaw("a 2000")))
 		mustAmend(t, ctx, env.st, "c", mk("c", 30, withValue("2000"), withRaw("c 2000")))
 		rc := wantHeldPD(t, ctx, env.st, "c", "a")
@@ -1020,26 +937,22 @@ func TestAmend_DoiNhom_XoaCapDaXet(t *testing.T) {
 	})
 }
 
-// Bản kia của cặp đã xét đổi nội dung rồi TRỞ LẠI nội dung cũ: cặp người đã xét là về nội dung cũ trước khi nó đổi, nên không phủ lần trở lại (chỉ siết: hỏi người lần nữa còn hơn
-// để hai bản liền kề cùng vào tổng không ai xét).
 func TestAmend_BanKiaDoiNoiDungRoiTroLai_CapDaXetKhongPhuLanTroLai(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("amdq")
 		mustBatch(t, ctx, env.st, mk("a", 0), mk("c", 30))
-		keepBoth(t, ctx, env.st, "c") // cặp (c, a)
+		keepBoth(t, ctx, env.st, "c")
 		wantTotal(t, ctx, env.st, "2000")
 		mustAmend(t, ctx, env.st, "a", mk("a", 0, withValue("2000"), withRaw("a sang 2000")))
 		if len(mustRecord(t, ctx, env.st, "c").ReviewedPairs) != 0 {
 			t.Errorf("cặp đã xét với a còn sót sau khi a đổi nhóm: %v", mustRecord(t, ctx, env.st, "c").ReviewedPairs)
 		}
 		mustAmend(t, ctx, env.st, "a", mk("a", 0, withRaw("a trở lại 1000")))
-		wantHeldPD(t, ctx, env.st, "c", "a") // a trở lại nhóm của c, cách 30 phút, cặp mới chưa ai xét
+		wantHeldPD(t, ctx, env.st, "c", "a")
 		wantTotal(t, ctx, env.st, "1000")
 	})
 }
 
-// LC65: hai tiến trình nạp ĐỒNG THỜI (§7.5). (i) cùng một tệp: một bản ghi, một dòng ACCEPTED và một dòng DUPLICATE. (ii) hai tệp có đơn vị cùng mã tin: cùng nội dung thì một bản ghi
-// và một DUPLICATE; KHÁC nội dung (và khác ô nên không nhờ khoá ô xếp hàng) thì một bản ghi và một HELD id_conflict, hai bản không chung unit_key; không lần nào mất đơn vị.
 func TestLC65_HaiTienTrinhNapDongThoi_CungMaTin(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		for round := 0; round < 60; round++ {
@@ -1083,12 +996,11 @@ func TestLC65_HaiTienTrinhNapDongThoi_CungMaTin(t *testing.T) {
 	})
 }
 
-// Chính bản vừa đổi nhóm rồi trở lại: cặp đã xét của CHÍNH nó (về nội dung cũ) bị xoá ngay lúc nó đổi nhóm, nên khi nó trở lại cạnh bản kia (không ai đổi gì) thì cặp mới chưa xét và nó bị giữ.
 func TestAmend_BanVuaDoiNhomRoiTroLai_CapDaXetCuaChinhNoKhongPhuLanTroLai(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		ctx, _ := newCtx("amdr")
 		mustBatch(t, ctx, env.st, mk("a", 0), mk("c", 30))
-		keepBoth(t, ctx, env.st, "c") // cặp (c, a)
+		keepBoth(t, ctx, env.st, "c")
 		mustAmend(t, ctx, env.st, "c", mk("c", 30, withValue("2000"), withRaw("c sang 2000")))
 		if got := mustRecord(t, ctx, env.st, "c").ReviewedPairs; len(got) != 0 {
 			t.Errorf("cặp đã xét của c còn sót sau khi c đổi nhóm: %v", got)

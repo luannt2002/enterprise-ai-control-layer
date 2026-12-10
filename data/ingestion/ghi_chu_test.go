@@ -11,15 +11,12 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// muonGhiChu: tin kế thừa thực thể của tin trước mang ghi chú suy luận; tin nêu thực thể và dòng phiếu có cấu trúc thì không.
 var muonGhiChu = map[string]string{
 	"tin.jsonl#T-1": "",
 	"tin.jsonl#T-2": "đơn hàng kế thừa từ tin trước của Lan cùng ngày",
 	"xuat.csv#R-1":  "",
 }
 
-// F-008 (phần còn lại): ghi chú suy luận đã áp khi nạp (thực thể kế thừa từ tin trước, carry_entity) đi theo fact — trước đây chỉ có ở
-// Observation của ingestion, mất khi thành fact, nên không biết con số nào gắn thực thể bằng suy luận.
 func TestFactGiuGhiChuSuyLuan(t *testing.T) {
 	dir, sm, rt := napLuocDo(t, luocDoKhac)
 	res, err := ingestion.Ingest(context.Background(), dir, rt, sm, nil)
@@ -37,7 +34,6 @@ func TestFactGiuGhiChuSuyLuan(t *testing.T) {
 	}
 }
 
-// Cùng dữ liệu qua PostgreSQL (cột facts.note, migration 0011): nạp rồi đọc lại — ghi chú đọc lại đủ, fact không suy luận đọc lại rỗng.
 func TestFactGiuGhiChuSuyLuanQuaPG(t *testing.T) {
 	admin, app := pgstore.EnvDSN()
 	if admin == "" || app == "" {

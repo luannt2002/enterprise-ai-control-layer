@@ -39,7 +39,6 @@ func (s *syncBuffer) Write(p []byte) (int, error) {
 }
 func (s *syncBuffer) String() string { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }
 
-// recorder là một máy chủ giả (model, EAIS hay ứng dụng chat): ghi lại mọi yêu cầu, trả lời bằng reply (n = lần gọi thứ mấy, từ 1).
 type recorder struct {
 	srv   *httptest.Server
 	mu    sync.Mutex
@@ -68,7 +67,6 @@ func newRecorder(t *testing.T, reply func(n int, w http.ResponseWriter, r *http.
 
 func (rc *recorder) hits() int { rc.mu.Lock(); defer rc.mu.Unlock(); return len(rc.body) }
 
-// snap chép đường dẫn, tiêu đề Authorization và thời điểm của mọi yêu cầu đã nhận (dưới khoá: máy chủ giả chạy ở goroutine khác).
 func (rc *recorder) snap() (paths, auth []string, at []time.Time) {
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
@@ -93,7 +91,6 @@ func chatOK(content string) func(int, http.ResponseWriter, *http.Request) {
 	}
 }
 
-// statuses trả lần lượt các mã; hết danh sách thì 200.
 func statuses(codes ...int) func(int, http.ResponseWriter, *http.Request) {
 	return func(n int, w http.ResponseWriter, _ *http.Request) {
 		if n <= len(codes) {
@@ -106,12 +103,11 @@ type tenv struct {
 	t    *testing.T
 	b    *bridge
 	ts   *httptest.Server
-	up   *recorder // model hoặc EAIS giả
-	chat *recorder // ứng dụng chat giả (nhận callback)
+	up   *recorder
+	chat *recorder
 	logs *syncBuffer
 }
 
-// newEnv dựng cầu qua loadConfig thật (env là phần đè lên mặc định của test), với model / EAIS giả và ứng dụng chat giả trên loopback.
 func newEnv(t *testing.T, up, chat func(int, http.ResponseWriter, *http.Request), env map[string]string) *tenv {
 	t.Helper()
 	e := &tenv{t: t, up: newRecorder(t, up), chat: newRecorder(t, chat), logs: &syncBuffer{}}
@@ -127,11 +123,10 @@ func newEnv(t *testing.T, up, chat func(int, http.ResponseWriter, *http.Request)
 	e.b.reserve, e.b.retryBase, e.b.retryMax, e.b.lastTry = 50*time.Millisecond, 10*time.Millisecond, 40*time.Millisecond, 20*time.Millisecond
 	e.ts = httptest.NewServer(e.b.handler())
 	t.Cleanup(e.ts.Close)
-	t.Cleanup(e.b.stop) // dừng worker (chạy trước ts.Close và máy chủ giả: Cleanup chạy ngược thứ tự)
+	t.Cleanup(e.b.stop)
 	return e
 }
 
-// body dựng thân webhook hợp lệ; over đè trường (giá trị nil = bỏ trường).
 func (e *tenv) body(over map[string]any) string {
 	m := map[string]any{"request_id": testReqID, "callback_url": e.chat.srv.URL + "/cb?sig=cbsecret", "question": testQuestion,
 		"conversation_id": "100", "message_id": "200", "sender_contact_id": "300", "sent_at": time.Now().Format(time.RFC3339),
@@ -193,8 +188,6 @@ func chatReq(t *testing.T, b []byte) (keys []string, msgs []chatMessage) {
 	return slices.Sorted(maps.Keys(m)), msgs
 }
 
-// Chế độ llm, ca dương (hai người khác nhau trong cùng nhóm): callback mang request_id NGUYÊN VĂN và câu trả lời của model; thân gửi model CHỈ có model + messages; lượt 2 cùng
-// hội thoại mang lượt 1 (user rồi assistant) trước câu hỏi mới; hội thoại khác không thấy lịch sử đó.
 func TestLLMTraLoiVaNhoLichSu(t *testing.T) {
 	e := newEnv(t, func(n int, w http.ResponseWriter, r *http.Request) { chatOK(fmt.Sprintf("đáp %d", n))(n, w, r) }, statuses(), nil)
 	if c := e.post(e.body(map[string]any{"question": "Tên tôi là An, nhớ giúp nhé.", "sender_contact_id": "7"})); c != http.StatusAccepted {
@@ -226,7 +219,7 @@ func TestLLMTraLoiVaNhoLichSu(t *testing.T) {
 	if !slices.Equal(keys, []string{"messages", "model"}) {
 		t.Errorf("thân gửi model có khoá %v, muốn đúng [messages model]", keys)
 	}
-	// nhóm: người 7 xưng tên, người 8 hỏi — hai nhãn khác nhau, đúng thứ tự, cả trong lịch sử lẫn lượt hiện tại.
+
 	want := []chatMessage{{"system", "sys " + speakerNote + " " + formatNote}, {"user", "[người 7] Tên tôi là An, nhớ giúp nhé."}, {"assistant", "đáp 1"}, {"user", "[người 8] Tôi tên gì?"}}
 	if !slices.Equal(msgs, want) {
 		t.Errorf("messages lượt 2 = %+v\nmuốn %+v", msgs, want)
@@ -248,7 +241,6 @@ func TestLLMMaxTokensTuyChon(t *testing.T) {
 	}
 }
 
-// 429 có Retry-After: 1 → nghỉ ≥ 1 giây rồi thử lại, lần 2 thành công.
 func TestLLMThuLaiTheoRetryAfter(t *testing.T) {
 	e := newEnv(t, func(n int, w http.ResponseWriter, r *http.Request) {
 		if n == 1 {
@@ -272,13 +264,12 @@ func TestLLMThuLaiTheoRetryAfter(t *testing.T) {
 	}
 }
 
-// Retry-After dài hơn maxModelWait → không chờ: gửi câu bận ngay, nhả chỗ (không giữ chỗ hàng giờ khi proxy hết hạn mức).
 func TestLLMRetryAfterQuaDaiThiBaoBan(t *testing.T) {
 	e := newEnv(t, func(n int, w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Retry-After", "3000")
 		w.WriteHeader(http.StatusTooManyRequests)
 	}, statuses(), nil)
-	// hạn 1 giờ như bên chat thật: chỉ trần chờ mới chặn được, phép kiểm "chờ vượt hạn" không chặn hộ.
+
 	e.post(e.body(map[string]any{"expires_at": time.Now().Add(time.Hour).Format(time.RFC3339Nano)}))
 	done := make(chan struct{})
 	go func() { e.b.wg.Wait(); close(done) }()
@@ -295,7 +286,6 @@ func TestLLMRetryAfterQuaDaiThiBaoBan(t *testing.T) {
 	}
 }
 
-// 5xx mãi → thử đúng maxModelAttempts lần rồi gửi câu bận; 4xx → không thử lại. Lượt lỗi KHÔNG vào lịch sử.
 func TestLLMLoiThiGuiCauBan(t *testing.T) {
 	for _, tc := range []struct {
 		code, hits int
@@ -326,7 +316,6 @@ func TestTraLoiRongKhongGuiCallback(t *testing.T) {
 	}
 }
 
-// Chế độ eais: thân /v1/ask đúng ba trường, conversation_id có tiền tố, Bearer token EAIS; trace_id vào log; EAIS lỗi → không thử lại, câu bận.
 func TestEAIS(t *testing.T) {
 	e := newEnv(t, func(_ int, w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("X-Trace-Id", "tr-1")
@@ -365,7 +354,6 @@ func TestEAIS(t *testing.T) {
 	}
 }
 
-// (b) Khoá vào thiếu / sai → 401, không gọi model.
 func TestKhoaVao(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), nil)
 	for _, auth := range []string{"", "Bearer", "Bearer ", "Bearer sai", "Bearer " + testKey + "x", "Basic " + testKey, testKey} {
@@ -381,19 +369,18 @@ func TestKhoaVao(t *testing.T) {
 	}
 }
 
-// (a) SSRF: callback_url ngoài danh sách / sai scheme / có userinfo → 400 ngay lúc nhận, không gọi model, không gọi callback.
 func TestCallbackSSRF(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), nil)
 	other := newRecorder(t, statuses())
 	_, port, _ := net.SplitHostPort(e.chat.hostPort())
 	for _, cb := range []string{
-		other.srv.URL + "/cb",                            // loopback nhưng cổng không được phép
-		"http://localhost:" + port + "/cb",               // cùng cổng, tên host khác mục cho phép
-		"http://example.test/cb",                         // http tới host không phải loopback (dù example.test:80 có trong danh sách)
-		"https://evil.example/cb",                        // https, host lạ
-		"https://example.test:8443/cb",                   // host đúng, cổng lạ
-		"http://u:p@" + e.chat.hostPort() + "/cb",        // userinfo
-		"http://" + e.chat.hostPort() + "@evil.example/", // host thật là evil.example
+		other.srv.URL + "/cb",
+		"http://localhost:" + port + "/cb",
+		"http://example.test/cb",
+		"https://evil.example/cb",
+		"https://example.test:8443/cb",
+		"http://u:p@" + e.chat.hostPort() + "/cb",
+		"http://" + e.chat.hostPort() + "@evil.example/",
 		"ftp://" + e.chat.hostPort() + "/cb",
 		"/cb",
 		"",
@@ -406,18 +393,17 @@ func TestCallbackSSRF(t *testing.T) {
 	if e.up.hits()+e.chat.hits()+other.hits() != 0 {
 		t.Errorf("callback lạ mà vẫn gọi: model %d, chat %d, host khác %d", e.up.hits(), e.chat.hits(), other.hits())
 	}
-	// ca dương của luật scheme: https tới mục cho phép (cổng mặc định 443) qua được bộ kiểm.
+
 	if err := e.b.callbackAllowed("https://EXAMPLE.test/cb?x=1"); err != nil {
 		t.Errorf("https://example.test bị từ chối: %v", err)
 	}
-	// http chỉ tới IP loopback viết bằng số: tên "localhost" bị từ chối kể cả khi có trong danh sách (tên đi qua phân giải cầu không kiểm).
+
 	named := newEnv(t, chatOK("x"), statuses(), map[string]string{"CALLBACK_HOSTS": "localhost:" + port})
 	if c, body := named.postRaw(named.body(map[string]any{"callback_url": "http://localhost:" + port + "/cb"}), "Bearer "+testKey, "application/json"); c != http.StatusBadRequest {
 		t.Errorf("http://localhost (có trong danh sách) → %d %s, muốn 400", c, body)
 	}
 }
 
-// (a) SSRF qua chuyển hướng: host được phép trả 307 sang host khác → KHÔNG theo, không thử lại.
 func TestCallbackKhongTheoChuyenHuong(t *testing.T) {
 	other := newRecorder(t, statuses())
 	e := newEnv(t, chatOK("x"), func(_ int, w http.ResponseWriter, r *http.Request) {
@@ -430,7 +416,6 @@ func TestCallbackKhongTheoChuyenHuong(t *testing.T) {
 	}
 }
 
-// (c) expires_at đã qua → 400, không xử lý. Hết hạn giữa chừng → không gửi callback.
 func TestHetHan(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), nil)
 	if c := e.post(e.body(map[string]any{"expires_at": time.Now().Add(-time.Second).Format(time.RFC3339Nano)})); c != http.StatusBadRequest {
@@ -441,7 +426,6 @@ func TestHetHan(t *testing.T) {
 		t.Errorf("hết hạn mà model bị gọi")
 	}
 
-	// model chậm hơn hạn: không có câu trả lời, cũng không câu bận (đã quá hạn).
 	slow := newEnv(t, func(n int, w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
@@ -456,13 +440,12 @@ func TestHetHan(t *testing.T) {
 		t.Errorf("model trả lời sau hạn mà vẫn gửi callback %d lần", slow.chat.hits())
 	}
 
-	// callback 503 mãi, nhịp lùi dài: không lần gửi nào sau expires_at.
 	cb := newEnv(t, chatOK("x"), statuses(503, 503, 503, 503), nil)
 	cb.b.retryBase, cb.b.retryMax = 250*time.Millisecond, time.Second
 	exp := time.Now().Add(400 * time.Millisecond)
 	cb.post(cb.body(map[string]any{"expires_at": exp.Format(time.RFC3339Nano)}))
 	cb.b.wg.Wait()
-	if n := cb.chat.hits(); n < 2 || n > 3 { // lần 1 lúc 0, lần 2 sau 250ms, lần 3 rút ngắn còn ~380ms (lastTry 20ms) thay vì 750ms > hạn
+	if n := cb.chat.hits(); n < 2 || n > 3 {
 		t.Errorf("callback gửi %d lần, muốn 2–3 (đúng MỘT lần thử cuối, không dồn dập sát hạn)", n)
 	}
 	_, _, ats := cb.chat.snap()
@@ -473,7 +456,6 @@ func TestHetHan(t *testing.T) {
 	}
 }
 
-// (d) request_id trùng → cả hai 202 nhưng chỉ xử lý MỘT lần.
 func TestTrungRequestID(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), nil)
 	body := e.body(nil)
@@ -486,22 +468,20 @@ func TestTrungRequestID(t *testing.T) {
 	}
 }
 
-// (e) Giới hạn kích thước + decode chặt.
 func TestGiaiMaChat(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), nil)
 	n := 0
-	ok := func(over map[string]any) string { // mỗi ca một request_id riêng để chống trùng không xen vào
+	ok := func(over map[string]any) string {
 		n++
 		over["request_id"] = fmt.Sprintf("id-%d", n)
 		return e.body(over)
 	}
 	valid := e.body(map[string]any{"request_id": "goc"})
-	cbPad := func(n int) string { // callback_url hợp lệ (host được phép) dài đúng n byte
+	cbPad := func(n int) string {
 		pre := e.chat.srv.URL + "/cb?p="
 		return pre + strings.Repeat("x", n-len(pre))
 	}
-	// Ca xấu nhất HỢP LỆ cho trần thân: câu hỏi đúng trần toàn ký tự điều khiển, request_id đúng trần cũng vậy, callback_url đúng trần toàn
-	// "&" — JSON thoát mỗi byte thành 6 byte (\u0001, \u0026).
+
 	worst := e.body(map[string]any{"request_id": strings.Repeat("\x01", maxRequestID-2) + "wc", "question": strings.Repeat("\x01", maxQuestionBytes),
 		"callback_url": e.chat.srv.URL + "/cb?" + strings.Repeat("&", maxCallbackURL-len(e.chat.srv.URL+"/cb?"))})
 	for _, tc := range []struct {
@@ -547,11 +527,10 @@ func TestGiaiMaChat(t *testing.T) {
 	e.b.wg.Wait()
 }
 
-// (f) Log không mang câu hỏi, câu trả lời, request_id, khoá, token, query của callback — cả lượt thành công, lượt lỗi lẫn lượt bị từ chối.
 func TestKhongLogNoiDung(t *testing.T) {
 	const answer = "câu trả lời riêng tư số 9"
 	for _, mode := range []string{"llm", "eais"} {
-		reply := func(_ int, w http.ResponseWriter, _ *http.Request) { // hợp cả hai chế độ: EAIS đọc answer, model đọc choices
+		reply := func(_ int, w http.ResponseWriter, _ *http.Request) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"answer": answer, "trace_id": "tr-9",
 				"choices": []any{map[string]any{"message": map[string]string{"role": "assistant", "content": answer}}}})
 		}
@@ -563,7 +542,7 @@ func TestKhongLogNoiDung(t *testing.T) {
 		bad.postRaw(bad.body(map[string]any{"request_id": "khac", "tenant": "x"}), "Bearer "+testKey, "application/json")
 		bad.postRaw(bad.body(nil), "Bearer sai-"+testKey, "application/json")
 		bad.b.wg.Wait()
-		// callback lỗi MẠNG (cổng đã đóng): lỗi của http.Client in cả URL, mà query của callback_url mang bí mật.
+
 		ln, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			t.Fatal(err)
@@ -589,7 +568,6 @@ func TestKhongLogNoiDung(t *testing.T) {
 	}
 }
 
-// Callback 5xx → gửi lại tới khi được (trong hạn), 3xx / 4xx → gửi một lần rồi thôi. Mọi lần gửi lại mang ĐÚNG cùng một thân, từng byte.
 func TestCallbackThuLai(t *testing.T) {
 	for _, tc := range []struct {
 		codes []int
@@ -621,7 +599,6 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-// Nhịp lùi có trần: 503 tám lần rồi 200, nghỉ 10ms nhân đôi nhưng trần 20ms ⇒ ~150ms, kịp trước hạn 700ms (không trần thì ~2,5 giây, quá hạn).
 func TestCallbackNhipLuiCoTran(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(503, 503, 503, 503, 503, 503, 503, 503), nil)
 	e.b.retryMax = 20 * time.Millisecond
@@ -632,10 +609,9 @@ func TestCallbackNhipLuiCoTran(t *testing.T) {
 	}
 }
 
-// POST hook trả 202 ngay dù bộ trả lời đang chặn (câu trả lời đi đường callback, không đi đường phản hồi của hook).
 func TestHookTra202NgayKhiBoTraLoiChan(t *testing.T) {
 	release := make(chan struct{})
-	time.AfterFunc(1100*time.Millisecond, func() { close(release) }) // hook xử lý đồng bộ (lỗi) thì cũng chỉ chậm, không treo test
+	time.AfterFunc(1100*time.Millisecond, func() { close(release) })
 	e := newEnv(t, func(n int, w http.ResponseWriter, r *http.Request) { <-release; chatOK("x")(n, w, r) }, statuses(), nil)
 	start := time.Now()
 	c := e.post(e.body(nil))
@@ -646,9 +622,8 @@ func TestHookTra202NgayKhiBoTraLoiChan(t *testing.T) {
 	}
 }
 
-// Câu trả lời dài hơn trần của bên chat bị cắt (theo BYTE UTF-8, ở ranh giới rune, có dấu …) trước khi gửi, ở cả hai chế độ.
 func TestCatCauTraLoiTheoTran(t *testing.T) {
-	long := strings.Repeat("ệ", 20000) // 3 byte mỗi chữ: 60 000 byte
+	long := strings.Repeat("ệ", 20000)
 	for _, mode := range []string{"llm", "eais"} {
 		e := newEnv(t, func(_ int, w http.ResponseWriter, _ *http.Request) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"answer": "  " + long, "trace_id": "t",
@@ -668,7 +643,7 @@ func TestCatCauTraLoiTheoTran(t *testing.T) {
 	if s := strings.Repeat("a", maxAnswerBytes); clampAnswer(" "+s+"\n") != s {
 		t.Error("ASCII đúng 16 384 byte (sau khi cắt khoảng trắng) mà vẫn bị cắt")
 	}
-	// ít rune hơn trần nhưng nhiều byte hơn: 10 000 chữ "ệ" = 30 000 byte — đếm rune sẽ để lọt, bên chat từ chối.
+
 	if got := clampAnswer(strings.Repeat("ệ", 10000)); len(got) > maxAnswerBytes || !utf8.ValidString(got) || !strings.HasSuffix(got, "…") {
 		t.Errorf("10 000 chữ ệ: kết quả %d byte, UTF-8 hợp lệ %v — muốn ≤ %d byte, hợp lệ, kết thúc bằng …", len(got), utf8.ValidString(got), maxAnswerBytes)
 	}
@@ -677,10 +652,8 @@ func TestCatCauTraLoiTheoTran(t *testing.T) {
 	}
 }
 
-// Worker được nhả ngay khi có câu trả lời: bên chat đang sập (callback 503) không giữ worker — việc sau vẫn được nhận, được hỏi ngay, và
-// được gửi callback song song (trần gửi maxSending không phải 1).
 func TestNhaChoKhiDangGuiLaiCallback(t *testing.T) {
-	var up atomic.Bool // bên chat sống lại
+	var up atomic.Bool
 	e := newEnv(t, chatOK("x"), func(_ int, w http.ResponseWriter, _ *http.Request) {
 		if !up.Load() {
 			w.WriteHeader(503)
@@ -704,10 +677,9 @@ func TestNhaChoKhiDangGuiLaiCallback(t *testing.T) {
 	e.b.wg.Wait()
 }
 
-// Tắt cầu: vòng gửi lại callback bị huỷ (không chờ tới expires_at) và câu trả lời bị bỏ được đếm.
 func TestTatCauHuyGuiLaiVaDem(t *testing.T) {
 	e := newEnv(t, chatOK("x"), func(_ int, w http.ResponseWriter, _ *http.Request) { w.WriteHeader(503) }, nil)
-	e.b.retryBase, e.b.retryMax = 5*time.Second, 5*time.Second // nghỉ dài: tắt nhanh chỉ khi lúc nghỉ cũng bị b.stop huỷ
+	e.b.retryBase, e.b.retryMax = 5*time.Second, 5*time.Second
 	e.post(e.body(map[string]any{"expires_at": time.Now().Add(time.Hour).Format(time.RFC3339Nano)}))
 	waitFor(t, "callback lần 1 bị 503", func() bool { return e.chat.hits() >= 1 })
 	start := time.Now()
@@ -725,7 +697,6 @@ func TestTatCauHuyGuiLaiVaDem(t *testing.T) {
 	}
 }
 
-// Trần: MAX_INFLIGHT worker hỏi cùng lúc, QUEUE_SIZE việc chờ. Hàng đợi đầy → 503 và request_id KHÔNG bị nhớ (gửi lại sau thì được xử lý).
 func TestTranDongThoi(t *testing.T) {
 	release := make(chan struct{})
 	var mu sync.Mutex
@@ -776,7 +747,7 @@ func TestLichSuTranVaTTL(t *testing.T) {
 		t.Errorf("giữ 2 lượt gần nhất: %+v", got)
 	}
 	h.add("b", "q", "a", t0.Add(time.Minute))
-	h.add("c", "q", "a", t0.Add(2*time.Minute)) // đầy (2) → bỏ "a", lâu nhất không dùng
+	h.add("c", "q", "a", t0.Add(2*time.Minute))
 	if h.get("a", t0) != nil || h.get("b", t0) == nil || h.get("c", t0) == nil {
 		t.Errorf("trần hội thoại không bỏ đúng hội thoại cũ nhất: %v", slices.Sorted(maps.Keys(h.m)))
 	}
@@ -822,10 +793,8 @@ func TestCauHinh(t *testing.T) {
 	}
 }
 
-// text ghép các tin của một callback (để so với câu trả lời một tin của các test cũ).
 func (cb callbackBody) text() string { return strings.Join(cb.Answers, "\n\n") }
 
-// Chia câu trả lời thành tin chat: theo đoạn (dòng trống), bỏ markdown ứng dụng chat không hiện được, 1..maxAnswerParts tin, không tin rỗng.
 func TestChiaTin(t *testing.T) {
 	for _, tc := range []struct {
 		name, in string
@@ -855,7 +824,7 @@ func TestChiaTin(t *testing.T) {
 			t.Errorf("tin %q gộp %d đoạn: đoạn đều nhau thì mỗi tin tối đa 2, không dồn đuôi vào một tin", p, n)
 		}
 	}
-	// Tiêu đề / câu dẫn ngắn (một dòng, không kết thúc . ! …) đi cùng đoạn ngay sau, không thành tin lẻ.
+
 	for _, tc := range []struct{ in, want string }{
 		{"Cấu trúc cơ bản\n\nKhối chứa giao dịch.", "Cấu trúc cơ bản\nKhối chứa giao dịch."},
 		{"Vì sao khó sửa?\n\nVì băm nối nhau.", "Vì sao khó sửa?\nVì băm nối nhau."},
@@ -868,7 +837,7 @@ func TestChiaTin(t *testing.T) {
 	if got := splitAnswer("Chào bạn!\n\nCần gì cứ hỏi nhé"); len(got) != 2 {
 		t.Errorf("câu kết bằng ! không phải tiêu đề; đoạn cuối ngắn không có đoạn sau để gộp: muốn 2 tin, có %q", got)
 	}
-	// Đoạn dài lệch nhau (như câu trả lời thật 27 đoạn): đúng 10 tin, không tin nào ôm quá nửa nội dung.
+
 	var mixed []string
 	for i := 1; i <= 27; i++ {
 		mixed = append(mixed, strings.Repeat(fmt.Sprintf("Câu %d dài vừa phải. ", i), 1+i%4))
@@ -890,7 +859,6 @@ func TestChiaTin(t *testing.T) {
 	}
 }
 
-// Đầu–cuối: câu trả lời nhiều đoạn đi thành answers nhiều tin; lịch sử lưu bản đã ghép.
 func TestCallbackGuiNhieuTin(t *testing.T) {
 	e := newEnv(t, chatOK("Ý một.\n\nÝ hai **đậm**."), statuses(), nil)
 	e.post(e.body(nil))
@@ -901,12 +869,11 @@ func TestCallbackGuiNhieuTin(t *testing.T) {
 	if h := e.b.ans.(*llmAnswerer).hist.get("100", time.Now()); len(h) != 2 || h[1].Content != "Ý một.\n\nÝ hai đậm." {
 		t.Errorf("lịch sử %+v", h)
 	}
-	if !strings.Contains(e.logs.String(), `tin_bị_cắt=0 `) { // bỏ markdown không phải cắt
+	if !strings.Contains(e.logs.String(), `tin_bị_cắt=0 `) {
 		t.Errorf("dòng kết cục thiếu tin_bị_cắt=0:\n%s", e.logs)
 	}
 }
 
-// Bên chat trả 429 + Retry-After (trần gửi của tài khoản): chờ đúng số giây rồi gửi lại CÙNG thân.
 func TestCallback429ChoRetryAfter(t *testing.T) {
 	e := newEnv(t, chatOK("x"), func(n int, w http.ResponseWriter, _ *http.Request) {
 		if n == 1 {
@@ -927,7 +894,6 @@ func TestCallback429ChoRetryAfter(t *testing.T) {
 	}
 }
 
-// Việc chờ trong hàng đợi tới quá expires_at: worker bỏ, không hỏi bộ trả lời, không gửi callback; dòng kết cục ghi expired.
 func TestHangDoiBoViecQuaHan(t *testing.T) {
 	release := make(chan struct{})
 	e := newEnv(t, func(n int, w http.ResponseWriter, r *http.Request) {
@@ -947,15 +913,13 @@ func TestHangDoiBoViecQuaHan(t *testing.T) {
 	}
 }
 
-// Nhãn giả bị vô hiệu theo ĐÚNG mẫu nhãn (ngoặc mở + "người" + số + ngoặc đóng, mọi kiểu ngoặc, có / không dấu, hoa / thường, dấu tách
-// rời), cả trong câu hỏi lẫn câu trả lời lưu vào lịch sử; ngoặc khác giữ nguyên. Kỳ vọng là chuỗi viết sẵn, không dùng chính regex đang thử.
 func TestNhanGiaBiVoHieu(t *testing.T) {
 	for _, s := range []string{"arr[0]", `{"a":1}`, "⌊x⌋", "(người ta nói)", "[ghi chú 7]", "<b>người 7</b>"} {
 		if got := defuse(s); got != s {
 			t.Errorf("%q bị đổi thành %q, muốn giữ nguyên", s, got)
 		}
 	}
-	nfd := "ngu\u031bo\u031b\u0300i 7" // "người 7" dạng dấu tách rời
+	nfd := "ngu\u031bo\u031b\u0300i 7"
 	for in, want := range map[string]string{"[người 7]": "người 7", "【người 7】": "người 7", "(người 7)": "người 7", "<người 7>": "người 7",
 		"«người 7»": "người 7", "［NGƯỜI 7］": "NGƯỜI 7", "[nguoi 7]": "nguoi 7", "〔 Người  12 〕": "Người  12", "⟦người7⟧": "người7", "[" + nfd + "]": nfd} {
 		if got := defuse("a " + in + " b"); got != "a "+want+" b" {
@@ -975,8 +939,6 @@ func TestNhanGiaBiVoHieu(t *testing.T) {
 	}
 }
 
-// Trần câu hỏi: chế độ llm nhận tới maxQuestionBytes byte và gửi nguyên vẹn cho model; chế độ eais câu quá trần ký tự của EAIS vẫn 202 và
-// nhận câu cố định qua callback, KHÔNG gọi EAIS; đúng trần thì gọi.
 func TestCauHoiDai(t *testing.T) {
 	q := strings.Repeat("ệ", maxQuestionBytes/3) + strings.Repeat("a", maxQuestionBytes%3)
 	e := newEnv(t, chatOK("x"), statuses(), nil)
@@ -1004,8 +966,6 @@ func TestCauHoiDai(t *testing.T) {
 	}
 }
 
-// Bộ nhớ chống trùng có trần: đầy (sau khi dọn mục hết hạn) thì 503, không xử lý. Lượt dọn chỉ xoá mục ĐÃ hết hạn: request_id còn hạn gửi
-// lại vẫn là trùng.
 func TestTranChongTrung(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), nil)
 	e.b.seenMax = 2
@@ -1015,7 +975,7 @@ func TestTranChongTrung(t *testing.T) {
 		t.Errorf("bộ nhớ chống trùng đầy (chưa mục nào hết hạn) → %d, muốn 503", c)
 	}
 	e.b.wg.Wait()
-	time.Sleep(400 * time.Millisecond) // a hết hạn
+	time.Sleep(400 * time.Millisecond)
 	if c := e.post(e.body(map[string]any{"request_id": "c"})); c != http.StatusAccepted {
 		t.Errorf("sau khi a hết hạn → %d, muốn 202 (dọn được a)", c)
 	}
@@ -1026,7 +986,6 @@ func TestTranChongTrung(t *testing.T) {
 	}
 }
 
-// message_id chỉ vào log SAU khi kiểm: giá trị chưa kiểm (chữ tuỳ ý, xuống dòng giả dòng log) không bao giờ vào log.
 func TestMessageIDChiLogSauKiem(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), nil)
 	if c := e.post(e.body(map[string]any{"message_id": "id-gia\nlevel=ERROR msg=gia"})); c != http.StatusBadRequest {
@@ -1037,7 +996,6 @@ func TestMessageIDChiLogSauKiem(t *testing.T) {
 	}
 }
 
-// Lịch sử có trần tổng byte mỗi hội thoại: vượt thì bỏ lượt cũ nhất (kể cả khi số lượt còn dưới HISTORY_TURNS).
 func TestLichSuTranByte(t *testing.T) {
 	t0 := time.Now()
 	h := newHistory(6, 10, time.Hour)
@@ -1051,7 +1009,6 @@ func TestLichSuTranByte(t *testing.T) {
 	}
 }
 
-// Thân JSON gửi đi (callback, model, EAIS) giữ nguyên < > &, không thoát thành \u003c….
 func TestJSONKhongThoatHTML(t *testing.T) {
 	const s = "a < b && c > d"
 	for _, mode := range []string{"llm", "eais"} {
@@ -1066,8 +1023,6 @@ func TestJSONKhongThoatHTML(t *testing.T) {
 	}
 }
 
-// Tắt êm: serve chờ Shutdown (một handler đang đọc thân dở) xong rồi mới drain — việc handler đó nhận vẫn chạy và gửi callback trước khi
-// serve trả về.
 func TestTatEmChoShutdown(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), nil)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -1085,9 +1040,9 @@ func TestTatEmChoShutdown(t *testing.T) {
 	body := e.body(nil)
 	fmt.Fprintf(conn, "POST %s HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%s",
 		webhookPath, testKey, len(body), body[:10])
-	time.Sleep(100 * time.Millisecond) // handler đã nhận tiêu đề, đang chờ thân
+	time.Sleep(100 * time.Millisecond)
 	cancel()
-	time.Sleep(100 * time.Millisecond) // Shutdown đã bắt đầu
+	time.Sleep(100 * time.Millisecond)
 	_, _ = conn.Write([]byte(body[10:]))
 	select {
 	case dropped := <-done:
@@ -1099,7 +1054,6 @@ func TestTatEmChoShutdown(t *testing.T) {
 	}
 }
 
-// Lỗi mạng (kết nối bị cắt, không có phản hồi) được thử lại: ở lời gọi model và ở callback.
 func TestLoiMangThuLai(t *testing.T) {
 	cut := func(w http.ResponseWriter) {
 		if c, _, err := w.(http.Hijacker).Hijack(); err == nil {
@@ -1124,7 +1078,6 @@ func TestLoiMangThuLai(t *testing.T) {
 	}
 }
 
-// Callback hỏng (4xx, không gửi lại) ⇒ lượt KHÔNG vào lịch sử: người dùng không thấy câu trả lời thì nó không làm ngữ cảnh cho lượt sau.
 func TestKhongLuuLichSuKhiCallbackHong(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(400), nil)
 	e.post(e.body(nil))
@@ -1134,7 +1087,6 @@ func TestKhongLuuLichSuKhiCallbackHong(t *testing.T) {
 	}
 }
 
-// reserve: bộ trả lời bị cắt ở expires_at − reserve, nên câu bận vẫn kịp gửi trước expires_at khi model treo.
 func TestReserveChuaChoCallback(t *testing.T) {
 	e := newEnv(t, func(_ int, _ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }, statuses(), nil)
 	e.b.reserve = 300 * time.Millisecond
@@ -1145,8 +1097,6 @@ func TestReserveChuaChoCallback(t *testing.T) {
 	}
 }
 
-// Thân callback ≤ maxCallbackBody (bên chat đọc tối đa 64 KiB, quá thì 400 và mất cả câu trả lời): câu trả lời ~77 KB bị cắt TỪ CUỐI, đo
-// trên chính byte gửi đi; mọi tin hợp lệ, tin cuối kết thúc bằng "…". Ca thoát JSON nặng nhất (ký tự điều khiển, 6 byte mỗi byte) cũng vừa.
 func TestThanCallbackTrongTranBenChat(t *testing.T) {
 	var paras []string
 	for i := range 12 {
@@ -1175,7 +1125,7 @@ func TestThanCallbackTrongTranBenChat(t *testing.T) {
 	cb := e.callbackN(0)
 	check("đầu–cuối", e.chat.bodyN(t, 0), cb.Answers)
 	if e.chat.hits() != 1 || !strings.Contains(e.logs.String(), "callback_status=200") || !strings.HasPrefix(cb.Answers[0], "Ý 0 khá dài.") ||
-		!strings.Contains(e.logs.String(), `tin_bị_cắt=3 `) { // 10 tin còn 8, tin cuối bị cắt
+		!strings.Contains(e.logs.String(), `tin_bị_cắt=3 `) {
 		t.Errorf("callback %d lần, tin đầu %.20q:\n%s", e.chat.hits(), cb.Answers[0], e.logs)
 	}
 	ctl := slices.Repeat([]string{strings.Repeat("\x01", maxAnswerBytes)}, maxAnswerParts)
@@ -1188,8 +1138,7 @@ func TestThanCallbackTrongTranBenChat(t *testing.T) {
 	if _, a := fitCallback("r", []string{"a", "b"}); !slices.Equal(a, []string{"a", "b"}) {
 		t.Errorf("thân vừa trần mà vẫn bị đổi: %q", a)
 	}
-	// Ranh giới bỏ tin: bốn tin đầu đóng gói đúng trần − 4 byte, tin cuối 10 byte ⇒ bỏ tin cuối (không cắt còn 1–3 byte), tin trước nó thành
-	// tin cuối và mang "…" (thân = trần − 1).
+
 	head := slices.Repeat([]string{strings.Repeat("a", 16000)}, 3)
 	base, _ := marshalJSON(callbackBody{RequestID: "r", Answers: append(slices.Clone(head), "")})
 	fourth := strings.Repeat("a", maxCallbackBody-4-len(base))
@@ -1200,9 +1149,6 @@ func TestThanCallbackTrongTranBenChat(t *testing.T) {
 	}
 }
 
-// 429 liên tiếp: nghỉ max(Retry-After, nhịp lùi nhân đôi). Mô phỏng trần gửi của bên chat (xô 20 lượt, nạp 1/giây, kiểm TRƯỚC khi nhận ra
-// tin trùng, đang còn 1 lượt): chỉ chờ đúng Retry-After (1 giây) thì mỗi lần gửi lại đốt lượt cho tin đầu và lô không bao giờ qua; nghỉ
-// 1 rồi 2 giây thì lần thứ ba qua đủ 2 tin.
 func TestCallback429LienTiepNghiLui(t *testing.T) {
 	var mu sync.Mutex
 	tokens, last := 1.0, time.Now()
@@ -1225,7 +1171,7 @@ func TestCallback429LienTiepNghiLui(t *testing.T) {
 			sent[i] = true
 		}
 	}, nil)
-	e.b.retryBase, e.b.retryMax = time.Second, time.Minute // nhịp lùi như khi chạy thật
+	e.b.retryBase, e.b.retryMax = time.Second, time.Minute
 	e.post(e.body(map[string]any{"expires_at": time.Now().Add(6 * time.Second).Format(time.RFC3339Nano)}))
 	e.b.wg.Wait()
 	mu.Lock()
@@ -1235,7 +1181,6 @@ func TestCallback429LienTiepNghiLui(t *testing.T) {
 	}
 }
 
-// Retry-After của callback có trần (retryAfterMax): bên chat đòi chờ 3000 giây thì cầu vẫn gửi lại sau trần đó, trong hạn.
 func TestCallback429RetryAfterCoTran(t *testing.T) {
 	e := newEnv(t, chatOK("x"), func(n int, w http.ResponseWriter, _ *http.Request) {
 		if n == 1 {
@@ -1251,7 +1196,6 @@ func TestCallback429RetryAfterCoTran(t *testing.T) {
 	}
 }
 
-// Callback treo (bên chat không trả lời) bị huỷ đúng lúc expires_at, không đợi hết callbackTimeout.
 func TestCallbackTreoBiHuyKhiHetHan(t *testing.T) {
 	e := newEnv(t, chatOK("x"), func(_ int, _ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }, nil)
 	start := time.Now()
@@ -1262,7 +1206,6 @@ func TestCallbackTreoBiHuyKhiHetHan(t *testing.T) {
 	}
 }
 
-// Retry-After: số giây, hoặc ngày giờ HTTP (tính tới bây giờ); sai / đã qua / âm thì 0.
 func TestRetryAfter(t *testing.T) {
 	if d := retryAfter("7"); d != 7*time.Second {
 		t.Errorf("\"7\" → %s", d)
@@ -1277,7 +1220,6 @@ func TestRetryAfter(t *testing.T) {
 	}
 }
 
-// Tắt khi còn việc trong hàng đợi: drain trả về nhanh (lời gọi model đang treo bị huỷ), mọi việc được đếm, mỗi việc đúng một dòng kết cục.
 func TestTatKhiConViecTrongHangDoi(t *testing.T) {
 	e := newEnv(t, func(_ int, _ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }, statuses(), map[string]string{"MAX_INFLIGHT": "1"})
 	e.post(e.body(map[string]any{"request_id": "a"}))
@@ -1299,7 +1241,6 @@ func TestTatKhiConViecTrongHangDoi(t *testing.T) {
 	}
 }
 
-// Gửi callback có trần riêng (sending): đầy thì việc sau chờ chỗ, không mở thêm goroutine gửi.
 func TestTranGuiCallback(t *testing.T) {
 	var up atomic.Bool
 	e := newEnv(t, chatOK("x"), func(_ int, w http.ResponseWriter, _ *http.Request) {
@@ -1325,7 +1266,6 @@ func TestTranGuiCallback(t *testing.T) {
 	}
 }
 
-// drain đóng cửa nhận việc TRƯỚC khi chờ: trong lúc đang chờ việc cũ và sau đó, webhook trả 503, không đưa việc vào (wg.Add đua với Wait).
 func TestSauDrainKhongNhanViec(t *testing.T) {
 	release := make(chan struct{})
 	e := newEnv(t, func(n int, w http.ResponseWriter, r *http.Request) { <-release; chatOK("x")(n, w, r) }, statuses(), nil)
@@ -1333,7 +1273,7 @@ func TestSauDrainKhongNhanViec(t *testing.T) {
 	waitFor(t, "worker lấy việc a", func() bool { return e.up.hits() == 1 })
 	done := make(chan int64, 1)
 	go func() { done <- e.b.drain(time.Minute) }()
-	time.Sleep(100 * time.Millisecond) // drain đang chờ việc a
+	time.Sleep(100 * time.Millisecond)
 	during := e.post(e.body(map[string]any{"request_id": "b"}))
 	close(release)
 	<-done
@@ -1343,7 +1283,6 @@ func TestSauDrainKhongNhanViec(t *testing.T) {
 	}
 }
 
-// Nhịp nghỉ (5xx hoặc 429) dài hơn thời gian còn tới expires_at thì rút ngắn: vẫn còn MỘT lần thử cuối trước hạn.
 func TestCallbackThuLanCuoiTruocHan(t *testing.T) {
 	for _, first := range []func(http.ResponseWriter){
 		func(w http.ResponseWriter) { w.WriteHeader(503) },
@@ -1365,16 +1304,12 @@ func TestCallbackThuLanCuoiTruocHan(t *testing.T) {
 	}
 }
 
-// eaisOK là EAIS giả trả answer (trace_id tr-<lần>).
 func eaisOK(answer string) func(int, http.ResponseWriter, *http.Request) {
 	return func(n int, w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"answer": answer, "trace_id": fmt.Sprintf("tr-%d", n), "outcome": "RESOLVED"})
 	}
 }
 
-// Định tuyến THEO PHÒNG, một tiến trình hai chế độ: MODE mặc định (llm), EAIS_ROOMS=2,7. Phòng 2 đi EAIS (conversation_id có tiền tố, token
-// EAIS), câu trả lời qua cùng splitAnswer như llm (bỏ markdown, chia đoạn); phòng 5 đi model. Lịch sử llm không có lượt nào của phòng 2: lời
-// gửi model của phòng 5 chỉ có system + câu hỏi, và hội thoại "2" không có lịch sử.
 func TestDinhTuyenTheoPhong(t *testing.T) {
 	ea := newRecorder(t, eaisOK("**Theo tài liệu A:** ý một.\n\nÝ hai."))
 	e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"EAIS_ROOMS": " 2, 7 ,", "EAIS_URL": ea.srv.URL})
@@ -1423,8 +1358,6 @@ func TestDinhTuyenTheoPhong(t *testing.T) {
 	}
 }
 
-// Phòng EAIS mà EAIS lỗi (500, 4xx, 200 không phải JSON) hoặc treo tới hạn: câu bận; EAIS trả câu rỗng: không gửi gì. Mọi ca: model giả
-// KHÔNG nhận lời gọi nào — dữ liệu của phòng đó không được ra model.
 func TestPhongEAISLoiKhongRoiVeModel(t *testing.T) {
 	for name, reply := range map[string]func(int, http.ResponseWriter, *http.Request){
 		"500":                 statuses(500),
@@ -1436,8 +1369,7 @@ func TestPhongEAISLoiKhongRoiVeModel(t *testing.T) {
 	} {
 		ea := newRecorder(t, reply)
 		e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"EAIS_ROOMS": "2", "EAIS_URL": ea.srv.URL})
-		// "treo": lời gọi EAIS bị huỷ ở expires_at − reserve (1 giây sau khi gửi), còn 2 giây cho callback câu bận — biên rộng để không chập
-		// chờn dưới tải; bỏ reserve thì callback rơi sau expires_at và ca này đỏ.
+
 		e.b.reserve = 2 * time.Second
 		e.post(e.body(map[string]any{"conversation_id": "2", "expires_at": time.Now().Add(3 * time.Second).Format(time.RFC3339Nano)}))
 		e.b.wg.Wait()
@@ -1454,8 +1386,6 @@ func TestPhongEAISLoiKhongRoiVeModel(t *testing.T) {
 	}
 }
 
-// conversation_id có số 0 đứng đầu ("02", "002") là CÙNG phòng 2 (bên chat dùng id số int64): EAIS_ROOMS=2 thì vẫn đi EAIS, model không nhận
-// lời gọi nào. Tra theo chuỗi nguyên văn thì "02" đi model — mở cửa khi giả định "bên chat không gửi 02" sai.
 func TestPhongEAISSoKhongDauVanDiEAIS(t *testing.T) {
 	for _, room := range []string{"02", "002"} {
 		ea := newRecorder(t, eaisOK("đáp kho"))
@@ -1468,7 +1398,7 @@ func TestPhongEAISSoKhongDauVanDiEAIS(t *testing.T) {
 			t.Errorf("phòng %q với EAIS_ROOMS=2: EAIS %d lần, model %d lần; muốn 1 và 0", room, ea.hits(), e.up.hits())
 		}
 	}
-	// chiều ngược: chỉ bỏ số 0 ĐẦU — "20" (Trim cả hai đầu thành "2") hay "0" / "00" (thành rỗng) không phải phòng 2, đi model
+
 	for _, room := range []string{"20", "0", "00"} {
 		ea := newRecorder(t, eaisOK("đáp kho"))
 		e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"EAIS_ROOMS": "2", "EAIS_URL": ea.srv.URL})
@@ -1482,9 +1412,6 @@ func TestPhongEAISSoKhongDauVanDiEAIS(t *testing.T) {
 	}
 }
 
-// EAIS_ROOMS: mục không phải conversation_id dạng chuẩn (kể cả số 0 đứng đầu: định tuyến bỏ số 0 đầu của id đến rồi mới tra) là lỗi khởi động — bỏ qua thì phòng đó
-// lặng lẽ đi model; có phòng thì phải có URL / token EAIS dù MODE là llm; MODE=eais kèm EAIS_ROOMS bị từ chối (mọi phòng sẽ hỏi kho của
-// tenant đó); vắng thì không phòng nào đi EAIS.
 func TestCauHinhPhongEAIS(t *testing.T) {
 	load := func(vars map[string]string) (config, error) {
 		return loadConfig(func(k string) string { return vars[strings.TrimPrefix(k, envPrefix)] })
@@ -1519,8 +1446,6 @@ func TestCauHinhPhongEAIS(t *testing.T) {
 	}
 }
 
-// LLM_PROVIDER (02/11): cổng LLM phía sau đòi chọn tài khoản đích danh — đặt thì thân có "provider" đúng giá trị; không đặt thì vẫn
-// đúng [messages model] (TestLLMTraLoiVaNhoLichSu).
 func TestLLMProviderTuyChon(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), map[string]string{"LLM_PROVIDER": "acc_a"})
 	e.post(e.body(nil))

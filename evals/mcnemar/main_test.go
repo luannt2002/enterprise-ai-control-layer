@@ -11,20 +11,19 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/evals"
 )
 
-// p hai phía tính tay: min(1, 2·Σ_{i ≥ max(b,c)} C(n, i) / 2^n), n = b + c.
 func TestMcNemarExactSoTinhTay(t *testing.T) {
 	for _, c := range []struct {
 		b, c int
 		p    float64
 	}{
-		{0, 0, 1},                // không cặp bất đồng
-		{1, 6, 2 * 8.0 / 128},    // n=7: C(7,6)+C(7,7) = 8
-		{6, 1, 2 * 8.0 / 128},    // đối xứng
-		{0, 5, 2 * 1.0 / 32},     // n=5: chỉ C(5,5)
-		{2, 10, 2 * 79.0 / 4096}, // n=12: 66+12+1 = 79
-		{5, 5, 1},                // 2·638/1024 > 1 ⇒ 1
-		{3, 4, 1},                // 2·64/128 = 1
-		{1, 9, 2 * 11.0 / 1024},  // n=10: C(10,9)+C(10,10) = 11
+		{0, 0, 1},
+		{1, 6, 2 * 8.0 / 128},
+		{6, 1, 2 * 8.0 / 128},
+		{0, 5, 2 * 1.0 / 32},
+		{2, 10, 2 * 79.0 / 4096},
+		{5, 5, 1},
+		{3, 4, 1},
+		{1, 9, 2 * 11.0 / 1024},
 	} {
 		if got := evals.McNemarExact(c.b, c.c); math.Abs(got-c.p) > 1e-12 {
 			t.Errorf("McNemarExact(%d, %d) = %.12g, muốn %.12g", c.b, c.c, got, c.p)
@@ -41,7 +40,6 @@ func viet(t *testing.T, dir, ten, body string) string {
 	return p
 }
 
-// Ghép theo (bộ, mã) không theo thứ tự dòng; câu không chấm ở một bên bị loại; lần chạy sau của cùng câu bỏ qua; khác bộ câu là lỗi.
 func TestMcNemarGhepHaiTep(t *testing.T) {
 	dir := t.TempDir()
 	a := viet(t, dir, "a.jsonl", `{"Bo":"x","Ma":"1","Dat":true}

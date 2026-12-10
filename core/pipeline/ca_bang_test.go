@@ -9,9 +9,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-// Ngữ cảnh TRẢ LỜI mang cả bảng: câu hỏi chấm trúng hàng "Huế", k = 3 nên hàng "Cần Thơ" không được chấm vào ngữ cảnh; model nêu số của hàng đó
-// (200). Số có trong đoạn cả bảng nên S9 (kiểm số, ràng buộc claim) cho qua: RESOLVED, trích dẫn trỏ đoạn bảng (mã dòng header); vết S6 nói
-// "mở rộng thành cả bảng".
 func TestKnowledgeCaBangS9ThaySoCuaHangKhongCham(t *testing.T) {
 	a, _ := soTayAsk(t)
 	a.RT.Meta.WholeTables = true
@@ -29,8 +26,6 @@ func TestKnowledgeCaBangS9ThaySoCuaHangKhongCham(t *testing.T) {
 	}
 }
 
-// Pack KHÔNG bật whole_tables (mặc định, vd construction — CON-F-028): ngữ cảnh giữ từng hàng như cũ; model nêu số của hàng không được
-// chấm vào ngữ cảnh thì S9 chặn (không RESOLVED), vết S6 không mở rộng.
 func TestKnowledgeKhongCaBangKhiPackTat(t *testing.T) {
 	a, _ := soTayAsk(t)
 	a.Deps.Knowledge = rag.NewMemoryIndex(a.RT.Meta.Tenant, []rag.Document{{ID: "QD-PHU-CAP", Tenant: a.RT.Meta.Tenant, Version: 1,

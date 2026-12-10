@@ -8,7 +8,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
 )
 
-// docEngine là lexicon mẫu giống cách pack cầu đường khai chiều thể tích — DỮ LIỆU test.
 func docEngine(t *testing.T) *normalization.Engine {
 	t.Helper()
 	e, err := normalization.Compile(normalization.Lexicon{
@@ -26,20 +25,14 @@ func docEngine(t *testing.T) *normalization.Engine {
 	return e
 }
 
-// docUnitWords: mọi cách viết đơn vị của chiều thể tích, dài trước (như Ask.factUnitWords dựng).
 var docUnitWords = []string{"litre", "liter", "lít", "lit", "m³", "m3", "khối", "L", "l"}
 
-// byLayer báo từng lớp kiểm có bắt câu không: bộ chuẩn hoá (ForbidDimensions) và bộ đếm độc lập
-// (ForbidUnitWords). Hai lớp viết riêng, không gọi nhau — mỗi lớp phải tự bắt được.
 func byLayer(e *normalization.Engine, text string) (normalizer, counter bool) {
 	d := ForbidDimensions(e, contracts.Draft{Text: text}, map[string]bool{"volume": true}, now)
 	c := ForbidUnitWords(text, docUnitWords)
 	return len(d) > 0, len(c) > 0
 }
 
-// S2-2: lượng nghiệp vụ trong tài liệu (P4: số chính xác không lấy từ tài liệu) lọt CẢ HAI lớp khi
-// SOP viết "5.000" với khoảng trắng lạ, chữ số toàn chiều rộng, đơn vị đứng trước / trong ngoặc, hay
-// ký hiệu ℓ. Mỗi dạng phải bị CẢ HAI lớp bắt, độc lập.
 func TestLuongTaiLieuDangVietLaBiChanOCaHaiLop(t *testing.T) {
 	e := docEngine(t)
 	for _, c := range []struct{ name, text string }{
@@ -70,8 +63,6 @@ func TestLuongTaiLieuDangVietLaBiChanOCaHaiLop(t *testing.T) {
 	}
 }
 
-// Các dạng ĐANG bị chặn đúng phải giữ: viết bằng chữ số thì cả hai lớp, viết bằng chữ / thuật ngữ
-// ("năm nghìn lít", "dầu 5k") chỉ bộ chuẩn hoá hiểu được.
 func TestLuongTaiLieuDangVietCuVanBiChan(t *testing.T) {
 	e := docEngine(t)
 	for _, text := range []string{
@@ -91,8 +82,6 @@ func TestLuongTaiLieuDangVietCuVanBiChan(t *testing.T) {
 	}
 }
 
-// Số KHÔNG mang đơn vị lượng nghiệp vụ (số bước, thời hạn, ngày tháng) phải qua cả hai lớp: chặn
-// nhầm là chặn câu trả lời quy trình hợp lệ.
 func TestLuongTaiLieuSoKhongPhaiLuongVanQua(t *testing.T) {
 	e := docEngine(t)
 	for _, text := range []string{
@@ -115,9 +104,6 @@ func TestLuongTaiLieuSoKhongPhaiLuongVanQua(t *testing.T) {
 	}
 }
 
-// Ký tự vô hình KHÔNG được ghép hai số thành một mà bước kiểm không thấy: "3<ZWSP>850" người đọc
-// thấy 3850, nên bộ chuẩn hoá phải đọc là MỘT số 3850 (không có bằng chứng → bị chặn), không phải hai
-// số 3 và 850 (đều có bằng chứng).
 func TestFidelityKyTuVoHinhKhongGhepSo(t *testing.T) {
 	e := testEngine(t)
 	pkg := contracts.ContextPackage{Evidence: []contracts.Evidence{{ID: "SOP#0",

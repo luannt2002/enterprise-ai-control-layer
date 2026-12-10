@@ -1,4 +1,0 @@
-#!/bin/bash
-# PATH shim: mọi lệnh `go` của script đo đi qua go.sh (2 khe flock + chờ RAM). Bỏ chính thư mục này khỏi PATH để go.sh gọi go thật.
-D=$(dirname "$(readlink -f "$0")")
-PATH=$(echo ":$PATH:" | sed "s#:$D:#:#g; s#^:##; s#:\$##") exec /home/luannt/application/opensource/eais-wt/bin/go.sh "$@"

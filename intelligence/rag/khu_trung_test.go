@@ -6,15 +6,13 @@ import (
 	"testing"
 )
 
-// Hai đoạn cùng chữ (sau chuẩn hoá NFC, chữ thường, khoảng trắng) từ hai tài liệu khác nhau chỉ giữ đoạn xếp trước; đoạn bị bỏ không
-// chiếm chỗ của top-k, cả trên đường từ khoá lẫn đường lai.
 func TestKhuTrungNoiDungTruocTopK(t *testing.T) {
 	d := func(id, body string) Document {
 		return Document{ID: id, Tenant: "t", Title: "Quy trình giàn giáo", ACL: []string{"ks"}, Body: body}
 	}
 	docs := []Document{
 		d("GG-A", "1. Kiểm tra giàn giáo trước mỗi ca làm việc."),
-		d("GG-B", "1.  KIỂM TRA giàn giáo trước mỗi ca làm việc."), // bản chép sang mã khác: chỉ khác hoa thường / khoảng trắng
+		d("GG-B", "1.  KIỂM TRA giàn giáo trước mỗi ca làm việc."),
 		d("GG-C", "1. Giàn giáo cao trên 6 m phải có lan can kiểm tra."),
 	}
 	const cau = "Kiểm tra giàn giáo khi nào?"

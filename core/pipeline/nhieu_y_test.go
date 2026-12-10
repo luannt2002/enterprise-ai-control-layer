@@ -9,14 +9,12 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-// B2: câu hỏi tri thức nhiều ý — mỗi ý truy xuất riêng với cùng quyền và ngày hỏi, câu giao phủ từng ý, trích dẫn gộp không trùng,
-// vết S6 kể các ý đã tách, S10 không báo câu giao lệch bản nháp.
 func TestKnowledgeNhieuY(t *testing.T) {
 	a, m := soTayAsk(t)
 	for _, c := range []struct {
 		vai, cau string
 		chua     []string
-		tai      []string // tài liệu phải có trong trích dẫn
+		tai      []string
 	}{
 		{"nhan-vien", "Theo quy trình mua sắm, cần mấy báo giá và khoản trên 50 triệu ai duyệt?", []string{"hai nhà cung cấp", "Giám đốc điều hành"}, []string{"QT-MUA-SAM"}},
 		{"quan-tri", "Theo quy định, nghỉ phép phải báo trước bao lâu và mật khẩu quản trị đổi sau bao nhiêu ngày?", []string{"5 ngày làm việc", "90 ngày"}, []string{"QT-NGHI-PHEP", "QT-BAO-MAT"}},
@@ -58,8 +56,6 @@ func TestKnowledgeNhieuY(t *testing.T) {
 	}
 }
 
-// Ý mà người hỏi không có tài liệu được đọc thì câu giao nói rõ ý đó chưa có — cùng câu "không có" như tài liệu không tồn tại (không lộ tồn tại
-// tài liệu cấm, không lọt số của nó); các ý đều không có ⇒ INSUFFICIENT_EVIDENCE với đúng câu "không có" của một ý.
 func TestKnowledgeNhieuYThieuY(t *testing.T) {
 	a, _ := soTayAsk(t)
 	cam := hoiSoTay(t, a, "nhan-vien", "c1", "Theo quy định, nghỉ phép phải báo trước bao lâu và mật khẩu quản trị đổi sau bao nhiêu ngày?").Response
@@ -79,7 +75,6 @@ func TestKnowledgeNhieuYThieuY(t *testing.T) {
 	}
 }
 
-// Hai ý cùng được MỘT đoạn trả lời thì câu giao không lặp lại đoạn đó.
 func TestKnowledgeNhieuYCungDoan(t *testing.T) {
 	a, _ := soTayAsk(t)
 	r := hoiSoTay(t, a, "quan-tri", "c1", "Mật khẩu quản trị dài bao nhiêu ký tự và mật khẩu quản trị đổi sau bao nhiêu ngày?").Response
@@ -88,8 +83,6 @@ func TestKnowledgeNhieuYCungDoan(t *testing.T) {
 	}
 }
 
-// Hai ý cùng đoạn dẫn đầu thì không cần bằng chứng khác nhau — một lượt trả lời cho cả câu, MỘT lời gọi model, vết S6 nói vì sao
-// không tách. Hai ý khác đoạn (TestKnowledgeNhieuY) vẫn mỗi ý một lời gọi.
 func TestKnowledgeNhieuYCungDoanMotLoiGoi(t *testing.T) {
 	a, m := soTayAsk(t)
 	out := hoiSoTay(t, a, "quan-tri", "c1", "Mật khẩu quản trị dài bao nhiêu ký tự và mật khẩu quản trị đổi sau bao nhiêu ngày?")

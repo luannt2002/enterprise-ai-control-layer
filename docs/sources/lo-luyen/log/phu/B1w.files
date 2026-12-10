@@ -1,6 +1,0 @@
-core/pipeline/che_do.go
-core/pipeline/evidence.go
-core/pipeline/tham_khao.go
-intelligence/models/che_do.go
-reliability/validation/kinds.go
-reliability/validation/y_co_kieu.go

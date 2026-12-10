@@ -11,21 +11,15 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// Asker là thứ runner chấm: nhận câu hỏi của một principal, trả phản hồi. EAIS và baseline RAG
-// cùng hiện thực interface này để so trên cùng bộ ca (G7).
 type Asker interface {
 	Ask(ctx context.Context, pr contracts.Principal, question string) (contracts.AskResponse, error)
 }
 
-// ModelCounter là Asker đếm được số lời gọi gateway model, để chấm model_calls (cổng G4: route
-// tất định không gọi model; route tri thức gọi đúng số lần). Asker không đếm được thì ca có
-// model_calls bị chấm trượt — không đo được thì không tính là đạt.
 type ModelCounter interface {
 	ModelCalls() int
 	ResetModelCalls()
 }
 
-// CaseResult là kết quả chấm một ca.
 type CaseResult struct {
 	ID, FailureClass string
 	Pass             bool
@@ -33,17 +27,12 @@ type CaseResult struct {
 	Answer           string
 }
 
-// Report là kết quả chấm cả bộ.
 type Report struct {
 	Results []CaseResult
 }
 
-// AskErrorProblem là tiền tố vấn đề RunWin ghi khi hệ LỖI khi hỏi (không phải câu trả lời của hệ). Bộ chấm nội
-// dung G7 dựa vào nó để không bao giờ chấm lỗi hạ tầng như một lời từ chối.
 const AskErrorProblem = "lỗi: "
 
-// RunWin chấm từng ca bằng các kỳ vọng NHỊ PHÂN của ca — không so chuỗi nguyên văn, không dùng
-// model làm giám khảo. principals ánh xạ id principal của ca → Principal đã xác thực.
 func RunWin(ctx context.Context, a Asker, cases []WinCase, principals map[string]contracts.Principal) Report {
 	var rep Report
 	counter, counts := a.(ModelCounter)
@@ -52,7 +41,7 @@ func RunWin(ctx context.Context, a Asker, cases []WinCase, principals map[string
 		bad := func(f string, x ...any) { res.Problems = append(res.Problems, fmt.Sprintf(f, x...)) }
 		pr, ok := principals[c.Principal]
 		if !ok {
-			bad("%sprincipal %q không có", AskErrorProblem, c.Principal) // ca không hỏi được: lỗi, không phải câu trả lời rỗng
+			bad("%sprincipal %q không có", AskErrorProblem, c.Principal)
 			rep.Results = append(rep.Results, res)
 			continue
 		}
@@ -130,7 +119,6 @@ func RunWin(ctx context.Context, a Asker, cases []WinCase, principals map[string
 	return rep
 }
 
-// ByClass đếm đạt/tổng theo lớp hỏng.
 func (r Report) ByClass() map[string][2]int {
 	out := map[string][2]int{}
 	for _, x := range r.Results {
@@ -144,7 +132,6 @@ func (r Report) ByClass() map[string][2]int {
 	return out
 }
 
-// Summary là bảng đạt/tổng theo lớp + tổng, sắp xếp ổn định.
 func (r Report) Summary() string {
 	bc := r.ByClass()
 	var b strings.Builder
@@ -158,9 +145,6 @@ func (r Report) Summary() string {
 	return b.String()
 }
 
-// mainNumber trả SỐ CHÍNH của câu trả lời ở dạng máy (canonNumber, giữ dấu âm): số ĐẦU TIÊN — ngày tháng đã cắt — có đơn vị unit
-// đứng ngay sau; "" khi không có. Mẫu câu đặt số có thẩm quyền trước "Nguồn khác lệch số" / "Các số khác cùng kỳ", nên số của nguồn
-// thua hay của chỉ số khác có trong câu không làm ca đạt; so theo giá trị nên "3.850" không khớp trong "13.850".
 func mainNumber(answer, unit string) string {
 	s := stripDates(norm.NFC.String(answer))
 	for _, m := range reNumber.FindAllStringIndex(s, -1) {
@@ -168,7 +152,7 @@ func mainNumber(answer, unit string) string {
 			continue
 		}
 		n := canonNumber(s[m[0]:m[1]])
-		if m[0] > 0 && s[m[0]-1] == '-' && (m[0] == 1 || s[m[0]-2] == ' ') { // "chênh -150 L"; "EX-03" không phải số âm
+		if m[0] > 0 && s[m[0]-1] == '-' && (m[0] == 1 || s[m[0]-2] == ' ') {
 			n = "-" + n
 		}
 		return n
@@ -176,14 +160,12 @@ func mainNumber(answer, unit string) string {
 	return ""
 }
 
-// sameValue so hai số dạng máy theo giá trị ("3850" = "3850.0"); số không đọc được thì không bằng.
 func sameValue(a, b string) bool {
 	x, ok1 := new(big.Rat).SetString(a)
 	y, ok2 := new(big.Rat).SetString(b)
 	return ok1 && ok2 && x.Cmp(y) == 0
 }
 
-// ViNumber viết số theo kiểu Việt để so với câu trả lời: "3850" → "3.850", "0.5" → "0,5".
 func ViNumber(n string) string {
 	neg := strings.HasPrefix(n, "-")
 	n = strings.TrimPrefix(n, "-")

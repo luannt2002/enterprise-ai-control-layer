@@ -12,9 +12,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-// Đổi model nhúng (không gian vector khác) rồi dọn (F-022): EmbedKnowledge chỉ dọn trong không gian hiện tại, PruneVectorSpaces xoá
-// vector của tenant ở mọi không gian khác — sau khi dọn còn 0 dòng của không gian cũ; không gian giữ lại và tenant khác còn nguyên;
-// không nêu không gian giữ lại là lỗi, không xoá gì.
 func TestDonVectorKhongGianCu(t *testing.T) {
 	admin, app := EnvDSN()
 	if admin == "" || app == "" {
@@ -78,7 +75,6 @@ func TestDonVectorKhongGianCu(t *testing.T) {
 	}
 }
 
-// Lệnh dọn lọc tenant ngay trong câu lệnh (như Load, F-037): chạy bằng vai vượt RLS, dọn tenant A không chạm vector của tenant B.
 func TestDonVectorVaiVuotRLSChiTenantMinh(t *testing.T) {
 	admin, app := EnvDSN()
 	if admin == "" || app == "" {

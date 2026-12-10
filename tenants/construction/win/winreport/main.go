@@ -1,12 +1,3 @@
-// winreport in báo cáo WIN MVP trên một bộ dữ liệu do bộ sinh xuất ra (docs/04-core-mvp.md §6).
-//
-//	go run ./tenants/construction/win/gen/cmd/gen -world tenants/construction/win/world.yaml -out /tmp/win -profile functional -seed 42
-//	go run ./tenants/construction/win/winreport -data /tmp/win
-//
-// Thoát 0 chỉ khi G1 khớp hết (kể cả cờ ước lượng), mọi ca đạt và cổng đếm G6 đạt.
-//
-// Cờ -canary: nạp cả tenant khác trong -data vào cùng kho, hỏi các câu của tenant được chấm, quét canary (chỉ
-// đường bộ nhớ). Tắt thì không in thêm dòng nào.
 package main
 
 import (
@@ -40,7 +31,7 @@ func main() {
 		os.Exit(2)
 	}
 	if cfg.Canary && *usePG {
-		// Từ chối trước pgstore.Migrate / Open (tác dụng phụ lên PG); winrun.Run cũng từ chối, đây là lớp ngoài của lệnh.
+
 		fmt.Fprintln(os.Stderr, "-canary chưa hỗ trợ cùng -pg: chạy đường bộ nhớ")
 		os.Exit(2)
 	}

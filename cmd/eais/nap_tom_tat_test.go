@@ -7,9 +7,6 @@ import (
 	"testing"
 )
 
-// Dòng tóm tắt của lần nạp — log "đã nạp lại dữ liệu" của POST /v1/ingest và dòng NẠP của `eais ingest` — nói số bản tài liệu bị cổng
-// chất lượng giữ lại và số bản giữ nguyên công bố (F-018): người nạp chỉ đọc dòng tóm tắt không được thấy "nạp xong" mà không biết có
-// tài liệu không được công bố.
 func TestNapLaiQuaHTTPLogSoBanBiGiu(t *testing.T) {
 	e := newEnv(t, newMemStore())
 	banTaiLieu(t, filepath.Join(e.dataRoot, e.tenantA, "docs"), "bang-v1.md", "BANG-01", "1", "approved", "| Hạng mục | Định mức |\n|---|---|\n| Đào móng | |\n")

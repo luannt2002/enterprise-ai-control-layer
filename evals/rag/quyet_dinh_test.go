@@ -20,20 +20,11 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-// Thí nghiệm model quyết định có kiểu (models.ProtocolDecide) ở hai chỗ, docs/ROADMAP-RAG.md §10.3:
-//   - S4: B2 = luật + model phân loại ở câu luật không ra kế hoạch; B3 = model phân loại mọi câu; B4 = B1 trước, model chỉ khi chỉ mục im.
-//     Code quyết: chỉ đổi sang ý định tri thức khi nhãn thắng là quy trình / cả hai VÀ xác suất ≥ ngưỡng; chốt quyền và câu hỏi lượng
-//     vẫn ở pipeline.
-//   - Chấm đoạn trước khi sinh câu trả lời: A = đường gốc · B = gốc rồi chấm "đoạn có trả lời được không", bỏ đoạn dưới ngưỡng (BỔ SUNG
-//     cho xếp hạng) · C = lấy nhóm lớn hơn từ đường gốc, xếp lại bằng xác suất chấm (THAY xếp hạng). Chấm chỉ chạy trên đoạn ĐÃ qua
-//     lọc quyền / phiên bản: đoạn người hỏi không được đọc không bao giờ ra nhà cung cấp. Chấm lỗi ⇒ trả đường gốc và đếm lỗi.
-
 type quyetDinh interface {
 	Choice(ctx context.Context, state any, instructions string, labels map[string]string) (map[string]float64, string, error)
 	Propositions(ctx context.Context, state any, props map[string]string) (map[string]float64, string, error)
 }
 
-// Nhãn và hướng dẫn gửi cho model phân loại S4 (tên nhãn và mô tả ĐỀU được model đọc). Chỉnh trên bộ phát triển, không trên bộ giữ lại.
 const s4HuongDan = "A construction-site employee asked this question in Vietnamese, possibly typed without diacritics or with site " +
 	"abbreviations. Classify what they want."
 
@@ -44,11 +35,10 @@ var s4Nhan = map[string]string{
 	"other":            "Greeting, small talk, or anything unrelated to the company's operations and documents",
 }
 
-// moHinhS4 là dự phòng S4 bằng model phân loại.
 type moHinhS4 struct {
 	qd     quyetDinh
-	moi    bool                     // B3: hỏi mọi câu (pipeline vẫn chặn câu hỏi lượng / thiếu quyền)
-	truoc  *pipeline.KnowledgeProbe // B4: dò chỉ mục trước
+	moi    bool
+	truoc  *pipeline.KnowledgeProbe
 	nguong float64
 	dem    *demGoi
 }
@@ -75,8 +65,8 @@ func (m moHinhS4) Fallback(ctx context.Context, pr contracts.Principal, in contr
 		m.dem.mu.Unlock()
 		return false, 0, "", err
 	}
-	doi := func(l string) bool { return l == "procedure" || l == "combined" } // nhãn làm đổi route sang tri thức
-	// hoà xác suất thì nghiêng về nhãn KHÔNG đổi route (bảo thủ), rồi theo chữ cái để tất định
+	doi := func(l string) bool { return l == "procedure" || l == "combined" }
+
 	best := slices.MaxFunc(slices.Collect(maps.Keys(p)), func(a, b string) int {
 		return cmp.Or(cmp.Compare(p[a], p[b]), cmp.Compare(b2i(!doi(a)), b2i(!doi(b))), cmp.Compare(b, a))
 	})
@@ -94,17 +84,15 @@ func b2i(b bool) int {
 	return 0
 }
 
-// chamDoan bọc đường truy hồi gốc bằng bộ chấm "đoạn có trả lời được câu hỏi không".
 type chamDoan struct {
 	goc    s7Truy
 	qd     quyetDinh
-	kieu   string // A | B | C
+	kieu   string
 	nguong float64
-	pool   int // C: số đoạn lấy từ đường gốc để xếp lại
+	pool   int
 	dem    *demGoi
 }
 
-// Mệnh đề chấm đoạn (Noul). Chỉ "tra_loi_duoc" quyết; "lien_quan" ghi để đọc (liên quan ≠ đủ căn cứ).
 var chamMenhDe = map[string]string{
 	"tra_loi_duoc": "Does the passage directly state information that answers the query (not merely discuss the same topic)?",
 	"lien_quan":    "Is the passage about the subject of the query?",
@@ -134,7 +122,7 @@ func (c *chamDoan) Retrieve(ctx context.Context, pr contracts.Principal, q strin
 			mu.Lock()
 			defer mu.Unlock()
 			c.dem.mu.Lock()
-			c.dem.goi++ // số đoạn chấm (gồm lần lấy từ bộ nhớ) = số lời gọi phương án tốn khi chạy thật
+			c.dem.goi++
 			c.dem.mu.Unlock()
 			if err != nil {
 				loi = err
@@ -148,7 +136,7 @@ func (c *chamDoan) Retrieve(ctx context.Context, pr contracts.Principal, q strin
 		c.dem.mu.Lock()
 		c.dem.loi++
 		c.dem.mu.Unlock()
-		return ev[:min(k, len(ev))], nil // chấm lỗi: về đường gốc của chính phương án (với C trên đường lai: lai KHÔNG xếp lại)
+		return ev[:min(k, len(ev))], nil
 	}
 	idx := make([]int, len(ev))
 	for i := range idx {
@@ -166,8 +154,6 @@ func (c *chamDoan) Retrieve(ctx context.Context, pr contracts.Principal, q strin
 	return out, nil
 }
 
-// nhoQuyetDinh nhớ kết quả theo đầu vào trong MỘT lần chạy: quét nhiều ngưỡng không gọi lại. Model không tất định — số đo dùng đúng
-// một lần gọi cho mỗi đầu vào; độ lệch giữa các lần gọi đo riêng.
 type nhoQuyetDinh struct {
 	qd quyetDinh
 	mu sync.Mutex
@@ -198,7 +184,6 @@ func (n *nhoQuyetDinh) Propositions(ctx context.Context, state any, props map[st
 	return n.lay(fmt.Sprint("p", state, props), func() (map[string]float64, string, error) { return n.qd.Propositions(ctx, state, props) })
 }
 
-// nguongDanhSach đọc một danh sách ngưỡng "0.3,0.5,0.7" (trống = mac).
 func nguongDanhSach(t *testing.T, ten string, mac float64) []float64 {
 	t.Helper()
 	v := os.Getenv(ten)
@@ -216,7 +201,6 @@ func nguongDanhSach(t *testing.T, ten string, mac float64) []float64 {
 	return out
 }
 
-// quyetDinhTuMoiTruong dựng client từ EAIS_DECIDE_*; nil (phép đo bỏ qua) khi chưa bật hoặc chưa có khoá — bật mà thiếu khoá thì nói rõ.
 func quyetDinhTuMoiTruong(t *testing.T) quyetDinh {
 	t.Helper()
 	if os.Getenv("EAIS_DECIDE_PROVIDER") == "" {
@@ -239,18 +223,13 @@ var (
 	quyetDinhNho   *nhoQuyetDinh
 )
 
-// TestChamDoan đo A / B / C trên bộ S7 (EAIS_S7_BO). Đường gốc chọn bằng EAIS_CHAM_DUONG: "tu_khoa" (mặc định, đường của ứng dụng) hoặc
-// "lai" (từ khoá + vector + xếp lại, cần EAIS_EMBED_* / EAIS_RERANK_*): A = lai có xếp lại · B = A rồi chấm, bỏ đoạn dưới ngưỡng
-// (BỔ SUNG xếp lại) · C = lai KHÔNG xếp lại, nhóm EAIS_CHAM_POOL đoạn đầu theo RRF, chấm và xếp bằng xác suất (THAY xếp lại). Chỉ chạy
-// khi cấu hình EAIS_DECIDE_* — câu hỏi và đoạn ĐÃ qua lọc quyền được GỬI RA nhà cung cấp: chỉ bộ giả lập / công khai. Ngưỡng:
-// EAIS_CHAM_NGUONG, có thể là danh sách "0.3,0.5,0.7" (mặc định 0.5).
 func TestChamDoan(t *testing.T) {
 	qd := quyetDinhTuMoiTruong(t)
 	if qd == nil {
 		t.Skip("đặt EAIS_DECIDE_* (khuôn ở .env.example) để đo bộ chấm đoạn với model thật (gửi dữ liệu ra ngoài)")
 	}
 	bo, docs, rt := napS7Do(t)
-	if os.Getenv("EAIS_S4_BO") != "" { // bộ của thí nghiệm S4: dùng phần có đáp án / không có đáp án
+	if os.Getenv("EAIS_S4_BO") != "" {
 		b4, d4, _ := napBoS4(t)
 		bo, docs = boTruyHoiTuS4(b4, d4), d4
 	}
@@ -274,7 +253,7 @@ func TestChamDoan(t *testing.T) {
 			sem.Vectors[rag.EmbedKey(x)] = vec[i]
 		}
 		ix.Semantic = sem
-		khong := *sem // C: cùng vector, không xếp lại, không ngưỡng cosine (ngưỡng của C là ngưỡng chấm)
+		khong := *sem
 		khong.Reranker, khong.MinScore = nil, 0
 		ixC := rag.NewMemoryIndex("abc-infra", docs)
 		ixC.Semantic = &khong
@@ -286,7 +265,7 @@ func TestChamDoan(t *testing.T) {
 	for lan, nguong := range nguongDanhSach(t, "EAIS_CHAM_NGUONG", 0.5) {
 		for _, kieu := range []string{"A", "B", "C"} {
 			if kieu == "A" && lan > 0 {
-				continue // A không phụ thuộc ngưỡng: đo một lần
+				continue
 			}
 			dem := &demGoi{}
 			c := &chamDoan{goc: goc[kieu], qd: qd, kieu: kieu, nguong: nguong, pool: pool, dem: dem}
@@ -302,8 +281,6 @@ func TestChamDoan(t *testing.T) {
 	}
 }
 
-// boTruyHoiTuS4 lấy phần đo truy hồi của bộ S4: tra_loi và ca_hai thành câu có đáp án, khong_co giữ, so_lieu bỏ; đáp án ghi ban 1 cho tài
-// liệu không phiên bản đổi về 0 (quy ước khai trước lần chạy, dungBan).
 func boTruyHoiTuS4(b s4Bo, docs []rag.Document) s7Bo {
 	out := s7Bo{NgayMacDinh: b.NgayMacDinh, K: b.K}
 	for _, c := range b.Cau {
@@ -325,7 +302,6 @@ func boTruyHoiTuS4(b s4Bo, docs []rag.Document) s7Bo {
 	return out
 }
 
-// Logic của B2 / B3 / B4 và A / B / C với model GIẢ (trên máy, không gọi ra ngoài).
 func TestQuyetDinhGia(t *testing.T) {
 	ctx := context.Background()
 	gia := &quyetDinhGia{}
@@ -354,7 +330,7 @@ func TestQuyetDinhGia(t *testing.T) {
 			t.Errorf("%s: được %v (gọi %d, lỗi %v), muốn %v (gọi %d)", c.ten, ok, dem.goi, err, c.muon, c.goi)
 		}
 	}
-	// B4: chỉ mục có đoạn thì không gọi model.
+
 	ix := rag.NewMemoryIndex("t", []rag.Document{{ID: "BD", Tenant: "t", Title: "Bảo dưỡng", ACL: []string{"ks"}, Body: "1. Thay nhớt máy sau 250 giờ chạy."}})
 	pr := contracts.Principal{ID: "u", TenantID: "t", Kind: contracts.PrincipalUser, Roles: []string{"ks"}}
 	dem.goi = 0
@@ -363,7 +339,6 @@ func TestQuyetDinhGia(t *testing.T) {
 		t.Errorf("B4: chỉ mục có đoạn ⇒ dùng, 0 lời gọi model; được %v, %d", ok, dem.goi)
 	}
 
-	// Chấm đoạn: giả chấm "trả lời được" theo đoạn có chữ "250 giờ".
 	ev := func(ids ...string) []contracts.Evidence {
 		var out []contracts.Evidence
 		for _, id := range ids {
@@ -379,21 +354,21 @@ func TestQuyetDinhGia(t *testing.T) {
 		muon   []string
 		nguong float64
 	}{{"A", []string{"kiểm tra nhớt hằng ngày", "lọc nhớt 500 giờ", "thay nhớt 250 giờ"}, 0.5}, {"B", []string{"thay nhớt 250 giờ"}, 0.5}, {"C", []string{"thay nhớt 250 giờ"}, 0.5},
-		{"B", []string{"thay nhớt 250 giờ"}, 0.9} /* đúng bằng ngưỡng: giữ */} {
+		{"B", []string{"thay nhớt 250 giờ"}, 0.9}} {
 		ch := &chamDoan{goc: goc, qd: gia, kieu: c.kieu, nguong: c.nguong, pool: 4, dem: &demGoi{}}
 		got, err := ch.Retrieve(ctx, pr, "bao nhiêu giờ thay nhớt?", 3)
 		if ids := evIDs(got); err != nil || !slices.Equal(ids, c.muon) {
 			t.Errorf("%s: được %v %v, muốn %v", c.kieu, ids, err, c.muon)
 		}
 	}
-	// C xếp lại từ nhóm lớn hơn: đoạn đúng nằm ngoài top-3 của đường gốc vẫn vào.
+
 	goc4 := func(_ context.Context, _ contracts.Principal, _ string, k int) ([]contracts.Evidence, error) {
 		return ev("a", "b", "c", "thay nhớt 250 giờ")[:k], nil
 	}
 	if got, _ := (&chamDoan{goc: goc4, qd: gia, kieu: "C", nguong: 0.5, pool: 4, dem: &demGoi{}}).Retrieve(ctx, pr, "q", 3); !slices.Equal(evIDs(got), []string{"thay nhớt 250 giờ"}) {
 		t.Errorf("C phải kéo đoạn hạng 4 lên: %v", evIDs(got))
 	}
-	// Chấm lỗi: về đường gốc, đếm lỗi.
+
 	gia.loi = true
 	d := &demGoi{}
 	if got, err := (&chamDoan{goc: goc, qd: gia, kieu: "B", nguong: 0.5, dem: d}).Retrieve(ctx, pr, "q", 3); err != nil || len(got) != 3 || d.loi != 1 {

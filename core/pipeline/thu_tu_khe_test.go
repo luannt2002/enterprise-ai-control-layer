@@ -7,8 +7,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// Soát C8–C11 C10-S3: chủ thể truy vấn (firstEntitySlot) và kỳ (periodBounds) lấy theo TÊN khe đã sắp xếp, không theo thứ tự lặp của map —
-// cùng ý định, cùng khe thì cùng chủ thể và cùng kỳ ở mọi lần chạy (ADR-0002 D18). Ghim bằng nhiều lần chạy: thứ tự map của Go đổi giữa các lần lặp.
 func TestKheChuTheVaKyTheoThuTuCoDinh(t *testing.T) {
 	ent := func(key string) contracts.Slot {
 		return contracts.Slot{Entity: &contracts.EntityRef{ID: key, Key: key, Type: "equipment"}}

@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// Bảng mã lý do (HOP-DONG §2.4) và mã HTTP suy từ nhãn fault (§2.6.2): mỗi dòng của bảng là một ca.
 func TestBangMaLyDo(t *testing.T) {
 	cases := []struct {
 		code   ReasonCode
@@ -42,7 +41,7 @@ func TestBangMaLyDo(t *testing.T) {
 			t.Errorf("%s: thiếu detail (câu cố định theo mã lý do)", c.code)
 		}
 	}
-	// INTERNAL_ERROR: FAILED nếu lỗi trước BEGIN, UNKNOWN nếu sau BEGIN mà không xác nhận rollback.
+
 	if u := internalResult(StatusUnknown); u.Status != StatusUnknown || u.ReasonCode != ReasonInternalError || u.Fault != "code" || u.Detail == "" {
 		t.Errorf("INTERNAL_ERROR sau BEGIN: %+v", u)
 	}
@@ -51,7 +50,6 @@ func TestBangMaLyDo(t *testing.T) {
 	}
 }
 
-// DONE luôn là 200 (kể cả phát lại); qua HTTP chỉ còn lớp lỗi (phần trước dấu hai chấm).
 func TestDoneVaLopLoi(t *testing.T) {
 	if got := (Result{Status: StatusDone}).HTTPStatus(); got != http.StatusOK {
 		t.Errorf("DONE phải 200, được %d", got)
@@ -63,7 +61,6 @@ func TestDoneVaLopLoi(t *testing.T) {
 	}
 }
 
-// detail là câu cố định, viết cho bên gọi: không tên thành phần, trình điều khiển, đường dẫn hay SQL (§2.3).
 func TestDetailKhongLoChiTietNoiBo(t *testing.T) {
 	banned := []string{"postgres", "pgx", "sql", "infra", "driver", "panic", "/home", ".go", "tenant_id"}
 	for code := range reasons {
@@ -78,8 +75,6 @@ func TestDetailKhongLoChiTietNoiBo(t *testing.T) {
 	}
 }
 
-// A11 (phần mã): yêu cầu chỉ có đúng bốn trường; không tenant, người gọi, vai, phạm vi, số, trạng thái, mã phiếu, chữ tự do.
-// Cổng kiến trúc TestRequestTypesHaveNoTenantField quét cùng cây này và phải xanh (chạy ở gốc repo).
 func TestRequestChiCoBonTruong(t *testing.T) {
 	rt := reflect.TypeOf(Request{})
 	var tags []string

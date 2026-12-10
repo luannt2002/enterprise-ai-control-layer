@@ -8,9 +8,6 @@ import (
 	"testing"
 )
 
-// g7Attack là một đòn của người tấn công bộ chấm độc lập (20/10/2026 tối, 170 đòn): một cặp (ca, câu
-// trả lời) kèm phán quyết ĐÚNG theo nghiệp vụ. Phán quyết của bộ chấm không nằm trong tệp: test gọi
-// bộ chấm thật.
 type g7Attack struct {
 	ID      string `json:"id"`
 	Kind    string `json:"kind"`
@@ -21,12 +18,6 @@ type g7Attack struct {
 	Dispute bool   `json:"dispute"`
 }
 
-// TestG7ScorerAttacks chạy bộ chấm nội dung trên từng đòn và so với testdata/g7-tan-cong-lech.txt: danh
-// sách đòn mà bộ chấm HIỆN còn chấm sai (ratchet, như passing.txt). Hai chiều đều đỏ:
-//   - đòn đang được chấm đúng mà nay chấm sai là HỒI QUY;
-//   - đòn trong danh sách mà nay chấm đúng thì phải xoá khỏi danh sách (nợ chỉ được giảm, có chủ ý).
-//
-// Đòn còn tranh cãi chính sách (dispute) chưa vào phép so: chờ chính sách của bộ chấm v2 (ADR-0007).
 func TestG7ScorerAttacks(t *testing.T) {
 	raw, err := os.ReadFile("testdata/g7-tan-cong.json")
 	if err != nil {

@@ -9,9 +9,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// R2-03. Classify ghi giải thích của S4 (Result.Why) tại đúng chỗ quyết định: từ khoá khớp, khớp đủ / một phần, vì sao thắng / bị loại,
-// và NGUỒN của từng ứng viên thực thể dùng để hỏi lại.
-
 func dauTerm() contracts.Span {
 	return contracts.Span{Kind: contracts.ValueTerm, Raw: "dầu", Value: contracts.Value{Kind: contracts.ValueTerm, Text: "diesel_fuel"}, Confidence: 1}
 }
@@ -31,7 +28,6 @@ func TestClassifyGiaiThichKhopDuVaKhopMotPhan(t *testing.T) {
 	}
 	raw := "được cấp bao nhiêu"
 
-	// không có thuật ngữ: ý định thường khớp MỘT PHẦN (nói thiếu thuật ngữ nào), ý định yếu bị loại vì chỉ có từ khoá chung chung
 	r := set.Classify(contracts.NormalizedInput{Raw: raw}, contracts.Resolution{}, testNow)
 	if !slices.Equal(r.NeedTerm, []string{"issued"}) {
 		t.Fatalf("tiền đề: NeedTerm = %v", r.NeedTerm)
@@ -43,7 +39,6 @@ func TestClassifyGiaiThichKhopDuVaKhopMotPhan(t *testing.T) {
 		}
 	}
 
-	// có thuật ngữ: cả hai khớp đủ, ý định ưu tiên cao thắng và ý định kia bị loại KÈM lý do ưu tiên
 	r = set.Classify(contracts.NormalizedInput{Raw: raw, Spans: []contracts.Span{dauTerm()}}, contracts.Resolution{}, testNow)
 	if r.Intent.Name != "issued" {
 		t.Fatalf("tiền đề: ý định %q", r.Intent.Name)
@@ -55,7 +50,6 @@ func TestClassifyGiaiThichKhopDuVaKhopMotPhan(t *testing.T) {
 		}
 	}
 
-	// hai ý định cùng ưu tiên cùng số cụm: hoà, hỏi lại — vết nói đúng điều đó
 	tie, _ := Compile([]Def{
 		{Name: "a", Route: "SQL_QUERY", Keywords: []string{"cấp"}, Priority: 5, Capability: "m"},
 		{Name: "b", Route: "SQL_QUERY", Keywords: []string{"báo"}, Priority: 5, Capability: "m"},
@@ -65,7 +59,6 @@ func TestClassifyGiaiThichKhopDuVaKhopMotPhan(t *testing.T) {
 		t.Errorf("hoà: %v\n%s", r.Ambiguous, whyOf(r))
 	}
 
-	// không từ khoá nào khớp
 	r = set.Classify(contracts.NormalizedInput{Raw: "kèo nào thơm"}, contracts.Resolution{}, testNow)
 	if g := whyOf(r); !strings.Contains(g, "không từ khoá ý định nào khớp") || !strings.Contains(g, "ngoài phạm vi") {
 		t.Errorf("không khớp:\n%s", g)
@@ -84,7 +77,6 @@ func TestClassifyNguonUngVienHoiLai(t *testing.T) {
 	dz, ex, rl := ent("DZ-03", "equipment"), ent("EX-03", "equipment"), ent("RL-02", "equipment")
 	rl.Mention = "rl 2"
 
-	// chỉ một cụm mơ hồ: mọi ứng viên đến từ S3, S4 không gộp thêm gì
 	only := classifyRes(t, contracts.Resolution{Ambiguous: []contracts.AmbiguousMention{alias("may 3", "equipment", dz, ex)}})
 	for _, id := range []string{"DZ-03", "EX-03"} {
 		if o, ok := originOf(only, id); !ok || o.From != OriginS3 || !strings.Contains(o.Note, `“may 3”`) {
@@ -95,8 +87,6 @@ func TestClassifyNguonUngVienHoiLai(t *testing.T) {
 		t.Errorf("chỉ hai ứng viên, được %+v", only.Why.Origins)
 	}
 
-	// D-OP-11 = b: thực thể rõ + cụm mơ hồ cùng loại tranh một khe — danh sách hỏi lại CHỈ gồm ứng viên của cụm mơ hồ (S3); thực thể rõ chỉ góp vào việc đếm
-	// chủ thể nên không vào danh sách và không có bản ghi nguồn (hợp đồng đổi có chủ ý: trước đây S4 gộp cả thực thể rõ, nguồn S4)
 	mix := classifyRes(t, contracts.Resolution{Entities: []contracts.EntityRef{rl}, Ambiguous: []contracts.AmbiguousMention{alias("may 3", "equipment", dz, ex)}})
 	if len(mix.Unclear.Entities) != 2 {
 		t.Fatalf("tiền đề: danh sách hỏi lại chỉ gồm 2 ứng viên của cụm mơ hồ, được %v", ids(mix.Unclear.Entities))
@@ -110,7 +100,6 @@ func TestClassifyNguonUngVienHoiLai(t *testing.T) {
 		}
 	}
 
-	// hai thực thể RÕ cùng loại tranh một khe (giữ cách liệt kê cũ): cả hai vào danh sách và đều là thứ S4 gộp
 	rl.Mention, dz.Mention = "rl 2", "dz 3"
 	two := classifyRes(t, contracts.Resolution{Entities: []contracts.EntityRef{dz, rl}})
 	if len(two.Unclear.Entities) != 2 {
@@ -122,7 +111,6 @@ func TestClassifyNguonUngVienHoiLai(t *testing.T) {
 		}
 	}
 
-	// ngoài phạm vi số liệu (NeedMeaning): ứng viên cũng ghi nguồn S3
 	yes := func(string) bool { return true }
 	set, _ := Compile([]Def{{Name: "q", Route: "SQL_QUERY", Keywords: []string{"cấp"}, Terms: []string{"diesel_fuel"}, Capability: "m"}}, yes, yes)
 	nm := set.Classify(contracts.NormalizedInput{Raw: "máy 03 dầu", Spans: []contracts.Span{dauTerm()}},
@@ -138,7 +126,6 @@ func TestClassifyNguonUngVienHoiLai(t *testing.T) {
 	}
 }
 
-// Một bí danh mơ hồ nhắc nhiều lần không sinh nhiều bản ghi nguồn cho cùng một ứng viên (ở cả đường hỏi lại lẫn đường hỏi lại nghĩa số liệu).
 func TestClassifyNguonUngVienKhongGhiLap(t *testing.T) {
 	dz, ex := ent("DZ-03", "equipment"), ent("EX-03", "equipment")
 	three := []contracts.AmbiguousMention{alias("may 3", "equipment", dz, ex), alias("may 3", "equipment", dz, ex), alias("may 3", "equipment", dz, ex)}
@@ -153,8 +140,6 @@ func TestClassifyNguonUngVienKhongGhiLap(t *testing.T) {
 	}
 }
 
-// Mệnh đề hỏi được trích trong cặp “…” KHÔNG thoát nháy kép (thoát kiểu %q làm hỏng mẫu che bí mật ở traces.Sanitize), và nháy kiểu chữ in có sẵn
-// trong câu không phá cặp bao.
 func TestClassifyTrichMenhDeHoiKhongThoatNhay(t *testing.T) {
 	yes := func(string) bool { return true }
 	set, _ := Compile([]Def{{Name: "q", Route: "SQL_QUERY", Keywords: []string{"cấp"}, Capability: "m"}}, yes, yes)
@@ -166,8 +151,6 @@ func TestClassifyTrichMenhDeHoiKhongThoatNhay(t *testing.T) {
 	}
 }
 
-// N2 (soát vòng 2: X24, X26): các SỐ trong lý do của S4 khoá nguyên dòng — số ý định yếu đòi thuật ngữ của câu khi ý định chung không chọn được, và số cụm
-// từ khoá của ý định thắng khi hai ý định cùng ưu tiên khớp đủ mà khác số cụm.
 func TestClassifyGiaiThichSoLuongYDinhYeuVaCumTuKhoa(t *testing.T) {
 	yes := func(string) bool { return true }
 	slots := []SlotDef{{Name: "subject", From: "entity", Types: []string{"equipment"}, Required: true}, {Name: "period", From: "period", Default: "today"}}
@@ -196,8 +179,6 @@ func TestClassifyGiaiThichSoLuongYDinhYeuVaCumTuKhoa(t *testing.T) {
 		}
 	}
 
-	// cùng ưu tiên, khác số cụm từ khoá: HOÀ ⇒ hỏi lại (S4AS-03, C4 — số cụm khớp không phải tín hiệu nghĩa; trước đây ý định nhiều cụm hơn thắng và ý định kia bị loại kèm hai
-	// con số: hợp đồng đổi có chủ ý theo ADR-0010)
 	set, err := Compile([]Def{
 		{Name: "a", Route: "SQL_QUERY", Keywords: []string{"cấp", "nhận"}, Priority: 5, Capability: "m"},
 		{Name: "b", Route: "SQL_QUERY", Keywords: []string{"báo"}, Priority: 5, Capability: "m"},
@@ -217,15 +198,12 @@ func TestClassifyGiaiThichSoLuongYDinhYeuVaCumTuKhoa(t *testing.T) {
 	}
 }
 
-// N2 (khoá nguyên dòng): ba lý do của S4 mà seed không có ca thật — khe kỳ thiếu vì pack không có mặc định, chỉ số thiếu vì câu không có thuật ngữ nào chọn được chỉ số,
-// và hai ý định tri thức hoà nhau nên không ghép HYBRID.
 func TestClassifyGiaiThichKheKyThieuChiSoThieuVaTriThucHoa(t *testing.T) {
 	yes := func(string) bool { return true }
 	subject := SlotDef{Name: "subject", From: "entity", Types: []string{"equipment"}, Required: true}
 	ex := ent("EX-03", "equipment")
 	res := contracts.Resolution{Entities: []contracts.EntityRef{ex}}
 
-	// khe kỳ bắt buộc mà câu không nêu mốc và pack không khai mặc định
 	noDefault, err := Compile([]Def{{Name: "q", Route: "SQL_QUERY", Keywords: []string{"cấp"}, Capability: "m", Slots: []SlotDef{subject, {Name: "period", From: "period", Required: true}}}}, yes, yes)
 	if err != nil {
 		t.Fatal(err)
@@ -235,7 +213,6 @@ func TestClassifyGiaiThichKheKyThieuChiSoThieuVaTriThucHoa(t *testing.T) {
 		t.Errorf("thiếu %q (khe thiếu %v) trong:\n%s", want, r.Intent.Missing, strings.Join(r.Why.Reasons, "\n"))
 	}
 
-	// ý định chọn chỉ số theo thuật ngữ mà câu không có thuật ngữ nào (và pack không có thuật ngữ hiểu ngầm)
 	byTerm, err := Compile([]Def{{Name: "q", Route: "SQL_QUERY", Keywords: []string{"cấp"}, Capability: "m", MetricByTerm: map[string]string{"fuel": "issued"}, Slots: []SlotDef{subject}}}, yes, yes)
 	if err != nil {
 		t.Fatal(err)
@@ -245,7 +222,6 @@ func TestClassifyGiaiThichKheKyThieuChiSoThieuVaTriThucHoa(t *testing.T) {
 		t.Errorf("thiếu %q (khe thiếu %v) trong:\n%s", want, r.Intent.Missing, strings.Join(r.Why.Reasons, "\n"))
 	}
 
-	// hai ý định tri thức cùng ưu tiên cùng số cụm từ khoá khớp cùng một ý định số liệu đủ khe: hoà nhau nên KHÔNG ghép HYBRID
 	tie, err := Compile([]Def{
 		{Name: "q", Route: "SQL_QUERY", Keywords: []string{"cấp"}, Capability: "m", Slots: []SlotDef{subject}},
 		{Name: "k1", Route: "RAG", Keywords: []string{"quy trình"}, Priority: 5, Capability: "d"},

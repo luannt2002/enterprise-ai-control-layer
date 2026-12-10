@@ -1,7 +1,3 @@
-// Package gen là bộ sinh dữ liệu WIN: đọc world.yaml rồi render ra thư mục dữ liệu đúng bố cục
-// của CONTRACT.md (cạnh world.yaml), kèm manifest là đáp án cho cổng G1.
-//
-// Mã này KHÔNG mang tên tenant nào: tên tenant, thiết bị, ngày đều đọc từ world.yaml.
 package gen
 
 import (
@@ -14,16 +10,13 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// dateLayout là định dạng ngày của mọi tệp (CONTRACT: YYYY-MM-DD).
 const dateLayout = "2006-01-02"
 
-// Nguồn bản ghi mà bộ sinh biết render.
 var knownSources = map[string]bool{
 	"warehouse_slip": true, "excel_summary": true, "erp": true, "fuel_sensor": true,
 	"invoice": true, "chat_message": true, "site_report_form": true,
 }
 
-// Lý do cách ly hợp lệ (CONTRACT §3).
 var knownReasons = map[string]bool{
 	"missing_value": true, "unknown_entity": true, "out_of_range": true,
 	"unit_dimension": true, "unparseable": true,
@@ -48,7 +41,7 @@ type tenantDef struct {
 	ID         string      `yaml:"id"`
 	Projects   []project   `yaml:"projects"`
 	Equipment  []equipment `yaml:"equipment"`
-	Principals any         `yaml:"principals"` // bộ sinh không dùng, chỉ để bộ đọc không báo trường lạ
+	Principals any         `yaml:"principals"`
 }
 
 type record struct {
@@ -84,10 +77,9 @@ type world struct {
 	Records       []record    `yaml:"records"`
 	Documents     []document  `yaml:"documents"`
 
-	ref time.Time // reference_date đã parse
+	ref time.Time
 }
 
-// loadWorld đọc và kiểm world.yaml. Trường lạ bị chặn: bộ sinh không được âm thầm bỏ sót dữ liệu.
 func loadWorld(path string) (*world, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -107,7 +99,6 @@ func loadWorld(path string) (*world, error) {
 	return &w, nil
 }
 
-// idOK: id được dùng làm tên thư mục / tên tệp nên không được chứa dấu phân cách đường dẫn.
 func idOK(id string) bool {
 	return id != "" && filepath.IsLocal(id) && !strings.ContainsAny(id, `/\`)
 }
@@ -175,7 +166,6 @@ func (d tenantDef) find(id string) (equipment, bool) {
 	return equipment{}, false
 }
 
-// nonNil đổi slice/map nil thành rỗng để JSON ra [] và {} chứ không ra null.
 func (w *world) nonNil() {
 	for i := range w.Tenants {
 		for j := range w.Tenants[i].Projects {

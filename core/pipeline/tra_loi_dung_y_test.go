@@ -14,8 +14,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-// soTayAsk dựng luồng hỏi trên ví dụ kho tri thức trung tính (examples/01-knowledge-base: pack chỉ có tài liệu, sổ tay quy trình giả lập), model tất định
-// trả nguyên văn đoạn đầu. Ngày hỏi: bản 2 của quy trình nghỉ phép đang hiệu lực.
 func soTayAsk(t *testing.T) (*Ask, *models.Extractive) {
 	t.Helper()
 	rt, err := tenant.Load("../../examples/01-knowledge-base/pack")
@@ -45,8 +43,6 @@ func hoiSoTay(t *testing.T, a *Ask, vai, conv, cau string) Outcome {
 	return out
 }
 
-// B1: câu hỏi đòi "bao nhiêu ngày MỘT NĂM" mà đoạn truy xuất được chỉ nói "gửi đơn trước 5 ngày làm việc" — trả lời câu KHÁC. Không đoạn nào
-// mang kỳ "năm" ⇒ INSUFFICIENT_EVIDENCE với đúng câu "không có" của pack, model không được gọi, vết S7 kể đoạn bị loại vì sao.
 func TestKnowledgeDoanKhongMangDieuCauHoiDoi(t *testing.T) {
 	a, m := soTayAsk(t)
 	out := hoiSoTay(t, a, "nhan-vien", "c1", "Theo quy định, nghỉ phép năm được bao nhiêu ngày một năm?")
@@ -65,8 +61,6 @@ func TestKnowledgeDoanKhongMangDieuCauHoiDoi(t *testing.T) {
 	}
 }
 
-// B1 không chặn oan: câu đang trả lời đúng vẫn RESOLVED. Câu "bao lâu": hai đoạn gần ngang điểm thì đoạn nêu khoảng thời gian
-// thắng ("nghỉ phép … báo trước bao lâu"); đoạn đầu bỏ xa thì giữ nguyên ("nghỉ ốm … báo trước bao lâu" không được đổi sang đoạn nghỉ phép có số).
 func TestKnowledgeDoanMangDuGiuNguyen(t *testing.T) {
 	a, _ := soTayAsk(t)
 	for _, c := range []struct{ vai, cau, chua string }{
@@ -84,8 +78,6 @@ func TestKnowledgeDoanMangDuGiuNguyen(t *testing.T) {
 	}
 }
 
-// B4: câu tri thức nêu ĐÚNG MỘT mốc thời gian đã qua ("Năm 2025, …") thì hỏi tài liệu theo bản hiệu lực ở cuối mốc đó, vết S6 nói ngày hỏi tài
-// liệu và mốc; mốc chưa qua ("năm nay"), nhiều mốc, hay không mốc: hôm nay như cũ.
 func TestKnowledgeMocThoiGian(t *testing.T) {
 	a, _ := soTayAsk(t)
 	for _, c := range []struct {

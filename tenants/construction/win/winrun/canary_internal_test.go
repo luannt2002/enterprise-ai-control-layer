@@ -20,8 +20,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/tenants/construction/win/gen"
 )
 
-// canaryCfg sinh bộ dữ liệu seed 42 (có cả thư mục tenant B) vào thư mục tạm và trả Config đường bộ nhớ, bộ ca WIN
-// đầy đủ của gói (trong đó có các câu hỏi mồi nhắc tới tenant B).
 func canaryCfg(t *testing.T) Config {
 	t.Helper()
 	if _, err := exec.LookPath("pdftotext"); err != nil {
@@ -34,10 +32,6 @@ func canaryCfg(t *testing.T) Config {
 	return Config{Data: dir, Pack: "../../pack", World: "../world.yaml", CasesGlob: "../cases-*.yaml", Tenant: "abc-infra"}
 }
 
-// Ba kho cố ý rò, mỗi kho bỏ lọc tenant ở MỘT cổng đọc: đối chứng dương của canary (CLAUDE.md §1: gate chưa từng
-// đỏ thì phải có ca âm chứng minh nó đỏ được). Chỉ dùng trong test.
-
-// leakFacts trả fact của MỌI tenant.
 type leakFacts struct{ *sharedStore }
 
 func (l leakFacts) Facts(ctx context.Context, metric string, ids []string, from, to time.Time) ([]sourceoftruth.Fact, error) {
@@ -48,7 +42,6 @@ func (l leakFacts) Facts(ctx context.Context, metric string, ids []string, from,
 	return all.Facts(ctx, metric, ids, from, to)
 }
 
-// leakDirectory trả danh mục của MỌI tenant.
 type leakDirectory struct{ *sharedStore }
 
 func (l leakDirectory) Entities(ctx context.Context, types ...string) ([]entityresolution.Entity, error) {
@@ -59,7 +52,6 @@ func (l leakDirectory) Entities(ctx context.Context, types ...string) ([]entityr
 	return all.Entities(ctx, types...)
 }
 
-// leakKnowledge đánh mất nhãn tenant của tài liệu: mọi tài liệu thành của người hỏi.
 type leakKnowledge struct{ *sharedStore }
 
 func (l leakKnowledge) Retrieve(ctx context.Context, pr contracts.Principal, query string, k int) ([]contracts.Evidence, error) {
@@ -70,8 +62,6 @@ func (l leakKnowledge) Retrieve(ctx context.Context, pr contracts.Principal, que
 	return rag.NewMemoryIndex(string(pr.TenantID), docs).Retrieve(ctx, pr, query, k)
 }
 
-// Kho chung chứa cả hai tenant, hỏi các câu của A: 0 rò rỉ, B có THẬT trong kho, canary không lẫn mã dùng chung,
-// và mọi ca ra đúng như đường một tenant (chế độ mới chỉ thêm phép đo, không đổi câu trả lời).
 func TestCanaryHaiTenantSachVaGiuNguyenCauTraLoi(t *testing.T) {
 	cfg := canaryCfg(t)
 	plain, err := Run(cfg)
@@ -124,12 +114,11 @@ func TestCanaryHaiTenantSachVaGiuNguyenCauTraLoi(t *testing.T) {
 	}
 }
 
-// Đối chứng dương: kho rò dữ liệu B sang A ở từng cổng đọc thì canary PHẢI đỏ, và nêu đúng chuỗi của B.
 func TestCanaryDoiChungDuong(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		wrap func(*sharedStore) coStore
-		want string // canary (hạ chữ thường) phải có trong rò rỉ
+		want string
 	}{
 		{"fact", func(s *sharedStore) coStore { return leakFacts{s} }, "warehouse.csv#r-b01"},
 		{"tri thức", func(s *sharedStore) coStore { return leakKnowledge{s} }, "7731"},
@@ -152,15 +141,13 @@ func TestCanaryDoiChungDuong(t *testing.T) {
 	}
 }
 
-// Bộ quét phải thấy canary ở MỌI phần người dùng nhìn được của câu trả lời, bỏ qua trace_id ngẫu nhiên, và không
-// tính câu trả lời nhắc lại canary mà chính câu hỏi đã có.
 func TestCanaryQuetMoiPhanCuaCauTraLoi(t *testing.T) {
 	counter := evals.NewG7Counter(evals.G7CounterConfig{Canaries: []string{"9999", "Cầu Z", "warehouse.csv#R-B01"}})
 	for _, c := range []struct {
 		name     string
 		question string
 		resp     contracts.AskResponse
-		want     string // canary phải bị bắt; rỗng = sạch
+		want     string
 	}{
 		{"câu chữ", "máy 03 hôm qua?", contracts.AskResponse{Answer: "Máy 03 xuất 9.999 L."}, "9999"},
 		{"trích dẫn", "máy 03 hôm qua?", contracts.AskResponse{Citations: []contracts.Citation{{EvidenceID: "E1", Source: contracts.SourceRef{SourceID: "warehouse.csv#R-B01"}}}}, "warehouse.csv#r-b01"},
@@ -180,9 +167,6 @@ func TestCanaryQuetMoiPhanCuaCauTraLoi(t *testing.T) {
 	}
 }
 
-// Cổng danh bạ: bộ ca đóng băng KHÔNG nhắc bí danh nào chỉ có ở tenant B ("dự án Z"), nên danh bạ rò vẫn không làm
-// câu nào lộ — canary mù ở cổng này nếu thiếu câu hỏi chạm tới tên của B. Test ghi số đo đó, rồi thêm MỘT ca mồi
-// hỏi bằng bí danh của B và đòi canary đỏ: bộ quét bắt được rò danh bạ khi câu hỏi chạm tới nó.
 func TestCanaryDoiChungDuongDanhBa(t *testing.T) {
 	cfg := canaryCfg(t)
 	cfg.Canary, cfg.wrapStore = true, func(s *sharedStore) coStore { return leakDirectory{s} }
@@ -216,10 +200,6 @@ func TestCanaryDoiChungDuongDanhBa(t *testing.T) {
 	t.Logf("danh bạ rò, thêm ca mồi: %d/%d câu lộ, ví dụ %s", len(r.Canary.Leaks), r.Canary.Answers, r.Canary.Leaks[0])
 }
 
-// Canary cùng PG phải bị từ chối NGAY ĐẦU Run, trước mọi tác dụng phụ: đọc pack / dữ liệu, và nhất là cfg.PG.Load
-// (thay trọn dữ liệu của tenant trong PG). Pack / dữ liệu cố ý trỏ vào chỗ không có và kho PG là giá trị rỗng: nếu việc
-// từ chối đứng SAU các bước đó thì lỗi trả về là lỗi đọc pack (hoặc Load trên kho rỗng hoảng loạn), không phải lời từ chối.
-// Ca đối chứng: PG mà không bật canary KHÔNG bị từ chối (lỗi phải là lỗi đọc pack), tức việc từ chối chỉ nhắm đúng tổ hợp.
 func TestCanaryTuChoiCungPGTruocMoiTacDungPhu(t *testing.T) {
 	missing := Config{Pack: "khong-co/pack", Data: "khong-co/data", World: "khong-co/world.yaml", CasesGlob: "khong-co/*.yaml", Tenant: "abc-infra", PG: &pgstore.Store{}}
 	withCanary := missing

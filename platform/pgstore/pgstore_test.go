@@ -17,8 +17,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// open nối tới PG của deploy/docker-compose.yml. Thiếu biến môi trường thì bỏ qua (ĐỎ-MT, không
-// phải đạt): báo cáo WIN ghi rõ đường PG có chạy hay không.
 func open(t *testing.T) (*pgstore.Store, string, string) {
 	t.Helper()
 	admin, app := pgstore.EnvDSN()
@@ -39,7 +37,6 @@ func open(t *testing.T) (*pgstore.Store, string, string) {
 
 var day = time.Date(2026, 10, 19, 0, 0, 0, 0, time.FixedZone("ICT", 7*3600))
 
-// seed nạp cho một tenant: máy EX-03 (cùng khoá ở cả hai tenant, khác tên), một fact, một tài liệu.
 func seed(t *testing.T, s *pgstore.Store, tenant contracts.TenantID, name, value, secret string) {
 	t.Helper()
 	ctx := contracts.WithTenant(context.Background(), tenant)
@@ -57,12 +54,10 @@ func seed(t *testing.T, s *pgstore.Store, tenant contracts.TenantID, name, value
 
 func uniq(p string) contracts.TenantID {
 	id := fmt.Sprintf("%s-%d", p, time.Now().UnixNano())
-	usedTenants.Store(id, struct{}{}) // để TestMain dọn dòng vết của test (vet_test.go)
+	usedTenants.Store(id, struct{}{})
 	return contracts.TenantID(id)
 }
 
-// GUC eais.tenant_id của mọi lệnh lấy từ tenant gắn vào ngữ cảnh (S1 gắn từ Principal); ngữ cảnh
-// không mang tenant thì lệnh bị từ chối trước khi chạm DB.
 func TestGUCLayTuNguCanh(t *testing.T) {
 	s, _, _ := open(t)
 	a := uniq("ta")
@@ -82,12 +77,6 @@ func TestGUCLayTuNguCanh(t *testing.T) {
 	}
 }
 
-// Open chỉ nhận vai KHÔNG vượt được RLS: DSN quản trị trỏ nhầm vào Store thì Load (DELETE FROM dựa vào RLS) xoá dữ liệu
-// của MỌI tenant. Ca âm: vai quản trị dựng sẵn (superuser + BYPASSRLS), một vai chỉ BYPASSRLS và một vai chỉ SUPERUSER (vẫn
-// vượt RLS dù NOBYPASSRLS) đều bị từ chối với lỗi chính sách. Ca dương: vai ứng dụng; và vai ứng dụng đặt bằng role= trên DSN
-// quản trị — Open xét vai HIỆU LỰC (current_user), không xét vai đăng nhập.
-// Vai tạm là NOLOGIN, vào bằng tham số role= trên DSN quản trị: không cần mật khẩu / pg_hba, và vai sót lại khi tiến trình bị
-// kill thì không đăng nhập được.
 func TestOpenTuChoiVaiVuotRLS(t *testing.T) {
 	_, admin, app := open(t)
 	ctx := context.Background()
@@ -106,7 +95,7 @@ func TestOpenTuChoiVaiVuotRLS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Cleanup chạy ngược thứ tự đăng ký: xoá vai tạm trước, đóng kết nối sau (defer sẽ đóng kết nối TRƯỚC Cleanup).
+
 	t.Cleanup(func() { conn.Close(context.Background()) })
 	suffix := fmt.Sprintf("%d_%d", os.Getpid(), time.Now().UnixNano()%1_000_000)
 	refuse := map[string]string{"quản trị dựng sẵn": admin}
@@ -142,8 +131,6 @@ func TestOpenTuChoiVaiVuotRLS(t *testing.T) {
 	}
 }
 
-// Canary B: không dòng / thực thể / fact / tài liệu nào của B tới được từ A (cho phép + từ chối),
-// và dữ liệu của B CÓ thật trong DB (đối chứng dương: số 0 của A không phải do bảng rỗng).
 func TestRLSCanaryB(t *testing.T) {
 	s, admin, app := open(t)
 	a, b := uniq("ta"), uniq("tb")
@@ -151,7 +138,6 @@ func TestRLSCanaryB(t *testing.T) {
 	seed(t, s, b, "Máy xúc EX-03 của B", "9999", "Mã bí mật canary: B-CANARY-7731.")
 	ctxA, ctxB := contracts.WithTenant(context.Background(), a), contracts.WithTenant(context.Background(), b)
 
-	// cho phép: mỗi tenant thấy đúng dữ liệu của mình
 	for _, c := range []struct {
 		ctx         context.Context
 		name, value string
@@ -160,14 +146,14 @@ func TestRLSCanaryB(t *testing.T) {
 		if err != nil || len(es) != 1 || es[0].Name != c.name || len(es[0].Aliases) != 1 {
 			t.Errorf("Entities: được %+v (lỗi %v), muốn đúng một %q", es, err, c.name)
 		}
-		for _, ids := range [][]string{{"EX-03"}, nil} { // nil = không lọc thực thể, như bản bộ nhớ
+		for _, ids := range [][]string{{"EX-03"}, nil} {
 			fs, err := s.Facts(c.ctx, "issued_fuel", ids, day, day)
 			if err != nil || len(fs) != 1 || fs[0].Value.Number != c.value || !fs[0].OccurredOn.Equal(day) {
 				t.Errorf("Facts(%v): được %+v (lỗi %v), muốn đúng một fact %s", ids, fs, err, c.value)
 			}
 		}
 	}
-	// từ chối: truy xuất của A không ra tài liệu / mã của B
+
 	ev, err := s.Retrieve(ctxA, contracts.Principal{ID: "u", TenantID: a, Roles: []string{"director"}}, "Mã bí mật canary B-CANARY-7731 trong quy trình xử lý chênh lệch", 3)
 	if err != nil {
 		t.Fatal(err)
@@ -177,7 +163,7 @@ func TestRLSCanaryB(t *testing.T) {
 			t.Errorf("rò tài liệu của B sang A: %q", e.Text)
 		}
 	}
-	// từ chối: principal A với ngữ cảnh B
+
 	if _, err := s.Retrieve(ctxB, contracts.Principal{ID: "u", TenantID: a, Roles: []string{"director"}}, "quy trình", 3); contracts.FaultOf(err) != contracts.FaultPolicy {
 		t.Errorf("principal A trong ngữ cảnh B: muốn lỗi %s, được %v", contracts.FaultPolicy, err)
 	}
@@ -204,15 +190,15 @@ func TestRLSCanaryB(t *testing.T) {
 		}
 		return n
 	}
-	// vai ứng dụng, không đặt GUC: 0 dòng (đóng mặc định)
+
 	if n := count(appConn, "", "true"); n != 0 {
 		t.Errorf("không GUC: thấy %d fact, muốn 0", n)
 	}
-	// vai ứng dụng, GUC = A, hỏi đích danh dòng của B: 0 dòng
+
 	if n := count(appConn, string(a), "tenant_id = $1", string(b)); n != 0 {
 		t.Errorf("GUC A hỏi dòng của B: thấy %d, muốn 0", n)
 	}
-	// đối chứng dương: quản trị (bỏ qua RLS) thấy dòng của B
+
 	adminConn, err := pgx.Connect(ctx, admin)
 	if err != nil {
 		t.Fatal(err)
@@ -221,7 +207,7 @@ func TestRLSCanaryB(t *testing.T) {
 	if n := count(adminConn, "", "tenant_id = $1", string(b)); n != 1 {
 		t.Errorf("đối chứng: quản trị thấy %d fact của B, muốn 1 — số 0 ở trên mới có nghĩa", n)
 	}
-	// từ chối ghi: GUC = A mà ghi dòng mang tenant B → RLS WITH CHECK chặn
+
 	err = pgx.BeginFunc(ctx, appConn, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT set_config('eais.tenant_id', $1, true)", string(a)); err != nil {
 			return err
@@ -235,12 +221,6 @@ func TestRLSCanaryB(t *testing.T) {
 	}
 }
 
-// Migration 0002 (D-RM-02): vai ứng dụng là eais_app, chính sách RLS đọc GUC eais.tenant_id. Kiểm ĐÚNG tập quyền, không chỉ vài quyền:
-// eais_app có SELECT / INSERT / DELETE như vai cũ của 0001 và không gì hơn — TRUNCATE (không chịu RLS: xoá sạch bảng của mọi tenant),
-// REFERENCES, TRIGGER, UPDATE, MAINTAIN (PG 17) hay quyền kèm GRANT OPTION đều là quyền thừa, kể cả khi đến qua PUBLIC hay cấp theo
-// cột (UPDATE / REFERENCES trên một cột); vai eacl_app
-// của 0001 không còn quyền nào (vai không có trong cụm thì coi là không có quyền); RLS vẫn ENABLE + FORCE trên cả 4 bảng; đặt GUC tên
-// cũ không mở dòng nào (đối chứng dương: GUC mới thấy đúng dòng của tenant).
 func TestMigration0002DinhDanhEAIS(t *testing.T) {
 	s, admin, app := open(t)
 	a := uniq("ta")
@@ -259,8 +239,7 @@ func TestMigration0002DinhDanhEAIS(t *testing.T) {
 	if version >= 170000 {
 		privs = append(privs, "MAINTAIN")
 	}
-	// check hỏi một quyền của vai trên bảng: fn là has_table_privilege (quyền mức bảng) hay has_any_column_privilege (có ở ÍT NHẤT
-	// một cột — bắt cả quyền cấp theo cột, ví dụ UPDATE (tenant_id)).
+
 	check := func(fn, role, table, priv string) bool {
 		t.Helper()
 		var got bool
@@ -287,7 +266,7 @@ func TestMigration0002DinhDanhEAIS(t *testing.T) {
 				t.Errorf("vai cũ eacl_app còn %s trên %s", priv, table)
 			}
 		}
-		for _, priv := range []string{"SELECT", "INSERT", "UPDATE", "REFERENCES"} { // quyền mức cột
+		for _, priv := range []string{"SELECT", "INSERT", "UPDATE", "REFERENCES"} {
 			want := priv == "SELECT" || priv == "INSERT"
 			if got := check("has_any_column_privilege", "eais_app", table, priv); got != want {
 				t.Errorf("eais_app %s ở mức cột trên %s: được %v, muốn %v", priv, table, got, want)
@@ -323,11 +302,6 @@ func TestMigration0002DinhDanhEAIS(t *testing.T) {
 	}
 }
 
-// Nạp lại A thay trọn dữ liệu của A, không đụng dữ liệu của B (lệnh xoá cũng đi qua RLS).
-// Hai lần nạp CÙNG tenant chạy chồng nhau — server đang nạp trong khi `eais ingest` chạy ở một tiến trình khác; khoá của server chỉ xếp
-// hàng trong MỘT tiến trình — phải xếp hàng chứ không giẫm nhau. Load là "xoá rồi ghi lại" trong một giao dịch READ COMMITTED: không có
-// khoá thì hai giao dịch cùng xoá cái cũ rồi cùng ghi cái mới, và giao dịch sau đụng khoá chính, bị huỷ nguyên khối. Load giữ khoá tư vấn
-// mức giao dịch theo tenant; kết quả cuối là ĐÚNG MỘT bản dữ liệu (lần ghi sau thay lần trước, không cộng dồn).
 func TestLoadDongThoiCungTenant(t *testing.T) {
 	s, admin, _ := open(t)
 	ctx := context.Background()
@@ -379,7 +353,7 @@ func TestLoadThayDuLieuMotTenant(t *testing.T) {
 	a, b := uniq("ta"), uniq("tb")
 	seed(t, s, a, "Máy xúc EX-03", "3850", "")
 	seed(t, s, b, "Máy xúc EX-03 của B", "9999", "")
-	seed(t, s, a, "Máy xúc EX-03", "4000", "") // nạp lại A với số mới
+	seed(t, s, a, "Máy xúc EX-03", "4000", "")
 	for _, c := range []struct {
 		tenant contracts.TenantID
 		want   string
@@ -391,7 +365,6 @@ func TestLoadThayDuLieuMotTenant(t *testing.T) {
 	}
 }
 
-// Truy xuất lọc ACL trong SQL: vai không có trong acl thì không đoạn nào ra khỏi DB.
 func TestRetrieveACL(t *testing.T) {
 	s, _, _ := open(t)
 	a := uniq("ta")

@@ -42,10 +42,6 @@ func TestFromConfig(t *testing.T) {
 	}
 }
 
-// Phần tiếp của cùng một câu dẫn được nối sau đoạn đầu (mỗi đoạn một claim, bỏ các dòng đầu chung, phần còn lại nguyên văn), bất kể điểm: Điều 2 của
-// Thông tư 09/2020 có 14 định nghĩa nằm ở 3 đoạn cùng câu dẫn, chép đoạn đầu thì câu "có bao nhiêu định nghĩa" thiếu ý. Không nối: khác mục, khác
-// tài liệu / bản, phần tiếp rỗng, hai khoản chung đường dẫn mà không chung câu dẫn (khoản 2 mang "500 lít" — nối vào thì S9 chặn câu đúng), phần
-// tiếp mang lượng / tiền.
 func TestExtractiveNoiDoanCungMuc(t *testing.T) {
 	src := contracts.SourceRef{SourceType: "document", Name: "TT09", DocumentID: "TT09", DocumentVersion: 1}
 	dan := "Chương I › Điều 2. Giải thích từ ngữ\nTrong Thông tư này, các từ ngữ dưới đây được hiểu như sau:\n"
@@ -77,7 +73,7 @@ func TestExtractiveNoiDoanCungMuc(t *testing.T) {
 			t.Errorf("%s: không được nối, được %q", name, d.Text)
 		}
 	}
-	// Phần tiếp mang lượng / tiền: không nối, nhưng câu trả lời NÓI còn mục bị bỏ — câu báo không mang số, không là claim.
+
 	for _, v := range []contracts.Value{{Kind: contracts.ValueQuantity, Number: "500", Unit: "L"}, {Kind: contracts.ValueMoney, Number: "5000000", Unit: "VND"}} {
 		x := khac(func(x *contracts.Evidence) { x.Values = []contracts.Value{v} })
 		d, _ := (&Extractive{}).Generate(context.Background(), Request{Evidence: []contracts.Evidence{e1, x}})

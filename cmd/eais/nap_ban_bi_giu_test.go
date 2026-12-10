@@ -10,7 +10,6 @@ import (
 	"testing"
 )
 
-// banTaiLieu ghi một bản tài liệu có phiên bản vào thư mục docs của dữ liệu tenant và cấp quyền đọc cho director trong acl.json.
 func banTaiLieu(t *testing.T, docs, file, id, ver, status, body string) {
 	t.Helper()
 	text := "---\nid: " + id + "\nversion: " + ver + "\nstatus: " + status + "\neffective_from: \"2025-01-01\"\n---\n# Bảng định mức " + id + "\n" + body
@@ -28,8 +27,6 @@ func banTaiLieu(t *testing.T, docs, file, id, ver, status, body string) {
 	}
 }
 
-// Báo cáo nạp nói ra bản bị cổng chất lượng giữ lại (F-018): số bản và lý do của từng bản, cả trong log — trước đây lần nạp báo thành
-// công mà tài liệu không được công bố, không ai biết.
 func TestIngestBaoBanBiGiu(t *testing.T) {
 	tn := uniqTenant("ban-bi-giu")
 	packDir, dataRoot := tenantFixtures(t, tn)
@@ -55,9 +52,6 @@ func TestIngestBaoBanBiGiu(t *testing.T) {
 	}
 }
 
-// Nạp lại không hạ âm thầm bản ĐANG công bố (F-018, đúng kịch bản của phiếu): v3 đã duyệt (cột A, B) được công bố; thêm v2 đã thay thế
-// (A, B, C) rồi nạp lại — cổng (không nhớ trạng thái) thấy v3 "mất cột C" so với mốc v2. Kho đang công bố đúng nội dung v3 nên v3 giữ
-// nguyên đã duyệt, báo cáo nêu cảnh báo; còn khi nội dung v3 ĐỔI mà vẫn không đạt thì v3 bị giữ lại như cũ, nạp lại vẫn bị giữ.
 func TestNapLaiKhongHaBanDaCongBo(t *testing.T) {
 	st, admin := openPG(t)
 	tn := uniqTenant("nap-lai-cong-bo")
@@ -96,7 +90,7 @@ func TestNapLaiKhongHaBanDaCongBo(t *testing.T) {
 	if rep, err := ap.ingest(context.Background()); err != nil || trangThai() != "needs_review" || rep.Held != 1 || len(rep.KeptPublished) != 0 {
 		t.Errorf("v3 đổi nội dung mà vẫn mất cột: muốn bị giữ (needs_review, held=1); được %s, held=%d, giữ nguyên %q, %v", trangThai(), rep.Held, rep.KeptPublished, err)
 	}
-	// Bản đang BỊ GIỮ trong kho không phải bản đã công bố: nạp lại y nguyên thì vẫn bị giữ.
+
 	if rep, err := ap.ingest(context.Background()); err != nil || trangThai() != "needs_review" || rep.Held != 1 {
 		t.Errorf("nạp lại bản đang bị giữ: muốn vẫn needs_review, held=1; được %s, held=%d, %v", trangThai(), rep.Held, err)
 	}

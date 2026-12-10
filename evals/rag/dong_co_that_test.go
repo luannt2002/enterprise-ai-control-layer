@@ -17,11 +17,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// Đo luồng RAG với ĐỘNG CƠ THẬT (embedding, rerank, LLM) qua đúng đường của ứng dụng: PG → chỉ mục lai → pipeline S0–S10. Chỉ chạy
-// khi người chạy bật EAIS_RAG_DONG_CO=1 và nạp cấu hình nhà cung cấp vào môi trường (EAIS_EMBED_*, EAIS_RERANK_*, EAIS_MODEL_*,
-// EAIS_RAG_MIN_SCORE, EAIS_RAG_POOL — khuôn ở .env.example). Bộ câu: như TestS7BoPhatTrien (EAIS_S7_BO chọn bộ khác).
-// Tài liệu và câu hỏi của bộ được GỬI RA nhà cung cấp đã cấu hình: chỉ chạy với dữ liệu giả lập / công khai.
-// Đây là phép ĐO (in số), không phải cổng: vế tuyệt đối duy nhất là 0 đoạn ngoài quyền / không làm căn cứ / thiếu nguồn.
 func TestDongCoThat(t *testing.T) {
 	if os.Getenv("EAIS_RAG_DONG_CO") != "1" {
 		t.Skip("đặt EAIS_RAG_DONG_CO=1 và cấu hình nhà cung cấp để đo với động cơ thật (gửi dữ liệu ra ngoài)")
@@ -53,7 +48,7 @@ func TestDongCoThat(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		_ = s.Load(tctx, nil, nil, nil)
-		_, _, _ = s.EmbedKnowledge(ctx, tid) // kho rỗng ⇒ xoá vector của tenant thử
+		_, _, _ = s.EmbedKnowledge(ctx, tid)
 	})
 	t0 := time.Now()
 	added, _, err := s.EmbedKnowledge(ctx, tid)
@@ -62,7 +57,6 @@ func TestDongCoThat(t *testing.T) {
 	}
 	t.Logf("nhúng %d chữ trong %s (không gian %s)", added, time.Since(t0).Round(time.Second), sem.Embedder.Name())
 
-	// S7 — truy hồi.
 	kq := doS7(t, bo, docs, tid, rt, s.Retrieve)
 	t.Logf("S7 lai: %s", kq)
 	for _, x := range [][]string{kq.ngoaiQuyen, kq.khongCanCu, kq.thieuNguon} {
@@ -79,8 +73,6 @@ func TestDongCoThat(t *testing.T) {
 		}
 	}
 
-	// Luồng hỏi trọn (S0–S10) với model đã cấu hình. Runtime là bản sao của pack mang tenant thử: S1 đòi tenant người hỏi = tenant của
-	// pack, và nạp vào tenant thật của pack sẽ đè dữ liệu của nó trong DB dùng chung.
 	rtThu := *rt
 	rtThu.Meta.Tenant = string(tid)
 	rt = &rtThu
@@ -99,7 +91,7 @@ func TestDongCoThat(t *testing.T) {
 		case err != nil:
 			loi++
 			t.Logf("  %s lỗi: %v", c.Ma, err)
-		case r.Outcome == contracts.OutcomeSystemFailure: // kể cả câu không có đáp án: bị S9 chặn KHÔNG phải "im đúng"
+		case r.Outcome == contracts.OutcomeSystemFailure:
 			s9++
 			t.Logf("  %s bị S9 chặn: %+v", c.Ma, r.Verdict.Violations)
 		case c.Loai == "khong_co" && r.Outcome == contracts.OutcomeResolved:
@@ -125,7 +117,6 @@ func TestDongCoThat(t *testing.T) {
 		dung, trichSai, khongTraLoi, kq.traLoi, imDung, traNham, s9, loi, tre[len(tre)/2].Round(time.Millisecond), tre[len(tre)-1].Round(time.Millisecond))
 }
 
-// semanticTuMoiTruong dựng truy hồi lai từ cấu hình: embedder bắt buộc; reranker khi EAIS_RERANK_PROVIDER khác rỗng.
 func semanticTuMoiTruong(t *testing.T) *rag.Semantic {
 	t.Helper()
 	e, err := models.NewEmbedder(models.ServiceFromEnv("EMBED"))

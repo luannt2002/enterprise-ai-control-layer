@@ -1,8 +1,3 @@
-// Package router là chặng S5: ý định → kế hoạch route.
-//
-// Router không đoán. Mơ hồ hoặc thiếu khe → CLARIFICATION; không có quyền → REJECT;
-// không ý định nào khớp → route do pack chọn cho trường hợp này. Quyền ở đây là quyền
-// của PHẦN MỀM (vai nghiệp vụ → capability, phạm vi thực thể), không phải "vai" trong prompt.
 package router
 
 import (
@@ -15,22 +10,220 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/intent"
 )
 
-// Policy, RoleDef là bí danh của core/policy: ranh giới quyền đã ra lõi (F-031); giữ tên cũ để nơi gọi qua router không vỡ.
-type (
-	Policy  = policy.Policy
-	RoleDef = policy.RoleDef
+const (
+	tplClarifyIntent      = "clarify_intent"
+	tplClarifyMissing     = "clarify_missing"
+	tplForbidden          = "forbidden"
+	tplUnsupportedMeaning = "unsupported_meaning"
+	tplCompareTotal       = "compare_total"
+	ruleIntentFallback    = "intent:fallback"
 )
 
-// narrow gỡ bí danh mơ hồ bằng NGỮ CẢNH đã có trong câu và trong danh tính — luật tất định:
-//
-//	(a) khe thực thể đã điền bằng một thực thể thuộc KIỂU CHA do pack khai (parent) mà câu còn nhắc
-//	    một thực thể mơ hồ ("máy 07 của dự án A"): giữ ứng viên thuộc thực thể cha đó; đúng 1 thì câu
-//	    hỏi là về ứng viên ấy, 0 hoặc > 1 thì hỏi lại — không lặng lẽ trả lời cho cả thực thể cha.
-//	    Pack không khai kiểu cha thì không gỡ theo cha;
-//	(b) khe còn thiếu: giữ ứng viên nằm trong phạm vi dữ liệu của người hỏi; đúng 1 thì chọn
-//	    (người hỏi không thể muốn thiết bị mình không được xem). Vai phạm vi "all" thì mọi ứng
-//	    viên đều trong phạm vi nên vẫn phải hỏi lại.
-func narrow(cls intent.Result, def intent.Def, pr contracts.Principal, pol Policy, parent ParentType, lineage func(contracts.EntityRef) []string) (contracts.Intent, contracts.Narrowing) {
+type Settings struct {
+	UnmatchedRoute    string     `yaml:"unmatched_route"`
+	UnmatchedTemplate string     `yaml:"unmatched_template"`
+	NarrowParent      ParentType `yaml:"narrow_parent"`
+}
+
+type ParentType struct {
+	Type  string `yaml:"type"`
+	Label string `yaml:"label"`
+}
+
+type checkFn func(rule string, route contracts.RouteKind, fired bool, detail string) bool
+
+func Route(set *intent.Set, cls intent.Result, in contracts.NormalizedInput, pr contracts.Principal, pol policy.Policy, st Settings,
+	lineage func(e contracts.EntityRef) []string) (plan contracts.RoutePlan) {
+
+	var checked []contracts.RouteCheck
+	var narrowed contracts.Narrowing
+	defer func() { plan.Checked, plan.Narrowed = checked, narrowed }()
+
+	check := func(rule string, route contracts.RouteKind, fired bool, detail string) bool {
+		checked = append(checked, contracts.RouteCheck{Rule: rule, Route: route, Fired: fired, Detail: detail})
+		return fired
+	}
+
+	if early, done := routeUnresolvedIntent(set, cls, pr, pol, st, lineage, check); done {
+		return early
+	}
+
+	def, _ := set.Def(cls.Intent.Name)
+	held := pol.Holding(pr, def.Capability)
+	if cls.Compare != "" {
+		cdef, _ := set.Def(cls.Compare)
+		held = pol.Holding(held, cdef.Capability)
+	}
+
+	var it contracts.Intent
+	it, narrowed = narrow(cls, def, held, pol, st.NarrowParent, lineage)
+	plan = contracts.RoutePlan{Intent: it}
+	cls.Intent = plan.Intent
+
+	if blocked, denied := checkCapabilities(set, cls, def, pr, pol, check); denied {
+		plan.Route, plan.Template, plan.Outcome, plan.Reason = blocked.Route, blocked.Template, blocked.Outcome, blocked.Reason
+		return plan
+	}
+	if blocked, denied := checkEntityScopes(cls, held, pol, lineage, check); denied {
+		plan.Route, plan.Template, plan.Outcome, plan.Reason = blocked.Route, blocked.Template, blocked.Outcome, blocked.Reason
+		return plan
+	}
+
+	if check("thiếu khe bắt buộc", contracts.RouteClarification, len(cls.Intent.Missing) > 0, orNone(strings.Join(cls.Intent.Missing, ", "), "mọi khe bắt buộc đã có")) {
+		plan.Route, plan.Template, plan.Outcome = contracts.RouteClarification, tplClarifyMissing, contracts.OutcomeClarificationRequired
+		plan.Reason = "thiếu khe bắt buộc: " + strings.Join(cls.Intent.Missing, ", ")
+		if cls.Unclear.Any() {
+			plan.Reason = "câu nêu nhiều giá trị khác nhau hoặc ngày hỏng cho khe: " + strings.Join(cls.Intent.Missing, ", ")
+		}
+		if len(in.Ambiguities) > 0 {
+			plan.Reason += " (có viết tắt mơ hồ)"
+		}
+		return plan
+	}
+
+	plan.Route, plan.Template = contracts.RouteKind(def.Route), def.Template
+	plan.Reason = "ý định " + def.Name + " khớp luật"
+	if cls.Intent.Rule == ruleIntentFallback {
+		plan.Reason = "ý định " + def.Name + " do dự phòng S4 chọn"
+	}
+	check("route khai của ý định", plan.Route, true, def.Name+" → "+def.Route)
+
+	if check("câu so sánh hai nghĩa", contracts.RouteCalculation, cls.Compare != "", orNone(cls.Compare, "không có vế so sánh")) {
+		plan.Route, plan.Template = contracts.RouteCalculation, tplCompareTotal
+		plan.Reason += ", so với " + cls.Compare
+	}
+	if check("ý định tri thức khớp kèm", contracts.RouteHybrid, cls.Knowledge != "" && (plan.Route == contracts.RouteSQLQuery || plan.Route == contracts.RouteCalculation),
+		orNone(cls.Knowledge, "không có ý định tri thức khớp kèm")) {
+		plan.Route = contracts.RouteHybrid
+		plan.Reason += " + tri thức " + cls.Knowledge
+	}
+	plan.Outcome = terminalOutcome(plan.Route)
+	plan.Steps = buildSteps(plan.Route)
+	return plan
+}
+
+func routeUnresolvedIntent(set *intent.Set, cls intent.Result, pr contracts.Principal, pol policy.Policy, st Settings,
+	lineage func(contracts.EntityRef) []string, check checkFn) (contracts.RoutePlan, bool) {
+
+	switch {
+	case check("nhiều ý định cùng khớp", contracts.RouteClarification, len(cls.Ambiguous) > 0, orNone(strings.Join(cls.Ambiguous, ", "), "không có ý định nào hoà nhau")):
+		return contracts.RoutePlan{
+			Route: contracts.RouteClarification, Template: tplClarifyIntent,
+			Reason:  "nhiều ý định cùng khớp: " + strings.Join(cls.Ambiguous, ", "),
+			Outcome: contracts.OutcomeClarificationRequired,
+		}, true
+	case check("thiếu thuật ngữ bắt buộc", contracts.RouteClarification, len(cls.NeedTerm) > 0, orNone(strings.Join(cls.NeedTerm, ", "), "không có ý định nào khớp từ khoá mà thiếu thuật ngữ")):
+		return contracts.RoutePlan{
+			Route: contracts.RouteClarification, Template: tplClarifyIntent,
+			Reason:  "khớp từ khoá nhưng thiếu thuật ngữ bắt buộc: " + strings.Join(cls.NeedTerm, ", "),
+			Outcome: contracts.OutcomeClarificationRequired,
+		}, true
+	case check("hỏi lại nghĩa số liệu", contracts.RouteClarification, len(cls.NeedMeaning) > 0, orNone(strings.Join(cls.NeedMeaning, ", "), "không rơi vào trường hợp có thực thể và thuật ngữ mà không từ khoá nào khớp")):
+		for _, e := range cls.Mentioned {
+			keys := lineage(e)
+			out := !slices.ContainsFunc(cls.NeedMeaning, func(m string) bool {
+				d, _ := set.Def(m)
+				return pol.InScope(pol.Holding(pr, d.Capability), keys)
+			})
+			if check("phạm vi dữ liệu (câu hỏi nghĩa số liệu)", contracts.RouteReject, out, e.Key+": "+pick(out, "ngoài phạm vi", "trong phạm vi")) {
+				return contracts.RoutePlan{
+					Route: contracts.RouteReject, Template: tplForbidden, Outcome: contracts.OutcomePermissionDenied,
+					Reason: "thực thể " + e.Key + " ngoài phạm vi dữ liệu của người hỏi",
+				}, true
+			}
+		}
+		plan := contracts.RoutePlan{
+			Route: contracts.RouteClarification, Template: tplClarifyIntent,
+			Reason:  "có thực thể và thuật ngữ nhưng không từ khoá ý định nào khớp: " + strings.Join(cls.NeedMeaning, ", "),
+			Outcome: contracts.OutcomeClarificationRequired,
+		}
+		if len(cls.Unsupported) > 0 {
+			names := make([]string, len(cls.Unsupported))
+			for i, u := range cls.Unsupported {
+				names[i] = u.Name
+			}
+			plan.Template, plan.Reason = tplUnsupportedMeaning, "nghĩa chưa hỗ trợ: "+strings.Join(names, ", ")
+		}
+		return plan, true
+	case check("không ý định nào khớp", contracts.RouteKind(st.UnmatchedRoute), cls.Intent.Name == "", pick(cls.Intent.Name == "", "route do pack chọn cho câu không khớp ý định nào", "đã có ý định "+cls.Intent.Name)):
+		r := contracts.RouteKind(st.UnmatchedRoute)
+		return contracts.RoutePlan{
+			Route: r, Template: st.UnmatchedTemplate,
+			Reason: "không ý định nào khớp", Outcome: terminalOutcome(r),
+		}, true
+	}
+	return contracts.RoutePlan{}, false
+}
+
+func checkCapabilities(set *intent.Set, cls intent.Result, def intent.Def, pr contracts.Principal, pol policy.Policy, check checkFn) (contracts.RoutePlan, bool) {
+	if def.Capability != "" {
+		ok := pol.Allows(pr, def.Capability)
+		if check("capability của ý định", contracts.RouteReject, !ok, def.Capability+": "+pick(ok, "có", "thiếu")+" (vai "+strings.Join(pr.Roles, ", ")+")") {
+			return contracts.RoutePlan{
+				Route: contracts.RouteReject, Template: tplForbidden, Outcome: contracts.OutcomePermissionDenied,
+				Reason: "thiếu capability " + def.Capability,
+			}, true
+		}
+	}
+	if cls.Compare != "" {
+		if cdef, _ := set.Def(cls.Compare); cdef.Capability != "" {
+			ok := pol.Allows(pr, cdef.Capability)
+			if check("capability của vế so sánh", contracts.RouteReject, !ok, cdef.Capability+": "+pick(ok, "có", "thiếu")) {
+				return contracts.RoutePlan{
+					Route: contracts.RouteReject, Template: tplForbidden, Outcome: contracts.OutcomePermissionDenied,
+					Reason: "thiếu capability " + cdef.Capability + " cho vế so sánh",
+				}, true
+			}
+		}
+	}
+	if cls.Knowledge != "" {
+		if kdef, _ := set.Def(cls.Knowledge); kdef.Capability != "" {
+			ok := pol.Allows(pr, kdef.Capability)
+			if check("capability của phần tri thức", contracts.RouteReject, !ok, kdef.Capability+": "+pick(ok, "có", "thiếu")) {
+				return contracts.RoutePlan{
+					Route: contracts.RouteReject, Template: tplForbidden, Outcome: contracts.OutcomePermissionDenied,
+					Reason: "thiếu capability " + kdef.Capability + " cho phần tri thức",
+				}, true
+			}
+		}
+	}
+	return contracts.RoutePlan{}, false
+}
+
+func checkEntityScopes(cls intent.Result, held contracts.Principal, pol policy.Policy, lineage func(contracts.EntityRef) []string, check checkFn) (contracts.RoutePlan, bool) {
+	for _, name := range slices.Sorted(maps.Keys(cls.Intent.Slots)) {
+		s := cls.Intent.Slots[name]
+		if s.Entity == nil {
+			continue
+		}
+		out := !pol.InScope(held, lineage(*s.Entity))
+		if check("phạm vi dữ liệu", contracts.RouteReject, out, s.Entity.Key+": "+pick(out, "ngoài phạm vi", "trong phạm vi")+" của người hỏi") {
+			return contracts.RoutePlan{
+				Route: contracts.RouteReject, Template: tplForbidden, Outcome: contracts.OutcomePermissionDenied,
+				Reason: "thực thể " + s.Entity.Key + " ngoài phạm vi dữ liệu của người hỏi",
+			}, true
+		}
+	}
+	return contracts.RoutePlan{}, false
+}
+
+var routeStepTemplates = map[contracts.RouteKind][]contracts.Step{
+	contracts.RouteSQLQuery:    {{Kind: contracts.StepTool, Name: "metric_total"}},
+	contracts.RouteCalculation: {{Kind: contracts.StepCalculate, Name: "derived_metric"}},
+	contracts.RouteRAG:         {{Kind: contracts.StepRetrieve, Name: "knowledge"}, {Kind: contracts.StepGenerate, Name: "answer"}},
+	contracts.RouteHybrid: {
+		{Kind: contracts.StepTool, Name: "metric_total"},
+		{Kind: contracts.StepRetrieve, Name: "knowledge"},
+		{Kind: contracts.StepCalculate, Name: "compare"},
+		{Kind: contracts.StepGenerate, Name: "answer"},
+	},
+}
+
+func buildSteps(route contracts.RouteKind) []contracts.Step {
+	return slices.Clone(routeStepTemplates[route])
+}
+
+func narrow(cls intent.Result, def intent.Def, pr contracts.Principal, pol policy.Policy, parent ParentType, lineage func(contracts.EntityRef) []string) (contracts.Intent, contracts.Narrowing) {
 	it := cls.Intent
 	if len(cls.Candidates) == 0 {
 		return it, contracts.Narrowing{}
@@ -45,7 +238,6 @@ func narrow(cls intent.Result, def intent.Def, pr contracts.Principal, pol Polic
 	if slot == "" {
 		return it, contracts.Narrowing{}
 	}
-	// nar chỉ GHI lại việc lọc (ứng viên trước / sau) để vết giải thích được — không điều khiển gì
 	nar := contracts.Narrowing{Slot: slot, Before: keysOf(cls.Candidates)}
 	var keep []contracts.EntityRef
 	if cur, ok := it.Slots[slot]; ok && cur.Entity != nil {
@@ -54,11 +246,8 @@ func narrow(cls intent.Result, def intent.Def, pr contracts.Principal, pol Polic
 		}
 		nar.By, nar.ByLabel = parent.Type, parent.Label
 		for _, c := range cls.Candidates {
-			for _, k := range lineage(c) {
-				if k == cur.Entity.Key {
-					keep = append(keep, c)
-					break
-				}
+			if slices.Contains(lineage(c), cur.Entity.Key) {
+				keep = append(keep, c)
 			}
 		}
 		nar.After = keysOf(keep)
@@ -87,9 +276,7 @@ func narrow(cls intent.Result, def intent.Def, pr contracts.Principal, pol Polic
 		it.Missing = rest
 	}
 	slots := make(map[string]contracts.Slot, len(it.Slots)+1)
-	for k, v := range it.Slots {
-		slots[k] = v
-	}
+	maps.Copy(slots, it.Slots)
 	ref := keep[0]
 	slots[slot] = contracts.Slot{Name: slot, Entity: &ref}
 	it.Slots = slots
@@ -97,8 +284,6 @@ func narrow(cls intent.Result, def intent.Def, pr contracts.Principal, pol Polic
 	return it, nar
 }
 
-// keysOf trả khoá của các thực thể theo đúng thứ tự và số lượng router đã xét — KHÔNG gộp trùng: một thực thể là ứng viên của hai cụm mơ hồ
-// được đếm hai lần ở bước "đúng một ứng viên", và vết phải cho thấy chính con số đó.
 func keysOf(refs []contracts.EntityRef) []string {
 	out := make([]string, len(refs))
 	for i, r := range refs {
@@ -107,7 +292,6 @@ func keysOf(refs []contracts.EntityRef) []string {
 	return out
 }
 
-// terminalOutcome là kết quả của route kết thúc ngay ở router; route còn phải thực thi trả rỗng.
 func terminalOutcome(r contracts.RouteKind) contracts.Outcome {
 	switch r {
 	case contracts.RouteClarification:
@@ -118,184 +302,6 @@ func terminalOutcome(r contracts.RouteKind) contracts.Outcome {
 	return ""
 }
 
-// Settings là phần cấu hình router của pack (nằm cùng intents.yaml).
-type Settings struct {
-	UnmatchedRoute    string `yaml:"unmatched_route"`
-	UnmatchedTemplate string `yaml:"unmatched_template"`
-	// NarrowParent: kiểu thực thể CHA dùng để gỡ bí danh mơ hồ theo ngữ cảnh (xem narrow); rỗng = chỉ gỡ theo phạm vi dữ liệu.
-	NarrowParent ParentType `yaml:"narrow_parent"`
-}
-
-// ParentType là một kiểu thực thể cha của pack: tên kiểu (Entity.Type) và tên gọi của nó trong lời giải thích ("dự án").
-type ParentType struct {
-	Type  string `yaml:"type"`
-	Label string `yaml:"label"`
-}
-
-// Route quyết kế hoạch cho một lượt hỏi. lineage trả khoá thực thể + tổ tiên (từ danh mục).
-//
-// Mỗi bậc kiểm được ghi vào plan.Checked ĐÚNG LÚC nó được xét (hàm check), kể cả bậc không chặn — nên vết cho biết router đã đi qua
-// những bậc nào, bậc nào chặn và dữ kiện nào đã kiểm; không bậc nào đọc lại danh sách này để quyết, nên ghi không đổi quyết định.
-func Route(set *intent.Set, cls intent.Result, in contracts.NormalizedInput, pr contracts.Principal, pol Policy, st Settings,
-	lineage func(e contracts.EntityRef) []string) (plan contracts.RoutePlan) {
-
-	var checked []contracts.RouteCheck
-	var narrowed contracts.Narrowing
-	defer func() { plan.Checked, plan.Narrowed = checked, narrowed }()
-	check := func(rule string, route contracts.RouteKind, fired bool, detail string) bool {
-		checked = append(checked, contracts.RouteCheck{Rule: rule, Route: route, Fired: fired, Detail: detail})
-		return fired
-	}
-	switch {
-	case check("nhiều ý định cùng khớp", contracts.RouteClarification, len(cls.Ambiguous) > 0, orNone(strings.Join(cls.Ambiguous, ", "), "không có ý định nào hoà nhau")):
-		return contracts.RoutePlan{
-			Route: contracts.RouteClarification, Template: "clarify_intent",
-			Reason:  "nhiều ý định cùng khớp: " + strings.Join(cls.Ambiguous, ", "),
-			Outcome: contracts.OutcomeClarificationRequired,
-		}
-	case check("thiếu thuật ngữ bắt buộc", contracts.RouteClarification, len(cls.NeedTerm) > 0, orNone(strings.Join(cls.NeedTerm, ", "), "không có ý định nào khớp từ khoá mà thiếu thuật ngữ")):
-		return contracts.RoutePlan{
-			Route: contracts.RouteClarification, Template: "clarify_intent",
-			Reason:  "khớp từ khoá nhưng thiếu thuật ngữ bắt buộc: " + strings.Join(cls.NeedTerm, ", "),
-			Outcome: contracts.OutcomeClarificationRequired,
-		}
-	case check("hỏi lại nghĩa số liệu", contracts.RouteClarification, len(cls.NeedMeaning) > 0, orNone(strings.Join(cls.NeedMeaning, ", "), "không rơi vào trường hợp có thực thể và thuật ngữ mà không từ khoá nào khớp")):
-		// thực thể ngoài phạm vi dữ liệu của người hỏi: nghĩa nào cũng bị từ chối, nên từ chối ngay, không hỏi lại
-		for _, e := range cls.Mentioned {
-			keys := lineage(e)
-			// phạm vi của mỗi nghĩa do chính vai có capability của nghĩa đó thoả (Q11): ngoài phạm vi ở MỌI nghĩa mới từ chối
-			out := !slices.ContainsFunc(cls.NeedMeaning, func(m string) bool {
-				d, _ := set.Def(m)
-				return pol.InScope(pol.Holding(pr, d.Capability), keys)
-			})
-			if check("phạm vi dữ liệu (câu hỏi nghĩa số liệu)", contracts.RouteReject, out, e.Key+": "+pick(out, "ngoài phạm vi", "trong phạm vi")) {
-				return contracts.RoutePlan{
-					Route: contracts.RouteReject, Template: "forbidden", Outcome: contracts.OutcomePermissionDenied,
-					Reason: "thực thể " + e.Key + " ngoài phạm vi dữ liệu của người hỏi",
-				}
-			}
-		}
-		plan := contracts.RoutePlan{
-			Route: contracts.RouteClarification, Template: "clarify_intent",
-			Reason:  "có thực thể và thuật ngữ nhưng không từ khoá ý định nào khớp: " + strings.Join(cls.NeedMeaning, ", "),
-			Outcome: contracts.OutcomeClarificationRequired,
-		}
-		if len(cls.Unsupported) > 0 { // nghĩa hệ chưa hỗ trợ: nói rõ nghĩa nào rồi hỏi lại các nghĩa số liệu có thể (D-OP-18 = c)
-			names := make([]string, len(cls.Unsupported))
-			for i, u := range cls.Unsupported {
-				names[i] = u.Name
-			}
-			plan.Template, plan.Reason = "unsupported_meaning", "nghĩa chưa hỗ trợ: "+strings.Join(names, ", ")
-		}
-		return plan
-	case check("không ý định nào khớp", contracts.RouteKind(st.UnmatchedRoute), cls.Intent.Name == "", pick(cls.Intent.Name == "", "route do pack chọn cho câu không khớp ý định nào", "đã có ý định "+cls.Intent.Name)):
-		r := contracts.RouteKind(st.UnmatchedRoute)
-		return contracts.RoutePlan{
-			Route: r, Template: st.UnmatchedTemplate,
-			Reason: "không ý định nào khớp", Outcome: terminalOutcome(r),
-		}
-	}
-	def, _ := set.Def(cls.Intent.Name)
-	// Quyền và phạm vi do CÙNG một vai thoả (Q11): gỡ mơ hồ theo phạm vi và bậc phạm vi dữ liệu chỉ xét vai có capability của ý định (và của
-	// vế so sánh) — vai phạm vi rộng mà không có quyền đọc không cho vai khác mượn phạm vi. Bậc capability bên dưới vẫn xét mọi vai.
-	held := pol.Holding(pr, def.Capability)
-	if cls.Compare != "" {
-		cdef, _ := set.Def(cls.Compare)
-		held = pol.Holding(held, cdef.Capability)
-	}
-	var it contracts.Intent
-	it, narrowed = narrow(cls, def, held, pol, st.NarrowParent, lineage)
-	plan = contracts.RoutePlan{Intent: it}
-	cls.Intent = plan.Intent
-
-	// Ý định không khai capability chỉ có thể là route thuần trả lời (intent.Compile chặn
-	// mọi trường hợp khác), nên bỏ qua kiểm quyền ở đây là an toàn.
-	if def.Capability != "" {
-		ok := pol.Allows(pr, def.Capability)
-		if check("capability của ý định", contracts.RouteReject, !ok, def.Capability+": "+pick(ok, "có", "thiếu")+" (vai "+strings.Join(pr.Roles, ", ")+")") {
-			plan.Route, plan.Template, plan.Outcome = contracts.RouteReject, "forbidden", contracts.OutcomePermissionDenied
-			plan.Reason = "thiếu capability " + def.Capability
-			return plan
-		}
-	}
-	if cls.Compare != "" { // câu so sánh đọc cả hai chỉ số: cần quyền của cả hai vế
-		if cdef, _ := set.Def(cls.Compare); cdef.Capability != "" {
-			ok := pol.Allows(pr, cdef.Capability)
-			if check("capability của vế so sánh", contracts.RouteReject, !ok, cdef.Capability+": "+pick(ok, "có", "thiếu")) {
-				plan.Route, plan.Template, plan.Outcome = contracts.RouteReject, "forbidden", contracts.OutcomePermissionDenied
-				plan.Reason = "thiếu capability " + cdef.Capability + " cho vế so sánh"
-				return plan
-			}
-		}
-	}
-	if cls.Knowledge != "" { // HYBRID cần cả quyền đọc tài liệu
-		if kdef, _ := set.Def(cls.Knowledge); kdef.Capability != "" {
-			ok := pol.Allows(pr, kdef.Capability)
-			if check("capability của phần tri thức", contracts.RouteReject, !ok, kdef.Capability+": "+pick(ok, "có", "thiếu")) {
-				plan.Route, plan.Template, plan.Outcome = contracts.RouteReject, "forbidden", contracts.OutcomePermissionDenied
-				plan.Reason = "thiếu capability " + kdef.Capability + " cho phần tri thức"
-				return plan
-			}
-		}
-	}
-	for _, name := range slices.Sorted(maps.Keys(cls.Intent.Slots)) {
-		s := cls.Intent.Slots[name]
-		if s.Entity == nil {
-			continue
-		}
-		out := !pol.InScope(held, lineage(*s.Entity))
-		if check("phạm vi dữ liệu", contracts.RouteReject, out, s.Entity.Key+": "+pick(out, "ngoài phạm vi", "trong phạm vi")+" của người hỏi") {
-			plan.Route, plan.Template, plan.Outcome = contracts.RouteReject, "forbidden", contracts.OutcomePermissionDenied
-			plan.Reason = "thực thể " + s.Entity.Key + " ngoài phạm vi dữ liệu của người hỏi"
-			return plan
-		}
-	}
-	if check("thiếu khe bắt buộc", contracts.RouteClarification, len(cls.Intent.Missing) > 0, orNone(strings.Join(cls.Intent.Missing, ", "), "mọi khe bắt buộc đã có")) {
-		plan.Route, plan.Template, plan.Outcome = contracts.RouteClarification, "clarify_missing", contracts.OutcomeClarificationRequired
-		plan.Reason = "thiếu khe bắt buộc: " + strings.Join(cls.Intent.Missing, ", ")
-		if cls.Unclear.Any() { // không thiếu — câu nêu nhiều giá trị khác nhau hoặc ngày hỏng cho khe đó
-			plan.Reason = "câu nêu nhiều giá trị khác nhau hoặc ngày hỏng cho khe: " + strings.Join(cls.Intent.Missing, ", ")
-		}
-		if len(in.Ambiguities) > 0 {
-			plan.Reason += " (có viết tắt mơ hồ)"
-		}
-		return plan
-	}
-
-	plan.Route, plan.Template = contracts.RouteKind(def.Route), def.Template
-	plan.Reason = "ý định " + def.Name + " khớp luật"
-	if cls.Intent.Rule == "intent:fallback" { // ý định do dự phòng S4 chọn (pipeline.IntentFallback), không phải luật từ khoá
-		plan.Reason = "ý định " + def.Name + " do dự phòng S4 chọn"
-	}
-	check("route khai của ý định", plan.Route, true, def.Name+" → "+def.Route)
-	compare := check("câu so sánh hai nghĩa", contracts.RouteCalculation, cls.Compare != "", orNone(cls.Compare, "không có vế so sánh"))
-	if compare {
-		plan.Route, plan.Template = contracts.RouteCalculation, "compare_total"
-		plan.Reason += ", so với " + cls.Compare
-	}
-	if check("ý định tri thức khớp kèm", contracts.RouteHybrid, cls.Knowledge != "" && (plan.Route == contracts.RouteSQLQuery || plan.Route == contracts.RouteCalculation),
-		orNone(cls.Knowledge, "không có ý định tri thức khớp kèm")) {
-		plan.Route = contracts.RouteHybrid
-		plan.Reason += " + tri thức " + cls.Knowledge
-	}
-	plan.Outcome = terminalOutcome(plan.Route)
-	switch plan.Route {
-	case contracts.RouteSQLQuery:
-		plan.Steps = []contracts.Step{{Kind: contracts.StepTool, Name: "metric_total"}}
-	case contracts.RouteCalculation:
-		plan.Steps = []contracts.Step{{Kind: contracts.StepCalculate, Name: "derived_metric"}}
-	case contracts.RouteRAG:
-		plan.Steps = []contracts.Step{{Kind: contracts.StepRetrieve, Name: "knowledge"}, {Kind: contracts.StepGenerate, Name: "answer"}}
-	case contracts.RouteHybrid:
-		plan.Steps = []contracts.Step{
-			{Kind: contracts.StepTool, Name: "metric_total"}, {Kind: contracts.StepRetrieve, Name: "knowledge"},
-			{Kind: contracts.StepCalculate, Name: "compare"}, {Kind: contracts.StepGenerate, Name: "answer"},
-		}
-	}
-	return plan
-}
-
-// pick trả yes khi ok, ngược lại no — để ghi dữ kiện của bậc kiểm thành một câu.
 func pick(ok bool, yes, no string) string {
 	if ok {
 		return yes
@@ -303,7 +309,6 @@ func pick(ok bool, yes, no string) string {
 	return no
 }
 
-// orNone trả s, hoặc none khi s rỗng.
 func orNone(s, none string) string {
 	if s == "" {
 		return none

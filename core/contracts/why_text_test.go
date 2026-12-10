@@ -6,7 +6,7 @@ import (
 )
 
 func TestQuoteKhongThoatNhay(t *testing.T) {
-	// nháy kép và gạch chéo giữ NGUYÊN: thoát kiểu %q làm hỏng mẫu che bí mật {"api_key": "…"}, password="…" của traces.Sanitize
+
 	for _, in := range []string{`{"api_key": "abc123xyz"}`, `password="hunter2"`, `đường dẫn C:\tmp\x`} {
 		if got, want := Quote(in), QuoteOpen+in+QuoteClose; got != want {
 			t.Errorf("Quote(%q) = %q, muốn %q", in, got, want)
@@ -15,12 +15,12 @@ func TestQuoteKhongThoatNhay(t *testing.T) {
 }
 
 func TestQuoteBaoVaGiuCapBaoTimLaiDuoc(t *testing.T) {
-	// “ ” có sẵn trong chữ bị đổi thành nháy thường: cặp bao chỉ xuất hiện đúng một lần, nên đoạn được bao tìm lại chính xác
+
 	got := Quote("a “b” c")
 	if got != "“a \"b\" c”" || strings.Count(got, QuoteOpen) != 1 || strings.Count(got, QuoteClose) != 1 {
 		t.Errorf("Quote chữ có “ ”: %q", got)
 	}
-	// khoảng trắng và xuống dòng gộp một khoảng trắng (bảng chữ không vỡ dòng)
+
 	if got := Quote("  a \n\t b  "); got != "“a b”" {
 		t.Errorf("gộp khoảng trắng: %q", got)
 	}

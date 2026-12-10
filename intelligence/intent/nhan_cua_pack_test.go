@@ -8,8 +8,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
 )
 
-// F-030: số trần là nhãn / số đếm hay một CON SỐ của câu do Options.Labels quyết (danh từ nhãn / đếm của lexicon pack). Không khai Labels thì như
-// pack không khai danh từ nào: "2 máy" là một con số, còn "phiếu 912", "3 lần" vẫn là nhãn / số đếm (từ chức năng của bộ chuẩn hoá).
 func TestHasFigureDocNhanCuaPack(t *testing.T) {
 	yes := func(string) bool { return true }
 	s, err := Compile(nil, yes, yes)
@@ -45,8 +43,6 @@ func TestHasFigureDocNhanCuaPack(t *testing.T) {
 	}
 }
 
-// F-005: lời giải thích khe thiếu khi câu có cụm mơ hồ nói router còn gỡ được bằng gì — kiểu cha do pack khai (Options.NarrowParentLabel), không
-// viết cứng "dự án". Pack không khai kiểu cha thì router chỉ gỡ theo phạm vi dữ liệu, lời giải thích cũng chỉ nói thế.
 func TestGoiYMoHoTheoKieuChaCuaPack(t *testing.T) {
 	yes := func(string) bool { return true }
 	s, err := Compile(nil, yes, yes)

@@ -14,14 +14,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/luannt2002/enterprise-ai-control-layer/core/auth"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/entityresolution"
 	"github.com/luannt2002/enterprise-ai-control-layer/evals"
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
-
-// Bộ test của lớp HTTP. MỘT bộ test chạy trên HAI kho: bộ nhớ (memStore, luôn chạy — kể cả `go test` không có PG) và PG thật (chỉ khi có
-// EAIS_PG_*; CI có PG và cấm SKIP). Cùng một bộ nên điều test khẳng định là hành vi của ứng dụng, không phải của riêng một kho.
 
 func TestServer(t *testing.T) {
 	t.Run("bo-nho", func(t *testing.T) {
@@ -48,7 +46,6 @@ func (e *env) tenantCtx(tenant string) context.Context {
 	return contracts.WithTenant(context.Background(), contracts.TenantID(tenant))
 }
 
-// getTrace đọc vết và giải mã; fail nếu không phải 200.
 func (e *env) getTrace(token, id string) traceResponse {
 	e.t.Helper()
 	r := e.trace(token, id)
@@ -67,7 +64,6 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 		}
 	})
 
-	// CHO PHÉP: lượt hợp lệ trả câu trả lời + trace id; vết đọc lại được có đủ 11 bước; câu trả lời qua HTTP GIỐNG HỆT Handle gọi thẳng.
 	t.Run("ask-hop-le-va-vet", func(t *testing.T) {
 		e := mk(t)
 		r := e.ask(tokDirector, qSQL)
@@ -121,10 +117,6 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 		}
 	})
 
-	// R2-02: vết mang phiên bản MÃ của binary đang chạy, không phải "(devel)" — ở lượt thành công (bản ghi quyết định và từng bước) lẫn lượt
-	// lỗi. Luồng hỏi (core/pipeline) tự ghi một phiên bản mã riêng và nó là "(devel)" khi binary không mang thông tin VCS (git worktree liên
-	// kết, `go test`, cây không có .git): ứng dụng ghi đè bằng phiên bản của chính nó (buildRevision) để vết thành công, vết lượt lỗi và mã
-	// lần nạp cùng MỘT nguồn. Thiếu bước ghi đè thì "eais trace diff" hai mốc mã in "(devel)" cho cả hai bên.
 	t.Run("ma-phien-ban-trong-vet", func(t *testing.T) {
 		e := mk(t)
 		want := buildRevision()
@@ -132,7 +124,7 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 			t.Fatalf("buildRevision() = %q: không phân biệt được các mốc mã", want)
 		}
 		ok := decodeAs[contracts.AskResponse](t, e.ask(tokDirector, qSQL))
-		bad := decodeAs[errBody](t, e.do(http.MethodPost, "/v1/ask", tokDirector, "application/json", []byte(`{"text":`))) // thân hỏng ⇒ lượt lỗi có vết
+		bad := decodeAs[errBody](t, e.do(http.MethodPost, "/v1/ask", tokDirector, "application/json", []byte(`{"text":`)))
 		for name, id := range map[string]string{"lượt thành công": ok.TraceID, "lượt lỗi": bad.TraceID} {
 			if id == "" {
 				t.Errorf("%s: không có trace_id", name)
@@ -150,7 +142,6 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 		}
 	})
 
-	// Route tri thức gọi extractive đúng MỘT lần, và usage ghi đúng như vậy (0 token).
 	t.Run("ask-rag-usage", func(t *testing.T) {
 		e := mk(t)
 		r := e.ask(tokEng, qRAG)
@@ -164,7 +155,6 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 		}
 	})
 
-	// CA ÂM: thiếu / sai / lạ token đều 401 cùng một phản hồi, không dòng vết nào được ghi, bộ đếm đếm đúng, và token không lọt vào log.
 	t.Run("khong-xac-thuc", func(t *testing.T) {
 		e := mk(t)
 		before := e.decisionRows(e.tenantA) + e.decisionRows(e.tenantB)
@@ -210,16 +200,12 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 		}
 	})
 
-	// CA ÂM + bất biến "tenant không lấy từ thân": mọi thân sai đều bị từ chối, vẫn có vết (lỗi đầu vào, đúng người hỏi, đúng tenant của
-	// TOKEN), và đối chứng dương: cùng câu hỏi hợp lệ khi KHÔNG có trường tenant thì được trả lời.
 	t.Run("than-sai", func(t *testing.T) {
 		e := mk(t)
 		valid := func(extra string) []byte {
 			return []byte(`{"text":"` + qSQL + `","conversation_id":"c","message_id":"m"` + extra + `}`)
 		}
-		// bodyOf dựng thân /v1/ask đúng cú pháp, dài ĐÚNG n byte (phần dư là chữ 'a' trong text). Trần kích thước được ghim bằng SỐ CỨNG chứ không
-		// bằng chính hằng maxAskBody: thân dựng từ hằng thì nâng / hạ hằng cũng kéo thân theo và test vẫn xanh (R2-05: nâng maxAskBody từ 64 KiB
-		// lên 256 MiB mà mọi test xanh). Muốn đổi trần có chủ ý thì đổi các số 65536 ở đây cùng lúc.
+
 		bodyOf := func(n int) []byte {
 			const head, tail = `{"text":"`, `","conversation_id":"c","message_id":"m"}`
 			b := []byte(head + strings.Repeat("a", n-len(head)-len(tail)) + tail)
@@ -232,7 +218,7 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 			name, ctype string
 			body        []byte
 			status      int
-			stage       string // bước ghi trong vết
+			stage       string
 			errHas      string
 		}{
 			{"tenant", "application/json", valid(`,"tenant":"` + e.tenantB + `"`), 400, "S0", "tenant"},
@@ -247,7 +233,7 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 			{"sai-content-type", "text/plain", valid(""), 415, "S0", "application/json"},
 			{"qua-lon-70000-byte", "application/json", bodyOf(70_000), 413, "S0", "quá 65536 byte"},
 			{"vua-qua-tran-65537-byte", "application/json", bodyOf(65_537), 413, "S0", "quá 65536 byte"},
-			{"dung-tran-65536-byte", "application/json", bodyOf(65_536), 400, "S?", "quá"}, // đúng trần thì KHÔNG phải 413: tới được luồng hỏi, bị chặn vì text quá dài
+			{"dung-tran-65536-byte", "application/json", bodyOf(65_536), 400, "S?", "quá"},
 			{"text-rong", "application/json", []byte(`{"text":"  ","conversation_id":"c","message_id":"m"}`), 400, "S?", "text rỗng"},
 			{"thieu-message-id", "application/json", []byte(`{"text":"x","conversation_id":"c"}`), 400, "S?", "message_id"},
 			{"text-qua-dai", "application/json", []byte(`{"text":"` + strings.Repeat("a", 2001) + `","conversation_id":"c","message_id":"m"}`), 400, "S?", "quá"},
@@ -277,8 +263,6 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 		}
 	})
 
-	// Cô lập tenant: vết của tenant A không đọc được từ tenant B (và 404 y hệt "không có"); principal B không hỏi được runtime của A;
-	// lượt lỗi của B nằm ở tenant B.
 	t.Run("co-lap-tenant", func(t *testing.T) {
 		e := mk(t)
 		a := decodeAs[contracts.AskResponse](t, e.ask(tokDirector, qSQL))
@@ -307,8 +291,6 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 		}
 	})
 
-	// Quyền đọc vết trong cùng tenant: chính người hỏi, hoặc người TOÀN QUYỀN dữ liệu theo policy (director); accountant có scope all
-	// nhưng thiếu documents.read nên không được đọc vết của người khác. Lượt bị từ chối vì quyền (REJECT) vẫn có vết, S5 lệch.
 	t.Run("quyen-doc-vet", func(t *testing.T) {
 		e := mk(t)
 		eng := decodeAs[contracts.AskResponse](t, e.ask(tokEng, qSQL))
@@ -342,8 +324,6 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 		}
 	})
 
-	// Nạp lại: chỉ vai toàn quyền, thân phải rỗng; nạp lại cùng dữ liệu KHÔNG nhân đôi bản ghi cách ly (cùng mã lần nạp); đổi dữ liệu thì
-	// mã mới, bản ghi cách ly của lần cũ giữ nguyên, và vết sau đó mang phiên bản dữ liệu mới.
 	t.Run("ingest", func(t *testing.T) {
 		e := mk(t)
 		if e.load.Quarantined == 0 {
@@ -379,11 +359,10 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 				t.Errorf("%s nạp lại = %d, muốn 403", who, r.status)
 			}
 		}
-		if got := e.srv.cnt.IngestDenied.Load(); got != 4 { // eng, accountant, driver (không toàn quyền) và director của tenant B (không phải tenant của runtime)
+		if got := e.srv.cnt.IngestDenied.Load(); got != 4 {
 			t.Errorf("IngestDenied = %d, muốn 4", got)
 		}
 
-		// dữ liệu đổi TRONG LÚC nạp (sau khi đã đọc nguồn): phiên bản ghi vào vết sẽ không phải của thứ đã nạp ⇒ lỗi, KHÔNG nạp
 		e.app.afterRead = func() {
 			os.WriteFile(filepath.Join(e.dataRoot, e.tenantA, "doi-giua-chung.txt"), []byte("x"), 0o644)
 		}
@@ -397,7 +376,6 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 			t.Errorf("nạp hỏng giữa chừng làm đổi bản ghi cách ly của lần nạp trước")
 		}
 
-		// đổi dữ liệu: thêm một tệp vào thư mục nguồn ⇒ phiên bản dữ liệu khác ⇒ mã lần nạp khác
 		if err := os.WriteFile(filepath.Join(e.dataRoot, e.tenantA, "ghi-chu.txt"), []byte("thêm một tệp"), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -415,8 +393,6 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 		}
 	})
 
-	// Hai lần nạp chồng nhau: lần sau bị từ chối 409 NGAY (không xếp hàng ngầm giữ kết nối, không nạp song song); lần đầu vẫn xong và sau đó
-	// nạp lại được. Lần đầu được giữ dở dang bằng móc afterRead (đã đọc nguồn, chưa ghi kho).
 	t.Run("nap-chong-nhau", func(t *testing.T) {
 		e := mk(t)
 		entered, release := make(chan struct{}), make(chan struct{})
@@ -460,9 +436,6 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 		}
 	})
 
-	// Bất biến "ứng dụng không đổi câu trả lời": cả bộ ca WIN (117 câu, đủ các route: số liệu, so sánh, hỏi lại, từ chối, tri thức, xung đột)
-	// đi qua HTTP cho ĐÚNG câu trả lời, route, outcome và ý định mà Handle trả khi gọi thẳng với cùng principal và đồng hồ — và MỌI lượt
-	// để lại vết đọc lại được có đủ 11 bước.
 	t.Run("bo-ca-win-qua-http", func(t *testing.T) {
 		e := mk(t)
 		suite, err := evals.LoadWinSuite(repoPath("tenants/construction/win/cases-independent.yaml"))
@@ -473,7 +446,7 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, tn := range w.Tenants { // principal của tenant tham chiếu trong world.yaml, gắn vào tenant riêng của lượt chạy
+		for _, tn := range w.Tenants {
 			if tn.ID != seedTenant {
 				continue
 			}
@@ -485,6 +458,7 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 				e.srv.principals["w-"+p.ID] = pr
 			}
 		}
+		e.srv.authenticator = auth.NewStaticAuthenticator(e.srv.principals)
 		routes := map[string]int{}
 		for _, c := range suite.Cases {
 			pr, ok := e.srv.principals["w-"+c.Principal]
@@ -516,7 +490,6 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 		t.Logf("%d ca qua HTTP, mỗi ca một vết đủ 11 bước; route: %v", len(suite.Cases), routes)
 	})
 
-	// Nhiều lượt song song: mỗi lượt một vết riêng, đọc lại được, không lẫn.
 	t.Run("song-song", func(t *testing.T) {
 		e := mk(t)
 		const n = 12
@@ -569,7 +542,6 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 		}
 	})
 
-	// Chống DNS rebinding ở chế độ dev: Host không phải loopback bị từ chối, kể cả khi token đúng.
 	t.Run("host-la", func(t *testing.T) {
 		e := mk(t)
 		req, _ := http.NewRequest(http.MethodGet, e.ts.URL+"/healthz", nil)
@@ -582,7 +554,7 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 		if res.StatusCode != 403 || e.srv.cnt.HostRejected.Load() != 1 {
 			t.Errorf("Host lạ = %d, HostRejected = %d, muốn 403 và 1", res.StatusCode, e.srv.cnt.HostRejected.Load())
 		}
-		e.srv.hostGuard = false // tắt cổng thì Host lạ qua: chứng minh chính cổng chặn, không phải thứ khác
+		e.srv.hostGuard = false
 		e.ts.Config.Handler = e.srv.handler()
 		res, err = http.DefaultClient.Do(req)
 		if err != nil {
@@ -594,10 +566,6 @@ func serverSuite(t *testing.T, mk func(t *testing.T) *env) {
 		}
 	})
 }
-
-// ---------------------------------------------------------------------------------------------------------------------------------
-// Chèn lỗi (chỉ memStore): thứ mà PG thật khó tái hiện theo yêu cầu.
-// ---------------------------------------------------------------------------------------------------------------------------------
 
 func memEnv(t *testing.T) (*env, *memStore) {
 	t.Helper()
@@ -616,7 +584,6 @@ func TestHealthzKhoHong(t *testing.T) {
 	}
 }
 
-// Panic trong luồng hỏi: lượt vẫn có vết (lỗi của mã), client không nhận chi tiết, server không chết.
 func TestPanicVanCoVet(t *testing.T) {
 	e, ms := memEnv(t)
 	ms.panicEntities = true
@@ -642,8 +609,6 @@ func infraErr() error {
 	return contracts.Label(contracts.Infra("postgres"), errors.New("dial postgres://eais_app:s3cretpw@db:5432/x: connection refused"))
 }
 
-// Không lưu được vết (sau thử lại) thì KHÔNG giao câu trả lời, đếm lỗi, thử lại bằng CHÍNH bản ghi (cùng băm), không lộ chi tiết nội bộ
-// và không để mật khẩu trong DSN lọt vào log.
 func TestLuuVetThatBaiDongMacDinh(t *testing.T) {
 	e, ms := memEnv(t)
 	ms.saveDecisionErrs = []error{infraErr(), infraErr(), infraErr()}
@@ -651,7 +616,7 @@ func TestLuuVetThatBaiDongMacDinh(t *testing.T) {
 	if r.status != 503 || strings.Contains(string(r.body), `"answer"`) || strings.Contains(string(r.body), "s3cretpw") || strings.Contains(string(r.body), "postgres://") {
 		t.Fatalf("không lưu được vết: %d %s, muốn 503 không có câu trả lời và không lộ DSN", r.status, r.body)
 	}
-	// client chỉ nhận LỚP lỗi ("infra"), không nhận tên thành phần nội bộ ("infra:postgres"); thông điệp không hứa trace_id (không có)
+
 	if eb := decodeAs[errBody](t, r); eb.Fault != "infra" || eb.TraceID != "" || strings.Contains(string(r.body), "postgres") || strings.Contains(eb.Error, "tra cứu vết bằng trace_id") {
 		t.Errorf("phản hồi khi không lưu được vết: %+v, muốn fault \"infra\" (không lộ tên thành phần), không trace_id, không bảo tra cứu vết", eb)
 	}
@@ -678,9 +643,6 @@ func TestLuuVetThatBaiDongMacDinh(t *testing.T) {
 	}
 }
 
-// Lượt Handle trả lỗi VÀ vết của lượt cũng không lưu được: phản hồi không được bảo "tra cứu vết bằng trace_id" khi không có trace_id nào;
-// nó nói thẳng là vết không lưu được. Đối chứng: lưu được thì có trace_id và có lời chỉ dẫn tra cứu. Nhãn lỗi ra client chỉ là lớp ("infra"
-// / "code"), không phải tên thành phần nội bộ.
 func TestLuotLoiKhongLuuDuocVet(t *testing.T) {
 	e, ms := memEnv(t)
 	ms.panicEntities = true
@@ -713,8 +675,6 @@ func TestLuuVetThuLaiThanhCong(t *testing.T) {
 	}
 }
 
-// Lỗi KHÔNG tạm thời thì không thử lại — thử lại một xung đột chỉ che nó. Mã trả về: xung đột nội dung 409; bản ghi do chính server dựng mà
-// bị từ chối vì đầu vào / chính sách là lỗi của server nên 500, không đổ cho client bằng 400 / 403.
 func TestLuuVetLoiKhongThuLai(t *testing.T) {
 	for _, c := range []struct {
 		fault  string
@@ -729,9 +689,6 @@ func TestLuuVetLoiKhongThuLai(t *testing.T) {
 	}
 }
 
-// Lỗi dữ liệu do CHÍNH PostgreSQL trả (lớp 22 / 23, có SQLSTATE) khi ghi thứ server tự dựng là lỗi của server (soát độc lập 5b-3): lượt hỏi trả
-// 500 chứ không 409 đổ cho client, và không thử lại; lượt nạp lại vẫn 409 cho vai toàn quyền nhưng chỉ công bố mã SQLSTATE, không công bố
-// thông điệp thô của PG (tên bảng, tên ràng buộc, giá trị). Xung đột nội dung do kho tự phát hiện (TestLuuVetLoiKhongThuLai) vẫn 409.
 func TestLoiDuLieuPGKhongDoChoClient(t *testing.T) {
 	pgErr := func(table string) error {
 		return contracts.Label(contracts.FaultData, &pgconn.PgError{Code: "23514", TableName: table, ConstraintName: "chk_bi_mat_noi_bo",
@@ -750,8 +707,6 @@ func TestLoiDuLieuPGKhongDoChoClient(t *testing.T) {
 	}
 }
 
-// Nhãn mà pgstore gắn cho lỗi PG đi tới đúng hành vi ở lớp HTTP (soát độc lập 5b-4): lỗi tất định (42501 thiếu quyền / RLS chặn ghi, nhãn mã)
-// trả 500 sau ĐÚNG một lần ghi; lỗi tạm thời (55P03 không lấy được khoá, nhãn hạ tầng) được thử lại đủ 3 lần rồi 503.
 func TestLoiPGQuaHTTPThuLaiDungLoai(t *testing.T) {
 	for _, c := range []struct {
 		name     string
@@ -771,7 +726,6 @@ func TestLoiPGQuaHTTPThuLaiDungLoai(t *testing.T) {
 	}
 }
 
-// Client ngắt kết nối giữa chừng không được làm mất vết: persist dùng ngữ cảnh không huỷ theo client.
 func TestVetKhongMatKhiClientNgat(t *testing.T) {
 	e, _ := memEnv(t)
 	pr := e.principal(tokDirector)
@@ -786,7 +740,6 @@ func TestVetKhongMatKhiClientNgat(t *testing.T) {
 	}
 }
 
-// Lượt chưa xác thực không được chạm kho (không tenant ⇒ không có gì để ghi, và không tốn kết nối).
 func TestChanXacThucKhongChamKho(t *testing.T) {
 	e, ms := memEnv(t)
 	before := ms.touched
@@ -799,8 +752,6 @@ func TestChanXacThucKhongChamKho(t *testing.T) {
 	}
 }
 
-// Một lượt lỗi ở Handle (không phải thân sai) cũng có vết: tenant của principal không có runtime ở đây (đã kiểm ở suite); ở đây kiểm thêm
-// rằng lỗi hạ tầng giữa lượt (kho trả lỗi khi đọc danh mục) cho 503, vết mang nhãn hạ tầng và thông điệp đã làm sạch.
 func TestLoiHaTangGiuaLuotCoVet(t *testing.T) {
 	e, _ := memEnv(t)
 	broken := &failingDirectory{store: e.st}
@@ -817,7 +768,6 @@ func TestLoiHaTangGiuaLuotCoVet(t *testing.T) {
 	}
 }
 
-// failingDirectory: kho mà danh mục thực thể luôn lỗi hạ tầng (kèm DSN có mật khẩu — thứ không được lọt ra ngoài).
 type failingDirectory struct{ store }
 
 func (f *failingDirectory) Entities(context.Context, ...string) ([]entityresolution.Entity, error) {

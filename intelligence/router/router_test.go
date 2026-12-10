@@ -5,12 +5,12 @@ import (
 	"testing"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
+	"github.com/luannt2002/enterprise-ai-control-layer/core/policy"
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/intent"
 )
 
-// Đóng mặc định: capability rỗng không cấp quyền cho ai, kể cả vai có quyền khác.
 func TestAllowsIsFailClosed(t *testing.T) {
-	pol := Policy{Roles: map[string]RoleDef{
+	pol := policy.Policy{Roles: map[string]policy.RoleDef{
 		"director": {Capabilities: []string{"metrics.read"}, Scope: "all"},
 		"driver":   {Scope: "attribute"},
 	}}
@@ -34,8 +34,6 @@ func TestAllowsIsFailClosed(t *testing.T) {
 	}
 }
 
-// Khe để trống vì câu nêu nhiều giá trị khác nhau (hoặc ngày hỏng) vẫn là CLARIFICATION_REQUIRED, nhưng lý do route phải
-// nói đúng điều đó — không phải "thiếu khe", vì người hỏi đã nêu, chỉ là nêu nhiều hơn một.
 func TestRouteHoiLaiNoiDungLyDo(t *testing.T) {
 	yes := func(string) bool { return true }
 	set, err := intent.Compile([]intent.Def{{
@@ -45,7 +43,7 @@ func TestRouteHoiLaiNoiDungLyDo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pol := Policy{Roles: map[string]RoleDef{"director": {Capabilities: []string{"metrics.read"}, Scope: "all"}}}
+	pol := policy.Policy{Roles: map[string]policy.RoleDef{"director": {Capabilities: []string{"metrics.read"}, Scope: "all"}}}
 	pr := contracts.Principal{Roles: []string{"director"}}
 	lineage := func(contracts.EntityRef) []string { return nil }
 	ex, rl := contracts.EntityRef{ID: "EX-03", Type: "equipment"}, contracts.EntityRef{ID: "RL-02", Type: "equipment"}
@@ -69,9 +67,6 @@ func TestRouteHoiLaiNoiDungLyDo(t *testing.T) {
 	}
 }
 
-// C10 (lệnh ca chiều 23/10): bậc "phạm vi dữ liệu" duyệt các khe thực thể theo THỨ TỰ TÊN KHE đã sắp xếp (R2-03 đổi từ thứ tự lặp của map,
-// vốn ngẫu nhiên mỗi lần chạy), nên khi nhiều khe cùng ngoài phạm vi, lý do từ chối và dòng vết luôn nêu thực thể của khe đứng đầu theo
-// tên — cùng câu, cùng người hỏi thì cùng kế hoạch. Ghim bằng nhiều lần chạy (thứ tự map của Go đổi giữa các lần lặp).
 func TestRouteDuyetKheTheoThuTuCoDinh(t *testing.T) {
 	yes := func(string) bool { return true }
 	set, err := intent.Compile([]intent.Def{{
@@ -85,7 +80,7 @@ func TestRouteDuyetKheTheoThuTuCoDinh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pol := Policy{Roles: map[string]RoleDef{"eng": {Capabilities: []string{"metrics.read"}, Scope: "attribute"}}}
+	pol := policy.Policy{Roles: map[string]policy.RoleDef{"eng": {Capabilities: []string{"metrics.read"}, Scope: "attribute"}}}
 	pr := contracts.Principal{Roles: []string{"eng"}, Attributes: map[string]string{"entity_scope": "PRJ-X"}}
 	lineage := func(e contracts.EntityRef) []string { return []string{e.Key, "PRJ-KHAC"} }
 	slot := func(name, key string) contracts.Slot {

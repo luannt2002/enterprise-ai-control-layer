@@ -28,10 +28,6 @@ import (
 	"time"
 )
 
-// Đường ảnh (KO-17): payload mang attachments[] (tham chiếu URL, không byte); phòng trong IMAGE_ROOMS thì cầu tự tải ảnh (an toàn) rồi hỏi model với ảnh
-// base64, gắn IMAGE_LABEL; lỗi ⇒ IMAGE_FAIL_REPLY, không bao giờ trả lời như thể không có ảnh.
-
-// anhSrv là máy chủ ảnh giả HTTPS (chứng chỉ httptest: example.com); handle trả lời lần gọi thứ n (từ 1).
 type anhSrv struct {
 	srv   *httptest.Server
 	hits  atomic.Int64
@@ -54,8 +50,6 @@ func newAnhSrv(t *testing.T, handle func(n int, w http.ResponseWriter, r *http.R
 
 func (s *anhSrv) hostList() []string { s.mu.Lock(); defer s.mu.Unlock(); return slices.Clone(s.hosts) }
 
-// noi trỏ bộ tải f vào s: mọi tên host đều quay số tới s — vẫn qua Control thật của f (chặn IP) —, tin chứng chỉ của s. loopback: cho phép IP loopback
-// (s chạy trên loopback) bằng cách đổi f.allow; không đặt thì f giữ publicIP của cấu hình chạy thật.
 func (s *anhSrv) noi(f *imageFetcher, loopback bool) {
 	tr := f.client.Transport.(*http.Transport)
 	dial, addr := tr.DialContext, s.srv.Listener.Addr().String()
@@ -71,14 +65,12 @@ func traAnh(b []byte) func(int, http.ResponseWriter, *http.Request) {
 	return func(_ int, w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(b) }
 }
 
-// pngAnh: PNG xám w×h thật (image/png).
 func pngAnh(w, h int) []byte {
 	var b bytes.Buffer
 	_ = png.Encode(&b, image.NewGray(image.Rect(0, 0, w, h)))
 	return b.Bytes()
 }
 
-// pngDau: chỉ chữ ký + khối IHDR (CRC đúng) của một PNG xám w×h — đủ cho image.DecodeConfig, không cần w×h byte điểm ảnh.
 func pngDau(w, h uint32) []byte {
 	data := binary.BigEndian.AppendUint32(binary.BigEndian.AppendUint32([]byte("IHDR"), w), h)
 	data = append(data, 8, 0, 0, 0, 0)
@@ -86,7 +78,6 @@ func pngDau(w, h uint32) []byte {
 	return binary.BigEndian.AppendUint32(append(b, data...), crc32.ChecksumIEEE(data))
 }
 
-// Ba ảnh WebP 37×23 thật (bộ mã hoá WebP của PIL): mất (khối "VP8 "), không mất ("VP8L"), có kênh alpha ("VP8X").
 var (
 	webpMat, _      = hex.DecodeString("524946464a00000057454250565038203e0000005003009d012a250017003ed166ac50a825a422a56801001a096700c6e680002bf7c37000feed072faef16946bffc94ff177de6efbeebacdb777aa6000000")
 	webpKhongMat, _ = hex.DecodeString("524946461e000000574542505650384c110000002f248005000750852257a1ff8188e87f0000")
@@ -97,9 +88,6 @@ func dataURI(mt string, b []byte) string {
 	return "data:" + mt + ";base64," + base64.StdEncoding.EncodeToString(b)
 }
 
-// anhKem dựng attachments[] kind=image (relation self — chính tin hỏi là ảnh) cho các URL. sent_at tăng 1 s mỗi phần tử, ảnh cuối = bây giờ: thứ tự
-// thời gian (cầu xếp ảnh cũ → mới, KO-18) trùng thứ tự danh sách; một mốc giờ cho cả lô nên không lật giây giữa vòng. Thứ tự bên chat thật (mới nhất
-// trước): TestAnhThuTuThoiGian.
 func anhKem(urls ...string) []map[string]any {
 	var out []map[string]any
 	now := time.Now().UTC()
@@ -110,8 +98,6 @@ func anhKem(urls ...string) []map[string]any {
 	return out
 }
 
-// anhEnv dựng cầu MODE=llm, EAIS_ROOMS=2, IMAGE_ROOMS=2,5 (phòng 2 là phòng EAIS, 5 phòng llm, 7 không đọc ảnh), IMAGE_HOSTS=example.com, với model giả
-// model, EAIS giả trả "đáp kho" và máy chủ ảnh giả anh (bộ tải ảnh của cầu trỏ vào nó, cho loopback).
 func anhEnv(t *testing.T, anh, model func(int, http.ResponseWriter, *http.Request), env map[string]string) (*tenv, *anhSrv, *recorder) {
 	t.Helper()
 	s := newAnhSrv(t, anh)
@@ -122,7 +108,6 @@ func anhEnv(t *testing.T, anh, model func(int, http.ResponseWriter, *http.Reques
 	return e, s, ea
 }
 
-// hoiAnh như hoi, kèm attachments (nil = không có khoá).
 func (e *tenv) hoiAnh(room, reqID, q string, att []map[string]any) []callbackBody {
 	e.t.Helper()
 	before := e.chat.hits()
@@ -149,7 +134,6 @@ type phanJSON struct {
 	} `json:"image_url"`
 }
 
-// anhReq đọc thân gửi model của lượt có ảnh: khoá thân, các tin trước tin cuối (chữ) và các phần của tin cuối (role user).
 func anhReq(t *testing.T, b []byte) (keys []string, head []chatMessage, last []phanJSON) {
 	t.Helper()
 	var m map[string]json.RawMessage
@@ -179,10 +163,6 @@ func anhReq(t *testing.T, b []byte) (keys []string, head []chatMessage, last []p
 	return slices.Sorted(maps.Keys(m)), head, lm.Content
 }
 
-// Giải mã attachments (hợp đồng §4): vắng / null / rỗng như hôm nay. Phần tử sai khuôn — khoá lạ / trùng, sai kiểu, thiếu khoá bắt buộc, kind / relation lạ,
-// url không phải https / không-ASCII / quá 2048 byte / có userinfo, caption / file_name / mime_type quá trần, file_name với ảnh — bị BỎ riêng, phần tử thứ
-// 5 trở đi bị bỏ, attachments không phải mảng thì bỏ cả: câu hỏi vẫn 202 (400 thì bên chat bỏ CẢ câu hỏi ở mọi phòng). Lý do bỏ không mang URL, khoá lạ dài
-// bị cắt. Khoá lạ ở mức trên và JSON hỏng (kể cả trong attachments) vẫn 400. Host ngoài IMAGE_HOSTS không bị bỏ ở đây (cầu không tải, xem TestAnhLoiTraCauCoDinh).
 func TestAnhGiaiMa(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), nil)
 	n := 0
@@ -205,8 +185,7 @@ func TestAnhGiaiMa(t *testing.T) {
 	}
 	url := func(n int) string { pre := "https://photo.example.com/"; return pre + strings.Repeat("x", n-len(pre)) }
 	five := anhKem("https://a.example.com/1", "https://a.example.com/2", "https://a.example.com/3", "https://a.example.com/4", "https://a.example.com/5")
-	// Ca xấu nhất hợp lệ có tệp: các trường cũ đúng trần, thoát 6× như TestGiaiMaChat; 4 phần tử kind=file, url / caption / file_name / mime_type đúng
-	// trần, toàn ký tự JSON phải thoát.
+
 	worstAtt := []map[string]any{}
 	for range maxAttachments {
 		worstAtt = append(worstAtt, map[string]any{"message_id": strings.Repeat("9", maxIDDigits), "kind": "file", "relation": "recent",
@@ -217,15 +196,15 @@ func TestAnhGiaiMa(t *testing.T) {
 	worst := e.body(map[string]any{"request_id": strings.Repeat("\x01", maxRequestID-2) + "wa", "question": strings.Repeat("\x01", maxQuestionBytes),
 		"callback_url": e.chat.srv.URL + "/cb?" + strings.Repeat("&", maxCallbackURL-len(e.chat.srv.URL+"/cb?")), "attachments": worstAtt})
 	optNull := anhKem("https://photo.example.com/a.jpg")
-	optNull[0]["caption"], optNull[0]["mime_type"] = nil, nil // e.body bỏ khoá nil ở cấp ngoài, không ở trong phần tử: ra JSON null
+	optNull[0]["caption"], optNull[0]["mime_type"] = nil, nil
 	dupKey := strings.Replace(with(one(nil), nil), `"kind":"image"`, `"kind":"image","kind":"image"`, 1)
 	jsonHong := strings.Replace(with(one(nil), nil), `"kind":"image"`, `"kind":`, 1)
 	khoaDai := strings.Repeat("k", 5000)
 	giua := append(append(anhKem("https://a.example.com/1"), one(map[string]any{"kind": "video"})...), anhKem("https://a.example.com/3")...)
 	for _, tc := range []struct {
 		name, body string
-		want, giu  int  // mã HTTP; số phần tử giữ (chỉ khi 202)
-		bo         bool // có lý do bỏ
+		want, giu  int
+		bo         bool
 	}{
 		{"vắng attachments", e.body(map[string]any{"request_id": "a-vang"}), 202, 0, false},
 		{"attachments null", strings.Replace(e.body(map[string]any{"request_id": "a-null"}), "{", `{"attachments":null,`, 1), 202, 0, false},
@@ -307,8 +286,6 @@ func TestAnhGiaiMa(t *testing.T) {
 	}
 }
 
-// publicIP: chỉ IP công khai. Loopback, private, link-local, multicast, không xác định, CGNAT, 0/8, NAT64, 6to4, Teredo, IPv4-compatible, SIIT, site-local
-// cũ — kể cả dạng IPv4 nhúng IPv6 — đều không.
 func TestAnhIPCongKhai(t *testing.T) {
 	for s, want := range map[string]bool{
 		"8.8.8.8": true, "1.1.1.1": true, "203.113.1.1": true, "2001:4860:4860::8888": true,
@@ -316,9 +293,9 @@ func TestAnhIPCongKhai(t *testing.T) {
 		"fe80::1": false, "fc00::1": false, "fd12::1": false, "224.0.0.1": false, "ff02::1": false, "0.0.0.0": false, "::": false, "0.1.2.3": false,
 		"100.64.0.1": false, "100.127.255.254": false, "255.255.255.255": false, "::ffff:127.0.0.1": false, "::ffff:10.0.0.1": false,
 		"::ffff:169.254.169.254": false, "64:ff9b::a00:1": false, "64:ff9b::7f00:1": false,
-		"::ffff:100.64.0.1": false, "::ffff:0.1.2.3": false, "::ffff:198.18.0.1": false, "::ffff:8.8.8.8": true, // dải nonPublic (IPv4) cả khi nhúng IPv6
+		"::ffff:100.64.0.1": false, "::ffff:0.1.2.3": false, "::ffff:198.18.0.1": false, "::ffff:8.8.8.8": true,
 		"2002:7f00:1::1": false, "2002:a00:1::1": false, "2001:0:4136:e378:8000:63bf:3fff:fdd2": false, "::7f00:1": false, "::a00:1": false,
-		"::ffff:0:7f00:1": false, "::ffff:0:a00:1": false, "fec0::1": false, // 6to4, Teredo, IPv4-compatible, SIIT, site-local cũ
+		"::ffff:0:7f00:1": false, "::ffff:0:a00:1": false, "fec0::1": false,
 	} {
 		if got := publicIP(netip.MustParseAddr(s)); got != want {
 			t.Errorf("publicIP(%s) = %v, muốn %v", s, got, want)
@@ -326,33 +303,30 @@ func TestAnhIPCongKhai(t *testing.T) {
 	}
 }
 
-// Bộ tải ảnh (gọi thẳng): https + host trong danh sách + cổng 443; không theo chuyển hướng; chặn IP không công khai ở tầng dial (SAU phân giải); trần
-// byte chung một lượt (cả khi thân không khai Content-Length) và trần điểm ảnh; chỉ jpeg / png / webp / gif; ảnh hỏng; huỷ giữa chừng. Lỗi không mang
-// đường dẫn URL.
 func TestAnhTai(t *testing.T) {
 	const max = 4096
 	p := pngAnh(8, 6)
 	var jb, gb bytes.Buffer
 	_ = jpeg.Encode(&jb, image.NewGray(image.Rect(0, 0, 9, 7)), nil)
 	_ = gif.Encode(&gb, image.NewPaletted(image.Rect(0, 0, 5, 4), color.Palette{color.Black}), nil)
-	big := append(pngAnh(8, 6), make([]byte, max)...) // PNG hợp lệ ở đầu, dài quá trần
+	big := append(pngAnh(8, 6), make([]byte, max)...)
 	chunked := func(b []byte) func(int, http.ResponseWriter, *http.Request) {
 		return func(_ int, w http.ResponseWriter, _ *http.Request) {
-			w.(http.Flusher).Flush() // thân chunked: không có Content-Length, chỉ LimitReader chặn được
+			w.(http.Flusher).Flush()
 			_, _ = w.Write(b)
 		}
 	}
 	vp8xLon := slices.Clone(webpAlpha)
-	vp8xLon[24], vp8xLon[25], vp8xLon[26], vp8xLon[27], vp8xLon[28], vp8xLon[29] = 0xff, 0x3f, 0, 0xff, 0x3f, 0 // canvas 16384×16384
+	vp8xLon[24], vp8xLon[25], vp8xLon[26], vp8xLon[27], vp8xLon[28], vp8xLon[29] = 0xff, 0x3f, 0, 0xff, 0x3f, 0
 	type ca struct {
 		ten      string
 		hosts    []string
 		urls     []string
 		handle   func(int, http.ResponseWriter, *http.Request)
 		loopback bool
-		want     []string // data URI mong đợi; nil = lỗi
-		loi      string   // chuỗi phải có trong lỗi
-		hits     int64    // số lần máy chủ ảnh bị gọi (-1 = không kiểm)
+		want     []string
+		loi      string
+		hits     int64
 	}
 	u := func(path string) string { return "https://anh.example.com/duong-bi-mat/" + path }
 	for _, c := range []ca{
@@ -436,8 +410,6 @@ func TestAnhTai(t *testing.T) {
 	}
 }
 
-// Chống DNS rebinding: kiểm IP ở Control của dial — tức IP SAU phân giải. Tên thật "localhost" (phân giải qua hệ thống ra ::1 / 127.0.0.1) với host được
-// phép vẫn bị chặn ở tầng dial, không phải lỗi kết nối.
 func TestAnhChanIPSauPhanGiai(t *testing.T) {
 	f := newImageFetcher([]string{"localhost"}, 1<<20)
 	_, _, err := f.fetch(context.Background(), []string{"https://localhost/a.png"})
@@ -446,7 +418,6 @@ func TestAnhChanIPSauPhanGiai(t *testing.T) {
 	}
 }
 
-// Hết hạn việc giữa lúc tải: máy chủ gửi đầu thân rồi treo — tải bị huỷ theo ctx, không chờ tới hạn mỗi ảnh.
 func TestAnhHuyGiuaChung(t *testing.T) {
 	s := newAnhSrv(t, func(_ int, w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Length", "1000")
@@ -464,9 +435,6 @@ func TestAnhHuyGiuaChung(t *testing.T) {
 	}
 }
 
-// Lượt có ảnh ở phòng đọc ảnh — phòng llm (5) và phòng EAIS (2, D-KO-ANH): EAIS 0 lời gọi; model nhận lời dặn vai + IMAGE_SYSTEM_PROMPT (+ nhãn người nói,
-// định dạng), rồi tin user nhiều phần: chữ câu hỏi ĐÃ bỏ @bot (gắn nhãn người nói) + từng ảnh data URI base64 đúng byte đã tải, đúng thứ tự; thân chỉ
-// model + messages. Câu giao: IMAGE_LABEL ở dòng đầu tin đầu, rồi câu model.
 func TestAnhModelNhanAnh(t *testing.T) {
 	a, b := pngAnh(8, 6), pngAnh(3, 2)
 	for _, room := range []string{"5", "2"} {
@@ -503,7 +471,6 @@ func TestAnhModelNhanAnh(t *testing.T) {
 	}
 }
 
-// Phòng không trong IMAGE_ROOMS (7): attachments bị bỏ qua — y hành vi cũ: câu trỏ ảnh nhận câu hỏi lại KO-15, câu thường đi model dạng chữ; 0 lần tải.
 func TestAnhPhongKhongBat(t *testing.T) {
 	e, s, _ := anhEnv(t, traAnh(pngAnh(8, 6)), chatOK("đáp chung"), nil)
 	att := anhKem("https://anh.example.com/a.png")
@@ -519,8 +486,6 @@ func TestAnhPhongKhongBat(t *testing.T) {
 	}
 }
 
-// IMAGE_ROOMS rỗng (mặc định): câu có attachments đi y như câu không có — thân gửi model / EAIS giống từng byte, callback giống — ở phòng llm và phòng
-// EAIS, kể cả câu trỏ ảnh; 0 lần tải.
 func TestAnhTatMacDinh(t *testing.T) {
 	for _, room := range []string{"5", "2"} {
 		for _, q := range []string{"@bot nguyên nhân là gì", "@bot trong ảnh có gì", "@bot"} {
@@ -545,8 +510,6 @@ func TestAnhTatMacDinh(t *testing.T) {
 	}
 }
 
-// Ảnh tải hỏng / sai loại / quá cỡ / host ngoài danh sách / IP chặn, model lỗi / rỗng: câu cố định IMAGE_FAIL_REPLY — không bao giờ trả lời như thể không
-// có ảnh, không rơi về EAIS (phòng 2), không câu bận; tải lỗi thì model 0 lời gọi; không ghi lịch sử; một dòng log "ảnh" mang lý do.
 func TestAnhLoiTraCauCoDinh(t *testing.T) {
 	ok := traAnh(pngAnh(8, 6))
 	for _, room := range []string{"5", "2"} {
@@ -586,7 +549,6 @@ func TestAnhLoiTraCauCoDinh(t *testing.T) {
 	}
 }
 
-// Câu hỏi có chuỗi giống bí mật (looksSecret — ở câu nguyên văn hoặc ở dạng gắn nhãn): 0 lần tải, 0 lời gọi model, EAIS 0; câu cố định imageSecretAnswer.
 func TestAnhCauBiMat(t *testing.T) {
 	sauNhan := "sk-AAAAAAAAAAAAAA【người 1】 ở mục 3."
 	if looksSecret(sauNhan) || !looksSecret(labeled(inbound{Question: sauNhan, SenderContactID: "300"})) {
@@ -603,8 +565,6 @@ func TestAnhCauBiMat(t *testing.T) {
 	}
 }
 
-// Có ảnh ⇒ đường ảnh thắng câu cố định của KO-15 (câu trỏ ảnh, câu chỉ lời gọi — câu đó nói "chưa xem được ảnh", sai khi có ảnh). Không có ảnh (chỉ
-// tệp kind=file) ⇒ KO-15 giữ nguyên.
 func TestAnhUuTienHonCauCoDinh(t *testing.T) {
 	img := anhKem("https://anh.example.com/a.png")
 	file := anhKem("https://anh.example.com/a.pdf")
@@ -612,7 +572,7 @@ func TestAnhUuTienHonCauCoDinh(t *testing.T) {
 	for _, c := range []struct {
 		q    string
 		att  []map[string]any
-		want string // "" = đường ảnh (model 1 lời gọi)
+		want string
 	}{
 		{"@bot trong ảnh có gì", img, ""},
 		{"@bot như hình trên bị gì", img, ""},
@@ -633,8 +593,6 @@ func TestAnhUuTienHonCauCoDinh(t *testing.T) {
 	}
 }
 
-// IMAGE_MAX_INFLIGHT=2 với MAX_INFLIGHT=4: hai lượt có ảnh đang tải thì lượt có ảnh thứ ba nhận câu bận NGAY — 0 lần tải, không giữ worker chờ chỗ — và câu
-// chữ của phòng không đọc ảnh vẫn được trả lời trong lúc hai lượt kia còn treo; thả ra thì đủ 4 callback, đồng thời tối đa 2.
 func TestAnhTranSongSong(t *testing.T) {
 	release := make(chan struct{})
 	var mu sync.Mutex
@@ -644,7 +602,7 @@ func TestAnhTranSongSong(t *testing.T) {
 		cur++
 		peak = max(peak, cur)
 		mu.Unlock()
-		select { // thôi khi bên tải bỏ đi (test đỏ giữa chừng): httptest.Server.Close chờ mọi handler
+		select {
 		case <-release:
 		case <-r.Context().Done():
 		}
@@ -688,8 +646,6 @@ func TestAnhTranSongSong(t *testing.T) {
 	}
 }
 
-// Phần tử attachments sai khuôn bị bỏ ở cầu thật: câu hỏi vẫn 202 và đi đường không-ảnh (phòng đọc ảnh, câu trỏ ảnh ⇒ câu hỏi lại KO-15), 0 lần tải; phần
-// tử tốt bên cạnh vẫn được đọc; attachments không phải mảng ⇒ đường thường; mỗi câu có phần tử bị bỏ một dòng log "tệp bị bỏ", lý do ngắn, không URL.
 func TestAnhPhanTuSaiBiBo(t *testing.T) {
 	e, s, _ := anhEnv(t, traAnh(pngAnh(8, 6)), chatOK("đáp ảnh"), nil)
 	if cbs := e.hoiAnh("5", "r-1", "@bot trong ảnh có gì", anhKem("https://İmg.example.com/duong-bi-mat/a.png")); s.hits.Load() != 0 || e.up.hits() != 0 ||
@@ -715,9 +671,6 @@ func TestAnhPhanTuSaiBiBo(t *testing.T) {
 	}
 }
 
-// relation=recent (ảnh gửi gần trước câu hỏi) mà ảnh cũ hơn câu hỏi quá recentWindow (luật giờ KO-18 không áp, xem TestAnhRecentTheoGio): chỉ đi đường
-// ảnh khi câu (đã bỏ @bot) trỏ tới ảnh hoặc chỉ là lời gọi; câu tra kho thuần đi đường thường — phòng EAIS hỏi EAIS, phòng llm hỏi model dạng chữ —, 0 lần
-// tải. self / quoted luôn đi đường ảnh.
 func TestAnhRecent(t *testing.T) {
 	for _, c := range []struct {
 		room, rel, q string
@@ -749,14 +702,11 @@ func TestAnhRecent(t *testing.T) {
 	}
 }
 
-// relation=recent theo GIỜ (KO-18): câu hỏi có sent_at và ảnh recent gửi trong ≤ recentWindow (60 s) TRƯỚC câu hỏi ⇒ đường ảnh dù câu không nhắc chữ
-// "ảnh" (ca thật: đăng ảnh rồi 13–17 s sau gõ "nguyên nhân là gì"). 61 s, ảnh SAU câu hỏi, hay câu hỏi thiếu sent_at ⇒ luật chữ cũ: câu tra kho thuần đi
-// đường thường — phòng EAIS hỏi EAIS —, 0 lần tải.
 func TestAnhRecentTheoGio(t *testing.T) {
 	q := time.Now().UTC().Truncate(time.Second)
 	for _, c := range []struct {
 		ten    string
-		cau    any // sent_at của câu hỏi; nil = vắng
+		cau    any
 		anhLuc time.Time
 		anh    bool
 	}{
@@ -787,15 +737,12 @@ func TestAnhRecentTheoGio(t *testing.T) {
 	}
 }
 
-// Ảnh gửi model theo thứ tự THỜI GIAN, cũ → mới (KO-18): bên chat xếp mới nhất trước, mà câu "như hình trên" cần ảnh cũ đứng trước. Xếp theo sent_at của
-// từng ảnh; cùng sent_at thì đảo thứ tự nhận. Thứ tự nhận ở đây cố ý KHÔNG đơn điệu, để chỉ đảo thứ tự nhận, chỉ xếp theo sent_at hay giữ nguyên đều ra sai.
-// Máy chủ ảnh trả byte theo đường dẫn, nên phần ảnh gửi model buộc đúng với URL. Lời dặn ảnh mặc định nói thứ tự.
 func TestAnhThuTuThoiGian(t *testing.T) {
 	anh := map[string][]byte{"/a.png": pngAnh(1, 1), "/b.png": pngAnh(2, 1), "/c.png": pngAnh(3, 1), "/d.png": pngAnh(4, 1)}
 	e, _, _ := anhEnv(t, func(_ int, w http.ResponseWriter, r *http.Request) { _, _ = w.Write(anh[r.URL.Path]) }, chatOK("đáp"), nil)
 	att := anhKem("https://anh.example.com/c.png", "https://anh.example.com/d.png", "https://anh.example.com/b.png", "https://anh.example.com/a.png")
 	q := time.Now().UTC()
-	for i, lui := range []time.Duration{10 * time.Second, 0, 10 * time.Second, 30 * time.Second} { // nhận c, d (mới nhất), b (cùng giây với c), a (cũ nhất)
+	for i, lui := range []time.Duration{10 * time.Second, 0, 10 * time.Second, 30 * time.Second} {
 		att[i]["sent_at"] = q.Add(-lui).Format(time.RFC3339)
 	}
 	e.hoiAnh("5", "r-1", "@bot như hình trên bị gì", att)
@@ -815,9 +762,6 @@ func TestAnhThuTuThoiGian(t *testing.T) {
 	}
 }
 
-// attachments rất dài (KO-18): phần tử thứ maxAttachments+1 trở đi bị bỏ mà không cấp phát theo số phần tử — ~100 nghìn phần tử SỐ (ca xấu nhất: đọc-bỏ
-// phần tử số bằng json.Decoder cấp phát mỗi phần tử) trong trần thân thì số lần cấp phát của decodeInbound chỉ hơn mảng 5 phần tử một hằng nhỏ (bộ đệm bộ
-// giải mã nhân đôi: ~log₂ cỡ thân), không phải ~100 nghìn. Ngữ nghĩa giữ: giữ 4 phần tử đầu, một lý do bỏ "quá 4 phần tử".
 func TestAnhMangLonKhongCapPhatTuyenTinh(t *testing.T) {
 	js, _ := json.Marshal(map[string]any{"attachments": anhKem("https://a.example.com/1", "https://a.example.com/2", "https://a.example.com/3",
 		"https://a.example.com/4")})
@@ -845,8 +789,6 @@ func TestAnhMangLonKhongCapPhatTuyenTinh(t *testing.T) {
 	}
 }
 
-// Lịch sử: lượt ảnh đã giao ghi [câu hỏi gắn nhãn, chữ đã giao bỏ IMAGE_LABEL] — không ảnh, không base64, không URL; lượt sau (chữ) gửi model lịch sử đó.
-// Câu giao có chuỗi giống bí mật (đọc từ ảnh) thì không vào lịch sử.
 func TestAnhLichSuKhongCoAnh(t *testing.T) {
 	for _, room := range []string{"5", "2"} {
 		e, _, _ := anhEnv(t, traAnh(pngAnh(8, 6)), chatOK("Mẫu bị rỗ.\n\nDo bọt khí."), map[string]string{"EAIS_FALLBACK_LLM": "1"})
@@ -873,7 +815,6 @@ func TestAnhLichSuKhongCoAnh(t *testing.T) {
 	}
 }
 
-// Log lượt ảnh: một dòng "ảnh" với số ảnh, host, tổng byte, ms tải, kết quả — không đường dẫn URL, không base64, không câu hỏi, không câu trả lời.
 func TestAnhLogKhongNoiDung(t *testing.T) {
 	p := pngAnh(8, 6)
 	e, _, _ := anhEnv(t, traAnh(p), chatOK("câu trả lời riêng tư"), nil)
@@ -892,7 +833,6 @@ func TestAnhLogKhongNoiDung(t *testing.T) {
 	}
 }
 
-// Cấu hình đường ảnh: mặc định tắt (IMAGE_ROOMS rỗng); IMAGE_ROOMS cần IMAGE_HOSTS và MODE=llm; phòng / host sai dạng là lỗi khởi động; mặc định trần.
 func TestCauHinhAnh(t *testing.T) {
 	load := func(vars map[string]string) (config, error) {
 		return loadConfig(func(k string) string { return vars[strings.TrimPrefix(k, envPrefix)] })
@@ -937,7 +877,6 @@ func TestCauHinhAnh(t *testing.T) {
 	}
 }
 
-// webpSize đọc đúng cỡ của ảnh WebP thật ở cả ba dạng khối đầu (cả ba là 37×23); đầu cụt / khối lạ là lỗi.
 func TestAnhWebpCo(t *testing.T) {
 	for ten, b := range map[string][]byte{"VP8": webpMat, "VP8L": webpKhongMat, "VP8X": webpAlpha} {
 		if w, h, err := webpSize(b); err != nil || w != 37 || h != 23 {

@@ -24,35 +24,26 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// busyAnswer: câu cố định gửi khi bộ trả lời (model / EAIS) lỗi hoặc hết lượt thử mà còn trước expires_at. Chọn GỬI thay vì im: thành viên
-// đã tag bot và đang chờ; im lặng không phân biệt được với tin bị mất, còn câu này chỉ nói đúng sự thật là hệ chưa trả lời được — không có
-// nội dung nào do cầu bịa ra. Câu trả lời RỖNG thì ngược lại: không gửi gì (không có gì để giao).
 const busyAnswer = "Hệ thống AI đang bận, vui lòng thử lại sau."
 
-// imageSecretAnswer: lượt có ảnh mà câu hỏi mang chuỗi giống bí mật (looksSecret) — cầu không tải ảnh, không gửi model. Không bảo "gửi lại ảnh": lỗi ở chữ.
 const imageSecretAnswer = "Câu hỏi có chuỗi giống mật khẩu hoặc khoá truy cập nên em không gửi đi phân tích. Anh/chị bỏ phần đó rồi hỏi lại giúp em nhé."
 
 const (
-	callbackTimeout = 10 * time.Second // mỗi lần POST callback
-	sweepEvery      = time.Minute      // dọn request_id đã hết hạn khỏi bộ nhớ chống trùng (đầy thì dọn ngay)
-	maxSeen         = 10000            // trần số request_id nhớ để chống trùng
-	maxSending      = 256              // trần số câu trả lời đang gửi callback cùng lúc (mỗi cái giữ thân ≤ maxCallbackBody tới expires_at)
-	// maxCallbackRetryAfter: trần chờ theo Retry-After của bên chat (429 = trần gửi tin của tài khoản); tách khỏi retryMax của nhịp lùi 5xx
-	// để Retry-After không bao giờ bị cắt ngắn hơn chính nó bởi trần nhịp lùi.
+	callbackTimeout = 10 * time.Second
+	sweepEvery      = time.Minute
+	maxSeen         = 10000
+	maxSending      = 256
+
 	maxCallbackRetryAfter = time.Minute
-	// lastTryMargin: nhịp nghỉ dài hơn thời gian còn tới expires_at thì rút ngắn, để lần thử cuối bắt đầu trước hạn chừng này.
+
 	lastTryMargin = time.Second
 )
 
-// answerer là bộ trả lời của một chế độ. ask trả câu trả lời (rỗng = không có gì để gửi) và mã vết để log (EAIS trace_id; có thể rỗng);
-// lỗi = không trả lời được. delivered được gọi SAU khi callback nhận 2xx (chế độ llm lưu lượt vào lịch sử ở đây).
 type answerer interface {
 	ask(ctx context.Context, in inbound) (answer, traceID string, err error)
 	delivered(in inbound, answer string)
 }
 
-// fixedAnswer trả một câu cố định của cầu: không hỏi EAIS hay model, không ghi lịch sử. kind ("call_only" | "image_ref") vào trường câu_cố_định của
-// dòng "việc xong" để đếm tỉ lệ khi chạy thật.
 type fixedAnswer struct{ text, kind string }
 
 func (f fixedAnswer) ask(context.Context, inbound) (string, string, error) { return f.text, "", nil }
@@ -64,33 +55,33 @@ type bridge struct {
 	client  *http.Client
 	ans     answerer
 	keyHash [32]byte
-	// queue: hàng đợi có trần (QUEUE_SIZE) của việc đã nhận (202); MAX_INFLIGHT worker lấy ra hỏi bộ trả lời. Gửi callback chạy ngoài worker.
+
 	queue chan inbound
-	// sending: trần riêng cho goroutine gửi callback (maxSending). Đầy (bên chat sập lâu) thì worker chờ chỗ ⇒ hàng đợi dồn ⇒ 503.
+
 	sending chan struct{}
-	// reserve: bộ trả lời phải xong trước expires_at − reserve, để còn kịp gửi callback (câu trả lời hoặc busyAnswer).
+
 	reserve       time.Duration
-	retryBase     time.Duration // nghỉ giữa các lần thử: retryBase, 2×, 4×… tới retryMax
+	retryBase     time.Duration
 	retryMax      time.Duration
-	retryAfterMax time.Duration // maxCallbackRetryAfter (test đặt nhỏ)
-	lastTry       time.Duration // lastTryMargin (test đặt nhỏ)
-	seenMax       int           // trần bộ nhớ chống trùng (maxSeen; test đặt nhỏ)
-	img           *imageFetcher // tải ảnh của lượt có ảnh (IMAGE_ROOMS)
-	files         *fileFetcher  // tải tệp của lượt có tệp (FILE_ROOMS)
-	db            *pgxpool.Pool // DB ứng dụng chat, chỉ đọc (enrich); nil = tắt
-	room          roomStore     // lịch sử phòng / tệp theo phòng từ DB chat (A3 / A4); nil = tắt
-	turnMu        sync.Mutex    // ghi tệp nhật ký lượt
-	imageSlots    chan struct{} // trần lượt có ảnh chạy cùng lúc (IMAGE_MAX_INFLIGHT): mỗi lượt giữ ảnh + base64 trong RAM tới khi model trả lời
-	// base: mọi việc chạy dưới nó; stop huỷ nó lúc tắt (worker, lời gọi model / EAIS, vòng gửi lại callback). dropped đếm việc bị bỏ vì tắt.
+	retryAfterMax time.Duration
+	lastTry       time.Duration
+	seenMax       int
+	img           *imageFetcher
+	files         *fileFetcher
+	db            *pgxpool.Pool
+	room          roomStore
+	turnMu        sync.Mutex
+	imageSlots    chan struct{}
+
 	base    context.Context
 	stop    context.CancelFunc
 	dropped atomic.Int64
 
 	mu        sync.Mutex
-	seen      map[string]time.Time // request_id → expires_at (chống trùng)
+	seen      map[string]time.Time
 	lastSweep time.Time
-	closed    bool           // drain đã bắt đầu: admit trả 503 và KHÔNG wg.Add (Add đua với Wait là dùng sai WaitGroup)
-	wg        sync.WaitGroup // mỗi việc đã nhận giữ một đơn vị tới khi xong hẳn: trong hàng đợi, đang hỏi, đang gửi callback
+	closed    bool
+	wg        sync.WaitGroup
 }
 
 func newBridge(cfg config, log *slog.Logger) *bridge {
@@ -99,7 +90,7 @@ func newBridge(cfg config, log *slog.Logger) *bridge {
 		retryAfterMax: maxCallbackRetryAfter, lastTry: lastTryMargin, seenMax: maxSeen, seen: map[string]time.Time{},
 		img: newImageFetcher(cfg.ImageHosts, int64(cfg.ImageMaxBytes)), files: newFileFetcher(cfg.FileHosts, int64(cfg.FileMaxBytes)), imageSlots: make(chan struct{}, cfg.ImageMaxInflight)}
 	b.base, b.stop = context.WithCancel(context.Background())
-	// SSRF: KHÔNG theo chuyển hướng — 3xx từ host được phép có thể trỏ ra host ngoài danh sách. 3xx được coi là lỗi không thử lại.
+
 	b.client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	switch cfg.Mode {
 	case "eais":
@@ -113,11 +104,6 @@ func newBridge(cfg config, log *slog.Logger) *bridge {
 	return b
 }
 
-// answererFor chọn bộ trả lời theo phòng. Lượt có ảnh (attachments kind=image) ở phòng trong IMAGE_ROOMS — kể cả phòng EAIS (D-KO-ANH) — đi bộ trả lời ảnh,
-// trước mọi luật dưới: câu cố định "chỉ lời gọi" / "trỏ ảnh" nói "chưa xem được ảnh", sai khi đã có ảnh. Phòng trong EAIS_ROOMS luôn hỏi EAIS trước —
-// EAIS lỗi thì process gửi câu bận, KHÔNG BAO GIỜ rơi về model. Chỉ khi EAIS_FALLBACK_LLM=1 và EAIS trả lời "không có tài liệu / ngoài phạm vi" thì phòng đó hỏi tiếp model (eaisAnswerer.fallback);
-// lịch sử llm vì vậy có lượt của phòng EAIS (lượt đã giao, xem eaisAnswerer.delivered). Phòng khác dùng bộ của MODE. Mỗi việc một eaisAnswerer (giữ trạng thái
-// dự phòng của việc đó). Tra theo id đã bỏ số 0 đứng đầu: bên chat dùng id số (int64), "02" là phòng 2 — tra nguyên văn thì câu đó đi model.
 func (b *bridge) answererFor(in inbound) answerer {
 	room := strings.TrimLeft(in.ConversationID, "0")
 	var urls []string
@@ -128,15 +114,14 @@ func (b *bridge) answererFor(in inbound) answerer {
 	if b.cfg.FileRooms[room] {
 		files = in.fileAttachments()
 	}
-	// Câu trỏ ngược / đối chiếu / đính chính ở phòng FILE_ROOMS (A4): đường hội thoại — tệp của người hỏi trong FILE_ROOM_WINDOW + lịch sử phòng, không
-	// hỏi EAIS /v1/ask. Không tìm được tệp nào thì đi như câu thường (next).
+
 	convBy := ""
 	if b.cfg.FileRooms[room] && b.cfg.FileRoomWindow > 0 && b.room != nil {
 		convBy = backRefMatch(in.Question, len(urls)+len(files) > 0)
 	}
 	conv := convBy != ""
 	if len(urls) > 0 || len(files) > 0 || conv {
-		llm, _ := b.ans.(*llmAnswerer) // loadConfig: IMAGE_ROOMS / FILE_ROOMS cần MODE=llm
+		llm, _ := b.ans.(*llmAnswerer)
 		a := &imageAnswerer{b: b, llm: llm, urls: urls, files: files, conv: conv, convBy: convBy}
 		if len(urls)+len(files) == 0 {
 			a.next = b.textAnswererFor(in)
@@ -146,46 +131,38 @@ func (b *bridge) answererFor(in inbound) answerer {
 	return b.textAnswererFor(in)
 }
 
-// textAnswererFor: bộ trả lời của lượt không có ảnh / tệp (phần sau của answererFor).
 func (b *bridge) textAnswererFor(in inbound) answerer {
-	if callOnly(in.Question) { // chỉ là lời gọi bot (mọi phòng, mọi chế độ): không hỏi EAIS hay model
+	if callOnly(in.Question) {
 		return fixedAnswer{b.cfg.CallOnlyReply, "call_only"}
 	}
-	if refersToImage(in.Question) { // trỏ tới ảnh kèm theo mà payload không mang ảnh: không hỏi EAIS hay model
+	if refersToImage(in.Question) {
 		return fixedAnswer{b.cfg.ImageRefReply, "image_ref"}
 	}
 	if b.cfg.EAISRooms[strings.TrimLeft(in.ConversationID, "0")] {
 		e := &eaisAnswerer{b: b}
 		if b.cfg.EAISFallbackLLM {
-			e.llm, _ = b.ans.(*llmAnswerer) // loadConfig: cờ cần EAIS_ROOMS, mà EAIS_ROOMS cần MODE=llm
+			e.llm, _ = b.ans.(*llmAnswerer)
 		}
 		return e
 	}
 	return b.ans
 }
 
-// imageAnswerer (KO-17) trả lời lượt có ảnh: tải ảnh (imageFetcher, trong trần IMAGE_MAX_INFLIGHT), hỏi model MỘT lượt với lời dặn vai + IMAGE_SYSTEM_PROMPT,
-// lịch sử phòng, câu hỏi (đã bỏ @bot, gắn nhãn người nói) và ảnh base64; gắn IMAGE_LABEL ở dòng đầu tin đầu. KHÔNG BAO GIỜ trả lời như thể không có ảnh, không
-// rơi về EAIS: tải lỗi, model lỗi hay rỗng ⇒ IMAGE_FAIL_REPLY. Câu hỏi có chuỗi giống bí mật ⇒ imageSecretAnswer, 0 lần tải, 0 lời gọi model. Mỗi việc một
-// bộ (answererFor); hết chỗ IMAGE_MAX_INFLIGHT ⇒ lỗi ngay (process gửi câu bận), không chờ; ok = lượt có câu model (delivered chỉ ghi lịch sử khi đó). Một dòng log "ảnh" mỗi lượt: số ảnh, host, tổng byte, ms tải, kết quả,
-// lỗi — không URL đầy đủ, không nội dung.
 type imageAnswerer struct {
 	b     *bridge
 	llm   *llmAnswerer
 	urls  []string
-	files []attachment // tệp (đường tệp): rút chữ đưa vào phần chữ của lượt
-	// conv: đường hội thoại (A4) — thêm tệp của người hỏi trong FILE_ROOM_WINDOW, lời dặn hội thoại, nhãn hội thoại, không trả từng câu; có tệp ở phòng
-	// EAIS thì tra kho (/v1/evidence, addKho) như đường tệp — KHÔNG hỏi /v1/ask.
+	files []attachment
+
 	conv      bool
-	convBy    string          // cụm trỏ ngược đã khớp (nhật ký lượt)
-	next      answerer        // conv mà không có tệp nào (kể cả từ DB): trả lời như câu thường bằng bộ này
-	delegated bool            // lượt đã giao cho next
-	fromRoom  map[string]bool // message_id của tệp lấy theo cửa sổ phòng (nhật ký lượt)
-	label     string          // nhãn đã gắn (delivered bỏ nó trước khi ghi lịch sử)
+	convBy    string
+	next      answerer
+	delegated bool
+	fromRoom  map[string]bool
+	label     string
 	ok        bool
 }
 
-// imageCodePrompt: lượt ngắn đọc MÃ trong ảnh (A1) — mã chỉ nằm trong ảnh công thức / TDS thì tra kho mới thấy (02/11: U-6299, U-6920, SG-120W… không được tra).
 const imageCodePrompt = "Bạn đọc ảnh để lấy mã. Liệt kê mọi mã nguyên liệu, mã sản phẩm, mã có chữ và số (vd. dạng AB-123, AB123) thấy trong các ảnh, " +
 	"mỗi dòng một mã, không giải thích, không đánh số. Không thấy mã nào thì trả lời KHÔNG CÓ."
 
@@ -230,7 +207,7 @@ func (a *imageAnswerer) ask(ctx context.Context, in inbound) (string, string, er
 	select {
 	case a.b.imageSlots <- struct{}{}:
 		defer func() { <-a.b.imageSlots }()
-	default: // hết chỗ: báo bận NGAY — chờ chỗ là giữ worker, câu chữ của phòng khác kẹt sau lượt ảnh
+	default:
 		result = "hết chỗ tải ảnh"
 		return "", "", errors.New("hết chỗ tải ảnh (IMAGE_MAX_INFLIGHT)")
 	}
@@ -247,7 +224,7 @@ func (a *imageAnswerer) ask(ctx context.Context, in inbound) (string, string, er
 	if len(in.Context) > 0 {
 		text = "Các tin người hỏi gửi ngay trước (cũ → mới):\n" + defuse(strings.Join(in.Context, "\n")) + "\n\n" + text
 	}
-	if len(a.files) > 0 || a.conv { // đường tệp / hội thoại: lời dặn chuyên gia, định dạng đủ ý, mức suy luận theo cấu hình (A6)
+	if len(a.files) > 0 || a.conv {
 		system, note, effort = cfg.ExpertPrompt, expertFormatNote, cfg.FileEffort
 	}
 	if len(a.urls) > 0 {
@@ -276,7 +253,7 @@ func (a *imageAnswerer) ask(ctx context.Context, in inbound) (string, string, er
 			if err != nil {
 				tf.Err = err.Error()
 				t.do(func(t *turnLog) { t.Files = append(t.Files, tf) })
-				if a.conv { // đường hội thoại: tệp cũ (URL có thể hết hạn) lỗi thì bỏ tệp đó, còn lịch sử + tệp khác — không bỏ cả lượt
+				if a.conv {
 					a.b.log.Warn("tệp phòng", "message_id", in.MessageID, "kết quả", "bỏ tệp lỗi", "lỗi", err.Error())
 					continue
 				}
@@ -297,9 +274,9 @@ func (a *imageAnswerer) ask(ctx context.Context, in inbound) (string, string, er
 		fileRunes, fetchMS = maxFileRunes-left, time.Since(start).Milliseconds()
 		t.stage("tải + rút tệp", start)
 	}
-	haystack := append([]string{in.Question, strings.Join(in.Context, "\n")}, fileTexts...) // A8: ngữ cảnh đã đưa model
+	haystack := append([]string{in.Question, strings.Join(in.Context, "\n")}, fileTexts...)
 	eaisRoom := cfg.EAISRooms[strings.TrimLeft(in.ConversationID, "0")]
-	// addKho: phòng EAIS — thêm đoạn tài liệu đã nạp cho các mã + từng câu trong tệp (đường tệp và đường hội thoại có tệp dùng chung)
+
 	addKho := func(codes []string, label string, path string) {
 		qs := khoQueries(in.Question, fileTexts, codes...)
 		ks := time.Now()
@@ -335,20 +312,20 @@ func (a *imageAnswerer) ask(ctx context.Context, in inbound) (string, string, er
 		}
 		exam := examQuestions(fileTexts)
 		want, back := wantsAnswers(in.Question), refersBack(in.Question, true)
-		if len(exam) >= 3 && len(exam) <= maxExamQuestions && want && !back { // đối chiếu / đính chính không phải lệnh trả lời đề (kể cả khi đường hội thoại tắt)
+		if len(exam) >= 3 && len(exam) <= maxExamQuestions && want && !back {
 			ans, err := a.perQuestion(ctx, in, exam, codes, eaisRoom, text, system, effort, uris, haystack)
 			if result = "trả từng câu"; err != nil {
 				result, cause = "trả từng câu: mọi câu lỗi", err.Error()
 			}
 			return ans, "", nil
 		}
-		if len(exam) > 0 { // có câu đánh số mà không trả từng câu: ghi vì sao (debug "sao đề 13 câu chỉ ra một khối")
+		if len(exam) > 0 {
 			a.b.log.Info("từng câu", "message_id", in.MessageID, "kết quả", "không", "số câu", len(exam), "đòi trả lời", want, "trỏ ngược", back)
 			t.do(func(t *turnLog) {
 				t.Why += fmt.Sprintf("; không trả từng câu: %d câu đánh số (cần 3–%d), đòi trả lời=%v, trỏ ngược=%v", len(exam), maxExamQuestions, want, back)
 			})
 		}
-		if eaisRoom { // phòng EAIS: thêm đoạn tài liệu đã nạp cho từng câu trong tệp
+		if eaisRoom {
 			addKho(codes, cfg.FileKhoLabel, "tệp + kho")
 		}
 	}
@@ -367,12 +344,12 @@ func (a *imageAnswerer) ask(ctx context.Context, in inbound) (string, string, er
 	case err != nil:
 		result, cause = "model lỗi", err.Error()
 		return cfg.ImageFailReply, "", nil
-	case len(splitParts(ans)) == 0: // rỗng, hoặc chỉ markdown: gửi đi chỉ còn cái nhãn
+	case len(splitParts(ans)) == 0:
 		result = "model rỗng"
 		return cfg.ImageFailReply, "", nil
 	}
 	a.ok = true
-	if len(a.files) > 0 || a.conv { // A8: đường tệp / hội thoại không qua S9 của EAIS
+	if len(a.files) > 0 || a.conv {
 		if nums := unverifiedNumbers(ans, haystack...); len(nums) > 0 {
 			if note := unverifiedNote(nums, len(uris) > 0); note != "" {
 				ans += "\n\n" + note
@@ -384,8 +361,6 @@ func (a *imageAnswerer) ask(ctx context.Context, in inbound) (string, string, er
 	return a.label + "\n" + ans, "", nil
 }
 
-// roomFiles (A4) thêm tệp của chính người hỏi gửi trong FILE_ROOM_WINDOW (DB chat) vào tệp của lượt: bỏ trùng theo message_id rồi theo tên tệp (gửi lại
-// cùng tên thì giữ bản MỚI nhất), tối đa maxAttachments tệp mới nhất, xếp cũ → mới. DB lỗi: log, giữ tệp đang có.
 func (a *imageAnswerer) roomFiles(ctx context.Context, in inbound) {
 	start := time.Now()
 	fs, err := a.b.room.files(ctx, in, a.b.cfg.FileRoomWindow)
@@ -399,7 +374,7 @@ func (a *imageAnswerer) roomFiles(ctx context.Context, in inbound) {
 		a.fromRoom[f.MessageID] = true
 	}
 	all := append(slices.Clone(a.files), fs...)
-	slices.SortStableFunc(all, func(x, y attachment) int { return strings.Compare(y.SentAt, x.SentAt) }) // RFC3339 UTC: so chuỗi = so giờ; mới trước
+	slices.SortStableFunc(all, func(x, y attachment) int { return strings.Compare(y.SentAt, x.SentAt) })
 	var keep []attachment
 	var ids, names []string
 	for _, f := range all {
@@ -413,8 +388,6 @@ func (a *imageAnswerer) roomFiles(ctx context.Context, in inbound) {
 	a.files = keep
 }
 
-// imageCodes (A1): một lượt model ngắn đọc mã trong ảnh (ảnh chat + ảnh dán trong tệp), mức suy luận thấp khi cấu hình có gửi mức suy luận. Lỗi: log, lượt đi
-// tiếp không có mã từ ảnh.
 func (a *imageAnswerer) imageCodes(ctx context.Context, in inbound, uris []string) []string {
 	if len(uris) == 0 {
 		return nil
@@ -443,8 +416,6 @@ func (a *imageAnswerer) imageCodes(ctx context.Context, in inbound, uris []strin
 	return codes
 }
 
-// delivered ghi lượt ảnh đã giao vào lịch sử llm của phòng: câu hỏi gắn nhãn + chữ đã giao bỏ IMAGE_LABEL — không ảnh, không base64, không URL. Như phòng
-// EAIS (KO-16): câu hỏi hay câu giao có chuỗi giống bí mật (model có thể đọc ra từ ảnh) thì không ghi.
 func (a *imageAnswerer) delivered(in inbound, answer string) {
 	if a.delegated {
 		a.next.delivered(in, answer)
@@ -471,8 +442,6 @@ func (b *bridge) handler() http.Handler {
 	return mux
 }
 
-// webhook: xác thực → giải mã chặt → kiểm hợp đồng + host callback → chống trùng + đưa vào hàng đợi → 202.
-// Log CHỈ mã trạng thái, thời gian, message_id ĐÃ kiểm và lý do từ chối — không câu hỏi, không request_id, không callback_url, không token.
 func (b *bridge) webhook(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	status, msgID, reason := b.accept(w, r)
@@ -504,7 +473,7 @@ func (b *bridge) accept(w http.ResponseWriter, r *http.Request) (status int, msg
 	if err := in.validate(time.Now()); err != nil {
 		return fail(http.StatusBadRequest, err.Error())
 	}
-	msgID = in.MessageID // chỉ sau khi kiểm: message_id chưa kiểm là chữ tuỳ ý (nội dung, xuống dòng giả dòng log)
+	msgID = in.MessageID
 	if err := b.callbackAllowed(in.CallbackURL); err != nil {
 		return fail(http.StatusBadRequest, err.Error())
 	}
@@ -515,18 +484,17 @@ func (b *bridge) accept(w http.ResponseWriter, r *http.Request) (status int, msg
 		return fail(http.StatusServiceUnavailable, "bộ nhớ chống trùng đầy, thử lại sau")
 	case admitClosed:
 		return fail(http.StatusServiceUnavailable, "cầu đang tắt")
-	case admitDuplicate: // bên chat gửi lại (vd. mất phản hồi 202): xác nhận đã nhận, KHÔNG xử lý lần hai
+	case admitDuplicate:
 		writeJSON(w, http.StatusAccepted, map[string]string{"status": "duplicate"})
 		return http.StatusAccepted, msgID, "request_id trùng, bỏ qua"
 	}
-	if len(in.Dropped) > 0 { // tệp sai khuôn bị bỏ, câu hỏi vẫn nhận (parseAttachments): đếm được bằng grep "tệp bị bỏ"
+	if len(in.Dropped) > 0 {
 		b.log.Warn("tệp bị bỏ", "message_id", msgID, "số tệp giữ", len(in.Attachments), "lý do", strings.Join(in.Dropped, "; "))
 	}
 	writeJSON(w, http.StatusAccepted, map[string]string{"status": "accepted"})
 	return http.StatusAccepted, msgID, ""
 }
 
-// authorized so khoá Bearer theo hằng thời gian (so băm sha256 nên độ dài khoá cũng không lộ qua thời gian).
 func (b *bridge) authorized(header string) bool {
 	const scheme = "bearer "
 	if len(header) <= len(scheme) || !strings.EqualFold(header[:len(scheme)], scheme) {
@@ -536,8 +504,6 @@ func (b *bridge) authorized(header string) bool {
 	return subtle.ConstantTimeCompare(got[:], b.keyHash[:]) == 1
 }
 
-// callbackAllowed: chống SSRF. callback_url phải là https, hoặc http tới IP loopback viết bằng số; không userinfo; host:port (cổng mặc định
-// theo scheme) khớp ĐÚNG một mục của EAIS_CHATBRIDGE_CALLBACK_HOSTS. Lời lỗi không nhắc lại URL (có thể mang bí mật ở query).
 func (b *bridge) callbackAllowed(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Opaque != "" || u.User != nil || u.Host == "" {
@@ -562,7 +528,6 @@ func (b *bridge) callbackAllowed(raw string) error {
 	return nil
 }
 
-// isLoopbackIP chỉ nhận IP loopback viết bằng số. Không nhận tên ("localhost"): tên đi qua phân giải, mà phân giải không do cầu kiểm.
 func isLoopbackIP(host string) bool {
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
@@ -578,8 +543,6 @@ const (
 	admitClosed
 )
 
-// admit: chống trùng request_id (nhớ tới expires_at của nó) rồi đưa việc vào hàng đợi. Hàng đợi đầy hoặc bộ nhớ chống trùng đầy (sau khi
-// dọn mục hết hạn) thì 503 và KHÔNG ghi nhớ request_id — bên chat gửi lại sau thì vẫn được xử lý.
 func (b *bridge) admit(in inbound) admitResult {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -612,7 +575,6 @@ func (b *bridge) admit(in inbound) admitResult {
 	return admitOK
 }
 
-// worker lấy việc từ hàng đợi và xử lý. Cầu tắt (b.stop) thì thoát; việc còn trong hàng đợi bị bỏ (drop).
 func (b *bridge) worker() {
 	for {
 		select {
@@ -631,7 +593,6 @@ func (b *bridge) worker() {
 	}
 }
 
-// drop bỏ một việc vì cầu đang tắt: đếm vào dropped và ghi dòng kết cục của nó.
 func (b *bridge) drop(in inbound) {
 	b.dropped.Add(1)
 	b.log.Warn("việc xong", "message_id", in.MessageID, "kết cục", "dropped_shutdown")
@@ -639,34 +600,33 @@ func (b *bridge) drop(in inbound) {
 	b.wg.Done()
 }
 
-// process hỏi bộ trả lời cho một việc rồi gửi callback ở goroutine riêng. Một dòng log kết cục mỗi việc (đếm được bằng grep "việc xong").
 func (b *bridge) process(in inbound) {
 	start := time.Now()
-	if b.base.Err() != nil { // cầu đã tắt mà select của worker vẫn lấy việc từ hàng đợi
+	if b.base.Err() != nil {
 		b.drop(in)
 		return
 	}
-	if !start.Before(in.ExpiresAt) { // chờ trong hàng đợi tới quá hạn: không hỏi, không gửi
+	if !start.Before(in.ExpiresAt) {
 		b.log.Warn("việc xong", "message_id", in.MessageID, "kết cục", "expired", "ms", 0)
 		b.writeTurn(newTurn(in, start), "expired", start)
 		b.wg.Done()
 		return
 	}
-	in.Question = dropCallTag(in.Question) // trước MỌI nơi dùng câu hỏi: EAIS, model, lượt dự phòng, lịch sử
+	in.Question = dropCallTag(in.Question)
 	t := newTurn(in, start)
 	ctx, cancel := context.WithDeadline(withTurn(b.base, t), in.ExpiresAt.Add(-b.reserve))
 	es := time.Now()
 	b.enrich(ctx, &in)
 	t.stage("ngữ cảnh DB", es)
 	if len(in.Attachments) == 0 && callOnly(in.Question) && len(in.Context) > 0 {
-		in.Question = strings.Join(in.Context, "\n") // chỉ gọi bot sau vài tin hỏi: các tin đó là câu hỏi
+		in.Question = strings.Join(in.Context, "\n")
 		t.do(func(t *turnLog) { t.Question = in.Question })
 	}
 	a := b.answererFor(in)
 	t.do(func(t *turnLog) { t.Path = pathOf(a) })
 	answer, traceID, err := a.ask(ctx, in)
 	cancel()
-	ra := a // bộ đã thật sự trả lời: lượt hội thoại không có tệp giao cho next (thường là EAIS)
+	ra := a
 	if ia, ok := a.(*imageAnswerer); ok && ia.delegated {
 		ra = ia.next
 	}
@@ -695,8 +655,7 @@ func (b *bridge) process(in inbound) {
 	if err == nil {
 		cut = cutCount(splitParts(answer), parts)
 	}
-	// Worker rảnh NGAY khi có câu trả lời: gửi lại callback có thể kéo tới expires_at; giữ worker trong lúc đó thì bên chat sập một lúc là
-	// hàng đợi kẹt. Chỉ chờ khi đủ maxSending việc đang gửi.
+
 	select {
 	case b.sending <- struct{}{}:
 	case <-b.base.Done():
@@ -709,7 +668,6 @@ func (b *bridge) process(in inbound) {
 	go b.deliver(in, a, t, body, parts, cut, outcome, cause, traceID, start)
 }
 
-// pathOf: tên đường đi của bộ trả lời cho nhật ký lượt (imageAnswerer tự ghi chi tiết hơn).
 func pathOf(a answerer) string {
 	switch a := a.(type) {
 	case fixedAnswer:
@@ -727,7 +685,6 @@ func pathOf(a answerer) string {
 	return "?"
 }
 
-// deliver gửi callback, lưu lịch sử khi bên chat đã nhận (chỉ lượt trả lời thật; a là bộ trả lời đã hỏi việc này) và ghi dòng kết cục (cut = số tin bị trần byte cắt / bỏ).
 func (b *bridge) deliver(in inbound, a answerer, t *turnLog, body []byte, parts []string, cut int, outcome, cause, traceID string, start time.Time) {
 	defer b.wg.Done()
 	defer func() { <-b.sending }()
@@ -745,7 +702,7 @@ func (b *bridge) deliver(in inbound, a answerer, t *turnLog, body []byte, parts 
 	if cbErr != nil {
 		cbCause = cbErr.Error()
 	}
-	if errors.Is(cbErr, errShutdown) { // bị huỷ lúc tắt: cùng kết cục với việc bỏ trong hàng đợi, dù đã có câu trả lời hay câu bận
+	if errors.Is(cbErr, errShutdown) {
 		b.dropped.Add(1)
 		outcome = "dropped_shutdown"
 	}
@@ -765,15 +722,10 @@ var (
 	errShutdown = errors.New("cầu đang tắt, bỏ câu trả lời")
 )
 
-// callback POST thân {request_id, answers} (fitCallback) tới callback_url. 5xx hoặc lỗi mạng: nghỉ retryBase nhân đôi tới retryMax. 429: nghỉ
-// max(Retry-After, nhịp lùi đó), trần retryAfterMax — bên chat kiểm trần gửi TRƯỚC khi nhận ra tin trùng, nên mỗi lần gửi lại cả lô đốt lượt
-// cho cả tin đã nhận; chỉ chờ đúng Retry-After thì lô không bao giờ qua. Cả hai gửi lại ĐÚNG thân đó cho tới expires_at. 3xx / 4xx khác:
-// không gửi lại. Không bao giờ gửi sau expires_at: kiểm trước mỗi lần, và mỗi lần chạy dưới hạn expires_at (đang gửi dở mà tới hạn thì bị
-// huỷ). Cầu tắt (b.stop) thì dừng ngay, trả errShutdown.
 func (b *bridge) callback(in inbound, body []byte) (status, attempts int, err error) {
 	ctx, cancel := context.WithDeadline(b.base, in.ExpiresAt)
 	defer cancel()
-	stopped := func(cause error) error { // giữ lỗi của lần gửi cuối trong log: hết hạn vì bên chat sập hay vì mạng
+	stopped := func(cause error) error {
 		if err == nil {
 			return cause
 		}
@@ -792,7 +744,7 @@ func (b *bridge) callback(in inbound, body []byte) (status, attempts int, err er
 		switch {
 		case err == nil && status/100 == 2:
 			return status, attempts, nil
-		case err == nil && status == http.StatusTooManyRequests: // trần gửi tin của tài khoản bên chat: chờ rồi gửi lại
+		case err == nil && status == http.StatusTooManyRequests:
 			err = fmt.Errorf("callback trả 429")
 		case err == nil && status < 500:
 			return status, attempts, fmt.Errorf("callback trả %d, không thử lại", status)
@@ -803,7 +755,7 @@ func (b *bridge) callback(in inbound, body []byte) (status, attempts int, err er
 		if status == http.StatusTooManyRequests {
 			next = min(max(retry, wait), b.retryAfterMax)
 		}
-		// Nghỉ quá thời gian còn lại thì rút ngắn: còn MỘT lần thử cuối, bắt đầu trước hạn lastTry; hết chỗ cho lần đó thì thôi.
+
 		left := time.Until(in.ExpiresAt) - b.lastTry
 		if left <= 0 {
 			return status, attempts, stopped(errExpired)
@@ -819,8 +771,6 @@ func (b *bridge) callback(in inbound, body []byte) (status, attempts int, err er
 	}
 }
 
-// drain chờ mọi việc đã nhận xong tối đa grace; quá thì huỷ (worker, lời gọi model / EAIS, vòng gửi lại callback) rồi chờ chúng thoát. Trả số
-// việc bị bỏ vì tắt (còn trong hàng đợi, hoặc có câu trả lời mà chưa gửi được). Gọi SAU khi server HTTP đã dừng hẳn (serve trong main.go).
 func (b *bridge) drain(grace time.Duration) int64 {
 	b.mu.Lock()
 	b.closed = true
@@ -836,7 +786,6 @@ func (b *bridge) drain(grace time.Duration) int64 {
 	return b.dropped.Load()
 }
 
-// post gửi một lần; trả mã, Retry-After của phản hồi (0 nếu không có) và lỗi mạng.
 func (b *bridge) post(ctx context.Context, target string, body []byte) (int, time.Duration, error) {
 	ctx, cancel := context.WithTimeout(ctx, callbackTimeout)
 	defer cancel()
@@ -854,7 +803,6 @@ func (b *bridge) post(ctx context.Context, target string, body []byte) (int, tim
 	return resp.StatusCode, retryAfter(resp.Header.Get("Retry-After")), nil
 }
 
-// netErr bỏ URL khỏi lỗi của http.Client (url.Error in cả URL, mà callback_url có thể mang bí mật ở query).
 func netErr(err error) error {
 	var ue *url.Error
 	if errors.As(err, &ue) {
@@ -863,7 +811,6 @@ func netErr(err error) error {
 	return err
 }
 
-// marshalJSON như json.Marshal nhưng KHÔNG thoát < > & thành \u003c…: thân gửi đi (callback, model, EAIS) giữ nguyên chữ.
 func marshalJSON(v any) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -874,7 +821,6 @@ func marshalJSON(v any) ([]byte, error) {
 	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
 }
 
-// sleep nghỉ d, trả false nếu ctx hết trước.
 func sleep(ctx context.Context, d time.Duration) bool {
 	t := time.NewTimer(d)
 	defer t.Stop()

@@ -14,7 +14,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// vietLaiGia là lớp viết lại GIẢ, tất định: tra câu hỏi → kết quả; ghi lại mọi yêu cầu (để đếm lần gọi và xem model thấy gì).
 type vietLaiGia struct {
 	bang map[string]RewriteResult
 	loi  error
@@ -28,7 +27,6 @@ func (v *vietLaiGia) Rewrite(_ context.Context, req RewriteRequest) (RewriteResu
 
 func viet(qs ...string) RewriteResult { return RewriteResult{Questions: qs} }
 
-// S4 phải kể có / không dùng câu viết lại và vì sao.
 func s4Co(t *testing.T, out Outcome, chu ...string) {
 	t.Helper()
 	s4 := strings.Join(out.Decision.Why.Intent.Reasons, "\n")
@@ -39,8 +37,6 @@ func s4Co(t *testing.T, out Outcome, chu ...string) {
 	}
 }
 
-// B3: câu nói tự nhiên không có từ khoá của pack — luật S4 không nhận ra; lớp viết lại đề xuất câu độc lập có từ khoá, chạy lại S2–S4 trên
-// câu đó, trả lời TỪ TÀI LIỆU (S8 trích). Đúng một lần gọi; bản ghi giữ câu hỏi gốc; vết S4 kể câu gốc, câu viết lại, đã dùng.
 func TestVietLaiCauKhongTuKhoa(t *testing.T) {
 	a, _ := soTayAsk(t)
 	v := &vietLaiGia{bang: map[string]RewriteResult{
@@ -64,8 +60,6 @@ func TestVietLaiCauKhongTuKhoa(t *testing.T) {
 	}
 }
 
-// B3: câu NỐI TIẾP — lịch sử của cùng hội thoại đi vào yêu cầu viết lại; cả câu luật đã nhận ra ý định tri thức ("mật khẩu …") mà hội thoại có
-// lượt trước cũng được viết lại. Lượt nào có câu trả lời cũng được ghi vào lịch sử (câu gốc, câu giao). Người khác / hội thoại khác không thấy lịch sử này.
 func TestVietLaiNoiTiep(t *testing.T) {
 	a, _ := soTayAsk(t)
 	h := NewMemoryHistory(5)
@@ -106,8 +100,6 @@ func TestVietLaiNoiTiep(t *testing.T) {
 	}
 }
 
-// Rào của câu viết lại: chữ số không có trong câu gốc hay lịch sử (số là dữ kiện), quá 3 câu, câu quá 300 ký tự, câu rỗng, danh sách rỗng ⇒ KHÔNG dùng, đi tiếp như
-// cũ (OUT_OF_SCOPE như khi không có lớp viết lại), vết S4 nói lý do. Câu viết lại không nhận ra ý định tri thức nào ⇒ cũng giữ câu gốc.
 func TestVietLaiBiLoai(t *testing.T) {
 	cau := "Còn bản trước đó thì sao?"
 	goc, _ := soTayAsk(t)
@@ -140,8 +132,6 @@ func TestVietLaiBiLoai(t *testing.T) {
 	}
 }
 
-// Lỗi BÊN THỨ BA của lớp viết lại (hết hạn mức, quá giờ, đầu ra rác) không đổi thành "không có" hay lỗi lượt: giữ đường cũ, ghi vết. Lỗi khác (mã, hạ tầng)
-// làm hỏng lượt như ở dự phòng S4.
 func TestVietLaiLoi(t *testing.T) {
 	cau := "Muốn nghỉ 3 ngày thì phải báo trước mấy hôm?"
 	a, _ := soTayAsk(t)
@@ -157,14 +147,12 @@ func TestVietLaiLoi(t *testing.T) {
 	}
 }
 
-// Không cần thì không gọi model (route không cần model không gọi model, CLAUDE.md §11): câu tri thức luật đã nhận ra mà chưa có lượt trước; câu số liệu kể cả khi
-// hội thoại có lượt trước. Lớp viết lại nil (mặc định) và lịch sử nil: hành vi y như cũ.
 func TestVietLaiKhongGoiKhiKhongCan(t *testing.T) {
 	a, _ := soTayAsk(t)
 	v := &vietLaiGia{}
 	a.Deps.Rewriter = v
 	hoiSoTay(t, a, "nhan-vien", "c1", "Quy trình xin nghỉ phép năm phải gửi đơn trước bao lâu?")
-	hoiSoTay(t, a, "nhan-vien", "c1", "Giá vàng hôm nay bao nhiêu?") // không nhận ra ý định: được gọi
+	hoiSoTay(t, a, "nhan-vien", "c1", "Giá vàng hôm nay bao nhiêu?")
 	if len(v.reqs) != 1 {
 		t.Errorf("chỉ câu luật không nhận ra mới gọi viết lại khi chưa có lịch sử: %d lần", len(v.reqs))
 	}
@@ -193,10 +181,9 @@ func TestVietLaiKhongGoiKhiKhongCan(t *testing.T) {
 	}
 }
 
-// Câu viết lại NHIỀU câu: trả lời theo cơ chế nhiều ý (B2), vết S6 nói các ý đến từ câu viết lại.
 func TestVietLaiNhieuCau(t *testing.T) {
 	a, _ := soTayAsk(t)
-	cau := "Xin nghỉ với đổi pass admin thì sao?" // không từ khoá nào của pack: luật không nhận ra
+	cau := "Xin nghỉ với đổi pass admin thì sao?"
 	a.Deps.Rewriter = &vietLaiGia{bang: map[string]RewriteResult{cau: viet("Quy trình nghỉ phép phải gửi đơn trước bao lâu?", "Mật khẩu tài khoản quản trị phải đổi sau bao nhiêu ngày?")}}
 	out := hoiSoTay(t, a, "quan-tri", "c1", cau)
 	if out.Response.Outcome != contracts.OutcomeResolved || !strings.Contains(out.Response.Answer, "5 ngày làm việc") || !strings.Contains(out.Response.Answer, "90 ngày") {
@@ -207,7 +194,6 @@ func TestVietLaiNhieuCau(t *testing.T) {
 	}
 }
 
-// Phát lại không ghi vào lịch sử hội thoại (không đẻ hội thoại "replay").
 func TestReplayKhongGhiLichSu(t *testing.T) {
 	a, _ := soTayAsk(t)
 	h := NewMemoryHistory(5)
@@ -221,7 +207,6 @@ func TestReplayKhongGhiLichSu(t *testing.T) {
 	}
 }
 
-// Lịch sử trong bộ nhớ: giữ maxTurns lượt gần nhất theo thứ tự cũ → mới; quá trần số hội thoại thì bỏ hội thoại lâu nhất không có lượt mới.
 func TestMemoryHistory(t *testing.T) {
 	ctx := context.Background()
 	h := NewMemoryHistory(2)
@@ -236,7 +221,7 @@ func TestMemoryHistory(t *testing.T) {
 		t.Errorf("n = 1: %+v", got)
 	}
 	_ = h.Append(ctx, "t", "u", "c2", Turn{Question: "x"})
-	_ = h.Append(ctx, "t", "u", "c1", Turn{Question: "q3"}) // c1 mới có lượt: c2 thành hội thoại lâu nhất
+	_ = h.Append(ctx, "t", "u", "c1", Turn{Question: "q3"})
 	_ = h.Append(ctx, "t", "u", "c3", Turn{Question: "y"})
 	if got, _ := h.Recent(ctx, "t", "u", "c2", 5); len(got) != 0 {
 		t.Errorf("quá trần 2 hội thoại: c2 phải bị bỏ, còn %+v", got)
@@ -246,7 +231,6 @@ func TestMemoryHistory(t *testing.T) {
 	}
 }
 
-// Câu viết lại mà luật nhận ra là ý định SỐ LIỆU thì không dùng (như dự phòng S4: model không đẩy câu sang route số liệu) — lượt đi như khi không có lớp viết lại.
 func TestVietLaiKhongDayVaoSoLieu(t *testing.T) {
 	cau := "Còn hôm nay thì sao?"
 	goc := vetAsk(t)
@@ -270,8 +254,6 @@ func TestVietLaiKhongDayVaoSoLieu(t *testing.T) {
 	s4Co(t, out, "→ không dùng:", "không nhận ra ý định tri thức nào")
 }
 
-// Không gọi / không dùng lớp viết lại cho câu hỏi LƯỢNG mà luật không nhận ra (tài liệu không phải nguồn của số, P4 — như dự phòng S4), và không dùng câu viết lại
-// thành ý định người hỏi không có capability: câu "ngoài phạm vi" không được đổi thành câu "không có quyền" (lộ ý định, S4AS-08).
 func TestVietLaiCauLuongVaQuyen(t *testing.T) {
 	s := vetAsk(t)
 	sv := &vietLaiGia{bang: map[string]RewriteResult{"Giá vàng hôm nay bao nhiêu?": viet("Quy trình xử lý chênh lệch nhiên liệu là gì?")}}
@@ -292,7 +274,6 @@ func TestVietLaiCauLuongVaQuyen(t *testing.T) {
 	}
 }
 
-// lichSuHong là lịch sử luôn lỗi hạ tầng.
 type lichSuHong struct{}
 
 func (lichSuHong) Recent(context.Context, contracts.TenantID, string, string, int) ([]Turn, error) {
@@ -302,7 +283,6 @@ func (lichSuHong) Append(context.Context, contracts.TenantID, string, string, Tu
 	return contracts.Label(contracts.Infra("lich-su"), errors.New("hỏng"))
 }
 
-// Lịch sử lỗi: đọc lỗi (trước khi có câu trả lời) làm hỏng lượt như lỗi hạ tầng khác; ghi lỗi (câu trả lời đã có) thì vẫn giao câu, vết S10 nói rõ.
 func TestLichSuLoi(t *testing.T) {
 	a, _ := soTayAsk(t)
 	a.Deps.Rewriter, a.Deps.History = &vietLaiGia{}, lichSuHong{}
@@ -316,8 +296,6 @@ func TestLichSuLoi(t *testing.T) {
 	}
 }
 
-// Lớp viết lại nhận từ khoá các ý định tri thức người hỏi được dùng (từ vựng của pack) — đo thật 26/10: thiếu nó, model viết "xin nghỉ" / "ai ký"
-// đúng nghĩa mà luật S4 không nhận ra.
 func TestVietLaiNhanTuVungCuaPack(t *testing.T) {
 	a, _ := soTayAsk(t)
 	v := &vietLaiGia{bang: map[string]RewriteResult{}}
@@ -328,11 +306,9 @@ func TestVietLaiNhanTuVungCuaPack(t *testing.T) {
 	}
 }
 
-// Thứ tự S4 khi bật cả dự phòng S4 lẫn lớp viết lại: câu MỞ hội thoại mà luật không nhận ra thì dò chỉ mục TRƯỚC — dò bắt được thì KHÔNG gọi model
-// (đo 26/10: viết lại trước dò đổi 2 câu đúng thành sai trên bộ phát triển). Câu NỐI TIẾP (có lịch sử) thì viết lại trước.
 func TestVietLaiSauDuPhongKhiMoHoiThoai(t *testing.T) {
 	a, _ := soTayAsk(t)
-	const cau = "Nghỉ ốm đột xuất thì báo cho ai?" // không từ khoá ý định; chỉ mục có đoạn trả lời
+	const cau = "Nghỉ ốm đột xuất thì báo cho ai?"
 	v := &vietLaiGia{bang: map[string]RewriteResult{cau: viet("Theo quy trình nghỉ phép, nghỉ ốm đột xuất thì báo ai?")}}
 	a.Deps.Rewriter, a.Deps.History = v, NewMemoryHistory(5)
 	a.Deps.IntentFallback = KnowledgeProbe{Knowledge: a.Deps.Knowledge, Name: "hoi_so_tay"}
@@ -348,18 +324,13 @@ func TestVietLaiSauDuPhongKhiMoHoiThoai(t *testing.T) {
 	}
 }
 
-// Soát độc lập 26/10 — rào của lớp viết lại và lịch sử:
-// - chữ số ngoài 0–9 (toàn chiều rộng) trong câu viết lại bị loại;
-// - câu viết lại tự thêm mốc thời gian không làm đổi ngày hỏi tài liệu (mốc chỉ lấy từ câu người hỏi gõ);
-// - người hỏi không dùng được ý định tri thức nào thì không gọi model; câu mang chuỗi giống bí mật không gửi ra ngoài;
-// - chỉ lượt route tri thức vào lịch sử (lượt khác có thể mang số nghiệp vụ); phát lại không gọi model.
 func TestVietLaiRaoSoatDocLap(t *testing.T) {
 	if _, why := checkRewrite("câu", nil, []string{"Quy trình nghỉ phép năm ２０２５ thế nào?"}); !strings.Contains(why, "ngoài 0–9") {
 		t.Errorf("chữ số toàn chiều rộng phải bị loại, được %q", why)
 	}
 	a, _ := soTayAsk(t)
 	const goc = "Muốn nghỉ thì phải báo trước mấy hôm?"
-	// mốc do model thêm vào câu viết lại không đổi ngày hỏi: knowledgeAsOf chỉ nhận mốc có trong câu người hỏi gõ
+
 	now := time.Date(2026, 10, 20, 10, 0, 0, 0, time.UTC)
 	in := a.RT.Normalizer.Normalize("Năm 2025, quy trình nghỉ phép phải gửi đơn trước bao lâu?", normalization.Options{Now: now})
 	if d, _ := knowledgeAsOf(in, now, in.Raw); d.Year() != 2025 {
@@ -384,13 +355,12 @@ func TestVietLaiRaoSoatDocLap(t *testing.T) {
 	if len(v.reqs) != 0 {
 		t.Errorf("câu mang bí mật không được gửi ra model, được %d lần", len(v.reqs))
 	}
-	hoiSoTay(t, a, "nhan-vien", "c4", "Thời tiết hôm nay thế nào?") // ngoài phạm vi: route không phải tri thức
+	hoiSoTay(t, a, "nhan-vien", "c4", "Thời tiết hôm nay thế nào?")
 	if got, _ := h.Recent(context.Background(), contracts.TenantID(a.RT.Meta.Tenant), "u-nhan-vien", "c4", 5); len(got) != 0 {
 		t.Errorf("lượt không phải route tri thức không được vào lịch sử, được %+v", got)
 	}
 }
 
-// Câu nêu năm làm ĐIỀU KIỆN bên trong ("vào làm năm 2025") không đổi ngày hỏi: trả bản đang hiệu lực (soát độc lập 26/10).
 func TestMocLamDieuKienKhongDoiNgayHoi(t *testing.T) {
 	a, _ := soTayAsk(t)
 	out := hoiSoTay(t, a, "nhan-vien", "c", "Nhân viên vào làm năm 2025 thì nghỉ phép phải gửi đơn trước bao lâu?")
@@ -399,8 +369,6 @@ func TestMocLamDieuKienKhongDoiNgayHoi(t *testing.T) {
 	}
 }
 
-// Soát độc lập 26/10, vòng 2: (A) trả theo mốc thì câu giao NÓI RA; câu viết lại đưa năm điều kiện lên đầu không đổi ngày hỏi (xét "đứng đầu" trên câu người
-// hỏi gõ). (B) câu viết lại qua CÙNG cổng độ phủ như dự phòng S4 — chèn từ khoá của pack không giúp câu ngoài kho lọt; câu nối tiếp đúng vẫn được dùng.
 func TestVietLaiMocVaDoPhu(t *testing.T) {
 	a, _ := soTayAsk(t)
 	out := hoiSoTay(t, a, "nhan-vien", "m0", "Năm 2025, quy trình nghỉ phép phải gửi đơn trước bao lâu?")
@@ -427,8 +395,6 @@ func TestVietLaiMocVaDoPhu(t *testing.T) {
 	}
 }
 
-// (B) cổng độ phủ của câu viết lại trên kho mà chỉ mục LUÔN trả một đoạn (văn bản dài: "chữ nào cũng có"): đoạn chứa từ vựng của pack ("quy định") nhưng
-// không phủ nội dung câu hỏi ⇒ câu viết lại không được dùng; đếm cả từ vựng thì đoạn lại "phủ" ≥ 50% — vì vậy phải trừ từ vựng.
 func TestVietLaiDoPhuTruTuVung(t *testing.T) {
 	a, _ := soTayAsk(t)
 	r := truyDoan{"Quy định chung: hợp đồng kỳ hạn dài phải được lưu trữ."}
@@ -441,7 +407,6 @@ func TestVietLaiDoPhuTruTuVung(t *testing.T) {
 	}
 }
 
-// Câu viết lại NHIỀU Ý: mỗi ý qua rào riêng — ý không qua độ phủ không được trả lời bằng tài liệu; câu giao nói rõ ý đó chưa có (soát độc lập 26/10, vòng 3).
 func TestVietLaiNhieuYBoYKhongPhu(t *testing.T) {
 	a, _ := soTayAsk(t)
 	const dung, lac = "Theo quy trình nghỉ phép, nghỉ ốm đột xuất thì báo ai?", "Quy định giờ mở cửa căng tin là gì?"
@@ -455,12 +420,11 @@ func TestVietLaiNhieuYBoYKhongPhu(t *testing.T) {
 		strings.Contains(ans, "căng tin") {
 		t.Errorf("ý lạc phải bị loại và nói rõ còn ý chưa có (không chép chữ model), ý đúng vẫn trả lời: %s %q", out.Response.Outcome, ans)
 	}
-	s4Co(t, out, "→ bỏ “"+lac+"”") // vết S4 kể lý do bỏ ý lạc dù nó đứng TRƯỚC câu được dùng
+	s4Co(t, out, "→ bỏ “"+lac+"”")
 	v.bang[goc] = viet(dung, lac)
-	s4Co(t, hoiSoTay(t, a, "nhan-vien", "c2", goc), "→ bỏ “"+lac+"”") // và khi nó đứng SAU
+	s4Co(t, hoiSoTay(t, a, "nhan-vien", "c2", goc), "→ bỏ “"+lac+"”")
 }
 
-// truyTheoCau trả đúng một đoạn cho câu truy vấn khớp khoá (không khớp: không đoạn nào).
 type truyTheoCau map[string]string
 
 func (r truyTheoCau) Retrieve(_ context.Context, _ contracts.Principal, q string, _ int) ([]contracts.Evidence, error) {
@@ -470,12 +434,10 @@ func (r truyTheoCau) Retrieve(_ context.Context, _ contracts.Principal, q string
 	return nil, nil
 }
 
-// Ngưỡng phủ 0 (pack khai knowledge_fallback_min_cover: 0) chỉ tắt LUẬT PHỦ CHỮ: câu viết lại mà chỉ mục không trả đoạn nào vẫn bị bỏ
-// (cổng "không đoạn nào qua ngưỡng" của hoi_thoai.go) — soát độc lập 04/11: điều kiện cũ MinCover > 0 tắt luôn cả cổng này.
 func TestVietLaiDoPhu0VanCanDoan(t *testing.T) {
 	a, _ := soTayAsk(t)
 	const goc = "Nghỉ ốm đột xuất thì báo cho ai?"
-	r := truyTheoCau{} // chỉ mục không trả đoạn nào
+	r := truyTheoCau{}
 	v := &vietLaiGia{bang: map[string]RewriteResult{goc: viet("Theo quy trình nghỉ phép, nghỉ ốm đột xuất thì báo ai?")}}
 	a.Deps.Knowledge, a.Deps.Rewriter = r, v
 	a.Deps.IntentFallback = KnowledgeProbeFor(r, "hoi_so_tay", new(float64))

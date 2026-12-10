@@ -11,8 +11,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// I1 đầu–cuối trên PG: `eais ingest` thay toàn bộ dữ liệu của tenant, nên lần nạp có nguồn đã khai mà mất tệp (bỏ sensor.csv) phải thoát
-// khác 0, nói nguồn và tệp thiếu, và để nguyên fact cũ của nguồn đó trong kho. Trước bản sửa: thoát 0, không cảnh báo, mất mọi fact cảm biến.
 func TestNapThieuTepNguonKhongXoaDuLieuCu(t *testing.T) {
 	st, _ := openPG(t)
 	tn := uniqTenant("nap-thieu-tep")

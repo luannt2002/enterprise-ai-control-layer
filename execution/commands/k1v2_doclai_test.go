@@ -1,9 +1,5 @@
 package commands
 
-// Ca của vòng sửa bước K1 theo bản soát độc lập vòng 1, nhóm đọc lại và chữ của hợp đồng: K1S-05 (bảng ca "ReadBack lệch đúng một chỗ",
-// vân tay theo chỉ số, ghim chữ của §2.4) và K1S-15 (mảng mã bằng chứng). Mã đọc lại đã so đủ từ trước; những ca này là để một đột biến
-// bỏ bớt một phép so thì có ca đỏ (I3: DONE chỉ khi đọc lại thấy đúng, §7.2).
-
 import (
 	"context"
 	"slices"
@@ -12,8 +8,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/data/sourceoftruth"
 )
 
-// readMutator bọc Store để ReadBack nói sai đúng MỘT chỗ (mut) hoặc báo lỗi (readErr). ReadBack của kho giả trả bản sao nên sửa kết
-// quả ở đây không đụng dữ liệu của kho.
 type readMutator struct {
 	Store
 	mut     func(*Stored)
@@ -34,10 +28,9 @@ func (m *readMutator) ReadBack(ctx context.Context, caller, commandID, ticketID 
 type readRow struct {
 	name string
 	mut  func(*Stored)
-	want string // chỗ lệch mà bước C7 phải nêu, đúng một chỗ
+	want string
 }
 
-// ticketFieldRows là mọi trường phiếu mà diffTicket so, mỗi trường một dòng (trường left và right: từng thành phần).
 func ticketFieldRows() []readRow {
 	t := func(f func(*TicketRecord)) func(*Stored) { return func(s *Stored) { f(&s.Tickets[0]) } }
 	return []readRow{
@@ -66,8 +59,6 @@ func ticketFieldRows() []readRow {
 	}
 }
 
-// bookkeepingRows là sổ lệnh, số dòng phiếu và audit EXECUTED: ba thứ còn lại mà đọc lại phải thấy. Chữ của chỗ lệch ở sổ lệnh khác nhau
-// giữa đọc lại phiếu mới (nêu số dòng, hoặc "lệch trường") và phát lại (một chữ chung).
 func bookkeepingRows(msgNoLine, msgTwoLines, msgField string) []readRow {
 	ledgerRowsErr := func(f func(*LedgerRecord)) func(*Stored) { return func(s *Stored) { f(&s.Ledger[0]) } }
 	return []readRow{
@@ -92,8 +83,6 @@ func readWorld(t *testing.T) (*world, *readMutator) {
 	return w, m
 }
 
-// Phiếu mới: đọc lại lệch đúng một chỗ thì KHÔNG DONE, UNKNOWN VERIFY_MISMATCH, bước C7 nêu đúng chỗ lệch đó, có audit VERIFY_FAILED
-// (§7.2: DONE chỉ khi mọi trường khớp bản chụp ý định). Mỗi dòng bắt một đột biến "bỏ phép so đó".
 func TestDocLaiPhieuMoiLechDungMotChoThiVerifyMismatch(t *testing.T) {
 	rows := append(ticketFieldRows(), bookkeepingRows("sổ lệnh: có 0 dòng", "sổ lệnh: có 2 dòng", "sổ lệnh: lệch trường")...)
 	t.Run("đối chứng: không lệch gì thì DONE", func(t *testing.T) {
@@ -115,8 +104,6 @@ func TestDocLaiPhieuMoiLechDungMotChoThiVerifyMismatch(t *testing.T) {
 	}
 }
 
-// replayRows là các điều kiện của chốt phát lại (verifyReplay): phát lại không tính lại nên chỉ so với dòng sổ lệnh đã tra và với chính
-// yêu cầu. Trường phiếu nào nằm trong phép so thì dòng của nó phải bắt được.
 func replayRows() []readRow {
 	t := func(f func(*TicketRecord)) func(*Stored) { return func(s *Stored) { f(&s.Tickets[0]) } }
 	const msgTicket = "phiếu: lệch so với yêu cầu đã phát lại"
@@ -133,8 +120,6 @@ func replayRows() []readRow {
 	return append(rows, bookkeepingRows(msgLedger, msgLedger, msgLedger)...)
 }
 
-// Phát lại cũng đọc lại (I3): lệch đúng một chỗ thì KHÔNG phát lại DONE, UNKNOWN VERIFY_MISMATCH, có audit VERIFY_FAILED và không có
-// REPLAYED (chưa thấy lại đúng phiếu).
 func TestDocLaiKhiPhatLaiLechDungMotChoThiVerifyMismatch(t *testing.T) {
 	p, r := user("p-1", "director", ""), req(1002, "EX-03", day1)
 	t.Run("đối chứng: không lệch gì thì phát lại DONE", func(t *testing.T) {
@@ -157,7 +142,6 @@ func TestDocLaiKhiPhatLaiLechDungMotChoThiVerifyMismatch(t *testing.T) {
 	}
 }
 
-// twoMetricCatalog là testCatalog cộng một chỉ số dẫn xuất thứ hai (hiệu ngược), để dựng tool có HAI chỉ số.
 func twoMetricCatalog(t *testing.T) *sourceoftruth.Catalog {
 	t.Helper()
 	cat, err := sourceoftruth.Compile(
@@ -178,8 +162,6 @@ func twoMetricCatalog(t *testing.T) *sourceoftruth.Catalog {
 	return cat
 }
 
-// Vân tay gồm cả chỉ số: với tool có hai chỉ số, cùng command_id mà khác chỉ số là KHÁC nội dung. Với một chỉ số duy nhất, bỏ chỉ số khỏi
-// vân tay không ai thấy; ca này chỉ có nghĩa khi pack cho hai chỉ số.
 func TestCungKhoaKhacChiSoLaKhoaDungLai(t *testing.T) {
 	w := newWorld(t, func(d *Deps) {
 		d.Catalog = twoMetricCatalog(t)
@@ -192,19 +174,18 @@ func TestCungKhoaKhacChiSoLaKhoaDungLai(t *testing.T) {
 	if tk := wantDone(t, w.run(p, first), false); tk.Diff != "68" {
 		t.Fatalf("chênh lệch của chỉ số thứ nhất = %q, muốn 68", tk.Diff)
 	}
-	o := w.run(p, second) // cùng khoá, cùng máy, cùng ngày, khác chỉ số
+	o := w.run(p, second)
 	wantFail(t, o, StatusFailed, ReasonIdempotencyKeyReused)
 	assertSteps(t, o, "C4b")
 	w.check(tenantA, want{tickets: 1, ledger: 1, executed: 1, refused: 1})
 	third := second
-	third.CommandID = cmdID(1004) // đối chứng: khoá mới thì chỉ số thứ hai tạo được phiếu của nó
+	third.CommandID = cmdID(1004)
 	if tk := wantDone(t, w.run(p, third), false); tk.Diff != "-68" || tk.Metric != "measured_vs_issue" {
 		t.Fatalf("phiếu của chỉ số thứ hai sai: %+v", tk)
 	}
 	w.check(tenantA, want{tickets: 2, ledger: 2, executed: 2, refused: 1})
 }
 
-// Vân tay phân biệt từng trường của nội dung (máy, chỉ số, ngày) và không gộp ranh giới giữa các trường.
 func TestVanTayPhanBietTungTruongCuaNoiDung(t *testing.T) {
 	base := Request{SubjectKey: "EX-03", Metric: "issue_vs_measured", Day: day1}
 	seen := map[string]string{fingerprint(base): "gốc"}
@@ -227,8 +208,6 @@ func TestVanTayPhanBietTungTruongCuaNoiDung(t *testing.T) {
 	}
 }
 
-// Ghim nguyên chữ của §2.4: 12 mã lý do, ba trị status, bốn trị retry và nhãn fault của từng mã. Các ca khác so với hằng của gói nên đổi
-// chữ của hằng không làm chúng đỏ; ca này so với chữ gốc trong hợp đồng.
 func TestGhimChuCuaBangMaLyDoMuc24(t *testing.T) {
 	rows := []struct {
 		code                string
@@ -273,8 +252,6 @@ func TestGhimChuCuaBangMaLyDoMuc24(t *testing.T) {
 	}
 }
 
-// Mã bằng chứng của Outcome và của bước C5 không dùng chung mảng nền: ghi đè một bên không được làm đổi bên kia (verify dựng mảng mới
-// thay vì cắt mảng của C5 về độ dài 0).
 func TestMaBangChungCuaOutcomeKhongDungChungMangVoiBuocC5(t *testing.T) {
 	w := newWorld(t)
 	o := w.run(user("p-1", "director", ""), req(1006, "EX-03", day1))

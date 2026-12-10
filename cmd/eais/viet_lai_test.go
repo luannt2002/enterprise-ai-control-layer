@@ -17,7 +17,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/models"
 )
 
-// mayVietLaiGia là máy chủ giao thức chat giả: luôn đề xuất câu viết lại cauMoi, đếm số yêu cầu nhận được.
 func mayVietLaiGia(t *testing.T, cauMoi string) (*httptest.Server, *atomic.Int32) {
 	t.Helper()
 	var n atomic.Int32
@@ -30,7 +29,6 @@ func mayVietLaiGia(t *testing.T, cauMoi string) (*httptest.Server, *atomic.Int32
 	return srv, &n
 }
 
-// D-RAG-06: lớp viết lại câu hỏi nối vào app CHỈ khi EAIS_REWRITE_PROVIDER được đặt; đặt sai thì newApp lỗi (không lặng lẽ chạy không viết lại).
 func TestVietLaiBatTheoMoiTruong(t *testing.T) {
 	srv, _ := mayVietLaiGia(t, "x")
 	t.Setenv("EAIS_REWRITE_PROVIDER", "")
@@ -41,7 +39,7 @@ func TestVietLaiBatTheoMoiTruong(t *testing.T) {
 	t.Setenv("EAIS_REWRITE_BASE_URL", srv.URL)
 	t.Setenv("EAIS_REWRITE_MODEL", "m")
 	t.Setenv("EAIS_REWRITE_API_KEY", "k")
-	// pack chưa bật đường tri thức (construction, D-AI-02): biến đặt mà vẫn KHÔNG gọi model
+
 	if e := newEnv(t, newMemStore()); e.app.ask.Load().Deps.Rewriter != nil {
 		t.Fatal("pack không bật knowledge_fallback: lớp viết lại phải tắt dù EAIS_REWRITE_* đặt")
 	}
@@ -70,8 +68,6 @@ func TestVietLaiBatTheoMoiTruong(t *testing.T) {
 	}
 }
 
-// Câu không có từ khoá ý định và dự phòng S4 không bắt được: lớp viết lại đề xuất câu có từ khoá → trả lời từ tài liệu; lời gọi viết lại tính vào
-// usage của lượt (meteredRewriter); câu trả lời vẫn là chữ trích của tài liệu.
 func TestVietLaiQuaApp(t *testing.T) {
 	const tn = "so-tay-vl"
 	srv, n := mayVietLaiGia(t, "Theo quy trình nghỉ phép, nhân viên phải gửi đơn trước mấy ngày?")
@@ -92,7 +88,7 @@ func TestVietLaiQuaApp(t *testing.T) {
 	if r := out.Response; r.Outcome != contracts.OutcomeResolved || !strings.Contains(r.Answer, "5 ngày làm việc") || len(r.Citations) == 0 {
 		t.Fatalf("muốn RESOLVED từ QT-NGHI-PHEP bản 2, được %s %q", r.Outcome, r.Answer)
 	}
-	// usage của lượt = 1 lời gọi viết lại + 1 lời gọi S8 (model trích tất định, meteredModel cũng đếm)
+
 	if n.Load() != 1 || acc.record("t", "x").Calls != 2 {
 		t.Errorf("muốn đúng 1 lời gọi viết lại, tính vào usage của lượt cùng lời gọi S8: máy giả %d, usage %d (muốn 2)", n.Load(), acc.record("t", "x").Calls)
 	}

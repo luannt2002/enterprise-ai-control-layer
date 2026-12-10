@@ -63,7 +63,6 @@ const validTemplates = `templates:
   conflict_note: " (có nguồn lệch)"
 `
 
-// fullPack trả bộ tệp pack hợp lệ đầy đủ; ghi đè từng tệp để dựng ca hỏng.
 func fullPack(over map[string]string) map[string]string {
 	files := map[string]string{
 		"pack.yaml": validMeta, "lexicon.yaml": validLexicon, "metrics.yaml": validMetrics,
@@ -139,7 +138,7 @@ func TestLoadChanPackHong(t *testing.T) {
 		"vai mở toang không khai scope":               {"policy.yaml": "roles:\n  director: {capabilities: [metrics.read]}\n"},
 		"thiếu policy":                                {"policy.yaml": "<xoá>"},
 		"khai cụm so sánh mà thiếu mẫu compare_total": {"intents.yaml": validIntents + "comparison_markers: [nhiều hơn]\n"},
-		// ý định có câu giả định mà mẫu câu trả lời không có chỗ cho nó: nhãn bị nuốt im lặng (D-OP-15 (i))
+
 		"ý định có assumption, mẫu câu thiếu {assumption_note}": {"intents.yaml": assumedIntents},
 		"ý định RAG thiếu mẫu câu khi tài liệu không trả lời được": {
 			"intents.yaml": validIntents + ragIntent, "templates.yaml": validTemplates + "  knowledge_answer: \" Theo {title}: {procedure}\"\n"},
@@ -152,10 +151,8 @@ func TestLoadChanPackHong(t *testing.T) {
 	}
 }
 
-// assumedIntents là validIntents với câu giả định cho ý định chung.
 var assumedIntents = strings.Replace(validIntents, "    capability: metrics.read\n", "    capability: metrics.read\n    assumption: \"Hiểu là dầu báo cáo.\"\n", 1)
 
-// Ý định có câu giả định: đủ {assumption_note} ở mẫu câu của nó, no_data và needs_review thì nạp được.
 func TestLoadPackCauGiaDinh(t *testing.T) {
 	tmpl := strings.NewReplacer("{conflict_note}\"", "{conflict_note}{assumption_note}\"", "\"Chưa có dữ liệu.\"", "\"Chưa có dữ liệu.{assumption_note}\"",
 		"\"Cần người duyệt: {reason}\"", "\"Cần người duyệt: {reason}{assumption_note}\"").Replace(validTemplates)
@@ -163,7 +160,7 @@ func TestLoadPackCauGiaDinh(t *testing.T) {
 		t.Fatalf("pack có câu giả định và đủ chỗ trong mẫu câu phải nạp được: %v", err)
 	}
 	for _, name := range []string{"metric_total", "no_data", "needs_review"} {
-		broken := strings.Replace(tmpl, name+": ", name+"_x: ", 1) // mẫu đó quay về bản không có {assumption_note}
+		broken := strings.Replace(tmpl, name+": ", name+"_x: ", 1)
 		broken += "  " + name + ": " + map[string]string{"metric_total": "\"{value}\"", "no_data": "\"Chưa có.\"", "needs_review": "\"Duyệt.\""}[name] + "\n"
 		if _, err := Load(writePack(t, fullPack(map[string]string{"intents.yaml": assumedIntents, "templates.yaml": broken}))); err == nil {
 			t.Errorf("mẫu %s thiếu {assumption_note}: Load phải lỗi", name)
@@ -178,14 +175,12 @@ const ragIntent = `  - name: sop_question
     capability: documents.read
 `
 
-// mauPhienBan là 5 mẫu câu cho thông báo phiên bản tài liệu (docs/viec/2-tra-quy-trinh/HOP-DONG.md §4).
 const mauPhienBan = "  knowledge_version_conflict: \"Tài liệu {title} có nhiều bản cùng hiệu lực ({reason}).\"\n" +
 	"  knowledge_no_effective: \"Tài liệu {title} chưa có bản hiệu lực ({reason}).\"\n" +
 	"  hybrid_knowledge_version_conflict: \" Phần quy trình: {title} có nhiều bản cùng hiệu lực.\"\n" +
 	"  hybrid_knowledge_no_effective: \" Phần quy trình: {title} chưa có bản hiệu lực.\"\n" +
 	"  hybrid_knowledge_error: \" Phần quy trình tạm thời chưa tra được.\"\n"
 
-// Pack có ý định RAG: đủ mẫu câu tri thức thì nạp được, và cụm hỏi lượng được nạp vào runtime.
 func TestLoadPackTriThuc(t *testing.T) {
 	dir := writePack(t, fullPack(map[string]string{
 		"intents.yaml": validIntents + ragIntent + "quantity_markers: [bao nhiêu]\n",
@@ -196,7 +191,7 @@ func TestLoadPackTriThuc(t *testing.T) {
 	if err != nil {
 		t.Fatalf("pack tri thức hợp lệ phải nạp được: %v", err)
 	}
-	// Mẫu câu cho tài liệu có phiên bản (nhánh RAG U7a) là bắt buộc: thiếu thì câu trả lời rỗng mà không ai biết.
+
 	thieu := writePack(t, fullPack(map[string]string{
 		"intents.yaml": validIntents + ragIntent,
 		"templates.yaml": validTemplates + "  knowledge_answer: \" Theo {title}: {procedure}\"\n" +
@@ -210,8 +205,6 @@ func TestLoadPackTriThuc(t *testing.T) {
 	}
 }
 
-// unsupported_meanings (D-OP-18 = c, S4AS-06): pack khai nghĩa chưa hỗ trợ thì phải đủ name, template, cues, mẫu chung `unsupported_meaning` và mẫu riêng của TỪNG nghĩa; tín hiệu cấu
-// trúc lạ hay chiều đo không có trong lexicon bị chặn lúc nạp — thiếu một thứ thì câu hỏi lại về nghĩa đó sẽ im hoặc vỡ lúc chạy, nên phải hỏng lúc khởi động.
 func TestLoadPackNghiaChuaHoTro(t *testing.T) {
 	meaning := func(entry string) string { return validIntents + "unsupported_meanings:\n  - " + entry + "\n" }
 	good := meaning("{name: warning, template: unsupported_warning, cues: [cảnh báo]}")

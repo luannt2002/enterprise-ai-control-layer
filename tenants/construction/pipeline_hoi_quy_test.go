@@ -1,7 +1,3 @@
-// Test đầu–cuối cho các lỗi của bản soát độc lập lượt 2 (A-01…A-13 và ba mục người phản bác tìm thêm) — phần lớn là HỒI QUY
-// do hai commit 5ce22ec (gấp ký tự, đơn vị trước số, maskWhole) và 3d730ea (S2-4: câu nhiều thực thể / kỳ / con số / ngày hỏng thì
-// hỏi lại). Pack THẬT, danh mục + fact giả lập, model tất định; hôm nay = 19/10/2026. Hỏi lại OAN một câu chỉ có một vế cũng là
-// sai như cắt thầm (P5): thông điệp hỏi lại phải đúng sự thật.
 package construction_test
 
 import (
@@ -13,8 +9,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/models"
 )
 
-// xacNhan kiểm câu xác nhận ra đúng câu trả lời RESOLVED mở đầu bằng prefix ("Đúng." / "Không.") — không bị hỏi lại. prefix rỗng: claim
-// chưa giải đủ chiều (ADR-0009) — vẫn RESOLVED, trả số liệu, nhưng KHÔNG phán quyết.
 func xacNhan(t *testing.T, r contracts.AskResponse, text, prefix string) {
 	t.Helper()
 	if r.Outcome != contracts.OutcomeResolved || verdictOf(r.Answer) != prefix {
@@ -22,25 +16,23 @@ func xacNhan(t *testing.T, r contracts.AskResponse, text, prefix string) {
 	}
 }
 
-// A-01 — số trong TÊN thực thể ("03" của "máy 03") không phải con số xác nhận, kể cả khi bí danh mơ hồ được router gỡ bằng phạm
-// vi / dự án (khi đó cụm không mang vị trí) hoặc là lần nhắc thứ hai của cùng một máy.
 func TestCauXacNhanBiDanhSoKhongPhaiConSoThuHai(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct {
 		who          contracts.Principal
 		text, prefix string
 	}{
-		// "máy 03" mơ hồ (EX-03 / DZ-03); phạm vi PRJ-A của người hỏi gỡ về EX-03
+
 		{user("site_engineer", "PRJ-A"), "Máy 03 hôm nay được cấp 3850 L đúng không?", "Đúng."},
 		{user("site_engineer", "PRJ-A"), "Máy 03 hôm nay được cấp 4000 L đúng không?", "Không."},
-		// dự án người hỏi nêu gỡ về EX-03
+
 		{user("director", ""), "Máy 03 của dự án A hôm nay được cấp 3850 L đúng không?", "Đúng."},
-		// lần nhắc thứ hai của cùng một máy: bí danh mơ hồ chứa chính nó, hoặc bí danh rõ
+
 		{user("director", ""), "EX-03 (máy 03) hôm nay được cấp 3850 L đúng không?", "Đúng."},
 		{user("director", ""), "EX-03 (máy xúc 03) hôm nay được cấp 3850 L đúng không?", "Đúng."},
-		// đối chứng: bí danh rõ ngay từ đầu
+
 		{user("director", ""), "Máy xúc 03 hôm nay được cấp 3850 L đúng không?", "Đúng."},
-		// con số của người hỏi không viết đơn vị: "03" là số trần duy nhất khác — chỉ loại theo vị trí cụm tên mới đúng
+
 		{user("site_engineer", "PRJ-A"), "Máy 03 hôm nay được cấp 3850 đúng không?", ""},
 		{user("director", ""), "Máy 03 của dự án A hôm nay được cấp 3850 đúng không?", ""},
 		{user("director", ""), "EX-03 hôm nay được cấp 3850 đúng không?", ""},
@@ -51,8 +43,6 @@ func TestCauXacNhanBiDanhSoKhongPhaiConSoThuHai(t *testing.T) {
 	}
 }
 
-// A-01 — khi câu xác nhận thật sự nêu hai con số và phải hỏi lại, câu hỏi lại là về CON SỐ: không kể ra các máy ứng viên (máy đã
-// được gỡ rõ, "RL-07" ngoài dự án A càng không liên quan) — thông điệp phải đúng sự thật.
 func TestHoiLaiConSoKhongKeUngVienThucThe(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct {
@@ -73,9 +63,6 @@ func TestHoiLaiConSoKhongKeUngVienThucThe(t *testing.T) {
 	}
 }
 
-// A-02 + MISSED(rivalClaims) — chỉ MỘT lượng cùng chiều đo thì đó là con số xác nhận; số trần khác trong câu (năm, ca, số phiếu,
-// số lần, tuần, số máy; kể cả ở các mệnh đề SAU mệnh đề hỏi) là nhãn, không phải con số thứ hai. Hỏi lại "nhiều con số khác nhau"
-// ở đây là câu nói sai sự thật.
 func TestCauXacNhanCoSoTranKhacVanTraLoi(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct{ text, prefix string }{
@@ -87,24 +74,23 @@ func TestCauXacNhanCoSoTranKhacVanTraLoi(t *testing.T) {
 		{"EX-03 hôm nay được cấp 3850 L cho 1 máy đúng không?", ""},
 		{"EX-03 ngày 19 tháng 10 được cấp 3850 L đúng không?", "Đúng."},
 		{"EX-03 hôm nay ca 2 được cấp 4000 L đúng không?", ""},
-		// số trần ở mệnh đề SAU mệnh đề hỏi
+
 		{"EX-03 hôm nay được cấp 3850 L đúng không? (phiếu 912)", ""},
 		{"EX-03 hôm nay được cấp 3850 L đúng không? Tôi cần trả lời trong 2 phút.", ""},
 		{"EX-03 hôm nay được cấp 3850 L đúng không? Đội 3 báo vậy.", ""},
 		{"EX-03 hôm nay được cấp 3850 L đúng không, theo phiếu số 912?", ""},
 		{"EX-03 hôm nay được cấp 3850 L đúng không? Ca 2 báo vậy.", ""},
 		{"EX-03 hôm nay được cấp 3850 L đúng không? Máy chạy 2 ca.", ""},
-		// số khác chiều đo (7h, 2 ca) ở CÙNG mệnh đề không làm mất phán quyết "Đúng."
+
 		{"EX-03 chạy 7h hôm nay được cấp 3850 L đúng không?", ""},
 		{"EX-03 hôm nay chạy 2 ca được cấp 3850 L đúng không?", ""},
-		// cùng một con số viết hai lần vẫn là MỘT con số
+
 		{"EX-03 hôm nay được cấp 3850 L đúng không? Tôi nhớ 3850 L.", ""},
 	} {
 		xacNhan(t, ask(t, a, user("director", ""), c.text).Response, c.text, c.prefix)
 	}
 }
 
-// A-02 — phần còn phải hỏi lại: hai con số CÙNG chiều đo (kể cả khi con số thứ hai viết gọn "4k" hay không có đơn vị).
 func TestCauXacNhanHaiConSoVanHoiLaiKhiSoTranCoMuc(t *testing.T) {
 	a := newAsk(t)
 	for _, text := range []string{
@@ -112,11 +98,11 @@ func TestCauXacNhanHaiConSoVanHoiLaiKhiSoTranCoMuc(t *testing.T) {
 		"EX-03 hôm nay năm 2026 được cấp 3850 L và 4000 L đúng không?",
 		"EX-03 hôm nay được cấp 3850 đúng không, 4 m3 thì sao?",
 		"EX-03 hôm nay được cấp 3850 đúng không, 4000 thì sao?",
-		// số trần đứng ĐẦU một mệnh đề cạnh một lượng viết rõ đơn vị vẫn là một giá trị được đem ra so
+
 		"EX-03 hôm nay được cấp 3850 L đúng không, 4000 thì sao?",
 		"EX-03 hôm nay được cấp 3850 L đúng không? 4000 thì sao?",
 		"EX-03 hôm nay được cấp; 4000 hay 3850 L đúng không?",
-		// chỉ có số trần (không lượng nào viết rõ đơn vị): số trần ở mệnh đề sau là con số cạnh tranh dù đứng sau một từ nối
+
 		"EX-03 hôm nay được cấp 3850 đúng không? Còn 4000 thì sao?",
 	} {
 		r := ask(t, a, user("director", ""), text).Response
@@ -127,8 +113,6 @@ func TestCauXacNhanHaiConSoVanHoiLaiKhiSoTranCoMuc(t *testing.T) {
 	}
 }
 
-// A-03 — dấu phẩy ngay trước cụm xác nhận ("…3850 L và 4000 L, đúng không?") làm mệnh đề hỏi không có số nào: các con số của
-// mệnh đề liền trước vẫn là con số được hỏi, và nhiều con số khác nhau thì hỏi lại — không trả tổng như thể chỉ có một vế.
 func TestCauXacNhanHaiConSoCoDauPhayTruocCumXacNhan(t *testing.T) {
 	a := newAsk(t)
 	for _, text := range []string{
@@ -144,12 +128,12 @@ func TestCauXacNhanHaiConSoCoDauPhayTruocCumXacNhan(t *testing.T) {
 			t.Errorf("%q: câu hỏi lại phải nói đang hỏi con số cần xác nhận: %+v %q", text, r.Clarification, r.Answer)
 		}
 	}
-	// một con số + dấu phẩy trước cụm xác nhận vẫn là câu xác nhận bình thường; con số ở CÂU trước là ngữ cảnh
+
 	for _, c := range []struct{ text, prefix string }{
 		{"EX-03 hôm nay được cấp 3850 L, đúng không?", "Đúng."},
 		{"EX-03 hôm nay được cấp 4000 L, đúng không?", "Không."},
 		{"Phiếu số 912. EX-03 hôm nay được cấp 3850 L, đúng không?", ""},
-		// con số (có đơn vị) ở CÂU trước là ngữ cảnh, kể cả khi con số hỏi viết có dấu nghìn ("3.850" không cắt câu)
+
 		{"Kho xuất 4000 L. EX-03 hôm nay được cấp 3850 L, đúng không?", "Đúng."},
 		{"Kho xuất 4000 L. EX-03 hôm nay được cấp 3.850 L, đúng không?", "Đúng."},
 	} {
@@ -157,8 +141,6 @@ func TestCauXacNhanHaiConSoCoDauPhayTruocCumXacNhan(t *testing.T) {
 	}
 }
 
-// A-04 — câu ghép số liệu + quy trình nêu ≥ 2 thực thể cùng loại (hoặc ngày hỏng) mà không có mốc ngày hợp lệ phải hỏi lại như câu
-// số liệu; không được chuyển sang câu hỏi quy trình rồi bỏ thầm phần số liệu và các máy.
 func TestCauGhepSoLieuVaQuyTrinhNhieuThucTheThiHoiLai(t *testing.T) {
 	a, m := newAskTriThuc(t)
 	for _, c := range []struct {
@@ -166,11 +148,11 @@ func TestCauGhepSoLieuVaQuyTrinhNhieuThucTheThiHoiLai(t *testing.T) {
 		want []string
 	}{
 		{"Chênh lệch dầu của EX-03 và RL-02 là bao nhiêu và quy trình xử lý chênh lệch thế nào?", []string{"EX-03", "RL-02"}},
-		// D-OP-11 = b: "máy 03" mơ hồ (DZ-03 hay EX-03), "máy 07" đã giải (EX-07): chỉ hỏi lại ứng viên của bí danh
+
 		{"Máy 03 và máy 07 được cấp dầu thế nào, quy trình xử lý khi lệch là gì?", []string{"DZ-03", "EX-03"}},
 		{"EX-03 và RL-02 ngày 31/02 được cấp bao nhiêu dầu, sau đó phải làm gì khi lệch?", []string{"EX-03", "RL-02"}},
 		{"Dự án A và dự án B được cấp bao nhiêu dầu, và quy trình xử lý chênh lệch ra sao?", []string{"PRJ-A", "PRJ-B"}},
-		// có mốc ngày hợp lệ thì vốn đã hỏi lại đúng
+
 		{"EX-03 và RL-02 hôm nay được cấp bao nhiêu dầu, sau đó phải làm gì khi lệch?", []string{"EX-03", "RL-02"}},
 	} {
 		m.Reset()
@@ -183,14 +165,14 @@ func TestCauGhepSoLieuVaQuyTrinhNhieuThucTheThiHoiLai(t *testing.T) {
 			t.Errorf("%q: hỏi lại thì không gọi model, được %d lần", c.text, m.Calls())
 		}
 	}
-	// ngày hỏng, không nêu thực thể nào: người hỏi đã nêu một ngày — hỏi lại và nói rõ ngày nào không hợp lệ
+
 	text := "Ngày 31/02 được cấp bao nhiêu dầu, và quy trình xử lý chênh lệch ra sao?"
 	r := ask(t, a, user("director", ""), text).Response
 	hoiLai(t, r, text)
 	if !strings.Contains(r.Answer, "31/02 không hợp lệ") {
 		t.Errorf("%q: câu hỏi lại phải nói 31/02 không hợp lệ: %q", text, r.Answer)
 	}
-	// không nêu thực thể, không nêu ngày: vẫn là câu hỏi quy trình (hành vi cũ giữ nguyên)
+
 	for _, text := range []string{"Quy trình xử lý chênh lệch nhiên liệu là gì?", "Quy trình cấp dầu cho máy xúc ra sao, khi lệch thì làm gì?"} {
 		if r := ask(t, a, user("director", ""), text).Response; r.Route != contracts.RouteRAG {
 			t.Errorf("%q: không nêu thực thể hay ngày thì vẫn là câu hỏi quy trình (RAG), được %s %q", text, r.Route, r.Answer)
@@ -198,9 +180,6 @@ func TestCauGhepSoLieuVaQuyTrinhNhieuThucTheThiHoiLai(t *testing.T) {
 	}
 }
 
-// A-05 — năm hai chữ số và dấu "." / "-" là cách viết ngày CÓ THẬT (docs/tenants/construction/03-data-map.md:162 liệt kê `19/10`,
-// `19-10-2026`, `19.10.26`; 02-domain-map.md:71 và :296 thêm `19-10`): đọc đúng ngày thay vì rơi về hôm nay hay báo "không hợp
-// lệ" cho một ngày có trên lịch. 15/09/2026 là ngày có fact (3.500 L) khác hôm nay — rơi về hôm nay sẽ ra 3.850 L.
 func TestNgayVietNamHaiChuSoVaDauChamGachNoiDocDuoc(t *testing.T) {
 	a := newAsk(t)
 	for _, form := range []string{"15/9/26", "15/09/26", "15.09.26", "15-09-26", "15.09.2026", "15.09", "15-09", "15 / 09", "15/09"} {
@@ -212,7 +191,6 @@ func TestNgayVietNamHaiChuSoVaDauChamGachNoiDocDuoc(t *testing.T) {
 	}
 }
 
-// A-05 — ngày hỏng viết bằng "." / "-" / có dấu cách quanh dấu, hoặc năm hai chữ số, cũng phải hỏi lại và nói đúng cụm người hỏi viết.
 func TestNgayHongVietDauChamGachNoiHoiLai(t *testing.T) {
 	a := newAsk(t)
 	for _, raw := range []string{"31.02", "31-02", "31.02.2026", "31 / 02", "31/02/26", "31.02.26", "31/09/26", "30.02.2026"} {
@@ -225,8 +203,6 @@ func TestNgayHongVietDauChamGachNoiHoiLai(t *testing.T) {
 	}
 }
 
-// A-06 — cụm số/số KHÔNG có dạng ngày (tỉ lệ, số phiếu, hợp đồng) không phải ngày hỏng: không hỏi lại "Ngày … không hợp lệ" khi
-// người hỏi không nêu ngày nào.
 func TestCumSoKhongPhaiNgayKhongBiHoiLaiOan(t *testing.T) {
 	a := newAsk(t)
 	for _, text := range []string{
@@ -239,7 +215,7 @@ func TestCumSoKhongPhaiNgayKhongBiHoiLaiOan(t *testing.T) {
 		"EX-03 hôm nay chạy 45/50 phút được cấp bao nhiêu dầu?",
 		"EX-03 hôm nay 123/456 được cấp bao nhiêu dầu?",
 		"Phiếu PX-0912/10 của EX-03 hôm nay được cấp bao nhiêu dầu?",
-		// chữ "ngày" đứng trước một lượng (dấu nghìn, khoảng, số thập phân có đơn vị) không biến lượng thành ngày
+
 		"EX-03 mỗi ngày 4.000 lít hôm nay được cấp bao nhiêu dầu?",
 		"EX-03 định mức một ngày 5.000 lít, hôm nay được cấp bao nhiêu dầu?",
 		"EX-03 mỗi ngày 10-12 giờ, hôm nay được cấp bao nhiêu dầu?",
@@ -252,8 +228,6 @@ func TestCumSoKhongPhaiNgayKhongBiHoiLaiOan(t *testing.T) {
 	}
 }
 
-// A-05 — ngày viết dd/mm (có dấu "/") luôn đọc được, kể cả khi ngay sau là một chữ trùng đơn vị ("ca" = ca máy): chỉ ngày đọc nhờ chữ
-// "ngày" mà không có dấu "/" ("ngày 10-12 giờ", "ngày 2.5 tấn") mới bị bỏ khi ngay sau là đơn vị. 15/09/2026 có fact (3.500 L) khác hôm nay.
 func TestNgayCoDauGachCheoTheoSauLaCaVanDocDuoc(t *testing.T) {
 	a := newAsk(t)
 	for _, text := range []string{
@@ -266,8 +240,6 @@ func TestNgayCoDauGachCheoTheoSauLaCaVanDocDuoc(t *testing.T) {
 	}
 }
 
-// A-07 — "ngày D tháng M [năm Y]" là MỘT ngày (không phải "tháng M" bỏ "ngày D"); cùng một ngày viết hai cách ("hôm nay, ngày 19
-// tháng 10") vẫn là một kỳ.
 func TestNgayThangVietChuLaMotNgay(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct{ text, period, value string }{
@@ -285,8 +257,6 @@ func TestNgayThangVietChuLaMotNgay(t *testing.T) {
 	}
 }
 
-// A-07 — "từ ngày D đến ngày D2 tháng M": hai đầu mút (đầu mút thứ nhất mượn tháng của đầu mút thứ hai) nên hỏi lại, không trả
-// cả tháng cũng không trả riêng ngày cuối; "ngày 31 tháng 2" không có trên lịch.
 func TestKhoangNgayVietChuHoiLai(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct {
@@ -308,8 +278,6 @@ func TestKhoangNgayVietChuHoiLai(t *testing.T) {
 	}
 }
 
-// MISSED — kỳ LỒNG nhau người hỏi viết thành một cụm tự nhiên ("tháng 10 năm nay", "hôm nay trong tháng 10") là MỘT kỳ — kỳ hẹp;
-// kỳ rộng là bối cảnh. Hai kỳ nối bằng "và" hay làm hai đầu mút của một khoảng thì vẫn là nhiều kỳ.
 func TestKyLongNhauLaMotKy(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct{ text, period string }{
@@ -332,12 +300,11 @@ func TestKyLongNhauLaMotKy(t *testing.T) {
 	}
 }
 
-// MISSED — mã có đuôi dd/mm ("PX-12/10", "BB-24/50") là mã tài liệu, không phải ngày: không sinh kỳ thứ hai, không báo ngày hỏng.
 func TestMaCoDuoiGiongNgayKhongPhaiNgay(t *testing.T) {
 	a := newAsk(t)
 	for _, text := range []string{
 		"Phiếu PX-12/10 của EX-03 hôm nay được cấp bao nhiêu dầu?",
-		"EX-03 theo mã BB-24/50 hôm nay được cấp bao nhiêu dầu?", // (không dùng chữ "biên bản": đó là từ khoá câu hỏi quy trình)
+		"EX-03 theo mã BB-24/50 hôm nay được cấp bao nhiêu dầu?",
 		"EX-03 hôm nay theo phiếu TK-12/10 được cấp bao nhiêu dầu?",
 	} {
 		r := ask(t, a, user("director", ""), text).Response
@@ -347,10 +314,6 @@ func TestMaCoDuoiGiongNgayKhongPhaiNgay(t *testing.T) {
 	}
 }
 
-// --- tài liệu: lượng nghiệp vụ không được lọt (A-08, A-13) và câu quy trình hợp lệ không bị chặn oan (A-09) ---
-
-// A-08 — lượng nghiệp vụ trong tài liệu lọt CẢ HAI lớp kiểm ở các dạng ngoài danh sách đã khai: "mét khối" (cách viết trang trọng
-// của m³), "m^3", đơn vị MỞ ĐẦU ngoặc kèm chữ phụ "(lít dầu)", số trong ngoặc "(4.000) lít", đơn vị ghép đứng trước số "lít/ca:".
 func TestLuongTrongTaiLieuDangVietKhacKhongLot(t *testing.T) {
 	for _, body := range []string{
 		"Định mức dầu cho máy xúc là 5.000 mét khối mỗi ngày.",
@@ -374,9 +337,6 @@ func TestLuongTrongTaiLieuDangVietKhacKhongLot(t *testing.T) {
 	}
 }
 
-// A-09 — đơn vị đứng TRƯỚC số chỉ là đơn vị của số khi đúng là cột/nhãn đơn vị của một LƯỢNG: mẫu số của giá ("đồng/lít"), nhãn bộ
-// phận ("khối 2"), nhãn mục ("L 3", "l 2") và số đếm ("lít 2 liên") không phải lượng — chặn nhầm là chặn câu trả lời quy trình
-// hợp lệ.
 func TestCauQuyTrinhCoDonGiaVaNhanBoPhanVanDuocGiao(t *testing.T) {
 	for _, body := range []string{
 		"Đơn giá niêm yết (đồng/lít): 25.000 theo bảng giá.",
@@ -401,7 +361,6 @@ func TestCauQuyTrinhCoDonGiaVaNhanBoPhanVanDuocGiao(t *testing.T) {
 	}
 }
 
-// A-13 — hậu tố nhân cách số bằng nhiều dấu cách hay ký tự vô hình ("5  k lít", "5<ZWSP>k lít") là cùng lượng với "5k lít".
 func TestLuongCoHauToNhanCachNhieuKhoangDemKhongLot(t *testing.T) {
 	for _, form := range []string{"5k lít", "5 k lít", "5  k lít", "5\u200bk lít", "5 k  lít", "5\u00a0\u00a0k lít"} {
 		body := "Định mức cấp phát cho máy xúc là " + form + " mỗi ngày."

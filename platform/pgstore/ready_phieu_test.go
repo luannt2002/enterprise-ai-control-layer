@@ -10,9 +10,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// K2S-04: Ready biết ba bảng của phiếu (migration 0004). Thiếu migration thì kho CHƯA sẵn sàng và lỗi nêu từng bảng thiếu cùng lệnh migrate; thu một quyền
-// SELECT hay INSERT của vai ứng dụng trên một trong ba bảng thì lỗi nêu đúng quyền và đúng bảng; trả quyền lại thì sẵn sàng. Trước đây Ready chỉ biết bảy bảng của
-// 0001…0003, nên ứng dụng khởi động được trên kho chưa áp 0004 rồi mới hỏng ở lượt lệnh đầu tiên.
 func TestReadyBaBangPhieu(t *testing.T) {
 	_, admin, app := open(t)
 	fa, fp := freshDB(t, admin, app)
@@ -34,7 +31,7 @@ func TestReadyBaBangPhieu(t *testing.T) {
 	for _, table := range tables {
 		for _, priv := range []string{"SELECT", "INSERT"} {
 			if table == "audit_log" && priv == "SELECT" {
-				continue // audit_log không có SELECT mức bảng từ 0005 (C1): kiểm theo cột ở dưới
+				continue
 			}
 			if _, err := conn.Exec(ctx, "REVOKE "+priv+" ON "+table+" FROM eais_app"); err != nil {
 				t.Fatal(err)
@@ -52,9 +49,6 @@ func TestReadyBaBangPhieu(t *testing.T) {
 		}
 	}
 
-	// audit_log theo cột (0005, C1; soát C1–C7 C17S-03): thu SELECT TỪNG cột cần đọc ⇒ chưa sẵn sàng và nêu đúng cột, trả lại ⇒ sẵn sàng. Danh
-	// sách cột lấy từ CATALOG (mọi cột của bảng trừ reason_detail), không chép từ readyNeeds: danh sách cột của Ready lệch khỏi lược đồ thật thì
-	// test đỏ (soát lại M4, M4R-05: bỏ trace_id, tenant_id hay caller_roles khỏi readyNeeds từng không làm test nào đỏ).
 	rows, err := conn.Query(ctx, `SELECT column_name FROM information_schema.columns
 		WHERE table_schema = current_schema() AND table_name = 'audit_log' AND column_name <> 'reason_detail' ORDER BY ordinal_position`)
 	if err != nil {
@@ -81,7 +75,7 @@ func TestReadyBaBangPhieu(t *testing.T) {
 			t.Errorf("trả SELECT (%s) rồi mà vẫn chưa sẵn sàng: %v", col, err)
 		}
 	}
-	// cấp quyền đọc reason_detail (theo cột hay mức bảng) ⇒ chưa sẵn sàng (cột chỉ được ghi), thu lại ⇒ sẵn sàng
+
 	for _, c := range []struct{ do, undo, want string }{
 		{"GRANT SELECT (reason_detail) ON audit_log TO eais_app", "REVOKE SELECT (reason_detail) ON audit_log FROM eais_app", "ĐỌC ĐƯỢC audit_log.reason_detail"},
 		{"GRANT SELECT ON audit_log TO eais_app", "REVOKE SELECT ON audit_log FROM eais_app; GRANT SELECT (tenant_id, id, at, outcome, reason_code, caller_id, caller_roles, entity_scope, command_id, action, subject_key, metric, day, ticket_id, fingerprint, pack_version, code_version, trace_id) ON audit_log TO eais_app", "ĐỌC ĐƯỢC audit_log.reason_detail"},
@@ -100,7 +94,6 @@ func TestReadyBaBangPhieu(t *testing.T) {
 		}
 	}
 
-	// thiếu migration 0004: ba bảng chưa có (xoá để giả lập kho chỉ mới áp tới 0003)
 	if _, err := conn.Exec(ctx, "DROP TABLE commands, discrepancy_tickets, audit_log"); err != nil {
 		t.Fatal(err)
 	}

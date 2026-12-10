@@ -1,9 +1,5 @@
 package commands
 
-// Ca phát triển (tầng 1) của HOP-DONG §10 mà pipeline với kho GIẢ chứng minh được. Tên test mang mã lớp ca (A01, A02b...).
-// Ca đua (A02, A02b, A04b) ép bằng rào F7 của lớp bọc (fake_test.go) trên kho giả có khoá duy nhất: không có rào, lần đến
-// sau bị C4b hoặc R5 chặn trước C6 và ca xanh nhờ lịch chạy, kể cả khi chốt chống trùng hỏng (§10, "Vì sao F7").
-
 import (
 	"context"
 	"errors"
@@ -46,8 +42,7 @@ func TestA01GuiDoiTuanTu(t *testing.T) {
 	if o2.Steps[stLedger].Decision != "phát lại" || o2.Steps[stRules].Status != StepSkipped || o2.Steps[stWrite].Status != StepSkipped {
 		t.Fatalf("phát lại: C4b ghi 'phát lại', C5 và C6 skipped; được %+v", o2.Steps[stLedger:stVerify])
 	}
-	// lý do của C5 và C6 ở phát lại thường (bắt ở C4b) đúng điều đã xảy ra: không tính lại, không ghi — không lẫn lý do của phát lại do R5
-	// (soát độc lập C1–C7, C17S-01: bản sửa C6 làm C6 ghi nhầm "R5 thấy phiếu …")
+
 	for _, st := range []int{stRules, stWrite} {
 		if got := o2.Steps[st].Reason; got != "phát lại ở C4b: không tính lại, không ghi" {
 			t.Errorf("phát lại thường: lý do của %s = %q, muốn %q", o2.Steps[st].Code, got, "phát lại ở C4b: không tính lại, không ghi")
@@ -68,7 +63,7 @@ func TestA02GuiDoiDongThoiF7(t *testing.T) {
 	outs := w.race(prs, reqs)
 	ids, fresh := map[string]bool{}, 0
 	for _, o := range outs {
-		tk := wantDone(t, o, o.Result.Replayed) // mọi lần DONE: không lần nào nhận lỗi vi phạm khoá hay INTERNAL_ERROR
+		tk := wantDone(t, o, o.Result.Replayed)
 		ids[tk.ID] = true
 		if !o.Result.Replayed {
 			fresh++
@@ -84,7 +79,7 @@ func TestA02GuiDoiDongThoiF7(t *testing.T) {
 func TestA02bDuaKhacNoiDungF7(t *testing.T) {
 	w := newWorld(t)
 	prs := []contracts.Principal{user("p-1", "director", ""), user("p-1", "director", ""), user("p-1", "director", "")}
-	reqs := []Request{req(3, "EX-03", day1), req(3, "EX-04", day1), req(3, "EX-05", day1)} // cùng khoá, ba máy khác nhau
+	reqs := []Request{req(3, "EX-03", day1), req(3, "EX-04", day1), req(3, "EX-05", day1)}
 	outs := w.race(prs, reqs)
 	done, reused := 0, 0
 	for _, o := range outs {
@@ -142,9 +137,9 @@ func TestA04KhacKhoaCungViecTuanTu(t *testing.T) {
 	if tk == nil || tk.ID != first.ID || tk.Status != TicketOpen || tk.Left != nil || tk.Right != nil || tk.Diff != "" || tk.Approx != nil {
 		t.Fatalf("phải trả mã và trạng thái phiếu cũ, không gì khác: %+v", tk)
 	}
-	assertSteps(t, o, "C5") // từ chối đến từ R5 ở C5, không phải từ chỉ mục duy nhất ở C6
+	assertSteps(t, o, "C5")
 	w.check(tenantA, want{tickets: 1, ledger: 1, executed: 1, refused: 1})
-	w.counters(1, 1) // đơn vị ghi phiếu không được gọi cho lần thứ hai; audit REFUSED vẫn ghi bằng giao dịch riêng
+	w.counters(1, 1)
 	if n := len(w.store.audits(tenantA, AuditRefused, ReasonDuplicateOpenTicket, "p-1")); n != 1 {
 		t.Fatalf("audit REFUSED DUPLICATE_OPEN_TICKET = %d, muốn 1", n)
 	}
@@ -156,7 +151,7 @@ func TestA04bDuaKhacKhoaF7(t *testing.T) {
 	var prs []contracts.Principal
 	var reqs []Request
 	for i := range n {
-		prs, reqs = append(prs, user("p-1", "director", "")), append(reqs, req(10+i, "EX-03", day1)) // khác khoá, cùng (máy, chỉ số, ngày)
+		prs, reqs = append(prs, user("p-1", "director", "")), append(reqs, req(10+i, "EX-03", day1))
 	}
 	outs := w.race(prs, reqs)
 	var winner string
@@ -186,7 +181,7 @@ func TestA04bDuaKhacKhoaF7(t *testing.T) {
 func TestA05NguoiGoiKhacCungKhoa(t *testing.T) {
 	w := newWorld(t)
 	first := wantDone(t, w.run(user("p-1", "director", ""), req(7, "EX-03", day1)), false)
-	o := w.run(user("p-2", "accountant", ""), req(7, "EX-03", day1)) // cùng khoá, cùng nội dung, người khác
+	o := w.run(user("p-2", "accountant", ""), req(7, "EX-03", day1))
 	wantFail(t, o, StatusFailed, ReasonDuplicateOpenTicket)
 	if o.Result.Replayed || o.Result.Ticket == nil || o.Result.Ticket.ID != first.ID {
 		t.Fatalf("không được phát lại kết quả của người kia: %+v", o.Result)
@@ -214,7 +209,7 @@ func TestA06HaiTenantCungKhoa(t *testing.T) {
 	}
 	w.check(tenantA, want{tickets: 1, ledger: 1, executed: 1})
 	w.check(tenantB, want{tickets: 1, ledger: 1, executed: 1})
-	// đọc chéo bằng ngữ cảnh của tenant này không thấy dòng nào của tenant kia
+
 	ctxB := contracts.WithTenant(context.Background(), tenantB)
 	st, err := w.store.ReadBack(ctxB, "p-1", r.CommandID, ta.ID)
 	if err != nil || len(st.Tickets) != 0 {
@@ -224,7 +219,7 @@ func TestA06HaiTenantCungKhoa(t *testing.T) {
 
 func TestA07ThieuTicketsCreate(t *testing.T) {
 	w := newWorld(t)
-	for i, role := range []string{"site_engineer", "driver"} { // site_engineer có metrics.read, driver không có gì
+	for i, role := range []string{"site_engineer", "driver"} {
 		o := w.run(user("p-"+role, role, "PRJ-A"), req(20+i, "EX-03", day1))
 		wantFail(t, o, StatusFailed, ReasonPermissionDenied)
 		if o.Result.Fault != "policy" || o.Result.Retry != RetryNone {
@@ -239,7 +234,6 @@ func TestA07ThieuTicketsCreate(t *testing.T) {
 	}
 }
 
-// scrub thay khoá người gọi đã gõ trong vết bằng một dấu, để so hai vết chỉ khác nhau ở khoá đó (A29 (c)).
 func scrub(o Outcome, typed string) []Step {
 	fix := func(in []string) []string {
 		var out []string
@@ -260,10 +254,10 @@ func scrub(o Outcome, typed string) []Step {
 func TestA08KhongTonTaiNgoaiPhamViKyTuLa(t *testing.T) {
 	w := newWorld(t)
 	pm := user("p-pm", "project_manager", "PRJ-A")
-	keys := []string{"EX-09", "EX-99", "EX-03'; DROP TABLE discrepancy_tickets; --", `EX-03"`} // ngoài phạm vi, không tồn tại, ký tự SQL, dấu nháy
+	keys := []string{"EX-09", "EX-99", "EX-03'; DROP TABLE discrepancy_tickets; --", `EX-03"`}
 	var outs []Outcome
 	for _, k := range keys {
-		o := w.run(pm, req(30, k, day1)) // cùng command_id: lệnh bị từ chối không tiêu thụ khoá (§2.3)
+		o := w.run(pm, req(30, k, day1))
 		wantFail(t, o, StatusFailed, ReasonPermissionDenied)
 		assertSteps(t, o, "C4")
 		outs = append(outs, o)
@@ -277,7 +271,7 @@ func TestA08KhongTonTaiNgoaiPhamViKyTuLa(t *testing.T) {
 	}
 	w.check(tenantA, want{refused: 4})
 	w.counters(0, 4)
-	// lý do thật chỉ nằm ở audit
+
 	out09 := w.store.audits(tenantA, AuditRefused, ReasonPermissionDenied, "p-pm")
 	var d09, d99 string
 	for _, a := range out09 {
@@ -291,7 +285,7 @@ func TestA08KhongTonTaiNgoaiPhamViKyTuLa(t *testing.T) {
 	if d09 == "" || d99 == "" || d09 == d99 {
 		t.Fatalf("audit phải ghi lý do thật và tách hai trường hợp: %q và %q", d09, d99)
 	}
-	// vết (A29 (c)): hai lượt chỉ khác nhau ở khoá đã gõ; không chứa lý do thật
+
 	if !reflect.DeepEqual(scrub(outs[0], "EX-09"), scrub(outs[1], "EX-99")) {
 		t.Fatalf("vết của máy ngoài phạm vi và máy không tồn tại phải y hệt:\n%+v\n%+v", scrub(outs[0], "EX-09"), scrub(outs[1], "EX-99"))
 	}
@@ -307,7 +301,6 @@ func TestA08KhongTonTaiNgoaiPhamViKyTuLa(t *testing.T) {
 	}
 }
 
-// A09 chỉ là ca phát triển: pack hợp lệ không cho cấu hình này (§4.3), nên dựng Policy bằng tay; lớp kiểm lúc chạy phải đóng.
 func TestA09ThieuMetricsRead(t *testing.T) {
 	w := newWorld(t, func(d *Deps) {
 		d.Policy.Roles["writer"] = routerRole("tickets.create")
@@ -333,10 +326,9 @@ func TestA10TenantKhacVoiRuntime(t *testing.T) {
 	}
 	w.check(tenantA, want{})
 	w.check(tenantB, want{})
-	w.counters(0, 0) // không có dòng audit (§7.3): chưa có tenant tin cậy để gắn
+	w.counters(0, 0)
 }
 
-// A13: mỗi biến thể một trường sai; nêu đúng trường (theo thứ tự command_id, subject_key, metric, day), 0 ghi, không audit.
 func TestA13YeuCauSai(t *testing.T) {
 	good := req(50, "EX-03", day1)
 	with := func(f func(*Request)) Request { r := good; f(&r); return r }
@@ -376,7 +368,7 @@ func TestA13YeuCauSai(t *testing.T) {
 				t.Fatalf("invalid_fields=%v fault=%q retry=%q, muốn %v / input / fix_request", o.Result.InvalidFields, o.Result.Fault, o.Result.Retry, c.fields)
 			}
 			assertSteps(t, o, c.stop)
-			for _, s := range o.Steps { // vết không mang NUL: kho vết không lưu được
+			for _, s := range o.Steps {
 				if strings.Contains(strings.Join(append(append([]string{s.Decision, s.Reason}, s.Input...), s.Output...), "|"), "\x00") {
 					t.Fatalf("bước %s mang ký tự NUL", s.Code)
 				}
@@ -389,7 +381,7 @@ func TestA13YeuCauSai(t *testing.T) {
 		})
 	}
 
-	t.Run("khoá thực thể là dự án, không phải máy", func(t *testing.T) { // loại thực thể kiểm SAU quyền: có audit REFUSED
+	t.Run("khoá thực thể là dự án, không phải máy", func(t *testing.T) {
 		w := newWorld(t)
 		o := w.run(user("p-1", "director", ""), req(51, "PRJ-A", day1))
 		wantFail(t, o, StatusFailed, ReasonInvalidRequest)
@@ -405,7 +397,7 @@ func TestA13YeuCauSai(t *testing.T) {
 func TestA14KhongCoChenhLech(t *testing.T) {
 	for name, c := range map[string]struct {
 		min, key string
-		code     ReasonCode // rỗng = DONE
+		code     ReasonCode
 		diff     string
 	}{
 		"hai vế bằng nhau":                     {"0", "EX-01", ReasonNoDiscrepancy, ""},
@@ -437,7 +429,7 @@ func TestA14KhongCoChenhLech(t *testing.T) {
 }
 
 func TestA15ThieuMotVe(t *testing.T) {
-	for _, key := range []string{"EX-02", "EX-11"} { // thiếu vế đo; không có số liệu nào
+	for _, key := range []string{"EX-02", "EX-11"} {
 		w := newWorld(t)
 		o := w.run(user("p-1", "director", ""), req(61, key, day1))
 		wantFail(t, o, StatusFailed, ReasonInsufficientEvidence)
@@ -450,7 +442,7 @@ func TestA15ThieuMotVe(t *testing.T) {
 }
 
 func TestA16HaiNguonNgangThamQuyenLech(t *testing.T) {
-	for _, key := range []string{"EX-06", "EX-07"} { // EX-07: vế kia còn thiếu, nhưng xung đột phải thắng thiếu vế
+	for _, key := range []string{"EX-06", "EX-07"} {
 		w := newWorld(t)
 		o := w.run(user("p-1", "director", ""), req(62, key, day1))
 		wantFail(t, o, StatusFailed, ReasonHumanReviewRequired)
@@ -477,8 +469,6 @@ func TestA17SoUocLuongGiuCoApprox(t *testing.T) {
 	}
 }
 
-// A18: Load thay toàn bộ danh mục và số liệu bằng lần nạp mới (mã thực thể và mã fact đổi hết). Phiếu vẫn nguyên với bản chụp
-// bằng chứng của nó; gửi lại cùng khoá vẫn phát lại mà không tính lại; việc trùng nhận ra theo khoá chứ không theo mã thực thể.
 func TestA18LoadThayDuLieuVanPhatLai(t *testing.T) {
 	w := newWorld(t)
 	p, r := user("p-1", "director", ""), req(64, "EX-03", day1)
@@ -500,10 +490,10 @@ func TestA18LoadThayDuLieuVanPhatLai(t *testing.T) {
 	if !slices.ContainsFunc(after[0].Evidence, func(e EvidenceSnap) bool { return strings.HasPrefix(e.ID, "fact:f1-") }) {
 		t.Fatalf("bản chụp bằng chứng phải giữ mã fact của lần nạp cũ: %+v", after[0].Evidence)
 	}
-	dup := w.run(p, req(65, "EX-03", day1)) // khoá mới, cùng việc, mã thực thể đã đổi
+	dup := w.run(p, req(65, "EX-03", day1))
 	wantFail(t, dup, StatusFailed, ReasonDuplicateOpenTicket)
 
-	w.data.reload(3, false) // Load không còn số liệu nào: phát lại không đụng tới số liệu nên vẫn DONE
+	w.data.reload(3, false)
 	wantDone(t, w.run(p, r), true)
 	w.check(tenantA, want{tickets: 1, ledger: 1, executed: 1, replayed: 2, refused: 1})
 }
@@ -518,9 +508,9 @@ func TestA19F1TruocKhiMoGiaoDich(t *testing.T) {
 		t.Fatalf("STORE_UNAVAILABLE: fault infra:postgres, retry same_key: %+v", o.Result)
 	}
 	assertSteps(t, o, "C6")
-	w.check(tenantA, want{}) // 0 ghi và không có dòng audit riêng cho kết cục hạ tầng (§7.3)
+	w.check(tenantA, want{})
 	w.counters(1, 0)
-	wantDone(t, w.run(p, r), false) // gửi lại thì thực thi bình thường
+	wantDone(t, w.run(p, r), false)
 	w.check(tenantA, want{tickets: 1, ledger: 1, executed: 1})
 }
 
@@ -531,12 +521,11 @@ func TestA20F2LoiInsertAuditHuyCaBaDong(t *testing.T) {
 	o := w.run(p, r)
 	wantFail(t, o, StatusFailed, ReasonStoreUnavailable)
 	assertSteps(t, o, "C6")
-	w.check(tenantA, want{}) // 0 phiếu, 0 sổ lệnh, 0 EXECUTED: rollback đủ ba dòng
+	w.check(tenantA, want{})
 	wantDone(t, w.run(p, r), false)
 	w.check(tenantA, want{tickets: 1, ledger: 1, executed: 1})
 }
 
-// A21: timeout sau khi ghi. (a) F3: commit thật rồi lớp lưu trữ báo lỗi; (b) F4: pipeline xong mà bên gọi không nhận được gì.
 func TestA21TimeoutSauKhiGhi(t *testing.T) {
 	t.Run("F3 mất ack", func(t *testing.T) {
 		w := newWorld(t)
@@ -562,8 +551,8 @@ func TestA21TimeoutSauKhiGhi(t *testing.T) {
 	t.Run("F4 mất phản hồi, dựng pipeline mới", func(t *testing.T) {
 		w := newWorld(t)
 		p, r := user("p-1", "director", ""), req(73, "EX-03", day1)
-		_ = w.run(p, r) // bên gọi không nhận gì
-		w.restart()     // giả lập khởi động lại: không còn bộ nhớ nào của tiến trình
+		_ = w.run(p, r)
+		w.restart()
 		first := w.onlyTicket()
 		again := wantDone(t, w.run(p, r), true)
 		if again.ID != first.ID {
@@ -573,7 +562,6 @@ func TestA21TimeoutSauKhiGhi(t *testing.T) {
 	})
 }
 
-// A22: COMMIT đến muộn, sau khi pipeline đã báo UNKNOWN. Dù commit đến trước hay sau lần gửi lại, tổng cộng đúng một phiếu.
 func TestA22CommitDenMuon(t *testing.T) {
 	t.Run("commit đến trước lần gửi lại", func(t *testing.T) {
 		w := newWorld(t)
@@ -591,13 +579,12 @@ func TestA22CommitDenMuon(t *testing.T) {
 		w.probe.f5 = 1
 		p, r := user("p-1", "director", ""), req(75, "EX-03", day1)
 		wantFail(t, w.run(p, r), StatusUnknown, ReasonCommitUnknown)
-		wantDone(t, w.run(p, r), false) // chưa thấy gì trong sổ lệnh nên ghi mới
-		w.probe.releaseDelayed()        // commit muộn đụng khoá duy nhất và bị chặn
+		wantDone(t, w.run(p, r), false)
+		w.probe.releaseDelayed()
 		w.check(tenantA, want{tickets: 1, ledger: 1, executed: 1})
 	})
 }
 
-// A23: đọc lại hỏng thì không bao giờ DONE; lệch trường hoặc không thấy thì có audit VERIFY_FAILED.
 func TestA23DocLaiHong(t *testing.T) {
 	p := user("p-1", "director", "")
 	t.Run("F6 lỗi khi đọc lại", func(t *testing.T) {
@@ -610,7 +597,7 @@ func TestA23DocLaiHong(t *testing.T) {
 			t.Fatalf("READBACK_UNAVAILABLE: infra:postgres, same_key: %+v", o.Result)
 		}
 		assertSteps(t, o, "C7")
-		w.check(tenantA, want{tickets: 1, ledger: 1, executed: 1}) // đã commit; không có audit VERIFY_FAILED vì chưa thấy gì sai
+		w.check(tenantA, want{tickets: 1, ledger: 1, executed: 1})
 		wantDone(t, w.run(p, r), true)
 	})
 	for _, mode := range []string{"missing", "diff"} {
@@ -626,9 +613,9 @@ func TestA23DocLaiHong(t *testing.T) {
 			w.check(tenantA, want{tickets: 1, ledger: 1, executed: 1, verifyFailed: 1})
 		})
 	}
-	// C2 (lệnh ca chiều 23/10): dòng audit EXECUTED đọc lại phải khớp MỌI cột đọc được với bản chụp ý định, không chỉ kết cục + mã phiếu.
+
 	for _, mode := range []string{"audit-fp", "audit-trace", "audit-caller", "audit-roles", "audit-day", "audit-action", "audit-reason",
-		"audit-scope", "audit-pack", "audit-code", "audit-cmd", "audit-subject", "audit-metric"} { // đủ 15 cột so được (C17S-02)
+		"audit-scope", "audit-pack", "audit-code", "audit-cmd", "audit-subject", "audit-metric"} {
 		t.Run("F6 audit EXECUTED lệch: "+mode, func(t *testing.T) {
 			w := newWorld(t)
 			w.probe.f6stale, w.probe.staleMode = 1, mode
@@ -638,8 +625,7 @@ func TestA23DocLaiHong(t *testing.T) {
 			w.check(tenantA, want{tickets: 1, ledger: 1, executed: 1, verifyFailed: 1})
 		})
 	}
-	// phát lại: không có bản chụp ý định của lượt gốc, nên so với dòng sổ lệnh và chính yêu cầu — các cột suy ra được từ đó
-	// pack / code: phiếu và dòng EXECUTED cùng một đơn vị ghi nên phiên bản phải bằng nhau — phát lại so với phiếu đọc lại (C17S-07)
+
 	for _, mode := range []string{"audit-fp", "audit-caller", "audit-day", "audit-action", "audit-reason", "audit-cmd", "audit-subject", "audit-metric",
 		"audit-pack", "audit-code"} {
 		t.Run("phát lại, audit EXECUTED lệch: "+mode, func(t *testing.T) {
@@ -651,7 +637,7 @@ func TestA23DocLaiHong(t *testing.T) {
 			w.check(tenantA, want{tickets: 1, ledger: 1, executed: 1, verifyFailed: 1})
 		})
 	}
-	for _, mode := range []string{"missing", "subject"} { // phát lại cũng đọc lại: không thấy phiếu, hoặc thấy phiếu của khoá khác
+	for _, mode := range []string{"missing", "subject"} {
 		t.Run("phát lại cũng đọc lại: "+mode, func(t *testing.T) {
 			w := newWorld(t)
 			r := req(78, "EX-03", day1)
@@ -659,13 +645,11 @@ func TestA23DocLaiHong(t *testing.T) {
 			w.probe.f6stale, w.probe.staleMode = 1, mode
 			o := w.run(p, r)
 			wantFail(t, o, StatusUnknown, ReasonVerifyMismatch)
-			w.check(tenantA, want{tickets: 1, ledger: 1, executed: 1, verifyFailed: 1}) // không có REPLAYED: chưa thấy lại đúng phiếu
+			w.check(tenantA, want{tickets: 1, ledger: 1, executed: 1, verifyFailed: 1})
 		})
 	}
 }
 
-// A24 (phần mã) và ràng buộc kiến trúc của ADR-0011: không model, không core/tenant, không core/pipeline; chỉ trace.go được
-// nối bảng vết (observability/traces) vì chỉ nó dựng bản ghi vết.
 func TestA24VaRangBuocImport(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil || len(files) == 0 {
@@ -693,10 +677,6 @@ func TestA24VaRangBuocImport(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Ca thêm của người viết mã: những chỗ hợp đồng để cách an toàn nhất, và đường lỗi
-// ---------------------------------------------------------------------------
-
 func TestKhoaLenhVietHoaVaThuongLaCungMotKhoa(t *testing.T) {
 	w := newWorld(t)
 	p := user("p-1", "director", "")
@@ -704,7 +684,7 @@ func TestKhoaLenhVietHoaVaThuongLaCungMotKhoa(t *testing.T) {
 	lower := upper
 	lower.CommandID = strings.ToLower(upper.CommandID)
 	first := wantDone(t, w.run(p, upper), false)
-	again := wantDone(t, w.run(p, lower), true) // UUID không phân biệt hoa thường: cùng một khoá
+	again := wantDone(t, w.run(p, lower), true)
 	if again.ID != first.ID {
 		t.Fatalf("hai cách viết hoa thường của cùng UUID phải là cùng một lệnh")
 	}
@@ -726,10 +706,6 @@ func TestMalformedLaLuotDungOC0(t *testing.T) {
 	}
 }
 
-// Soát lại 5abc (5b-R1): lỗi đọc mà tầng dưới đã gắn nhãn MÃ hay DỮ LIỆU (pgstore sau 5b: ràng buộc, quyền, sai kiểu — lỗi tất định) không phải
-// "hạ tầng, gửi lại cùng khoá": ở cả bốn chỗ đọc trước BEGIN (danh mục, sổ lệnh, số liệu, tìm phiếu mở) là FAILED INTERNAL_ERROR, fault code, không
-// thử lại — đúng bảng §2.4 (STORE_UNAVAILABLE là lỗi hạ tầng; INTERNAL_ERROR là lỗi mã, FAILED khi trước BEGIN). Lỗi chưa gắn nhãn hay nhãn infra:*
-// vẫn là STORE_UNAVAILABLE (TestLoiDocLaStoreUnavailable).
 func TestLoiDocTatDinhLaInternalError(t *testing.T) {
 	boom := contracts.Label(contracts.FaultData, errors.New("lỗi thô: 23514 vi phạm ràng buộc ở db-noi-bo"))
 	cases := []struct {
@@ -781,7 +757,7 @@ func TestLoiDocLaStoreUnavailable(t *testing.T) {
 			w := newWorld(t)
 			c.arm(w)
 			o := w.run(user("p-1", "director", ""), req(80, "EX-03", day1))
-			wantFail(t, o, StatusFailed, ReasonStoreUnavailable) // chưa mở giao dịch nào: biết chắc chưa ghi
+			wantFail(t, o, StatusFailed, ReasonStoreUnavailable)
 			if o.Result.Fault != "infra:postgres" || o.Result.Retry != RetrySameKey {
 				t.Fatalf("fault/retry sai: %+v", o.Result)
 			}
@@ -803,7 +779,7 @@ func TestLoiKhongPhanLoaiCuaDonViGhiLaUnknown(t *testing.T) {
 		d.Store = &failReads{Store: d.Store, write: errors.New("lỗi lạ, không rõ đã ghi chưa")}
 	})
 	o := w.run(user("p-1", "director", ""), req(81, "EX-03", day1))
-	wantFail(t, o, StatusUnknown, ReasonInternalError) // không xác nhận được rollback thì không được nói FAILED
+	wantFail(t, o, StatusUnknown, ReasonInternalError)
 	if o.Result.Fault != "code" || o.Result.Retry != RetryNone || strings.Contains(o.Result.Detail, "lạ") {
 		t.Fatalf("INTERNAL_ERROR: fault code, retry none, detail không lộ lỗi gốc: %+v", o.Result)
 	}
@@ -813,7 +789,6 @@ func TestLoiKhongPhanLoaiCuaDonViGhiLaUnknown(t *testing.T) {
 	}
 }
 
-// Vi phạm khoá duy nhất mà đọc lại không thấy gì (không sổ lệnh, không phiếu mở): không lường trước, giao dịch đã huỷ.
 func TestViPhamKhoaNhungKhongThayGi(t *testing.T) {
 	w := newWorld(t, func(d *Deps) { d.Store = &failReads{Store: d.Store, write: ErrUniqueViolation} })
 	o := w.run(user("p-1", "director", ""), req(82, "EX-03", day1))
@@ -825,11 +800,10 @@ func TestViPhamKhoaNhungKhongThayGi(t *testing.T) {
 	w.check(tenantA, want{})
 }
 
-// Hạn chót: cái đến trước giữa ngữ cảnh của bên gọi và timeout của tool trong pack.
 func TestHanChotCuaTool(t *testing.T) {
 	w := newWorld(t, func(d *Deps) {
 		d.Tool.Timeout = 50 * time.Millisecond
-		d.Store = &failReads{Store: d.Store, block: true} // đọc sổ lệnh treo tới khi ngữ cảnh hết hạn
+		d.Store = &failReads{Store: d.Store, block: true}
 	})
 	start := time.Now()
 	o := w.run(user("p-1", "director", ""), req(83, "EX-03", day1))
@@ -859,7 +833,6 @@ func TestNewTuChoiThieuPhuThuoc(t *testing.T) {
 	}
 }
 
-// A29 (d): vết của lượt DONE (kể cả phát lại) mang mã phiếu và mã bằng chứng khớp bản chụp trong phiếu.
 func TestA29VetLuotDoneKhopBanChup(t *testing.T) {
 	w := newWorld(t)
 	o := w.run(user("p-1", "director", ""), req(84, "EX-03", day1))
@@ -878,7 +851,7 @@ func TestA29VetLuotDoneKhopBanChup(t *testing.T) {
 	if !strings.HasPrefix(o.Question, CommandOpenDiscrepancyTicket+" subject_key=EX-03 metric=issue_vs_measured day="+day1+" command_id=") {
 		t.Fatalf("Question sai dạng chuẩn: %q", o.Question)
 	}
-	// phát lại không qua C5, nhưng vết vẫn mang mã phiếu và mã bằng chứng của phiếu đã đọc lại
+
 	again := w.run(user("p-1", "director", ""), req(84, "EX-03", day1))
 	wantDone(t, again, true)
 	if !slices.Equal(again.Evidence, ids) || !slices.Equal(again.Steps[stVerify].Evidence, ids) || !strings.Contains(strings.Join(again.Steps[stVerify].Output, " "), tk.ID) {

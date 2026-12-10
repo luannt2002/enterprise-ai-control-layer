@@ -10,8 +10,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-// expandAbbr: viết tắt pack khai ("Đ", "K" — lexicon ví dụ kho tri thức) mở thành nhãn thuật ngữ; chữ thường "đ", "k" không phải viết tắt; câu không có viết
-// tắt giữ nguyên (cùng giá trị, không chuẩn hoá lại).
 func TestExpandAbbr(t *testing.T) {
 	a, _ := soTayAsk(t)
 	now := time.Date(2026, 10, 20, 10, 0, 0, 0, time.UTC)
@@ -29,9 +27,6 @@ func TestExpandAbbr(t *testing.T) {
 	}
 }
 
-// Viết tắt "Đ", "K" là từ ngoài kho: không mở thì câu bị im oan ("chủ đề ngoài kho"). Mở ra thì câu truy xuất mang "Điều", "khoản" và được trả lời; vết S6
-// kể câu đã mở. Test KHÔNG đòi đúng điều: số hiệu điều / khoản không tham gia xếp hạng của chỉ mục (giới hạn đã biết, ghi ở expandAbbr) — với kho hai điều
-// này, "Điều 5 khoản 1" viết đủ cũng trích Điều 6.
 func TestVietTatTruyXuat(t *testing.T) {
 	a, m := soTayAsk(t)
 	a.Deps.Knowledge = rag.NewMemoryIndex(a.RT.Meta.Tenant, []rag.Document{{ID: "TT-MAU", Tenant: a.RT.Meta.Tenant, Title: "Thông tư mẫu",
@@ -48,8 +43,6 @@ func TestVietTatTruyXuat(t *testing.T) {
 	}
 }
 
-// Kho bốn điều: "Đ 5 K 1 quy định gì?" trích đúng khoản 1 Điều 5, không phải điều khác nhiều chữ "quy định" hơn. Đạt nhờ xếp hạng của chỉ mục trên kho này,
-// không do mở viết tắt chọn điều (giới hạn ghi ở expandAbbr; kho hai điều ở TestVietTatTruyXuat thì trích Điều 6).
 func TestVietTatTruyXuatKhoBonDieu(t *testing.T) {
 	a, m := soTayAsk(t)
 	a.Deps.Knowledge = rag.NewMemoryIndex(a.RT.Meta.Tenant, []rag.Document{{ID: "TT-MAU", Tenant: a.RT.Meta.Tenant, Title: "Thông tư mẫu",

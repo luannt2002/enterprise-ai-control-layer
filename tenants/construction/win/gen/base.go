@@ -8,7 +8,6 @@ import (
 	"time"
 )
 
-// profileSpec là kích cỡ dữ liệu nền của một hồ sơ (CONTRACT §5).
 type profileSpec struct{ devices, days int }
 
 var profiles = map[string]profileSpec{
@@ -16,8 +15,6 @@ var profiles = map[string]profileSpec{
 	"smoke":      {devices: 400, days: 365},
 }
 
-// baseSpec mô tả dữ liệu nền của một tenant: devices thiết bị × days ngày, kết thúc ở ngày ref.
-// skip là các ngày xuất hiện trong world: nền bỏ trống những ngày đó để không chạm vào ngày của world.
 type baseSpec struct {
 	tenant        string
 	devices, days int
@@ -26,11 +23,8 @@ type baseSpec struct {
 	rng           *rand.Rand
 }
 
-// baseProjectCount là số dự án nền riêng PRJ-F01…: thiết bị nền KHÔNG thuộc dự án nào của world, để
-// tổng theo dự án / kỳ của world (ví dụ "Cầu A tháng 9") không bị lẫn dữ liệu nền.
 const baseProjectCount = 4
 
-// baseProjects dựng các dự án nền; không alias nên không thể trùng id hay bí danh của world.
 func baseProjects() []project {
 	out := make([]project, baseProjectCount)
 	for i := range out {
@@ -39,8 +33,6 @@ func baseProjects() []project {
 	return out
 }
 
-// baseEquipment dựng n thiết bị nền FX-001…, chia đều cho các dự án nền. Mã FX không bao giờ trùng
-// thiết bị của world nên bản ghi nền không chạm vào (thiết bị, ngày) nào của world.
 func baseEquipment(n int) []equipment {
 	kinds := []string{"excavator", "dozer", "roller"}
 	out := make([]equipment, n)
@@ -60,10 +52,8 @@ func baseEquipment(n int) []equipment {
 	return out
 }
 
-// checkBaseNames chặn dữ liệu nền trùng id, tên, bí danh hay mã theo nguồn với bất kỳ dự án / thiết bị
-// nào của world: trùng thì thực thể nền và thực thể world lẫn nhau khi nhận dạng.
 func checkBaseNames(w *world, devices int) error {
-	taken := map[string]string{} // chữ thường → nó là gì trong world
+	taken := map[string]string{}
 	for _, t := range w.Tenants {
 		for _, p := range t.Projects {
 			taken[strings.ToLower(p.ID)], taken[strings.ToLower(p.Name)] = "id dự án "+p.ID, "tên dự án "+p.ID
@@ -99,17 +89,12 @@ func checkBaseNames(w *world, devices int) error {
 	return nil
 }
 
-// Tỉ lệ lỗi bơm vào phiếu kho nền, tính trên 1000 phiếu (THAM SỐ GIẢ LẬP, không phải tỉ lệ doanh
-// nghiệp thật): 2% thiếu lượng, 1% mã thiết bị lạ, 0,5% đơn vị kg.
 const (
 	missingPer1000 = 20
 	unknownPer1000 = 10
 	kgPer1000      = 5
 )
 
-// genBase sinh dữ liệu nền theo ngày (bỏ ngày của world), trong ngày theo thứ tự thiết bị. Mỗi thiết
-// bị mỗi ngày có phiếu kho, ERP (khoảng 50% ngày, lệch 0–20 L so với phiếu) và cảm biến. Mọi giá trị
-// ngẫu nhiên của một lượt đều được rút MỘT lần, theo thứ tự cố định, nên seed quyết định toàn bộ đầu ra.
 func genBase(sp *baseSpec, eqs []equipment, s *streams, emit func(any)) {
 	seq := 0
 	next := func() string { seq++; return fmt.Sprintf("F-%06d", seq) }
@@ -119,14 +104,13 @@ func genBase(sp *baseSpec, eqs []equipment, s *streams, emit func(any)) {
 			continue
 		}
 		for _, e := range eqs {
-			liters := 300 + sp.rng.IntN(1701) // lượng nhiên liệu thật của thiết bị trong ngày
+			liters := 300 + sp.rng.IntN(1701)
 			fault := sp.rng.IntN(1000)
 			hasERP := sp.rng.IntN(2) == 0
 			erpGap := sp.rng.IntN(21)
 			sensorGap := sp.rng.IntN(60)
 			strange := sp.rng.IntN(1000)
 
-			// Phiếu kho: nguồn người nhập nên là nơi bơm lỗi.
 			id, code, qty, unit, reason := next(), e.SourceIDs["warehouse_slip"], strconv.Itoa(liters), "L", ""
 			switch {
 			case fault < missingPer1000:

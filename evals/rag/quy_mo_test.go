@@ -12,9 +12,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// Quy mô của truy xuất (KE-HOACH U6b chờ số này): đường PG đọc mọi tài liệu người hỏi được đọc rồi dựng chỉ mục MỚI mỗi lượt.
-// Kho giả = kho S7 phát triển nhân n lần (mã tài liệu thêm hậu tố) — đo chi phí theo số đoạn, không đo chất lượng.
-// Chạy: go test -run '^$' -bench 'TruyXuat' -benchtime 20x ./evals/rag/   (đường PG cần EAIS_PG_*).
 func khoNhan(b *testing.B, n int) []rag.Document {
 	b.Helper()
 	goc, err := rag.LoadMarkdown(filepath.Join(s7Dir, "kho"), "abc-infra")
@@ -36,7 +33,7 @@ var hoiQuyMo = contracts.Principal{ID: "u", TenantID: "abc-infra", Roles: []stri
 const cauQuyMo = "lệch dầu giữa kho xuất với máy dùng thì mấy tiếng phải có biên bản?"
 
 func BenchmarkTruyXuatBoNho(b *testing.B) {
-	for _, n := range []int{6, 60, 300} { // × 17 tệp ≈ 100 / 1.000 / 5.100 tài liệu
+	for _, n := range []int{6, 60, 300} {
 		docs := khoNhan(b, n)
 		b.Run(fmt.Sprintf("%dtai-lieu/dung-moi-luot", len(docs)), func(b *testing.B) {
 			for range b.N {

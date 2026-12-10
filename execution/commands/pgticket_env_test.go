@@ -1,12 +1,5 @@
 package commands
 
-// Đồ nghề test CÓ PostgreSQL của kho phiếu (pgticket.go): môi trường, tenant riêng cho từng test, đếm bằng kết nối riêng của
-// harness (vai quản trị, ngoài đường ứng dụng, HOP-DONG §10 "Cách đếm"), và một "thế giới" chạy pipeline lệnh trên kho PG với lớp
-// bọc probe của K1. Mọi thứ chỉ nằm trong _test.go.
-//
-// Cách ly giữa các test: mỗi test dùng tenant duy nhất (envTenant) nên không giẫm nhau dù chạy chung database với gói khác; eais_app
-// chỉ có SELECT + INSERT nên dọn dòng bằng vai quản trị khi test xong (đặt EAIS_KEEP_TEST_ROWS=1 để giữ lại soi tay).
-
 import (
 	"context"
 	"fmt"
@@ -28,7 +21,6 @@ import (
 
 var tenantSeq atomic.Int64
 
-// pgEnv là một database đã áp migration, một Store vai ứng dụng (đường chạy thật) và một kết nối vai quản trị (đếm, dọn).
 type pgEnv struct {
 	t        *testing.T
 	adminDSN string
@@ -41,8 +33,6 @@ type pgEnv struct {
 	tenants []string
 }
 
-// newPGEnv nối tới PG của deploy/docker-compose.yml (EAIS_PG_ADMIN_DSN / EAIS_PG_DSN). Thiếu biến thì bỏ qua: ở CI có PG, cổng
-// kiem-skip-test coi test bị SKIP là ĐỎ.
 func newPGEnv(t *testing.T) *pgEnv {
 	t.Helper()
 	admin, app := pgstore.EnvDSN()
@@ -52,7 +42,6 @@ func newPGEnv(t *testing.T) *pgEnv {
 	return openPGEnv(t, admin, app, 8)
 }
 
-// openPGEnv áp migration lên database của admin rồi mở Store ứng dụng với pool tối đa appConns kết nối.
 func openPGEnv(t *testing.T, admin, app string, appConns int) *pgEnv {
 	t.Helper()
 	ctx := context.Background()
@@ -77,8 +66,6 @@ func openPGEnv(t *testing.T, admin, app string, appConns int) *pgEnv {
 	return e
 }
 
-// closeWithin đóng pool nhưng không đợi quá 10 s: pgxpool.Close đợi MỌI kết nối đang mượn được trả về, nên một giao dịch bị rò (không
-// Commit / Rollback) làm nó treo mãi và treo cả bộ test tới hạn chót của go test. Ở đây thành một ca đỏ nói rõ lý do.
 func closeWithin(t *testing.T, what string, closeFn func()) {
 	t.Helper()
 	done := make(chan struct{})
@@ -90,9 +77,6 @@ func closeWithin(t *testing.T, what string, closeFn func()) {
 	}
 }
 
-// newScratchEnv tạo một database TẠM trong cùng cụm PG (tên = tên database đang test + hậu tố tag, pid, thời gian), áp migration và mở
-// môi trường trên nó; xoá database khi test xong. Dùng cho thứ gì làm nhiễu database dùng chung: bẫy trigger, kết thúc backend, chạy lại
-// migration, thả quyền. Cần DSN dạng URL để đổi được tên database.
 func newScratchEnv(t *testing.T, tag string) *pgEnv {
 	t.Helper()
 	admin, app := pgstore.EnvDSN()
@@ -114,7 +98,7 @@ func newScratchEnv(t *testing.T, tag string) *pgEnv {
 		conn.Close(ctx)
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { // chạy SAU khi các pool của môi trường đã đóng (Cleanup chạy ngược thứ tự đăng ký)
+	t.Cleanup(func() {
 		defer conn.Close(context.Background())
 		if _, err := conn.Exec(context.Background(), "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)"); err != nil {
 			t.Errorf("dọn database tạm %s: %v", name, err)
@@ -124,8 +108,6 @@ func newScratchEnv(t *testing.T, tag string) *pgEnv {
 	return openPGEnv(t, au.String(), pu.String(), 4)
 }
 
-// withPoolMax đặt cỡ pool của pgxpool qua DSN dạng URL; DSN dạng khác giữ nguyên. Chỉ dùng cho pgstore.Open / pgxpool: pgx.Connect
-// trần không biết tham số này và từ chối.
 func withPoolMax(dsn string, n int) string {
 	u, err := url.Parse(dsn)
 	if err != nil || u.User == nil {
@@ -137,7 +119,6 @@ func withPoolMax(dsn string, n int) string {
 	return u.String()
 }
 
-// tenant cấp một tenant duy nhất cho test và nhớ để dọn.
 func (e *pgEnv) tenant(label string) contracts.TenantID {
 	id := fmt.Sprintf("k2-%s-%d-%d", label, os.Getpid(), tenantSeq.Add(1))
 	e.mu.Lock()
@@ -146,7 +127,6 @@ func (e *pgEnv) tenant(label string) contracts.TenantID {
 	return contracts.TenantID(id)
 }
 
-// cleanup xoá dòng của các tenant đã cấp, bảng con trước (sổ lệnh có khoá ngoại tới phiếu).
 func (e *pgEnv) cleanup() {
 	if os.Getenv("EAIS_KEEP_TEST_ROWS") != "" {
 		return
@@ -165,12 +145,9 @@ func (e *pgEnv) cleanup() {
 	}
 }
 
-// ctxOf là ngữ cảnh mang tenant, như C1 gắn.
 func ctxOf(tn contracts.TenantID) context.Context {
 	return contracts.WithTenant(context.Background(), tn)
 }
-
-// --- đếm bằng kết nối riêng của harness (vai quản trị bỏ qua RLS) ---
 
 func (e *pgEnv) countWhere(table string, tn contracts.TenantID, where string, args ...any) int {
 	e.t.Helper()
@@ -195,7 +172,6 @@ func (e *pgEnv) ledgerRows(tn contracts.TenantID) int {
 	return e.countWhere("commands", tn, "")
 }
 
-// auditRows đếm dòng audit khớp; outcome, reason hoặc caller rỗng nghĩa là không lọc theo khoá đó.
 func (e *pgEnv) auditRows(tn contracts.TenantID, outcome AuditOutcome, reason ReasonCode, caller string) int {
 	e.t.Helper()
 	return e.countWhere("audit_log", tn,
@@ -203,7 +179,6 @@ func (e *pgEnv) auditRows(tn contracts.TenantID, outcome AuditOutcome, reason Re
 		string(outcome), string(reason), caller)
 }
 
-// ticketIDs trả mã các phiếu của tenant theo thứ tự thời gian tạo.
 func (e *pgEnv) ticketIDs(tn contracts.TenantID) []string {
 	e.t.Helper()
 	rows, err := e.admin.Query(context.Background(), "SELECT id FROM discrepancy_tickets WHERE tenant_id = $1 ORDER BY created_at, id", string(tn))
@@ -225,10 +200,6 @@ func (e *pgEnv) ticketIDs(tn contracts.TenantID) []string {
 	return out
 }
 
-// --- thế giới chạy pipeline lệnh trên kho PG ---
-
-// pgWorld là một runtime của một tenant (duy nhất cho test) trên kho PG, có lớp bọc probe của K1 và các tay nắm để phá nó. Cùng
-// hình dạng với world của fake_test.go, chỉ khác kho và cách đếm.
 type pgWorld struct {
 	t      *testing.T
 	env    *pgEnv
@@ -245,7 +216,6 @@ func newPGWorld(t *testing.T, opts ...func(*Deps)) *pgWorld {
 	return env.newWorld(opts...)
 }
 
-// newWorld dựng world trên môi trường đã có (nhiều world cùng dùng một database vẫn tách nhau nhờ tenant riêng).
 func (e *pgEnv) newWorld(opts ...func(*Deps)) *pgWorld {
 	e.t.Helper()
 	tn := e.tenant("w")
@@ -264,7 +234,6 @@ func (e *pgEnv) newWorld(opts ...func(*Deps)) *pgWorld {
 	return w
 }
 
-// user dựng Principal của tenant của world; scope rỗng thì không có entity_scope.
 func (w *pgWorld) user(id, role, scope string) contracts.Principal {
 	p := contracts.Principal{ID: id, TenantID: w.tenant, Kind: contracts.PrincipalUser, Roles: []string{role}}
 	if scope != "" {
@@ -273,7 +242,6 @@ func (w *pgWorld) user(id, role, scope string) contracts.Principal {
 	return p
 }
 
-// restart dựng pipeline MỚI trên cùng kho: giả lập khởi động lại tiến trình (F4).
 func (w *pgWorld) restart() {
 	w.t.Helper()
 	p, err := New(w.deps)
@@ -283,7 +251,6 @@ func (w *pgWorld) restart() {
 	w.pipe = p
 }
 
-// other dựng runtime của tenant khác trên CÙNG kho, với dữ liệu hạt giống riêng (A06).
 func (w *pgWorld) other() (contracts.TenantID, *Pipeline) {
 	w.t.Helper()
 	tn := w.env.tenant("o")
@@ -302,8 +269,6 @@ func (w *pgWorld) run(pr contracts.Principal, r Request) Outcome {
 	return w.pipe.Run(context.Background(), pr, r)
 }
 
-// race chạy len(reqs) lời gọi SONG SONG qua rào F7 và trả kết quả theo thứ tự khai. Các lời gọi tới rào trước khi mở giao dịch, nên
-// khi thả rào cả N cùng vào đơn vị ghi phiếu thật trên PG và chỉ còn khoá duy nhất của PG phân xử.
 func (w *pgWorld) race(prs []contracts.Principal, reqs []Request) []Outcome {
 	w.t.Helper()
 	bar := newBarrier(len(reqs))
@@ -329,7 +294,6 @@ func (w *pgWorld) race(prs []contracts.Principal, reqs []Request) []Outcome {
 	return out
 }
 
-// check so số đếm ở PG (kết nối quản trị) của một tenant với kỳ vọng; số 0 nghĩa là "đúng 0".
 func (w *pgWorld) check(tn contracts.TenantID, c want) {
 	w.t.Helper()
 	e := w.env
@@ -353,7 +317,6 @@ func (w *pgWorld) counters(wantWrite, wantAudit int) {
 	}
 }
 
-// onlyTicketID trả mã phiếu duy nhất của tenant của world; khác 1 phiếu thì ca đỏ.
 func (w *pgWorld) onlyTicketID() string {
 	w.t.Helper()
 	ids := w.env.ticketIDs(w.tenant)

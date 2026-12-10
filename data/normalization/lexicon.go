@@ -8,12 +8,6 @@ import (
 	"strings"
 )
 
-// Lexicon là phần pack mô tả cách MỘT tenant viết số, đơn vị, thuật ngữ, viết tắt và mã.
-//
-// Đây chỉ là DỮ LIỆU (P12 — pack mô tả chính sách, mã cài hành vi): bảng tra, bí danh,
-// hệ số quy đổi, mẫu mã. Mọi luật đọc nằm trong mã của package này. Cùng một chuỗi "4k"
-// có nghĩa khác nhau giữa các ngành, nên nghĩa luôn đến từ lexicon của tenant, không
-// bao giờ từ một luật toàn cục.
 type Lexicon struct {
 	Units         []UnitDef       `yaml:"units"`
 	Multipliers   []MultiplierDef `yaml:"multipliers"`
@@ -21,56 +15,46 @@ type Lexicon struct {
 	Terms         []TermDef       `yaml:"terms"`
 	Abbreviations []AbbrDef       `yaml:"abbreviations"`
 	Codes         []CodeDef       `yaml:"codes"`
-	// LabelNouns: danh từ NHÃN của ngành đứng ngay trước con số ("khối 2", "L 5": con số là số hiệu, không phải lượng); CountNouns: danh từ
-	// ĐẾM đứng ngay sau ("2 máy", "3-4 chuyến"). Từ chức năng ("phiếu 912", "3 lần") nằm trong mã, xem Engine.LabelContext (F-030).
+
 	LabelNouns []string `yaml:"label_nouns"`
 	CountNouns []string `yaml:"count_nouns"`
 }
 
-// UnitDef định nghĩa một đơn vị chuẩn và các cách người dùng viết nó.
 type UnitDef struct {
-	Unit      string `yaml:"unit"`      // mã chuẩn: L, m3, km, h, VND, %
-	Kind      string `yaml:"kind"`      // quantity | money
-	Dimension string `yaml:"dimension"` // volume, length, duration, currency…
-	// ToBase là hệ số quy về đơn vị cơ sở của chiều (chuỗi thập phân). Rỗng = 1.
-	// Ví dụ chiều volume lấy L làm cơ sở: m3 có to_base "1000".
+	Unit      string `yaml:"unit"`
+	Kind      string `yaml:"kind"`
+	Dimension string `yaml:"dimension"`
+
 	ToBase        string   `yaml:"to_base"`
 	Aliases       []string `yaml:"aliases"`
 	CaseSensitive bool     `yaml:"case_sensitive"`
 }
 
-// MultiplierDef là hậu tố nhân: k = nghìn, tr = triệu…
 type MultiplierDef struct {
 	Factor  string   `yaml:"factor"`
 	Aliases []string `yaml:"aliases"`
 }
 
-// TermDef là một thuật ngữ nghiệp vụ.
 type TermDef struct {
-	Term    string   `yaml:"term"`  // mã chuẩn: diesel_fuel, workforce…
-	Label   string   `yaml:"label"` // cách hiển thị chuẩn: "dầu"
+	Term    string   `yaml:"term"`
+	Label   string   `yaml:"label"`
 	Aliases []string `yaml:"aliases"`
-	// DefaultUnit gắn đơn vị cho số trần đứng cạnh thuật ngữ: "dầu 4k" → 4000 L.
-	// Đây là SUY LUẬN nên span sinh ra có độ tin cậy < 1.
+
 	DefaultUnit string `yaml:"default_unit"`
 }
 
-// AbbrDef là một viết tắt có thể mang nhiều nghĩa.
 type AbbrDef struct {
 	Abbr     string        `yaml:"abbr"`
 	Meanings []AbbrMeaning `yaml:"meanings"`
 }
 
-// AbbrMeaning là một nghĩa của viết tắt và điều kiện chọn nó — chỉ là so sánh một bước.
 type AbbrMeaning struct {
 	Term string `yaml:"term"`
-	// WhenNextDimension: chọn nghĩa này khi ngay sau viết tắt là một lượng thuộc chiều
-	// này ("DA 4.000L" → lượng thể tích → dầu).
+
 	WhenNextDimension string `yaml:"when_next_dimension"`
-	// Scopes: chọn nghĩa này khi văn bản thuộc một trong các phạm vi (báo cáo nhiên liệu…).
+
 	Scopes []string `yaml:"scopes"`
-	// Default: nghĩa dùng khi viết tắt KHÔNG đứng trước một con số. Đứng trước số trần mà
-	// không phân định được thì không bao giờ đoán — sinh Ambiguity.
+
 	Default bool `yaml:"default"`
 }
 
@@ -102,22 +86,22 @@ type compiledCode struct {
 	re  *regexp.Regexp
 }
 
-// Engine là lexicon đã kiểm và biên dịch, sẵn sàng chuẩn hoá. An toàn cho nhiều goroutine.
 type Engine struct {
-	units    []unitAlias // xếp alias dài trước để "km" thắng "m"
-	unitDefs map[string]UnitDef
-	mults    []multAlias
-	approx   []string
-	terms    []termAlias
-	termDefs map[string]TermDef
-	abbrs    map[string]AbbrDef
-	codes    []compiledCode
-	// danh từ nhãn / đếm của pack (Lexicon.LabelNouns / CountNouns); unitLabels là các nhãn cũng là bí danh đơn vị ("khối", "lít", "L")
-	labels, unitLabels, counts []string
+	units      []unitAlias
+	unitDefs   map[string]UnitDef
+	mults      []multAlias
+	allMults   []multAlias
+	approx     []string
+	approxSym  map[string]bool
+	terms      []termAlias
+	termDefs   map[string]TermDef
+	abbrs      map[string]AbbrDef
+	codes      []compiledCode
+	labels     []string
+	unitLabels []string
+	counts     []string
 }
 
-// Compile kiểm toàn bộ lexicon và trả lỗi gom đủ mọi chỗ sai — cấu hình hỏng thì không
-// được chạy (luật khởi động của EAIS).
 func Compile(lex Lexicon) (*Engine, error) {
 	var errs []string
 	fail := func(format string, a ...any) { errs = append(errs, fmt.Sprintf(format, a...)) }
@@ -184,7 +168,6 @@ func Compile(lex Lexicon) (*Engine, error) {
 		e.approx = append(e.approx, NFC(a))
 	}
 
-	// danh từ rỗng khớp mọi con số: lexicon hỏng
 	for _, w := range lex.LabelNouns {
 		if strings.TrimSpace(w) == "" {
 			fail("label_nouns có danh từ rỗng")
@@ -278,8 +261,17 @@ func Compile(lex Lexicon) (*Engine, error) {
 	byLen := func(a, b string) bool { return len([]rune(a)) > len([]rune(b)) }
 	sort.SliceStable(e.units, func(i, j int) bool { return byLen(e.units[i].alias, e.units[j].alias) })
 	sort.SliceStable(e.mults, func(i, j int) bool { return byLen(e.mults[i].alias, e.mults[j].alias) })
+	e.allMults = make([]multAlias, 0, len(e.mults)+len(builtinMultipliers))
+	e.allMults = append(e.allMults, e.mults...)
+	e.allMults = append(e.allMults, builtinMultipliers...)
+	sort.SliceStable(e.allMults, func(i, j int) bool { return len(e.allMults[i].alias) > len(e.allMults[j].alias) })
 	sort.SliceStable(e.terms, func(i, j int) bool { return byLen(e.terms[i].alias, e.terms[j].alias) })
 	sort.SliceStable(e.approx, func(i, j int) bool { return byLen(e.approx[i], e.approx[j]) })
+	e.approxSym = make(map[string]bool, len(e.approx)+1)
+	e.approxSym["~"] = true
+	for _, a := range e.approx {
+		e.approxSym[a] = true
+	}
 	return e, nil
 }
 
@@ -293,13 +285,11 @@ func placeholders(format string) []string {
 	return out
 }
 
-// Unit trả định nghĩa một đơn vị chuẩn.
 func (e *Engine) Unit(code string) (UnitDef, bool) {
 	u, ok := e.unitDefs[code]
 	return u, ok
 }
 
-// Units trả mọi đơn vị của lexicon, xếp theo mã (thứ tự ổn định).
 func (e *Engine) Units() []UnitDef {
 	out := make([]UnitDef, 0, len(e.unitDefs))
 	for _, u := range e.unitDefs {
@@ -309,7 +299,6 @@ func (e *Engine) Units() []UnitDef {
 	return out
 }
 
-// UnitsOf trả mọi đơn vị thuộc một chiều đo, xếp theo mã (thứ tự ổn định).
 func (e *Engine) UnitsOf(dimension string) []UnitDef {
 	var out []UnitDef
 	for _, u := range e.unitDefs {
@@ -321,7 +310,6 @@ func (e *Engine) UnitsOf(dimension string) []UnitDef {
 	return out
 }
 
-// Term trả định nghĩa một thuật ngữ.
 func (e *Engine) Term(code string) (TermDef, bool) {
 	t, ok := e.termDefs[code]
 	return t, ok

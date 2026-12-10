@@ -11,8 +11,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/data/ingestion"
 )
 
-// luocDoKhac là ánh xạ nguồn với lược đồ danh mục KHÁC pack tham chiếu: khách hàng → đơn hàng, đơn trỏ khách qua trường "customer";
-// chữ tự do nhận dạng đơn hàng. Chỉ số / loại nguồn mượn của pack tham chiếu để kiểm riêng phần lược đồ (F-004).
 const luocDoKhac = `entities_file: danh-muc.json
 entity_lists:
   - {list: customers, type: customer}
@@ -59,8 +57,6 @@ func napLuocDo(t *testing.T, sources string) (string, ingestion.SourceMap, *tena
 	return dir, sm, rt
 }
 
-// F-004: loại thực thể, quan hệ cha và loại mà chữ tự do nhận dạng do pack khai — danh mục khách → đơn (khác dự án → thiết bị) nạp được,
-// nguồn có cấu trúc tra mã, chữ tự do nhận dạng đơn hàng, lý do cách ly và ghi chú kế thừa gọi đúng tên loại của pack.
 func TestLuocDoDanhMucDoPackKhai(t *testing.T) {
 	dir, sm, rt := napLuocDo(t, luocDoKhac)
 	entities, err := ingestion.LoadDirectory(dir, sm)
@@ -110,7 +106,6 @@ func TestLuocDoDanhMucDoPackKhai(t *testing.T) {
 	}
 }
 
-// Lược đồ danh mục thiếu hay sai là lỗi cấu hình: chặn lúc nạp sources.yaml, không để mọi bản ghi rơi vào cách ly unknown_entity.
 func TestLuocDoDanhMucHongBiChan(t *testing.T) {
 	rt, err := tenant.Load(packDir)
 	if err != nil {

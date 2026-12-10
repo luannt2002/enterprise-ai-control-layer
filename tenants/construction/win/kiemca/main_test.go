@@ -19,7 +19,6 @@ func writeSuite(t *testing.T, body string) string {
 	return p
 }
 
-// Bộ ca đúng định dạng: thoát 0, in số ca theo lớp và tổng.
 func TestKiemCaDungDinhDang(t *testing.T) {
 	p := writeSuite(t, `suite: win
 tenant: abc-infra
@@ -44,8 +43,6 @@ cases:
 	}
 }
 
-// Lỗi định dạng (lớp lạ, route lạ, principal lạ, id trùng giữa hai tệp): thoát 1, báo theo mã ca và tên trường — KHÔNG in
-// câu hỏi hay kỳ vọng (người viết mã không được đọc nội dung bộ giữ lại trước khi chạy).
 func TestKiemCaBaoLoiKhongInNoiDung(t *testing.T) {
 	bad := `suite: win
 tenant: abc-infra
@@ -77,7 +74,6 @@ cases:
 	}
 }
 
-// Không đọc được tệp: thoát 2.
 func TestKiemCaTepHong(t *testing.T) {
 	var out bytes.Buffer
 	if code := run(&out, world, "abc-infra", []string{filepath.Join(t.TempDir(), "khong-co.yaml")}); code != 2 {

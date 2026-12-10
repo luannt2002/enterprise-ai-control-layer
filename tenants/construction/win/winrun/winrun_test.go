@@ -18,9 +18,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/tenants/construction/win/winrun"
 )
 
-// TestWinRatchet là cổng hồi quy của WIN trong `go test`: sinh bộ dữ liệu (seed cố định), nạp, đo
-// G1, chạy cả bộ ca WIN. Đòi: G1 khớp 100%, và MỌI ca trong passing.txt vẫn đạt. Ca mới đạt thì
-// in ra để thêm vào passing.txt (ratchet chỉ đi lên); ca đang đạt mà đỏ lại là hồi quy → đỏ.
 func TestWinRatchet(t *testing.T) {
 	if _, err := exec.LookPath("pdftotext"); err != nil {
 		t.Skip("thiếu pdftotext (poppler) — bộ nạp PDF cần nó (ADR-0001 D4)")
@@ -33,8 +30,7 @@ func TestWinRatchet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// G1: lệch cờ ước lượng ĐÃ BIẾT (g1-approx-known.txt, đúng chiều đã ghim) không làm đỏ. Mọi lệch khác, khoá lệch cờ MỚI,
-	// lệch ngược chiều đã ghim, và khoá đã hết lệch mà chưa xoá khỏi tệp (ratchet chỉ đi xuống) đều ĐỎ.
+
 	known, err := loadKnownApprox("../g1-approx-known.txt")
 	if err != nil {
 		t.Fatal(err)
@@ -48,8 +44,7 @@ func TestWinRatchet(t *testing.T) {
 		t.Error(e)
 	}
 	t.Logf("G1: %d lệch cờ ước lượng đã biết (g1-approx-known.txt)", len(tolerated))
-	// G1 metamorphic (docs/04 mục 6): mỗi bản ghi biến thể có ≥ 4 biểu diễn, và mọi biểu diễn ra cùng
-	// một quan sát chuẩn.
+
 	if len(r.Variants) < 2 {
 		t.Errorf("G1 metamorphic: chỉ có %d bản ghi biến thể", len(r.Variants))
 	}
@@ -61,7 +56,7 @@ func TestWinRatchet(t *testing.T) {
 	for _, p := range r.VariantProblems {
 		t.Errorf("G1 metamorphic: %s", p)
 	}
-	// G6: mọi câu đã giao có bản ghi quyết định, và phát lại ra đúng từng chặng.
+
 	if r.Decisions == 0 {
 		t.Error("G6: không có bản ghi quyết định nào")
 	}
@@ -97,9 +92,6 @@ func TestWinRatchet(t *testing.T) {
 	t.Logf("G1 %d/%d · bộ ca WIN:\n%s", r.G1Total-len(r.G1Problems), r.G1Total, r.Report.Summary())
 }
 
-// TestWinTrenPG chạy lại cả bộ ca WIN trên đường PostgreSQL (danh mục, fact, tài liệu đọc qua RLS
-// theo tenant của Principal) và đòi từng ca ra ĐÚNG như đường bộ nhớ: cùng đạt / đỏ, cùng câu trả
-// lời. Thiếu biến môi trường PG thì bỏ qua — báo cáo WIN ghi rõ đường PG có chạy hay không.
 func TestWinTrenPG(t *testing.T) {
 	admin, app := pgstore.EnvDSN()
 	if admin == "" || app == "" {
@@ -143,12 +135,8 @@ func TestWinTrenPG(t *testing.T) {
 	t.Logf("đường PG: %s", onPG.Report.Summary())
 }
 
-// knownApprox là một lệch cờ ước lượng đã biết: bộ nạp ra got, manifest muốn want ("true" / "false").
 type knownApprox struct{ got, want string }
 
-// loadKnownApprox đọc g1-approx-known.txt: mỗi dòng không rỗng, không bắt đầu bằng #, có dạng
-// `khoá được=<true|false> muốn=<true|false> nguyên nhân` với được ≠ muốn (chiều lệch được ghim). Dòng sai dạng hoặc khoá
-// lặp là lỗi: tệp ghim hỏng thì test phải đỏ, không bỏ qua lặng lẽ. scripts/scale-smoke.sh đọc cùng định dạng này.
 func loadKnownApprox(path string) (map[string]knownApprox, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -181,10 +169,6 @@ func loadKnownApprox(path string) (map[string]knownApprox, error) {
 	return out, sc.Err()
 }
 
-// g1RatchetErrors phân xử các vấn đề G1 theo danh sách lệch cờ đã biết (ratchet chỉ đi xuống): chỉ vấn đề CỜ của khoá có
-// trong danh sách, ĐÚNG chiều đã ghim, mới được bỏ qua (trả về trong tolerated). Mọi thứ khác là lỗi: lệch cờ của khoá mới,
-// lệch cờ ngược chiều đã ghim, khoá đã biết mà lệch thêm trường khác (vấn đề không phải cờ), và khoá đã biết không còn
-// vấn đề nào — người sửa bộ chuẩn hoá hay bộ sinh phải xoá khoá khỏi tệp cùng commit.
 func g1RatchetErrors(problems []string, known map[string]knownApprox) (errs, tolerated []string) {
 	touched := map[string]bool{}
 	for _, p := range problems {
@@ -204,8 +188,6 @@ func g1RatchetErrors(problems []string, known map[string]knownApprox) (errs, tol
 	return errs, tolerated
 }
 
-// TestG1RatchetChanDuoc: cổng danh sách lệch đã biết phải THỰC SỰ chặn (CLAUDE.md §1): chỉ lệch cờ đúng chiều của khoá có
-// trong danh sách được bỏ qua; mọi trường hợp còn lại, kể cả khoá đã hết lệch, là lỗi.
 func TestG1RatchetChanDuoc(t *testing.T) {
 	known := map[string]knownApprox{"k1": {got: "false", want: "true"}}
 	approx := func(key, got, want string) string {
@@ -215,7 +197,7 @@ func TestG1RatchetChanDuoc(t *testing.T) {
 		name          string
 		problems      []string
 		wantTolerated int
-		wantErrs      []string // mỗi phần tử là chuỗi phải có trong lỗi thứ i; độ dài = số lỗi
+		wantErrs      []string
 	}{
 		{"đúng chiều đã ghim", []string{approx("k1", "false", "true")}, 1, nil},
 		{"ngược chiều đã ghim", []string{approx("k1", "true", "false")}, 0, []string{"k1: cờ ước lượng được true, muốn false"}},
@@ -240,8 +222,6 @@ func TestG1RatchetChanDuoc(t *testing.T) {
 	}
 }
 
-// TestLoadKnownApproxSaiDang: tệp ghim sai dạng hay có khoá lặp phải là LỖI khi đọc (không bỏ qua lặng lẽ), và tệp thật
-// đọc ra đúng chiều lệch đã ghim.
 func TestLoadKnownApproxSaiDang(t *testing.T) {
 	const good = "k1 được=false muốn=true nguyên nhân\n"
 	for _, c := range []struct {
@@ -273,7 +253,7 @@ func TestLoadKnownApproxSaiDang(t *testing.T) {
 			t.Errorf("tệp thật: %s ghim %+v, muốn được=false muốn=true", key, known[key])
 		}
 	}
-	// "≈ 4 m³" của báo cáo PDF đã hết lệch khi bộ chuẩn hoá nhận dấu ước lượng dạng ký hiệu mà pack khai (ratchet: xoá cùng commit sửa)
+
 	if _, still := known["reports/2026-10-19.pdf#1"]; still {
 		t.Errorf("tệp thật: reports/2026-10-19.pdf#1 đã hết lệch nhưng vẫn còn trong tệp")
 	}

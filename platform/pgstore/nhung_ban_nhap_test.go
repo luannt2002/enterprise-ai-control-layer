@@ -11,7 +11,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-// nhungGhiPG ghi lại mọi chữ embedder nhận.
 type nhungGhiPG struct {
 	nhungDem
 	da []string
@@ -22,8 +21,6 @@ func (e *nhungGhiPG) Embed(ctx context.Context, texts []string, q bool) ([][]flo
 	return e.nhungDem.Embed(ctx, texts, q)
 }
 
-// EmbedKnowledge trên PG chỉ gửi ra chữ của bản đã duyệt (F-017): bản nháp / chờ soát của tenant nằm trong kho nhưng chữ của chúng không
-// tới embedder; lượt hỏi đường lai vẫn chạy (không đòi vector của bản chưa duyệt).
 func TestNhungKhongGuiBanNhapPG(t *testing.T) {
 	admin, app := EnvDSN()
 	if admin == "" || app == "" {

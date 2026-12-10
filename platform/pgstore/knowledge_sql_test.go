@@ -12,10 +12,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// Nguồn tri thức "database có sẵn": đọc theo câu truy vấn của cấu hình, cột theo tên (NULL giữ giá trị cấu hình), giao dịch READ ONLY
-// (câu truy vấn ghi bị chặn, bảng còn nguyên — kể cả chuỗi nhiều lệnh khi chuỗi kết nối chọn giao thức đơn giản), vai superuser bị từ
-// chối, mật khẩu không lọt vào lỗi; cột lạ / thiếu cột bắt buộc / biến môi trường trống / quyền đọc rỗng là lỗi. Vai thử có cả DELETE
-// để chứng minh chính các rào chặn ghi, không phải việc thiếu quyền.
 func TestNguonTriThucPostgres(t *testing.T) {
 	_, admin, _ := open(t)
 	ctx := context.Background()

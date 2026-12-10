@@ -18,8 +18,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-// Định dạng câu của bộ giữ lại đọc qua bảng ánh xạ: ket_qua TRA_LOI / KHONG_CO (giá trị lạ là lỗi), kho, vai từng câu, luot là số, điều
-// nguồn đọc ra số điều; câu cùng hội thoại chạy liền nhau theo lượt ở chỗ câu đầu của hội thoại, câu khác giữ thứ tự tệp.
 func TestDocBoGiuLai(t *testing.T) {
 	dir := t.TempDir()
 	js := `[
@@ -63,8 +61,6 @@ func TestDocBoGiuLai(t *testing.T) {
 	}
 }
 
-// Luật chấm của bộ giữ lại (khai ket_qua): so chuỗi con sau NFC + chữ thường; KHONG_CO đạt khi KHÔNG RESOLVED với bất kỳ lý do nào và không
-// nói điều cấm. Bộ phát triển (không khai ket_qua) giữ luật cũ: ranh giới từ, và từ chối vì quyền KHÔNG phải biết im.
 func TestDanhGiaGiuLai(t *testing.T) {
 	out := func(o contracts.Outcome, ans string) pipeline.Outcome {
 		return pipeline.Outcome{Response: contracts.AskResponse{Outcome: o, Answer: ans}, Plan: contracts.RoutePlan{Route: contracts.RouteRAG}}
@@ -97,14 +93,12 @@ func TestDanhGiaGiuLai(t *testing.T) {
 			t.Errorf("%s: đạt %v (không chấm %v), muốn %v — tầng %q", name, kq.Dat, kq.KhongCham, c.dat, kq.TangSai)
 		}
 	}
-	// TRA_LOI không khai chua vẫn chấm theo kết cục (trình chạy cũ làm vậy), không thành "không chấm".
+
 	if kq := danhGia("t", caChung{Ma: "r", Hoi: "q", GiuLai: true}, out(contracts.OutcomeResolved, "gì cũng được"), nil, co); !kq.Dat || kq.KhongCham {
 		t.Errorf("TRA_LOI không chua: %+v", kq)
 	}
 }
 
-// Tầng DATA: câu có đáp án trượt mà chuỗi kỳ vọng không có trong chữ của kho thì tầng sai đầu tiên là DATA, không đổ cho S6; có trong kho
-// thì giữ tầng cũ. Câu đạt / phải từ chối không đổi.
 func TestTangData(t *testing.T) {
 	kho := chuKho([]rag.Document{{Title: "Quy chế", Body: "Điều 5. Phân loại\nHệ thống thông tin\ncấp độ 1 đến cấp độ 5."}})
 	truot := ketQuaCa{TangSai: "S6 truy hồi: trượt", LyDo: "có đoạn nhưng không đoạn nào chứa đáp án"}
@@ -126,7 +120,6 @@ func TestTangData(t *testing.T) {
 	}
 }
 
-// Điều nguồn: câu đạt mà đoạn được trích (dòng đầu = đường dẫn mục) không thuộc điều nguồn thì SaiDieu; Đạt không đổi.
 func TestDieuNguon(t *testing.T) {
 	ev := []contracts.Evidence{{ID: "E1", Text: "Chương II › Mục 6 › Điều 33. Thuê bên thứ ba\n3. Trường hợp … theo Điều 5"}, {ID: "E2", Text: "Số: 09/2020/TT-NHNN\nCăn cứ Điều 5 …"}}
 	out := func(cite ...string) pipeline.Outcome {
@@ -141,7 +134,7 @@ func TestDieuNguon(t *testing.T) {
 		t.Errorf("trích đúng điều: %+v", kq)
 	}
 	sai := ca
-	sai.Dieu = 5 // "Điều 5" chỉ có ở THÂN hai đoạn được trích, không ở đường dẫn mục
+	sai.Dieu = 5
 	if kq := danhGia("t", sai, out("E1", "E2"), nil, lanTruy{ev: ev, calls: 1}); !kq.Dat || !kq.SaiDieu || !slices.Equal(kq.DieuTrich, []int{33}) {
 		t.Errorf("trích sai điều: %+v", kq)
 	}
@@ -156,7 +149,6 @@ func TestDieuNguon(t *testing.T) {
 	}
 }
 
-// Đầu báo cáo: độ chính xác khi đã trả lời (đạt / RESOLVED), biết im (câu không có đáp án đạt / tổng), ký tự bằng chứng vào S8.
 func TestDauBaoCao(t *testing.T) {
 	all := []ketQuaCa{
 		{Bo: "b", Ma: "1", Outcome: contracts.OutcomeResolved, Dat: true, KyTuS8: 100},
@@ -178,7 +170,6 @@ func TestDauBaoCao(t *testing.T) {
 	}
 }
 
-// Lặp N lần: câu đổi kết luận giữa các lần được liệt kê; một lần thì không có mục.
 func TestDaoDong(t *testing.T) {
 	lan := []ketQuaCa{{Bo: "b", Ma: "1", Dat: true}, {Bo: "b", Ma: "2", Dat: true}, {Bo: "b", Ma: "1", Dat: true}, {Bo: "b", Ma: "2"}, {Bo: "b", Ma: "1", Dat: true}, {Bo: "b", Ma: "2", Dat: true}}
 	got := daoDong(lan, 3)
@@ -190,7 +181,6 @@ func TestDaoDong(t *testing.T) {
 	}
 }
 
-// Cặp đối chứng: bản bỏ đoạn mất ĐÚNG các dòng chứa một chuỗi kỳ vọng (theo phép so của câu), các dòng khác giữ nguyên, kho gốc không đổi.
 func TestBoDongDapAn(t *testing.T) {
 	docs := []rag.Document{{ID: "D", Body: "1. Gửi đơn trước 5 ngày làm việc.\n2. Trưởng nhóm duyệt.\n3. Quá 5 ngày làm việc thì báo quản lý."}}
 	bo, n := boDongDapAn(docs, caChung{Chua: []string{"5 ngày làm việc"}})
@@ -212,8 +202,6 @@ func TestBoDongDapAn(t *testing.T) {
 	}
 }
 
-// Giám khảo bóng v2: đoạn góp phần = đoạn giám khảo chọn (theo id, bỏ trùng); danh sách rỗng = không đoạn nào (cổng bóng đáng lẽ chặn); lỗi
-// không kết luận, lỗi tạm thời đánh dấu để người chạy ngắt giám khảo. Bảng tách bẫy / câu đúng (chặn oan) / câu sai / không chấm.
 func TestGiamKhaoBong(t *testing.T) {
 	ev := []contracts.Evidence{{ID: "E1", Text: "a"}, {ID: "E2", Text: "b"}, {ID: "E1", Text: "a"}}
 	tra := func(idx []int, err error) chonDoan {
@@ -262,8 +250,6 @@ func TestGiamKhaoBong(t *testing.T) {
 	}
 }
 
-// Giao thức của giám khảo v2: một lời gọi chat, thân chỉ có model / max_tokens / messages (không trường chọn nhà cung cấp), tiêu chí "ít
-// nhất một phần" ở chỉ dẫn hệ thống, thẻ trong đoạn bị vô hiệu; đầu ra đóng — mã lạ, văn xuôi, thiếu khoá đều lỗi; 429 là lỗi tạm thời.
 func TestGiamKhaoChatGiaoThuc(t *testing.T) {
 	var than map[string]any
 	traLoi, ma := `{"doan": ["D2"]}`, http.StatusOK
@@ -320,8 +306,6 @@ func TestGiamKhaoChatGiaoThuc(t *testing.T) {
 	}
 }
 
-// Vị trí dấu thanh kiểu cũ / mới so khớp như nhau ở CẢ HAI phía, cả hai luật so khớp; chỉ dời dấu thanh, không bỏ dấu; chuỗi con và số đọc
-// bằng chữ giữ nguyên.
 func TestDauThanhKieuCuMoi(t *testing.T) {
 	for in, want := range map[string]string{
 		"xóa": "xoá", "hủy": "huỷ", "hòa": "hoà", "thủy": "thuỷ", "khỏe": "khoẻ", "HÓA ĐƠN": "HOÁ ĐƠN", "ủy ban": "uỷ ban", "lũy kế": "luỹ kế",
@@ -347,8 +331,6 @@ func TestDauThanhKieuCuMoi(t *testing.T) {
 	}
 }
 
-// bat_ky: từ khoá có sẵn trong câu hỏi (cùng phép so khớp, kể cả khác hoa thường / kiểu dấu) bị bỏ khỏi phép chấm — câu trả lời chép lại
-// câu hỏi không còn đạt; bỏ hết mà không có chua thì nhãn yếu: KHÔNG CHẤM ĐƯỢC, không tính đạt, đếm riêng ở tổng hợp.
 func TestBatKyBoTuKhoaTrongCauHoi(t *testing.T) {
 	dir := t.TempDir()
 	js := `{"questions": [

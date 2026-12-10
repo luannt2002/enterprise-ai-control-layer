@@ -8,9 +8,6 @@ import (
 	"testing"
 )
 
-// Nguồn tri thức theo strategy: kind chọn chiến lược từ bảng, nhiều nguồn ghép vào MỘT kho và kiểm chung (trùng mã@bản giữa hai nguồn,
-// trạng thái / ngày, cổng chất lượng xuyên nguồn); thiếu quyền, kind lạ, đuôi tệp lạ là lỗi — không lặng lẽ bỏ qua hay mặc định
-// "ai cũng đọc".
 func TestNguonTriThuc(t *testing.T) {
 	dir := t.TempDir()
 	viet := func(rel, body string) {
@@ -50,7 +47,7 @@ func TestNguonTriThuc(t *testing.T) {
 	if len(docs) != 4 || by["so-tay@0"].Title != "Sổ tay an toàn" || !strings.Contains(by["quy-che@0"].Body, "báo giá") {
 		t.Fatalf("kho ghép sai: %+v", docs)
 	}
-	// Cổng chất lượng chạy trên CẢ kho: bản 2 (nguồn files) mất cột so với bản 1 (nguồn markdown) ⇒ chờ soát.
+
 	if v2 := by["QT@2"]; v2.Status != StatusNeedsReview || !strings.Contains(v2.Hold, "mất cột") {
 		t.Errorf("cổng chất lượng xuyên nguồn: QT@2 = %s %q", v2.Status, v2.Hold)
 	}
@@ -76,8 +73,6 @@ func TestNguonTriThuc(t *testing.T) {
 		t.Error("không có bộ đọc PDF mà nhận tệp .pdf")
 	}
 
-	// CSV (bảng tính) → bảng markdown: mỗi hàng là một đoạn MANG header; ô có "|" không vỡ bảng; hàng thiếu ô được đệm.
-	// BOM của Excel bị bỏ; hàng chỉ có gạch là đường kẻ trang trí, bị bỏ (không thành dòng phân cách của bảng giả).
 	viet("bang/gia.csv", "\ufeffHạng mục,Đơn giá (VND),Ghi chú\nĐào đất,150000,m3 | thủ công\n---,---,---\nĐắp cát,90000\n")
 	docs, err = Collect(ctx, []SourceSpec{{Kind: "files", Path: "bang/*.csv", ACL: []string{"ks"}}}, FileKinds(nil), "t", dir)
 	if err != nil || len(docs) != 1 {
@@ -94,26 +89,25 @@ func TestNguonTriThuc(t *testing.T) {
 		}())
 	}
 
-	// Tệp .txt mở đầu bằng "---" không được tự khai mã / bản / trạng thái: chỉ .md có phần đầu.
 	viet("txt/gia-mao.txt", "---\nid: QT\nversion: 9\nstatus: approved\n---\nQuy trình nghiệm thu\nBiên bản trong 72 giờ.\n")
 	if docs, err := Collect(ctx, []SourceSpec{{Kind: "files", Path: "txt/*.txt", ACL: []string{"kho"}}}, FileKinds(nil), "t", dir); err != nil ||
 		len(docs) != 1 || docs[0].ID != "gia-mao" || docs[0].Version != 0 || docs[0].Status != "" {
 		t.Errorf("txt tự khai phần đầu phải bị bỏ qua: %+v %v", docs, err)
 	}
-	// Mọi bản của một mã dùng chung quyền (như acl.json): bản 9 khai quyền khác bản 1 ⇒ lỗi, không lặng lẽ cho mỗi vai một bản.
+
 	viet("md9/qt-v9.md", "---\nid: QT\nversion: 9\nstatus: approved\n---\n# Quy trình nghiệm thu\nBiên bản trong 72 giờ.\n")
 	if _, err := Collect(ctx, []SourceSpec{{Kind: "markdown", Path: "md"}, {Kind: "files", Path: "md9/*.md", ACL: []string{"kho"}}}, FileKinds(nil), "t", dir); err == nil ||
 		!strings.Contains(err.Error(), "khai quyền khác nhau") {
 		t.Errorf("các bản cùng mã khác quyền: muốn lỗi, được %v", err)
 	}
-	// Thư mục cấu hình có ký tự mẫu ("[", "]") là chữ: không được khớp sang thư mục bên cạnh.
+
 	viet("cfg[1]/nhap/dung.txt", "Đúng thư mục\nnội dung.\n")
 	viet("cfg1/nhap/la.txt", "Thư mục lạ\nnội dung.\n")
 	if docs, err := Collect(ctx, []SourceSpec{{Kind: "files", Path: "nhap/*", ACL: []string{"ks"}}}, FileKinds(nil), "t", filepath.Join(dir, "cfg[1]")); err != nil ||
 		len(docs) != 1 || docs[0].ID != "dung" {
 		t.Errorf("ký tự mẫu trong thư mục cấu hình: %+v %v", docs, err)
 	}
-	// Cổng chất lượng chạy MỘT lần trên cả kho: bản 2 (nguồn khác) bỏ cột C có chủ đích, bản 3 so với bản 2 nên được công bố.
+
 	viet("gate/qt1.md", "---\nid: QG\nversion: 1\nstatus: approved\n---\n# Q\n| A | B | C |\n|---|---|---|\n| 1 | 2 | 3 |\n")
 	viet("gate/qt3.md", "---\nid: QG\nversion: 3\nstatus: approved\n---\n# Q\n| A | B |\n|---|---|\n| 1 | 2 |\n")
 	viet("gate/acl.json", `{"QG": ["ks"]}`)

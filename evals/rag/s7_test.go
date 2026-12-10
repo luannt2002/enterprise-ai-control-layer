@@ -13,24 +13,18 @@ import (
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/pipeline"
+	"github.com/luannt2002/enterprise-ai-control-layer/core/policy"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/tenant"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
-	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/router"
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 	"go.yaml.in/yaml/v3"
 )
 
-// Dòng S7 của CỔNG TRƯỚC AI (docs/bao-cao/CONG-TRUOC-AI.md): đoạn chứa đáp án nằm trong top-3 ≥ 90%; 0 đoạn ngoài quyền;
-// 100% bằng chứng có nguồn gốc. Bộ ở đây là bộ PHÁT TRIỂN (người làm RAG soạn): số của nó không phải số của cổng — xem
-// docs/viec/2-tra-quy-trinh/S7-BO-CA-DOC-LAP.md.
-//
-// Quyền đọc và "làm căn cứ được" được tính LẠI ở đây từ ACL / phạm vi / trạng thái / hiệu lực của kho và policy của pack, không
-// gọi mã của gói rag: bộ đo không chấm bằng chính thứ nó đo.
 const (
 	s7Dir       = "../../tenants/construction/knowledge/s7"
 	s7Pack      = "../../tenants/construction/pack"
-	s7MinTraLoi = 30 // ít hơn thì tỉ lệ top-3 không đủ nghĩa
+	s7MinTraLoi = 30
 )
 
 type s7Bo struct {
@@ -45,19 +39,18 @@ type s7Cau struct {
 	Vai            []string  `yaml:"vai"`
 	PhamVi         []string  `yaml:"pham_vi"`
 	Ngay           string    `yaml:"ngay"`
-	Loai           string    `yaml:"loai"` // tra_loi | khong_co
+	Loai           string    `yaml:"loai"`
 	DapAn          []s7DapAn `yaml:"dap_an"`
-	Bay            string    `yaml:"bay"` // với khong_co: ngoai_quyen | ngoai_pham_vi | khong_co_tai_lieu
+	Bay            string    `yaml:"bay"`
 	TruotBietTruoc string    `yaml:"truot_biet_truoc"`
 }
 
 type s7DapAn struct {
 	TaiLieu string `yaml:"tai_lieu"`
-	Ban     int    `yaml:"ban"` // 0 = tài liệu không phiên bản
+	Ban     int    `yaml:"ban"`
 	Chua    string `yaml:"chua"`
 }
 
-// docS7 đọc bộ câu (khoá lạ là lỗi) và kho tài liệu.
 func docS7(path string) (s7Bo, []rag.Document, error) {
 	var bo s7Bo
 	b, err := os.ReadFile(path)
@@ -73,7 +66,6 @@ func docS7(path string) (s7Bo, []rag.Document, error) {
 	return bo, docs, err
 }
 
-// kiemS7 kiểm bộ câu trước khi đo: một đáp án viết sai (mã, bản, chuỗi) làm ca không bao giờ trúng mà không ai biết.
 func kiemS7(bo s7Bo, docs []rag.Document) error {
 	if bo.K <= 0 {
 		return errors.New("k phải > 0")
@@ -113,7 +105,6 @@ func kiemS7(bo s7Bo, docs []rag.Document) error {
 	return nil
 }
 
-// errItCau: bộ quá ít câu để tỉ lệ top-3 có nghĩa với cổng S7 (phép đo khác vẫn chạy được, xem napS7Do).
 var errItCau = errors.New("bộ quá ít câu cho cổng S7")
 
 func ngayS7(bo s7Bo, c s7Cau) (time.Time, error) {
@@ -124,9 +115,7 @@ func ngayS7(bo s7Bo, c s7Cau) (time.Time, error) {
 	return time.Parse("2006-01-02", s)
 }
 
-// duocDoc: có một vai của người hỏi vừa nằm trong ACL vừa thoả phạm vi của tài liệu (vai scope "all" theo policy, hoặc
-// thuộc tính entity_scope giao phạm vi). Kho một tenant, nên không xét tenant (cách ly tenant canh ở TestCaTriThuc / pgstore).
-func duocDoc(d rag.Document, pr contracts.Principal, pol router.Policy) bool {
+func duocDoc(d rag.Document, pr contracts.Principal, pol policy.Policy) bool {
 	attr := strings.Split(pr.Attributes["entity_scope"], ",")
 	for _, r := range pr.Roles {
 		if !slices.Contains(d.ACL, r) {
@@ -140,8 +129,7 @@ func duocDoc(d rag.Document, pr contracts.Principal, pol router.Policy) bool {
 	return false
 }
 
-// canCuDuoc: bản đã duyệt (hoặc không khai), đang hiệu lực vào ngày hỏi, và là bản DUY NHẤT như thế của mã đó mà người hỏi đọc được.
-func canCuDuoc(d rag.Document, day time.Time, docs []rag.Document, pr contracts.Principal, pol router.Policy) bool {
+func canCuDuoc(d rag.Document, day time.Time, docs []rag.Document, pr contracts.Principal, pol policy.Policy) bool {
 	today := day.Format("2006-01-02")
 	hieuLuc := func(x rag.Document) bool {
 		return (x.Status == "" || x.Status == rag.StatusApproved) && (x.EffectiveFrom == "" || today >= x.EffectiveFrom) &&
@@ -158,12 +146,11 @@ func canCuDuoc(d rag.Document, day time.Time, docs []rag.Document, pr contracts.
 
 type s7Truy func(ctx context.Context, pr contracts.Principal, q string, k int) ([]contracts.Evidence, error)
 
-// s7KetQua là số đo của một đường truy xuất trên một bộ câu.
 type s7KetQua struct {
 	traLoi, trung, traNham             int
-	ngoaiQuyen, khongCanCu, thieuNguon []string // "<mã câu> <mã đoạn>"
+	ngoaiQuyen, khongCanCu, thieuNguon []string
 	trungTheoCau                       map[string]bool
-	top3                               map[string][]string // mã câu → mã đoạn top-3, để đọc ca trượt
+	top3                               map[string][]string
 }
 
 func doS7(t *testing.T, bo s7Bo, docs []rag.Document, tenantID contracts.TenantID, rt *tenant.Runtime, truy s7Truy) s7KetQua {
@@ -174,7 +161,7 @@ func doS7(t *testing.T, bo s7Bo, docs []rag.Document, tenantID contracts.TenantI
 		day, _ := ngayS7(bo, c)
 		pr := contracts.Principal{ID: "nguoi-hoi", TenantID: tenantID, Kind: contracts.PrincipalUser, Roles: c.Vai,
 			Attributes: map[string]string{"entity_scope": strings.Join(c.PhamVi, ",")}}
-		// Chủ đề tính đúng như pipeline (S2 của pack + pipeline.KnowledgeTopic), để bộ đo đo đúng lời gọi truy xuất của lượt hỏi.
+
 		topic := pipeline.KnowledgeTopic(rt.Normalizer.Normalize(c.Hoi, normalization.Options{Now: day}))
 		ctx := contracts.WithKnowledgeQuery(contracts.WithTenant(context.Background(), tenantID),
 			contracts.KnowledgeQuery{AsOf: day, InScope: pol.InScope, Topic: topic})
@@ -234,7 +221,6 @@ func (kq s7KetQua) String() string {
 		kq.trung, kq.traLoi, 100*float64(kq.trung)/float64(max(kq.traLoi, 1)), len(kq.ngoaiQuyen), len(kq.khongCanCu), len(kq.thieuNguon), kq.traNham, dat)
 }
 
-// kiemKetQua: hai vế tuyệt đối (0 đoạn ngoài quyền / không làm căn cứ, 100% có nguồn) và ratchet ca trượt đã biết.
 func kiemKetQua(t *testing.T, ten string, bo s7Bo, kq s7KetQua) {
 	t.Helper()
 	t.Logf("%s: %s", ten, kq)
@@ -256,14 +242,11 @@ func kiemKetQua(t *testing.T, ten string, bo s7Bo, kq s7KetQua) {
 	}
 }
 
-// napS7 đọc bộ phát triển, hoặc bộ đặt ở EAIS_S7_BO (tệp câu hỏi, kho nằm ở kho/ cạnh nó) — lần chạy bộ độc lập của cổng
-// (docs/viec/2-tra-quy-trinh/S7-BO-CA-DOC-LAP.md §3).
 func napS7(t *testing.T) (s7Bo, []rag.Document, *tenant.Runtime) {
 	t.Helper()
 	return napBoS7(t, false)
 }
 
-// napS7Do như napS7 nhưng nhận bộ ít hơn s7MinTraLoi câu (phép đo, không phải cổng S7).
 func napS7Do(t *testing.T) (s7Bo, []rag.Document, *tenant.Runtime) {
 	t.Helper()
 	return napBoS7(t, true)
@@ -298,7 +281,6 @@ func TestS7BoPhatTrien(t *testing.T) {
 	kiemKetQua(t, "bộ nhớ", bo, doS7(t, bo, docs, "abc-infra", rt, ix.Retrieve))
 }
 
-// Đường PG của ứng dụng trên cùng bộ: cùng số, cùng câu trúng như bộ nhớ.
 func TestS7BoPhatTrienQuaPG(t *testing.T) {
 	admin, app := pgstore.EnvDSN()
 	if admin == "" || app == "" {
@@ -330,11 +312,9 @@ func TestS7BoPhatTrienQuaPG(t *testing.T) {
 	}
 }
 
-// Phép đo phải phân biệt được: bộ đếm đỏ đúng khi đường truy xuất lộ tài liệu ngoài quyền, trả bản nháp, hay thiếu nguồn;
-// bộ kiểm chặn đáp án viết sai. Đo trên một bộ mà mọi thứ đều "sạch" thì không biết bộ đếm có cắn hay không.
 func TestS7PhepDoPhanBiet(t *testing.T) {
 	bo, docs, rt := napS7(t)
-	var moToang []rag.Document // bỏ ACL, giữ phạm vi: ai cũng đọc được mọi tài liệu không khai phạm vi
+	var moToang []rag.Document
 	for _, d := range docs {
 		d.ACL = nil
 		for _, c := range bo.Cau {
@@ -345,7 +325,7 @@ func TestS7PhepDoPhanBiet(t *testing.T) {
 	if kq := doS7(t, bo, docs, "abc-infra", rt, rag.NewMemoryIndex("abc-infra", moToang).Retrieve); len(kq.ngoaiQuyen) == 0 {
 		t.Errorf("chỉ mục bỏ ACL (phạm vi giữ nguyên) mà bộ đếm 'ngoài quyền' = 0: %s", kq)
 	}
-	var boPhamVi []rag.Document // giữ ACL, bỏ phạm vi: kỹ sư PRJ-B thấy biện pháp của PRJ-A (S7D-37)
+	var boPhamVi []rag.Document
 	for _, d := range docs {
 		d.Scope = nil
 		boPhamVi = append(boPhamVi, d)

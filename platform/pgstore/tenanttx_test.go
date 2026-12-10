@@ -1,8 +1,5 @@
 package pgstore
 
-// Test của BeginTenantTx (tenanttx.go): mở giao dịch đã đặt tenant, trả giao dịch cho bên gọi tự Commit / Rollback.
-// Cần PG như các test pgstore khác; thiếu biến môi trường thì bỏ qua (nhưng cổng kiem-skip-test coi SKIP là ĐỎ ở CI có PG).
-
 import (
 	"context"
 	"errors"
@@ -15,8 +12,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// openForTx mở Store với pool đúng maxConns kết nối. Pool một kết nối buộc hai giao dịch liên tiếp dùng CÙNG kết nối vật lý, nên
-// GUC nào rò khỏi giao dịch trước sẽ lộ ra ở giao dịch sau.
 func openForTx(t *testing.T, maxConns int) *Store {
 	t.Helper()
 	admin, app := EnvDSN()
@@ -42,7 +37,6 @@ func openForTx(t *testing.T, maxConns int) *Store {
 	return s
 }
 
-// gucOf đọc GUC eais.tenant_id mà một truy vấn trần trên pool thấy (không qua BeginTenantTx): rỗng hoặc NULL là chưa đặt.
 func gucOf(t *testing.T, s *Store) string {
 	t.Helper()
 	var v *string
@@ -55,22 +49,20 @@ func gucOf(t *testing.T, s *Store) string {
 	return *v
 }
 
-// Giao dịch trả về đã mang GUC của tenant trong ngữ cảnh, và GUC chỉ sống trong giao dịch (SET LOCAL): hai giao dịch liên tiếp trên
-// cùng MỘT kết nối (pool một kết nối) không thấy GUC của nhau, cả sau Commit lẫn sau Rollback.
 func TestBeginTenantTxDatGUCVaKhongRoSangGiaoDichSau(t *testing.T) {
 	s := openForTx(t, 1)
 	a, b := contracts.TenantID("k2-guc-a"), contracts.TenantID("k2-guc-b")
 	for i, c := range []struct {
 		tenant   contracts.TenantID
 		commit   bool
-		wantNext string // GUC mà truy vấn trần thấy SAU khi giao dịch kết thúc
+		wantNext string
 	}{{a, true, ""}, {b, false, ""}, {a, false, ""}} {
 		ctx := contracts.WithTenant(context.Background(), c.tenant)
 		tx, err := s.BeginTenantTx(ctx)
 		if err != nil {
 			t.Fatalf("lượt %d: %v", i, err)
 		}
-		defer tx.Rollback(ctx) // ca đỏ giữa chừng không được giữ kết nối khỏi pool (Rollback sau Commit / Rollback chỉ trả ErrTxClosed)
+		defer tx.Rollback(ctx)
 		var got string
 		if err := tx.QueryRow(ctx, "SELECT current_setting('eais.tenant_id', true)").Scan(&got); err != nil {
 			t.Fatal(err)
@@ -92,7 +84,6 @@ func TestBeginTenantTxDatGUCVaKhongRoSangGiaoDichSau(t *testing.T) {
 	}
 }
 
-// Không có tenant trong ngữ cảnh (hoặc tenant rỗng) thì từ chối bằng lỗi chính sách, không chạm DB, không trả giao dịch.
 func TestBeginTenantTxTuChoiKhiThieuTenant(t *testing.T) {
 	s := openForTx(t, 1)
 	for name, ctx := range map[string]context.Context{
@@ -101,14 +92,14 @@ func TestBeginTenantTxTuChoiKhiThieuTenant(t *testing.T) {
 		"đã huỷ, không tenant": func() context.Context { c, cancel := context.WithCancel(context.Background()); cancel(); return c }(),
 	} {
 		tx, err := s.BeginTenantTx(ctx)
-		if tx != nil { // đáng lẽ không có; trả kết nối về pool để ca đỏ không treo ở các bước sau
+		if tx != nil {
 			_ = tx.Rollback(ctx)
 		}
 		if tx != nil || err == nil || contracts.FaultOf(err) != contracts.FaultPolicy {
 			t.Errorf("%s: muốn (nil, lỗi %s), được (%v, %v)", name, contracts.FaultPolicy, tx, err)
 		}
 	}
-	// pool vẫn dùng được và không bị giữ kết nối: một giao dịch có tenant mở được ngay trên pool một kết nối
+
 	ctx, cancel := context.WithTimeout(contracts.WithTenant(context.Background(), "k2-guc-a"), 3*time.Second)
 	defer cancel()
 	tx, err := s.BeginTenantTx(ctx)
@@ -120,8 +111,6 @@ func TestBeginTenantTxTuChoiKhiThieuTenant(t *testing.T) {
 	}
 }
 
-// Lỗi của chính lệnh COMMIT đến nguyên vẹn, KHÔNG bị gom vào nhãn infra (khác inTenant): kho phiếu cần thấy *pgconn.PgError thật
-// để phân loại "PG đã trả lỗi, giao dịch đã huỷ". Dựng lỗi ở COMMIT bằng ràng buộc duy nhất HOÃN trên bảng tạm của chính giao dịch.
 func TestBeginTenantTxLoiCommitKhongBiGomVaoInfra(t *testing.T) {
 	s := openForTx(t, 1)
 	ctx := contracts.WithTenant(context.Background(), "k2-guc-a")
@@ -129,10 +118,10 @@ func TestBeginTenantTxLoiCommitKhongBiGomVaoInfra(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback(ctx) // như trên: không giữ kết nối nếu ca đỏ trước COMMIT
+	defer tx.Rollback(ctx)
 	for _, q := range []string{
 		"CREATE TEMP TABLE k2_hoan (a int UNIQUE DEFERRABLE INITIALLY DEFERRED) ON COMMIT DROP",
-		"INSERT INTO k2_hoan VALUES (1), (1)", // chưa lỗi: ràng buộc hoãn tới COMMIT
+		"INSERT INTO k2_hoan VALUES (1), (1)",
 	} {
 		if _, err := tx.Exec(ctx, q); err != nil {
 			t.Fatalf("%s: %v", q, err)
@@ -148,7 +137,6 @@ func TestBeginTenantTxLoiCommitKhongBiGomVaoInfra(t *testing.T) {
 	}
 }
 
-// Lỗi mở giao dịch (pool đã đóng) mang nhãn hạ tầng postgres, như mọi lỗi kết nối khác của Store, và vẫn mở ra được lỗi gốc.
 func TestBeginTenantTxLoiMoGiaoDichCoNhanHaTang(t *testing.T) {
 	s := openForTx(t, 1)
 	s.Close()

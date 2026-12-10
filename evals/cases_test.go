@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// Bộ ca của hai tenant tham chiếu phải là dữ liệu đúng hợp đồng CONVENTIONS §5.
 func TestBoCaTenantDungHopDong(t *testing.T) {
 	for path, tenant := range map[string]string{
 		"../tenants/construction/evals/cases.yaml": "abc-infra",
@@ -26,7 +25,6 @@ func TestBoCaTenantDungHopDong(t *testing.T) {
 	}
 }
 
-// Cổng kiểm phải thật sự chặn: mỗi kiểu hỏng sinh đúng lỗi của nó.
 func TestKiemCaChanCaHong(t *testing.T) {
 	good := func(id string) Case {
 		c := Case{}

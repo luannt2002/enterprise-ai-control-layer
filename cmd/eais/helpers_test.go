@@ -28,14 +28,11 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/tenants/construction/win/gen"
 )
 
-// Hạ tầng test của cmd/eais. Nguyên tắc: MỌI tenant trong test là tenant riêng của lượt chạy (uniqTenant) — các gói test khác dùng
-// chung PG (vd winrun nạp tenant thật của pack vào PG), nên test này không bao giờ ghi vào tenant thật của pack.
-
 const (
-	seedTenant   = "abc-infra" // tên thư mục dữ liệu mà bộ sinh xuất; test chép nó sang tenant riêng của lượt chạy
+	seedTenant   = "abc-infra"
 	clockForTest = "2026-10-20T10:00:00+07:00"
-	qSQL         = "Hôm qua máy 03 được cấp bao nhiêu dầu?"                          // route số liệu: không gọi model
-	qRAG         = "Biên bản đối soát chênh lệch nhiên liệu phải lập trong bao lâu?" // route tri thức: extractive gọi 1 lần
+	qSQL         = "Hôm qua máy 03 được cấp bao nhiêu dầu?"
+	qRAG         = "Biên bản đối soát chênh lệch nhiên liệu phải lập trong bao lâu?"
 )
 
 func repoPath(rel string) string { return filepath.Join("..", "..", rel) }
@@ -44,11 +41,10 @@ var (
 	seedOnce sync.Once
 	seedPath string
 	seedErr  error
-	// usedTenants: tenant mà test đã cấp, để TestMain dọn dòng của chúng ở PG bằng vai quản trị (eais_app không có DELETE trên bảng vết).
+
 	usedTenants sync.Map
 )
 
-// seed trả thư mục dữ liệu seed 42 (hồ sơ functional) do bộ sinh có sẵn xuất, sinh MỘT lần mỗi lượt chạy test.
 func seed(t *testing.T) string {
 	t.Helper()
 	seedOnce.Do(func() {
@@ -90,7 +86,6 @@ func copyTree(t *testing.T, src, dst string) {
 	}
 }
 
-// tenantFixtures dựng pack và thư mục dữ liệu của MỘT tenant riêng: chép pack thật (đổi dòng tenant ở pack.yaml) và dữ liệu seed.
 func tenantFixtures(t *testing.T, tenantID string) (packDir, dataRoot string) {
 	t.Helper()
 	tmp := t.TempDir()
@@ -112,8 +107,6 @@ func tenantFixtures(t *testing.T, tenantID string) (packDir, dataRoot string) {
 	return packDir, dataRoot
 }
 
-// env là một app + server HTTP thử trên kho st, với hai tenant: A (được app phục vụ, có dữ liệu) và B (chỉ có principal, như tenant
-// canary), cùng các principal mẫu theo đúng vai của policy.yaml.
 type env struct {
 	t                *testing.T
 	st               store
@@ -125,17 +118,17 @@ type env struct {
 	dataRoot         string
 	logs             *syncBuffer
 	load             ingestReport
-	// decisionRows đếm dòng vết của một tenant ở kho đang thử (bộ nhớ: đếm map; PG: đếm bằng vai quản trị, bỏ qua RLS).
+
 	decisionRows func(tenant string) int
 }
 
 const (
-	tokDirector   = "t-director"   // tenant A, vai director (toàn quyền dữ liệu)
-	tokAccountant = "t-accountant" // tenant A, scope all nhưng không có documents.read ⇒ KHÔNG toàn quyền
-	tokEng        = "t-eng"        // tenant A, site_engineer, phạm vi PRJ-A
-	tokDriver     = "t-driver"     // tenant A, driver: không capability nào
-	tokDirectorB  = "t-director-b" // tenant B, vai director
-	tokPM         = "t-pm"         // tenant A, project_manager, phạm vi PRJ-A (có tickets.create; soát K3, K3S-03)
+	tokDirector   = "t-director"
+	tokAccountant = "t-accountant"
+	tokEng        = "t-eng"
+	tokDriver     = "t-driver"
+	tokDirectorB  = "t-director-b"
+	tokPM         = "t-pm"
 )
 
 type syncBuffer struct {
@@ -150,7 +143,6 @@ func (s *syncBuffer) Write(p []byte) (int, error) {
 }
 func (s *syncBuffer) String() string { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }
 
-// newEnv dựng env trên kho st và nạp dữ liệu seed cho tenant A (qua chính app.ingest, như lệnh `eais ingest`).
 func newEnv(t *testing.T, st store) *env {
 	t.Helper()
 	a, b := uniqTenant("e2e-a"), uniqTenant("e2e-b")
@@ -186,7 +178,6 @@ func newEnv(t *testing.T, st store) *env {
 	return &env{t: t, st: st, app: ap, srv: srv, ts: ts, tenantA: a, tenantB: b, packDir: packDir, dataRoot: dataRoot, logs: logs, load: rep}
 }
 
-// serverLog trả toàn bộ log của server thử.
 func (e *env) serverLog() string { return e.logs.String() }
 
 type reply struct {
@@ -244,27 +235,21 @@ func decodeAs[T any](t *testing.T, r reply) T {
 	return v
 }
 
-// ---------------------------------------------------------------------------------------------------------------------------------
-// memStore: hiện thực store trong bộ nhớ, chia theo tenant lấy từ ngữ cảnh như RLS của PG, để test lớp HTTP chạy được không cần PG
-// và để chèn lỗi (ghi vết thất bại, panic trong luồng hỏi). Nó KHÔNG thay test có PG: RLS, ràng buộc và quyền vai là của PG.
-// ---------------------------------------------------------------------------------------------------------------------------------
-
 type memStore struct {
 	mu         sync.Mutex
 	entities   map[string][]entityresolution.Entity
 	facts      map[string]sourceoftruth.MemoryStore
 	docs       map[string][]rag.Document
 	decisions  map[string]map[string]traces.Record
-	usage      map[string]map[string]pgstore.UsageRecord // tenant → "trace|model"
+	usage      map[string]map[string]pgstore.UsageRecord
 	quarantine map[string]map[string]pgstore.QuarantineRecord
 
-	// chèn lỗi
-	saveDecisionErrs []error         // trả lần lượt cho các lần SaveDecision (hết thì thật)
-	saveAttempts     []traces.Record // mọi bản ghi mà SaveDecision đã nhận, kể cả lần lỗi
-	loadErr          error           // khác nil: Load trả lỗi này (mô phỏng PG từ chối dữ liệu nạp)
+	saveDecisionErrs []error
+	saveAttempts     []traces.Record
+	loadErr          error
 	panicEntities    bool
 	pingErr          error
-	touched          int // số lần gọi vào kho (để chứng minh một đường KHÔNG chạm kho)
+	touched          int
 }
 
 func newMemStore() *memStore {
@@ -272,7 +257,6 @@ func newMemStore() *memStore {
 		decisions: map[string]map[string]traces.Record{}, usage: map[string]map[string]pgstore.UsageRecord{}, quarantine: map[string]map[string]pgstore.QuarantineRecord{}}
 }
 
-// ctxErr mô phỏng pgx: ngữ cảnh đã huỷ thì lệnh lỗi, nhãn hạ tầng postgres như pgstore.inTenant gắn cho mọi lỗi kết nối.
 func ctxErr(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return contracts.Label(contracts.Infra("postgres"), err)
@@ -500,7 +484,6 @@ func (m *memStore) Quarantine(ctx context.Context, loadID string) ([]pgstore.Qua
 func (m *memStore) Ping(context.Context) error  { m.mu.Lock(); defer m.mu.Unlock(); return m.pingErr }
 func (m *memStore) Ready(context.Context) error { return m.Ping(context.Background()) }
 
-// decisionCount đếm bản ghi vết của một tenant (kiểm "không có dòng vết" cho lượt chưa xác thực).
 func (m *memStore) decisionCount(tenant string) int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -509,11 +492,6 @@ func (m *memStore) decisionCount(tenant string) int {
 
 var _ store = (*memStore)(nil)
 
-// ---------------------------------------------------------------------------------------------------------------------------------
-// PG thật (chỉ khi có EAIS_PG_*), và dọn dòng của test.
-// ---------------------------------------------------------------------------------------------------------------------------------
-
-// openPG mở PG của biến môi trường, migrate bằng vai quản trị. Thiếu biến thì bỏ qua (ĐỎ-MT, không phải đạt): CI có PG nên cấm SKIP.
 func openPG(t *testing.T) (*pgstore.Store, string) {
 	t.Helper()
 	admin, app := pgstore.EnvDSN()
@@ -532,7 +510,6 @@ func openPG(t *testing.T) (*pgstore.Store, string) {
 	return st, admin
 }
 
-// countRows đếm dòng của bảng cho một tenant bằng vai quản trị (bỏ qua RLS) — để kiểm cái mà vai ứng dụng không thấy được.
 func countRows(t *testing.T, admin, table, tenantID string, where string, args ...any) int {
 	t.Helper()
 	ctx := context.Background()
@@ -561,8 +538,6 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// cleanupPGRows xoá dòng của các tenant test đã cấp, bằng vai quản trị (eais_app chỉ có SELECT + INSERT trên bảng vết). Đặt
-// EAIS_KEEP_TEST_ROWS=1 để giữ lại soi bằng tay.
 func cleanupPGRows() {
 	admin, _ := pgstore.EnvDSN()
 	if admin == "" || os.Getenv("EAIS_KEEP_TEST_ROWS") != "" {

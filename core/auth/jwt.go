@@ -20,7 +20,6 @@ type jwtHeader struct {
 	Typ string `json:"typ"`
 }
 
-// TokenClaims: Thin JWT — chỉ mang sid và mốc thời gian, không chứa PII hay phân quyền.
 type TokenClaims struct {
 	Issuer    string `json:"iss"`
 	SessionID string `json:"sid"`
@@ -30,6 +29,11 @@ type TokenClaims struct {
 
 type TokenVerifier interface {
 	Verify(token string) (TokenClaims, error)
+}
+
+type TokenCodec interface {
+	TokenVerifier
+	Sign(claims TokenClaims) (string, error)
 }
 
 type HS256Signer struct {

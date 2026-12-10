@@ -1,10 +1,5 @@
 package main
 
-// Ngữ cảnh phòng đọc từ DB của ứng dụng chat (CHAT_DB_URL, chỉ đọc): payload webhook chỉ mang chữ của tin gọi bot, không mang tệp / ảnh người hỏi vừa
-// gửi hay tin họ trả lời vào. Cầu tra theo message_id: tin được trích (reply) và các tin CỦA CHÍNH người hỏi gửi trước đó trong contextWindow, sau câu
-// trả lời gần nhất của bot (tin chữ; tệp / ảnh thì không cần mốc — hỏi tiếp về cùng tệp). Tệp / ảnh ⇒ attachments (relation quoted / recent); chữ ⇒ Context.
-// shortcut: đọc thẳng bảng messages của ứng dụng chat — khi bên chat gửi attachments / chữ tin trích trong payload thì bỏ đường này.
-
 import (
 	"context"
 	"slices"
@@ -16,12 +11,10 @@ import (
 )
 
 const (
-	contextWindow   = 5 * time.Minute // tin của người hỏi gửi trong chừng này trước câu gọi bot mới tính
-	maxContextTexts = 5               // trần số tin chữ đi kèm
+	contextWindow   = 5 * time.Minute
+	maxContextTexts = 5
 )
 
-// contextSQL: $1 message_id của tin gọi bot, $2 conversation_id (khớp payload — message_id phòng khác thì 0 dòng), $3 cửa sổ (giây). Tin đã thu hồi
-// (status 2) không lấy. Tin của bot (participant CONNECTION) là mốc: chỉ lấy tin sau câu trả lời gần nhất của bot.
 const contextSQL = `
 WITH q AS (
   SELECT tenant_id, conversation_id, message_seq, message_reply_to_seq, sender_participant_id, message_sent_at
@@ -38,9 +31,8 @@ WHERE m.message_seq = q.message_reply_to_seq
    OR (m.sender_participant_id = q.sender_participant_id AND m.message_seq < q.message_seq
        AND (m.message_content_type <> 'text' OR m.message_seq > moc.seq)
        AND m.message_sent_at >= q.message_sent_at - make_interval(secs => $3))
-ORDER BY m.message_seq DESC LIMIT 12` // mới nhất trước: trần cắt tin cũ
+ORDER BY m.message_seq DESC LIMIT 12`
 
-// openChatDB mở pool chỉ đọc (default_transaction_read_only) tới DB ứng dụng chat; dsn rỗng = tắt.
 func openChatDB(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 	if dsn == "" {
 		return nil, nil
@@ -55,8 +47,6 @@ func openChatDB(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 	return pgxpool.NewWithConfig(ctx, cfg)
 }
 
-// enrich bổ sung attachments / Context cho lượt từ DB ứng dụng chat. Payload đã mang attachments thì giữ nguyên (bên chat biết rõ hơn). Lỗi DB: log,
-// lượt đi tiếp như trước (không mất câu hỏi).
 func (b *bridge) enrich(ctx context.Context, in *inbound) {
 	if b.db == nil || len(in.Attachments) > 0 {
 		return
@@ -95,32 +85,27 @@ func (b *bridge) enrich(ctx context.Context, in *inbound) {
 	if err != nil {
 		b.log.Warn("ngữ cảnh", "message_id", in.MessageID, "lỗi", err.Error())
 	}
-	slices.Reverse(in.Context) // về thứ tự gửi (cũ → mới); attachments do imageURLs / fileAttachments tự xếp
+	slices.Reverse(in.Context)
 	if n := len(in.Context); n > maxContextTexts {
 		in.Context = in.Context[n-maxContextTexts:]
 	}
 	if in.SentAt.IsZero() && len(in.Attachments)+len(in.Context) > 0 {
-		in.SentAt = time.Now() // attachments recent so theo SentAt (imageURLs, fileAttachments)
+		in.SentAt = time.Now()
 	}
 	b.log.Info("ngữ cảnh", "message_id", in.MessageID, "tệp/ảnh", len(in.Attachments), "tin chữ", len(in.Context))
 }
 
-// Lịch sử phòng (A3) và tệp đề theo phòng (A4) — cũng đọc DB ứng dụng chat, chỉ đọc. Interface để test thay bằng kho giả (khởi động lại cầu = bridge
-// mới đọc cùng kho).
 type roomStore interface {
-	// history: tối đa limit tin gần nhất của phòng trước tin gọi bot, trong 24 giờ, cũ → mới.
 	history(ctx context.Context, in inbound, limit int) ([]roomMsg, error)
-	// files: tối đa maxAttachments tệp (kind file) CỦA CHÍNH người hỏi gửi trước tin gọi bot trong window, mới → cũ.
+
 	files(ctx context.Context, in inbound, window time.Duration) ([]attachment, error)
 }
 
-// roomMsg: một tin của phòng. Bot = tin của tài khoản bot (participant CONNECTION); Sender = mã liên hệ của người gửi (như sender_contact_id của webhook).
 type roomMsg struct {
 	Bot                          bool
 	Sender, Kind, Text, FileName string
 }
 
-// historySQL: $1 message_id tin gọi bot, $2 conversation_id (khớp payload), $3 số tin. Tenant lấy từ chính tin gọi bot, không từ payload.
 const historySQL = `
 WITH q AS (
   SELECT tenant_id, conversation_id, message_seq, message_sent_at FROM messages WHERE id = $1 AND conversation_id = $2
@@ -132,7 +117,6 @@ JOIN conversation_participants p ON p.tenant_id = m.tenant_id AND p.id = m.sende
 WHERE m.message_seq < q.message_seq AND m.message_sent_at >= q.message_sent_at - interval '24 hours'
 ORDER BY m.message_seq DESC LIMIT $3`
 
-// roomFilesSQL: $1 message_id, $2 conversation_id, $3 cửa sổ (giây). Tệp của chính người gửi tin gọi bot.
 const roomFilesSQL = `
 WITH q AS (
   SELECT tenant_id, conversation_id, message_seq, sender_participant_id, message_sent_at FROM messages WHERE id = $1 AND conversation_id = $2
@@ -179,9 +163,6 @@ func (p pgRoom) files(ctx context.Context, in inbound, window time.Duration) ([]
 	return out, err
 }
 
-// historyMessages đổi tin phòng thành lịch sử gửi model: tin bot = assistant, tin người = user có nhãn [người <mã>] (đã vô hiệu nhãn giả), tệp / ảnh thành
-// "[tệp «tên»]" / "[ảnh]"; các tin liền nhau cùng vai gộp một. Tin có chuỗi giống bí mật bị bỏ (như lịch sử RAM). Giữ các tin MỚI nhất trong trần
-// maxHistoryBytes. Trả lịch sử và số tin phòng đã dùng.
 func historyMessages(ms []roomMsg) ([]chatMessage, int) {
 	var out []chatMessage
 	used, size := 0, 0

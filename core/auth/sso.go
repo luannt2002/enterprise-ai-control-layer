@@ -111,7 +111,7 @@ type SSOProvider interface {
 }
 
 type DirectorySSOProvider struct {
-	signer      *HS256Signer
+	signer      TokenCodec
 	sessions    SessionStore
 	directory   IdentityDirectory
 	sessionTTL  time.Duration
@@ -119,7 +119,7 @@ type DirectorySSOProvider struct {
 	now         func() time.Time
 }
 
-func NewDirectorySSOProvider(signer *HS256Signer, sessions SessionStore, directory IdentityDirectory, now func() time.Time) (*DirectorySSOProvider, error) {
+func NewDirectorySSOProvider(signer TokenCodec, sessions SessionStore, directory IdentityDirectory, now func() time.Time) (*DirectorySSOProvider, error) {
 	if signer == nil {
 		return nil, fmt.Errorf("sso provider: thiếu jwt signer")
 	}

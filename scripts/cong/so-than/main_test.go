@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// viet dựng một cây mã giả từ bản đồ đường dẫn → nội dung.
 func viet(t *testing.T, files map[string]string) string {
 	t.Helper()
 	root := t.TempDir()
@@ -54,8 +53,7 @@ func TestMotDong(t *testing.T) { t.Log("x") }
 `
 
 func TestBaoDoiThanKhiGiuTen(t *testing.T) {
-	// cây mới: TestGiu chỉ đổi comment, định dạng và dời xuống dưới; TestMotDong tách thành nhiều dòng (dấu chấm phẩy tự chèn); TestDao
-	// đảo kỳ vọng mà giữ tên; bảng ky đổi; BenchmarkB giữ nguyên
+
 	moi := `package p
 
 import "testing"
@@ -95,7 +93,6 @@ func TestGiu(t *testing.T) {
 		}
 	}
 
-	// khai có chủ ý đủ cả hai thì xanh; thiếu một thì đỏ; mục khai thừa thì đỏ; mục không lý do là lỗi dùng
 	cy := filepath.Join(t.TempDir(), "doi.txt")
 	os.WriteFile(cy, []byte("# đổi có chủ ý\nTestDao hợp đồng mới: hoà ⇒ hỏi lại\nky bảng kỳ vọng theo hợp đồng mới\n"), 0o644)
 	if code, out := chay(a, b, cy); code != 0 || !strings.Contains(out, "đổi có chủ ý: x TestDao — hợp đồng mới") {
@@ -114,7 +111,6 @@ func TestGiu(t *testing.T) {
 		t.Errorf("mục không lý do: thoát %d, muốn 2", code)
 	}
 
-	// đối chứng: hai cây giống hệt thì xanh; cây không có tệp _test.go nào là rỗng, không phải xanh
 	if code, out := chay(a, a); code != 0 || !strings.Contains(out, "đổi thân 0") {
 		t.Errorf("hai cây giống nhau: thoát %d, muốn 0\n%s", code, out)
 	}

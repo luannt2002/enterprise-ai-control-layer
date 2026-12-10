@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// knowledge_k (02/11): số đoạn tài liệu tối đa đưa vào ngữ cảnh trả lời, theo pack; 0 / vắng = mặc định của lõi; ngoài 1..12 là lỗi pack.
 func TestKnowledgeKTheoPack(t *testing.T) {
 	for _, tc := range []struct {
 		dong string

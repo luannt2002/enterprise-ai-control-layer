@@ -52,13 +52,11 @@ func validTablePrefix(p string) bool {
 func (s *Store) authUsersTable() string    { return s.TablePrefix() + "auth_users" }
 func (s *Store) authSessionsTable() string { return s.TablePrefix() + "auth_sessions" }
 
-// Compile-time assertions: pgstore.Store cài đặt trực tiếp cả IdentityDirectory lẫn SessionStore chuẩn Production.
 var (
 	_ auth.IdentityDirectory = (*Store)(nil)
 	_ auth.SessionStore      = (*Store)(nil)
 )
 
-// UpsertUser tạo mới hoặc cập nhật tài khoản doanh nghiệp vào bảng auth_users (1 User → 1 Tenant + 1 Workspace).
 func (s *Store) UpsertUser(ctx context.Context, entry auth.DirectoryEntry) error {
 	if err := entry.Principal.Validate(); err != nil {
 		return err
@@ -120,7 +118,6 @@ func (s *Store) UpsertUser(ctx context.Context, entry auth.DirectoryEntry) error
 	return nil
 }
 
-// FindByEmail tra tài khoản trong PostgreSQL (auth_users) theo email doanh nghiệp.
 func (s *Store) FindByEmail(ctx context.Context, email string) (auth.DirectoryEntry, bool, error) {
 	needle := strings.ToLower(strings.TrimSpace(email))
 	if needle == "" {
@@ -134,7 +131,6 @@ func (s *Store) FindByEmail(ctx context.Context, email string) (auth.DirectoryEn
 	`, s.authUsersTable()), needle))
 }
 
-// FindByTenantAndUser tra hồ sơ người dùng trong PostgreSQL theo cặp (tenant_id, user_id).
 func (s *Store) FindByTenantAndUser(ctx context.Context, tenantID contracts.TenantID, userID string) (auth.DirectoryEntry, bool, error) {
 	return s.scanUserRow(s.pool.QueryRow(ctx, fmt.Sprintf(`
 		SELECT tenant_id, user_id, workspace_id, email, display_name, department, avatar_url,
@@ -201,7 +197,6 @@ func (s *Store) scanUserRow(row pgx.Row) (auth.DirectoryEntry, bool, error) {
 	}, true, nil
 }
 
-// Save lưu phiên đăng nhập / phiên ủy quyền AI Agent vào PostgreSQL (auth_sessions).
 func (s *Store) Save(ctx context.Context, sess auth.Session) error {
 	if strings.TrimSpace(sess.ID) == "" {
 		return contracts.Errorf(contracts.FaultInput, "auth_sessions: thiếu session_id")
@@ -231,7 +226,6 @@ func (s *Store) Save(ctx context.Context, sess auth.Session) error {
 	return nil
 }
 
-// Get tra cứu phiên còn hiệu lực và chưa bị thu hồi từ PostgreSQL.
 func (s *Store) Get(ctx context.Context, sessionID string) (auth.Session, error) {
 	if strings.TrimSpace(sessionID) == "" {
 		return auth.Session{}, fmt.Errorf("%w: thiếu session_id", auth.ErrUnauthenticated)
@@ -273,7 +267,6 @@ func (s *Store) Get(ctx context.Context, sessionID string) (auth.Session, error)
 	return sess, nil
 }
 
-// Revoke đánh dấu thu hồi phiên tức thì trong PostgreSQL.
 func (s *Store) Revoke(ctx context.Context, sessionID string) error {
 	if strings.TrimSpace(sessionID) == "" {
 		return nil

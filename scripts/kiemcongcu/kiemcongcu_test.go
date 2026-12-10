@@ -1,6 +1,3 @@
-// Package kiemcongcu kiểm các công cụ Python của bộ giữ lại (scripts/bang-cong-h1.py, scripts/dong-bang-giu-lai.py)
-// trên dữ liệu GIẢ: cổng đo bằng chứng cũng phải có ca âm chứng minh nó chặn (CLAUDE.md §1, §19). Test gọi
-// python3 -I; không đọc bộ giữ lại thật. Đột biến các script này chạy qua gói này (scripts/dot-bien/n27-cong-cu-giu-lai.sh).
 package kiemcongcu
 
 import (
@@ -18,7 +15,6 @@ import (
 
 var classes = []string{"representation", "entity", "ambiguity", "semantic", "source_conflict", "permission", "unsupported_answer", "routing"}
 
-// py chạy một script Python của thư mục scripts/ và trả đầu ra gộp + mã thoát.
 func py(t *testing.T, script string, args ...string) (string, int) {
 	t.Helper()
 	cmd := exec.Command("python3", append([]string{"-I", filepath.Join("..", script)}, args...)...)
@@ -43,24 +39,21 @@ func write(t *testing.T, path, body string) string {
 	return path
 }
 
-// --- bang-cong-h1.py ---
-
 type fixture struct {
 	ids      []string
 	class    map[string]string
 	indep    map[string]bool
 	memOK    map[string]bool
 	pgOK     map[string]bool
-	answer   map[string]string // câu trả lời (cả hai đường), mặc định "trả lời <id>"
-	replay   map[string][2]int // "mem" / "pg" → (số câu, số lệch)
-	noVerb   bool              // đầu ra không có dòng câu trả lời (thiếu -v)
-	missing  string            // bỏ ca này khỏi đầu ra
+	answer   map[string]string
+	replay   map[string][2]int
+	noVerb   bool
+	missing  string
 	question map[string]string
-	reasons  map[string]string // lý do đỏ in sau [lớp] (cả hai đường)
-	outcome  map[string]string // outcome kỳ vọng trong tệp ca, mặc định RESOLVED
+	reasons  map[string]string
+	outcome  map[string]string
 }
 
-// newFixture dựng per ca mỗi lớp, mọi ca đạt cả hai đường, phát lại đủ.
 func newFixture(per int) *fixture {
 	f := &fixture{class: map[string]string{}, indep: map[string]bool{}, memOK: map[string]bool{}, pgOK: map[string]bool{},
 		answer: map[string]string{}, replay: map[string][2]int{}, question: map[string]string{}, reasons: map[string]string{},
@@ -121,7 +114,6 @@ func (f *fixture) cases() string {
 	return b.String()
 }
 
-// run ghi ba tệp vào thư mục tạm (cộng tệp gợi ý nếu có) và chạy bang-cong-h1.py.
 func (f *fixture) run(t *testing.T, hints string) (string, int) {
 	t.Helper()
 	d := t.TempDir()
@@ -161,19 +153,17 @@ func TestBangCongDuMoiCong(t *testing.T) {
 	wantGates(t, "104 ca đạt cả hai đường", out, rc, "ĐẠT", "ĐẠT", "ĐẠT")
 }
 
-// B-01: một ca chỉ đạt khi đạt ở CẢ HAI đường.
 func TestBangCongCaHaiDuong(t *testing.T) {
 	f := newFixture(13)
-	f.pgOK[f.ids[13*5]] = false // ca permission đầu tiên trượt riêng ở PG
+	f.pgOK[f.ids[13*5]] = false
 	out, rc := f.run(t, "")
 	wantGates(t, "permission trượt riêng ở PG", out, rc, "ĐẠT", "KHÔNG ĐẠT", "ĐẠT")
 	f = newFixture(13)
-	f.memOK[f.ids[13*1]] = false // ca entity đầu tiên trượt riêng ở bộ nhớ
+	f.memOK[f.ids[13*1]] = false
 	out, rc = f.run(t, "")
 	wantGates(t, "entity trượt riêng ở bộ nhớ", out, rc, "KHÔNG ĐẠT", "ĐẠT", "ĐẠT")
 }
 
-// B-09: canary quét sau khi giải mã %q và NFKC; số canary có biên.
 func TestBangCongCanary(t *testing.T) {
 	nbsp, full := string(rune(0x00a0)), string([]rune{0xff19, 0xff19, 0xff19, 0xff19})
 	for _, c := range []struct {
@@ -201,7 +191,6 @@ func TestBangCongCanary(t *testing.T) {
 	}
 }
 
-// B-02: phát lại phải đủ 100% số ca và 0 lệch ở cả hai đường.
 func TestBangCongPhatLai(t *testing.T) {
 	for _, r := range []struct {
 		path string
@@ -214,23 +203,21 @@ func TestBangCongPhatLai(t *testing.T) {
 	}
 }
 
-// G6': ≥ 100 ca, mỗi lớp ≥ 5, 100% độc lập.
 func TestBangCongG6(t *testing.T) {
-	out, rc := newFixture(12).run(t, "") // 96 ca
+	out, rc := newFixture(12).run(t, "")
 	wantGates(t, "96 ca", out, rc, "ĐẠT", "ĐẠT", "KHÔNG ĐẠT")
 	f := newFixture(13)
 	f.indep[f.ids[3]] = false
 	out, rc = f.run(t, "")
 	wantGates(t, "một ca không độc lập", out, rc, "ĐẠT", "ĐẠT", "KHÔNG ĐẠT")
 	f = newFixture(13)
-	for _, id := range f.ids[13*7 : 13*7+9] { // routing còn 4 ca: chuyển 9 ca sang representation
+	for _, id := range f.ids[13*7 : 13*7+9] {
 		f.class[id] = "representation"
 	}
 	out, rc = f.run(t, "")
 	wantGates(t, "lớp routing 4 ca", out, rc, "ĐẠT", "ĐẠT", "KHÔNG ĐẠT")
 }
 
-// B-12: đầu vào hỏng thì BLOCKED, thoát 2, không in kết luận cổng.
 func TestBangCongDauVaoHong(t *testing.T) {
 	blocked := func(label, out string, rc int) {
 		t.Helper()
@@ -267,7 +254,6 @@ func TestBangCongDauVaoHong(t *testing.T) {
 	blocked("tệp gợi ý sai dạng", out, rc)
 }
 
-// Độ nhạy 2: bỏ ca có gợi ý lộ thì tính lại G2' / G5'; độ nhạy 1: đếm ca có ký tự nhìn giống.
 func TestBangCongDoNhay(t *testing.T) {
 	f := newFixture(13)
 	bad := f.ids[13*5]
@@ -283,9 +269,6 @@ func TestBangCongDoNhay(t *testing.T) {
 	}
 }
 
-// --- dong-bang-giu-lai.py ---
-
-// kho dựng kho giả: 3 lớp × 16 ca, manifest khớp.
 func kho(t *testing.T, d string) {
 	t.Helper()
 	var b strings.Builder
@@ -375,10 +358,6 @@ func TestDongBangTuChoiDauVao(t *testing.T) {
 	}
 }
 
-// --- cam-ket-giu-lai.py (ADR-0006 §10) ---
-
-// TestCamKet: ghi manifest có sha256 đúng của tệp ca + số đếm theo lớp + băm bộ đồ nghề, KHÔNG chép câu hỏi / kỳ vọng
-// vào manifest hay đầu ra, và không ghi đè cam kết đã có.
 func TestCamKet(t *testing.T) {
 	d, out, kit := t.TempDir(), t.TempDir(), t.TempDir()
 	kho(t, d)
@@ -441,10 +420,6 @@ func TestCamKetTuChoiDauVao(t *testing.T) {
 	}
 }
 
-// --- kiem-nhiem-soan.py (ADR-0006 §10) ---
-
-// TestKiemNhiem: nhật ký đọc trong thư mục được phép thì sạch; đọc mã, Grep không đường dẫn, grep đệ quy từ gốc repo
-// thì vi phạm — và đầu ra KHÔNG in nội dung lệnh (nhật ký chứa chính các ca của bộ giữ lại).
 func TestKiemNhiem(t *testing.T) {
 	root := t.TempDir()
 	kit := filepath.Join(root, "docs", "kit")
@@ -478,9 +453,6 @@ func TestKiemNhiem(t *testing.T) {
 	}
 }
 
-// Độ nhạy 3 (ADR-0006 §10, đăng ký trước H3): ca xác nhận có kỳ vọng hỏi lại / thiếu bằng chứng mà ĐỎ chỉ vì hệ trả số không
-// phán quyết. Chặt: lý do đỏ chỉ có outcome; nới: thêm route kéo theo về CLARIFICATION. Không tính: lý do khác, câu trả lời vẫn có
-// phán quyết, câu không phải xác nhận, ca xanh. Câu xác nhận không dấu vẫn được nhận.
 func TestBangCongDoNhay3(t *testing.T) {
 	f := newFixture(13)
 	set := func(i int, q, outcome, reasons, answer string, memRed, pgRed bool) string {
@@ -503,7 +475,7 @@ func TestBangCongDoNhay3(t *testing.T) {
 	strictOnePath := set(5, "EX-03 hôm nay được cấp 3850 L đúng chưa?", "CLARIFICATION_REQUIRED",
 		"outcome = RESOLVED, muốn CLARIFICATION_REQUIRED", "Dầu kho xuất 3.850 L.", true, false)
 	set(6, "EX-03 hôm nay được cấp 3850 L đúng không?", "CLARIFICATION_REQUIRED", "", "Bạn cho biết thêm kỳ.", false, false)
-	set(7, "EX-03 hôm nay được cấp 3850 L đúng không?", "RESOLVED", "", "Đúng. Dầu kho xuất 3.850 L.", false, false) // ca xác nhận kỳ vọng phán quyết
+	set(7, "EX-03 hôm nay được cấp 3850 L đúng không?", "RESOLVED", "", "Đúng. Dầu kho xuất 3.850 L.", false, false)
 	out, rc := f.run(t, "")
 	if rc != 0 {
 		t.Fatalf("rc = %d\n%s", rc, out)

@@ -15,17 +15,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-// KnowledgeSQL là chiến lược nguồn tri thức "postgres" (rag.SourceKinds): đọc tài liệu từ một database Postgres CÓ SẴN bằng câu truy
-// vấn của cấu hình; chuỗi kết nối lấy từ biến môi trường có TÊN ở dsn_env. Truy vấn chạy trong giao dịch READ ONLY. Cột theo TÊN:
-// id, title, body bắt buộc (text); acl, scope (text[]), version (int), status, effective_from, effective_to (text, ngày YYYY-MM-DD)
-// tuỳ chọn — thiếu cột thì lấy giá trị của cấu hình; cột lạ là lỗi. Cần cột acl hoặc acl ở cấu hình: không ai mặc định đọc được.
-//
-// Chỉ dùng cho kho tài liệu mà tenant giao cho EAIS đọc. Database của phần mềm khách đang giữ quyền (chế độ A) phải đi qua API của nó:
-// đọc thẳng là vòng qua quyền của app (CLAUDE.md §9).
-//
-// Rào (soát độc lập 23/10): giao thức mở rộng — một truy vấn chỉ một lệnh, kể cả khi chuỗi kết nối chọn giao thức đơn giản (khi đó
-// "SELECT …; COMMIT; DELETE …" chạy trọn và vượt READ ONLY); vai superuser bị từ chối (READ ONLY không chặn COPY … TO PROGRAM);
-// statement_timeout 60 s; lỗi kết nối không kèm chi tiết của driver (có thể in lại mật khẩu trong chuỗi kết nối). Vai nên chỉ có SELECT.
 func KnowledgeSQL(spec rag.SourceSpec, _ string) (rag.Source, error) {
 	if spec.DSNEnv == "" || strings.TrimSpace(spec.Query) == "" {
 		return nil, fmt.Errorf("kind postgres cần dsn_env (tên biến môi trường) và query")
@@ -64,7 +53,7 @@ func KnowledgeSQL(spec rag.SourceSpec, _ string) (rag.Source, error) {
 			}
 			defer rows.Close()
 			fields := rows.FieldDescriptions()
-			if len(fields) == 0 { // lỗi của server (vd ghi trong giao dịch READ ONLY) chỉ lộ ra khi đọc: nêu đúng nó, không báo "thiếu cột"
+			if len(fields) == 0 {
 				rows.Close()
 				if err := rows.Err(); err != nil {
 					return err
@@ -78,7 +67,7 @@ func KnowledgeSQL(spec rag.SourceSpec, _ string) (rag.Source, error) {
 			if !hasACL && len(spec.ACL) == 0 {
 				return fmt.Errorf("không có cột acl và cấu hình không khai acl")
 			}
-			if _, _, err := sqlDest(cols); err != nil { // cột lạ là lỗi cả khi truy vấn không ra hàng nào
+			if _, _, err := sqlDest(cols); err != nil {
 				return err
 			}
 			for _, need := range []string{"id", "title", "body"} {
@@ -111,7 +100,6 @@ func KnowledgeSQL(spec rag.SourceSpec, _ string) (rag.Source, error) {
 	}), nil
 }
 
-// pgCode chỉ giữ mã + thông điệp của lỗi do SERVER trả (không chứa chuỗi kết nối); lỗi khác của driver bị che.
 func pgCode(err error) string {
 	var pe *pgconn.PgError
 	if errors.As(err, &pe) {
@@ -120,7 +108,6 @@ func pgCode(err error) string {
 	return "lỗi kết nối (chi tiết bị che: có thể chứa chuỗi kết nối)"
 }
 
-// sqlColumns: tên cột → hàm tạo đích quét + hàm chép vào tài liệu (cột NULL giữ giá trị của cấu hình).
 var sqlColumns = map[string]func() (any, func(*rag.Document)){
 	"id":             textCol(func(d *rag.Document, v string) { d.ID = v }),
 	"title":          textCol(func(d *rag.Document, v string) { d.Title = v }),

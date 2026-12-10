@@ -14,8 +14,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// traceOpen mở kho và đọc lại cờ -tenant chung của các lệnh đọc vết. Lệnh CLI chạy bằng quyền của người vận hành có DSN (không có
-// principal) nên tenant do người vận hành nói rõ bằng cờ — RLS vẫn giới hạn mọi truy vấn trong đúng tenant đó.
 func traceOpen(ctx context.Context, name string, args []string, stderr io.Writer, nargs int) (st *pgstore.Store, tctx context.Context, rest []string, tenantID string, ok bool) {
 	fs := newFlags(name, stderr)
 	fs.StringVar(&tenantID, "tenant", "", "tenant của vết / lần nạp (bắt buộc)")
@@ -36,7 +34,6 @@ func traceOpen(ctx context.Context, name string, args []string, stderr io.Writer
 	return st, contracts.WithTenant(ctx, contracts.TenantID(tenantID)), fs.Args(), tenantID, true
 }
 
-// cmdTrace in bảng vết của một lượt (cùng bảng với GET /v1/trace/{id}?format=table).
 func cmdTrace(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	st, tctx, rest, tenantID, ok := traceOpen(ctx, "trace", args, stderr, 1)
 	if !ok {
@@ -61,7 +58,6 @@ func cmdTrace(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	return 0
 }
 
-// cmdTraceDiff chỉ bước ĐẦU TIÊN mà hai lượt cho kết quả khác nhau (traces.FirstDifferentStep). Mã thoát như diff(1): 0 khớp, 1 khác.
 func cmdTraceDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	st, tctx, rest, tenantID, ok := traceOpen(ctx, "trace diff", args, stderr, 2)
 	if !ok {
@@ -93,18 +89,13 @@ func cmdTraceDiff(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	return 0
 }
 
-// commandDiffRefusal là lời từ chối so lượt lệnh (HOP-DONG §15 U9 (3)): FirstDifferentStep chỉ so các trường quyết định của luồng hỏi và gọi tên chặng S2…S9, nên với
-// lượt lệnh nó chỉ nhầm sang chặng của luồng hỏi (đo 23/10: lượt DONE so với lượt PERMISSION_DENIED ra "S3 (resolve)" trong khi chặng gây ra là C4). Từ chối bằng lời
-// rõ ràng tốt hơn một câu trả lời trông có nghĩa mà sai; so hai lượt lệnh có nghĩa gì là việc của Phase sau.
 const commandDiffRefusal = "trace diff: không so được lượt lệnh (C0…C7): phép so chỉ gọi tên chặng của luồng hỏi (S2…S9) và sẽ chỉ nhầm chặng cho lượt lệnh.\n" +
 	"Xem từng lượt bằng `eais trace -tenant T <trace_id>`: dòng BƯỚC LỆCH ĐẦU TIÊN chỉ đúng chặng dừng của lượt đó (HOP-DONG §15 U9).\n"
 
-// isCommandRecord báo bản ghi vết có phải của một lượt lệnh không: mọi lượt lệnh có chín bước mang mã C…, lượt hỏi chỉ có S… hoặc S?.
 func isCommandRecord(r traces.Record) bool {
 	return slices.ContainsFunc(r.Steps, func(s traces.Step) bool { return strings.HasPrefix(s.Stage, "C") })
 }
 
-// diffReport dựng báo cáo so hai vết: câu hỏi và phiên bản của từng bên (so hai MỐC cho cùng câu mới có nghĩa), rồi bước đầu tiên khác.
 func diffReport(idA, idB string, a, b traces.Record) string {
 	var s strings.Builder
 	for _, x := range []struct {
@@ -133,7 +124,6 @@ func orDash(s string) string {
 	return s
 }
 
-// cmdQuarantine xuất báo cáo cách ly của một lần nạp: từng bản ghi (khoá, nguồn, lý do, chi tiết) và đếm theo lý do.
 func cmdQuarantine(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	st, tctx, rest, tenantID, ok := traceOpen(ctx, "quarantine", args, stderr, 1)
 	if !ok {

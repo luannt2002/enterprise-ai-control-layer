@@ -9,7 +9,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// Dữ liệu test (không phải luật của core): bốn chỉ số nhiên liệu KHÁC nhau của một máy.
 var testMetrics = []MetricDef{
 	{ID: "reported_fuel", Label: "dầu báo cáo", Unit: "L", Sources: []SourceRank{{Type: "site_report_form", Authority: 1}, {Type: "chat_message", Authority: 2}}},
 	{ID: "issued_fuel", Label: "dầu kho xuất", Unit: "L", Sources: []SourceRank{{Type: "warehouse_slip", Authority: 1}, {Type: "erp", Authority: 2}, {Type: "excel_summary", Authority: 2}}},
@@ -51,7 +50,7 @@ func query(t *testing.T, c *Catalog, s Store, metric string, entities ...string)
 }
 
 func TestCungNguonCungNgayLaCongDon(t *testing.T) {
-	// "máy 03 lấy 2k sáng + 2k chiều" → hai lần báo, không phải hai phiên bản của một số.
+
 	s := MemoryStore{
 		fact("m1", "reported_fuel", "EX-03", lit("2000"), "chat_message", 7),
 		fact("m2", "reported_fuel", "EX-03", lit("2000"), "chat_message", 15),
@@ -65,7 +64,7 @@ func TestCungNguonCungNgayLaCongDon(t *testing.T) {
 func TestKhacNguonCungChiSoChonTheoThamQuyen(t *testing.T) {
 	s := MemoryStore{
 		fact("slip", "issued_fuel", "EX-03", lit("3850"), "warehouse_slip", 8),
-		fact("erp", "issued_fuel", "EX-03", lit("3900"), "erp", 18), // MỚI hơn nhưng thẩm quyền thấp hơn
+		fact("erp", "issued_fuel", "EX-03", lit("3900"), "erp", 18),
 	}
 	r := query(t, catalog(t), s, "issued_fuel")
 	if r.Total == nil || r.Total.Number != "3850" {
@@ -104,8 +103,6 @@ func TestBonChiSoKhacNhauKhongDeNhau(t *testing.T) {
 	}
 }
 
-// TestThamQuyenKhongPhaiTenHayDoMoi dựng 3 nguồn sao cho xếp theo tên (tăng hoặc giảm) và
-// xếp theo độ mới đều chọn SAI; chỉ xếp theo thẩm quyền mới chọn đúng m_slip.
 func TestThamQuyenKhongPhaiTenHayDoMoi(t *testing.T) {
 	c, err := Compile([]MetricDef{{ID: "issued", Label: "x", Unit: "L", Tolerance: "10",
 		Sources: []SourceRank{{Type: "m_slip", Authority: 1}, {Type: "a_erp", Authority: 2}, {Type: "z_excel", Authority: 3}}}}, nil, func(string) bool { return true })
@@ -113,9 +110,9 @@ func TestThamQuyenKhongPhaiTenHayDoMoi(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := MemoryStore{
-		fact("old", "issued", "EX-03", lit("3850"), "m_slip", 6),   // thẩm quyền 1, CŨ nhất
-		fact("mid", "issued", "EX-03", lit("3900"), "a_erp", 12),   // tên đứng đầu bảng chữ cái
-		fact("new", "issued", "EX-03", lit("4000"), "z_excel", 23), // MỚI nhất, tên đứng cuối
+		fact("old", "issued", "EX-03", lit("3850"), "m_slip", 6),
+		fact("mid", "issued", "EX-03", lit("3900"), "a_erp", 12),
+		fact("new", "issued", "EX-03", lit("4000"), "z_excel", 23),
 	}
 	r := query(t, c, s, "issued")
 	if r.Total == nil || r.Total.Number != "3850" {
@@ -139,7 +136,7 @@ func TestNgangThamQuyenThiKhongTuChon(t *testing.T) {
 
 func TestUocLuongDuocDanhDau(t *testing.T) {
 	v := lit("4000")
-	v.Approx = true // "khoảng 4k"
+	v.Approx = true
 	r := query(t, catalog(t), MemoryStore{fact("a", "reported_fuel", "EX-03", v, "chat_message", 17)}, "reported_fuel")
 	if r.Total == nil || !r.Approx || !r.Total.Approx {
 		t.Fatalf("tổng có ước lượng phải mang cờ ước lượng: %+v", r)
@@ -194,8 +191,6 @@ func TestCompileChanCatalogHong(t *testing.T) {
 	}
 }
 
-// So hai chỉ số: hiệu theo thứ tự trái − phải, mỗi vế theo thẩm quyền của chính nó; khác đơn vị thì
-// không so (lỗi mã — pack khai sai), không đổi đơn vị ngầm.
 func TestCompareHaiChiSo(t *testing.T) {
 	s := MemoryStore{
 		fact("r1", "reported_fuel", "EX-03", lit("2000"), "chat_message", 7),

@@ -20,31 +20,28 @@ import (
 const (
 	caDir     = "../../tenants/construction/knowledge/ca"
 	casesYAML = "../../tenants/construction/evals/cases.yaml"
-	minCa     = 5 // phép quét ra ít hơn số này là hỏng, không phải xanh
+	minCa     = 5
 )
 
-// kyVong là tệp ky-vong.yaml của một ca.
 type kyVong struct {
 	Ca       string `yaml:"ca"`
-	Nguon    string `yaml:"nguon"` // dữ liệu mẫu lấy từ đâu trong ca, phần nào giả lập
-	Hoi      string `yaml:"hoi"`   // phải trùng nguyên văn input của ca
+	Nguon    string `yaml:"nguon"`
+	Hoi      string `yaml:"hoi"`
 	NgayHoi  string `yaml:"ngay_hoi"`
 	NguoiHoi struct {
-		Tenant string   `yaml:"tenant"` // rỗng = tenant của ca
+		Tenant string   `yaml:"tenant"`
 		Vai    []string `yaml:"vai"`
 		PhamVi []string `yaml:"pham_vi"`
 	} `yaml:"nguoi_hoi"`
 	K      int    `yaml:"k"`
-	KetQua string `yaml:"ket_qua"` // bang_chung | xung_dot | khong_hieu_luc | khong_co
+	KetQua string `yaml:"ket_qua"`
 	Kiem   []kiem `yaml:"kiem"`
 }
 
-// kiem là MỘT phép kiểm. do_biet_truoc khác rỗng: phép kiểm đang đỏ có chủ đích (lý do + nấc sẽ sửa) —
-// nó phải còn đỏ; xanh lên thì báo để gỡ cờ.
 type kiem struct {
 	DoanDauChua      string   `yaml:"doan_dau_chua"`
 	KhongDoanNaoChua string   `yaml:"khong_doan_nao_chua"`
-	ChiBan           []string `yaml:"chi_ban"` // mọi đoạn phải thuộc các "<id>@v<bản>" này
+	ChiBan           []string `yaml:"chi_ban"`
 	BanTrongThongBao []int    `yaml:"ban_trong_thong_bao"`
 	DoBietTruoc      string   `yaml:"do_biet_truoc"`
 }
@@ -62,7 +59,6 @@ func (k kiem) String() string {
 	}
 }
 
-// dat báo phép kiểm đạt không, kèm mô tả cái thấy được.
 func (k kiem) dat(ev []contracts.Evidence, n *rag.VersionNotice) (bool, string) {
 	switch {
 	case k.DoanDauChua != "":
@@ -115,7 +111,6 @@ func TestCaTriThuc(t *testing.T) {
 	}
 }
 
-// caDaNap là một ca đã đọc xong: kỳ vọng, tài liệu mẫu, người hỏi, ngày hỏi.
 type caDaNap struct {
 	kv   kyVong
 	docs []rag.Document
@@ -123,7 +118,6 @@ type caDaNap struct {
 	day  time.Time
 }
 
-// napCa đọc và kiểm một ca: tệp kỳ vọng hợp lệ, câu hỏi trùng nguyên văn cases.yaml, mỗi phép kiểm đúng một loại.
 func napCa(t *testing.T, dir, f string, byID map[string]evals.Case) caDaNap {
 	t.Helper()
 	b, err := os.ReadFile(f)
@@ -165,7 +159,6 @@ func napCa(t *testing.T, dir, f string, byID map[string]evals.Case) caDaNap {
 	return caDaNap{kv, docs, pr, day}
 }
 
-// phanLoai đổi kết quả truy xuất thành nhãn ket_qua của tệp kỳ vọng.
 func phanLoai(ev []contracts.Evidence, err error) (string, *rag.VersionNotice, error) {
 	var n *rag.VersionNotice
 	switch {

@@ -10,8 +10,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/policy"
 )
 
-// theoThuocTinh là luật phạm vi chỉ theo thuộc tính entity_scope (policy không vai nào scope "all"). Chỉ mục không tự đoán luật phạm
-// vi (không luật = tài liệu có phạm vi đóng), nên test cần phạm vi theo thuộc tính phải tự đưa luật này.
 var theoThuocTinh = policy.Policy{}.InScope
 
 func testDocs() []Document {
@@ -31,7 +29,6 @@ func principal(tenant string, roles ...string) contracts.Principal {
 	return contracts.Principal{ID: "u", TenantID: contracts.TenantID(tenant), Kind: contracts.PrincipalUser, Roles: roles}
 }
 
-// Truy xuất chỉ trả đoạn người hỏi ĐƯỢC đọc: đúng tenant VÀ vai có trong ACL của tài liệu.
 func TestRetrieveTenantVaACL(t *testing.T) {
 	ix := NewMemoryIndex("a", testDocs())
 	ctx := context.Background()
@@ -50,7 +47,7 @@ func TestRetrieveTenantVaACL(t *testing.T) {
 	if _, err := ix.Retrieve(ctx, principal("b", "director"), q, 3); contracts.FaultOf(err) != contracts.FaultPolicy {
 		t.Errorf("principal tenant khác: muốn lỗi %s, được %v", contracts.FaultPolicy, err)
 	}
-	// Tài liệu của tenant khác bị bỏ ngay lúc dựng chỉ mục — hỏi đích danh cũng không ra.
+
 	ev, _ = ix.Retrieve(ctx, principal("a", "director"), "Mã bí mật canary B-CANARY-7731 của tenant B", 3)
 	for _, e := range ev {
 		if e.Source.DocumentID == "SOP-B" || strings.Contains(e.Text, "7731") {
@@ -59,7 +56,6 @@ func TestRetrieveTenantVaACL(t *testing.T) {
 	}
 }
 
-// So khớp theo luật dấu của hệ thống, và cụm nghi vấn không phải nội dung.
 func TestRetrieveLuatDauVaCumNghiVan(t *testing.T) {
 	ix := NewMemoryIndex("a", testDocs())
 	ctx := context.Background()
@@ -91,16 +87,14 @@ func TestRetrieveLuatDauVaCumNghiVan(t *testing.T) {
 	}
 }
 
-// Truy xuất tất định: các đoạn có cùng tập từ khớp (điểm bằng nhau về toán học) phải ra CÙNG thứ tự
-// ở mọi lần gọi — điểm cộng theo thứ tự cố định, hoà thì theo tài liệu và vị trí dòng.
 func TestRetrieveTatDinh(t *testing.T) {
 	var docs []Document
 	for i := range 30 {
-		// "sổ <i>": chữ mỗi đoạn khác nhau (đoạn trùng chữ bị khử trước top-k) mà tập từ khớp câu hỏi vẫn như nhau.
+
 		docs = append(docs, Document{ID: fmt.Sprintf("D%02d", i), Tenant: "a", Title: "Ghi chép", ACL: []string{"director"},
 			Body: fmt.Sprintf("kho xuất cảm biến chênh lệch biên bản đối soát nhiên liệu sổ %d\nmột dòng khác hẳn", i)})
 	}
-	// Tài liệu đệm cho mỗi từ một tần suất khác nhau ⇒ IDF khác nhau ⇒ thứ tự cộng mới đổi được bit cuối.
+
 	words := strings.Fields("kho xuất cảm biến chênh lệch biên bản đối soát nhiên liệu")
 	for i, w := range words {
 		docs = append(docs, Document{ID: fmt.Sprintf("Z%02d", i), Tenant: "a", Title: "Đệm", ACL: []string{"director"},
@@ -130,9 +124,6 @@ func TestRetrieveTatDinh(t *testing.T) {
 	}
 }
 
-// Tài liệu không có ACL (thiếu trong acl.json ⇒ LoadMarkdown để ACL rỗng) thì KHÔNG AI đọc được, kể cả vai
-// cao nhất: quyền đóng mặc định (bản soát mã độc lập 20/10 đêm: đột biến "ACL rỗng = ai cũng đọc" sống
-// sót vì chưa có test chặn).
 func TestRetrieveACLRongKhongAiDoc(t *testing.T) {
 	docs := []Document{{ID: "SOP-NOACL", Tenant: "a", Title: "Quy trình bảo dưỡng máy xúc", Body: "1. Thay dầu thuỷ lực sau 500 giờ máy."}}
 	ix := NewMemoryIndex("a", docs)

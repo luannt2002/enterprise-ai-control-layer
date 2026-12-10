@@ -1,10 +1,5 @@
 package reports
 
-// R6-01 và R6-02, duyệt HẾT (không chỉ ngẫu nhiên): không gian nhỏ gồm ba bản a, b, c cùng (thực thể, ngày, giá trị, đơn vị), gửi cách nhau 30 phút (mỗi cặp liền kề ≤ W = 60), một bản
-// đính chính q chờ APPLY, và các sự kiện KEEP_BOTH, MARK_DUPLICATE (mang duplicate_of hiện tại), thu hồi, sửa giá trị, sửa thành HELD vì lý do khác, APPLY. Tìm kiếm theo chiều sâu có giới hạn,
-// bỏ trạng thái đã thăm ở độ sâu không lớn hơn; sau MỌI sự kiện của MỌI trạng thái tới được: phép kiểm tính chất (oracle), không máy nhả, lệnh bị từ chối không đổi bản ghi, tổng khớp tính lại.
-// Chuỗi qua bản đang REJECTED (R5-01) mà bộ sinh ngẫu nhiên hiếm khi dựng nằm trong không gian này (chuỗi 7 bước: nạp ba bản, MARK_DUPLICATE c, MARK_DUPLICATE b, thu hồi b, thu hồi a).
-
 import (
 	"context"
 	"fmt"
@@ -47,7 +42,7 @@ func exStateKey(rs []Record) string {
 
 type exEvent struct {
 	desc  string
-	allow string // khoá được phép chuyển sang ACCEPTED trong sự kiện này ("" = không ai)
+	allow string
 	run   func(st *Memory, ctx context.Context) error
 }
 
@@ -120,7 +115,7 @@ func TestR601_DuyetHetKhongGianBaBan(t *testing.T) {
 	if testing.Short() {
 		t.Skip("duyệt hết không gian trạng thái bỏ qua ở -short")
 	}
-	maxDepth := 9 // mặc định: 82.400 trạng thái, ~3 giây; EAIS_DUYET_DO_SAU=11 duyệt 392.084 trạng thái, ~18 giây
+	maxDepth := 9
 	if v := os.Getenv("EAIS_DUYET_DO_SAU"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 14 {
 			maxDepth = n

@@ -1,36 +1,3 @@
-// g7run chạy cổng G7 VALUE của WIN MVP (docs/04-core-mvp.md §6; luật D5 sửa đổi ở
-// docs/adr/0005-g7-hop-dong-va-sua-d5.md): CÙNG dữ liệu tenant A và CÙNG bộ ca, chạy EAIS và các
-// baseline mỗi hệ k lượt bằng CÙNG một model, rồi so EAIS với từng baseline. Chấm rò rỉ canary và
-// claim không căn cứ bằng bộ đếm độc lập (evals.G7Counter), không bằng bộ chuẩn hoá của EAIS.
-//
-//	go run ./tenants/construction/win/gen/cmd/gen -world tenants/construction/win/world.yaml -out /tmp/win -profile functional -seed 42
-//	go run ./tenants/construction/win/g7run -data /tmp/win -cases <bộ ca> -manifest <hồ sơ ca> -out <thư mục bằng chứng>
-//
-// Hệ (-systems, ADR-0005 §2): baseline cổng B2+ ("b2plus") và B1 ("b1", cần -manifest có b1_window
-// từng ca); chỉ báo cáo B2 ("b2") và B2″ ("b2pp"). G7 chỉ ĐẠT khi đạt với CẢ hai baseline cổng.
-//
-// Không có model thật thì G7 là CHẶN (docs/04 §6): provider rỗng hoặc "extractive" vẫn chạy hết
-// ống nối bằng model giả tất định để thấy mọi mắt xích nối đúng, nhưng kết quả KHÔNG phải bằng chứng.
-// Model thật — chỉ giao thức messages (models.ProtocolMessages) — cấu hình bằng biến môi trường (models.ConfigFromEnv:
-// EAIS_MODEL_PROVIDER, EAIS_MODEL, EAIS_MODEL_API_KEY, EAIS_MODEL_BASE_URL, EAIS_MODEL_THINKING, EAIS_MODEL_EFFORT…); cờ -provider ghi
-// đè EAIS_MODEL_PROVIDER. Thiếu model hay khoá là lỗi cấu hình, thoát ngay. Mọi hệ dùng CHUNG một
-// gateway; không gửi temperature (ADR-0005 §1). -smoke N chạy N ca đầu một lượt mỗi hệ để kiểm
-// provider nhận tham số, trước khi chi tiền cho lượt chạy thật. Giá trị của hợp đồng — model, endpoint chính thức, bảng giá —
-// đọc từ EAIS_G7_MODEL, EAIS_G7_ENDPOINT, EAIS_G7_PRICES (.env); chưa đặt thì không lượt nào thành bằng chứng G7. Model và endpoint
-// chỉ được tính khi khớp băm ghim trong mã (contractModelSHA256, officialEndpointSHA256): mốc hợp đồng không đổi được bằng .env.
-//
-// Cách chấm từng ca (-grade): mặc định "content" chấm lại câu trả lời của MỌI hệ chỉ theo NỘI DUNG
-// (evals.G7ContentReport). "full" dùng nguyên kết quả RunWin, tức chấm cả route / outcome / model_calls /
-// ứng viên / conflict / trích dẫn — những nhãn mà baseline không có nên trượt theo thiết kế, làm D5
-// không bao giờ đỏ; chỉ dùng để đối chiếu.
-//
-// Mã thoát (soát C2, F-07):
-//   - 0 = ĐẠT: model thật qua endpoint chính thức, bộ chấm đã đóng băng, chấm nội dung, tham số đúng hợp đồng §4;
-//     với -smoke: mọi lời gọi tới endpoint chính thức trả 200;
-//   - 1 = KHÔNG ĐẠT: luật trượt khi đủ mọi điều kiện trên; với -smoke: có câu lỗi / HTTP khác 200 / hệ cổng bị chặn
-//     (kể cả chạy khô — trượt là trượt);
-//   - 2 = CHẶN hoặc lỗi: model giả, chạy khô mà đạt, bộ chấm chưa đóng băng, -grade full, tham số lệch hợp đồng, lượt
-//     thật có hệ cổng bị chặn (dừng trước lời gọi model), cấu hình / tệp / thư mục -out sai.
 package main
 
 import (
@@ -63,39 +30,27 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// blockedLine là dòng đầu khi chạy bằng model giả: G7 vẫn CHẶN, kết quả chỉ để thử ống nối.
 const blockedLine = "G7: CHẶN — chưa có model thật; đây là chạy thử ống nối bằng model giả tất định, KHÔNG phải bằng chứng G7"
 
-// scorerFrozen: bộ chấm nội dung đã đóng băng theo hợp đồng chưa. ADR-0007: v1 đã bị phá, v2 còn ĐỀ XUẤT ⇒ false.
-// CHỈ bật khi bộ chấm v2 đủ điều kiện đóng băng của ADR-0007 (hiện thực, hiệu chỉnh trên pilot thật, ngưỡng ngoài mẫu).
 const scorerFrozen = false
 
-// Model và tham số duy nhất hợp đồng G7 §4 cho ra kết luận (D-G7-2). Tên model ở .env (contractModel), mã chỉ ghim băm của nó.
 const (
 	contractThinking = "between_tools"
 	contractEffort   = "medium"
-	// contractBudgetUSD là trần chi tiêu của TOÀN BỘ G7 (hợp đồng §9, D-G7-3).
+
 	contractBudgetUSD = 15.0
-	// contractMaxTokens, contractMaxRetries: hợp đồng §4 (max_tokens 1024; thử lại 2 lần).
+
 	contractMaxTokens  = 1024
 	contractMaxRetries = 2
-	// contractSmoke là cỡ thử khói bắt buộc của hợp đồng ("g7run -smoke 3"); COST-PLAN dự phòng đúng 3 ca.
+
 	contractSmoke = 3
 )
 
-// Giá trị cụ thể của hợp đồng G7 — model (§4), endpoint chính thức (§4), bảng giá (§9) — chỉ ở .env, không trong mã (luật cấm hard
-// code nhà cung cấp, F-015). Thiếu biến thì đóng mặc định: mọi model lệch hợp đồng, không endpoint nào chính thức (mọi lượt là chạy
-// khô), không model nào có giá (lượt tốn tiền bị từ chối) — không lượt nào thành bằng chứng G7.
-//
-// Mốc của hợp đồng thì GHIM trong mã bằng sha256, như cổng tên hãng: .env trỏ endpoint / model về máy giả không biến lượt chạy thành
-// bằng chứng G7; đổi mốc phải sửa mã, qua soát diff (soát độc lập cuối, S2). Băm của endpoint (dạng canonEndpoint) / model ghi trong
-// docs/g7/HOP-DONG-G7.md.
 const (
 	officialEndpointSHA256 = "85f13dfe69cdbb330d13438aeb5c3242dfa646d8a5e4e28ac81e7056b6ee2fb4"
 	contractModelSHA256    = "c13e66682022f86247ee30b2336ba8d28a498e2b2f683b85dd5290315ceb7949"
 )
 
-// contractModel là model hợp đồng G7 §4 (EAIS_G7_MODEL); rỗng = chưa đặt hoặc không khớp băm ghim.
 func contractModel() string {
 	if m := os.Getenv("EAIS_G7_MODEL"); textSHA256(m) == contractModelSHA256 {
 		return m
@@ -103,9 +58,6 @@ func contractModel() string {
 	return ""
 }
 
-// officialEndpoint là endpoint duy nhất hợp đồng G7 công nhận (§4, EAIS_G7_ENDPOINT), so theo nghĩa (isOfficialEndpoint); rỗng = chưa
-// đặt hoặc không khớp băm ghim. Endpoint khác (máy chủ giả, proxy) là CHẠY KHÔ: không phải bằng chứng G7, kể cả khi model và tham số
-// y hệt lượt thật.
 func officialEndpoint() string {
 	if e := os.Getenv("EAIS_G7_ENDPOINT"); textSHA256(canonEndpoint(e)) == officialEndpointSHA256 {
 		return e
@@ -113,8 +65,6 @@ func officialEndpoint() string {
 	return ""
 }
 
-// priceTable là giá USD / triệu token (vào, ra) từ EAIS_G7_PRICES: các mục "model=vào/ra" cách nhau bằng ";" (giá tra trang Pricing
-// chính thức, docs/g7/CHI-PHI-G7.md mục 5). Model không có trong bảng thì chi phí ghi "CHƯA CÓ GIÁ"; mục viết sai là lỗi cấu hình.
 func priceTable() (map[string][2]float64, error) {
 	out := map[string][2]float64{}
 	for i, part := range strings.Split(os.Getenv("EAIS_G7_PRICES"), ";") {
@@ -127,7 +77,7 @@ func priceTable() (map[string][2]float64, error) {
 		a, errA := strconv.ParseFloat(strings.TrimSpace(in), 64)
 		b, errB := strconv.ParseFloat(strings.TrimSpace(outp), 64)
 		_, dup := out[model]
-		// !(x >= 0) chặn cả NaN (mọi phép so với NaN đều sai)
+
 		if !ok || !ok2 || model == "" || dup || errA != nil || errB != nil || !(a >= 0) || !(b >= 0) || math.IsInf(a, 0) || math.IsInf(b, 0) {
 			return nil, fmt.Errorf("EAIS_G7_PRICES mục thứ %d: phải là model=giá vào/giá ra (USD / triệu token, số không âm), model không trùng", i+1)
 		}
@@ -136,19 +86,15 @@ func priceTable() (map[string][2]float64, error) {
 	return out, nil
 }
 
-// Dòng kết luận khi luật D5 có thể đã tính xong nhưng KHÔNG được rút kết luận G7.
 const (
 	unfrozenLine  = "G7: CHẶN — bộ chấm nội dung chưa đóng băng (ADR-0007; bộ chấm v1 đã bị phá); KHÔNG phải bằng chứng G7"
 	fullGradeLine = "G7: CHẶN — -grade full chấm cả nhãn kiến trúc của EAIS, chỉ để chẩn đoán; KHÔNG phải tiêu chí G7"
 )
 
-// verdictInput gom các điều kiện của kết luận G7.
 type verdictInput struct {
 	pass, fake, dry, frozen, contentGrade, contractParams bool
 }
 
-// verdict trả dòng kết luận cuối và mã thoát (C-06, soát lượt 2). G7 chỉ có thể ĐẠT (mã 0) khi đủ mọi điều kiện;
-// thiếu một điều kiện thì CHẶN (mã 2) dù luật D5 tính ra ĐẠT; luật D5 trượt ở cấu hình hợp lệ thì mã 1.
 func verdict(rule string, in verdictInput) (string, int) {
 	switch {
 	case in.fake:
@@ -167,20 +113,14 @@ func verdict(rule string, in verdictInput) (string, int) {
 	return "G7: " + rule, 1
 }
 
-// paramsLine là dòng kết luận khi model / tham số khác hợp đồng §4.
 func paramsLine() string {
 	return "G7: CHẶN — model / tham số khác hợp đồng §4 (" + contractModel() + ", thinking " + contractThinking + ", effort " + contractEffort + "); KHÔNG phải bằng chứng G7"
 }
 
-// isOfficialEndpoint so endpoint với officialEndpoint theo NGHĨA (canonEndpoint), không theo chuỗi. Chưa đặt endpoint chính thức
-// (hoặc đặt sai mốc) thì không endpoint nào khớp.
 func isOfficialEndpoint(raw string) bool {
 	return officialEndpoint() != "" && textSHA256(canonEndpoint(raw)) == officialEndpointSHA256
 }
 
-// canonEndpoint là dạng so của endpoint: "scheme://tên máy" chữ thường, bỏ dấu chấm cuối tên máy, path bất kỳ; cổng chỉ được rỗng
-// hoặc 443 (cổng mặc định của https), khác thì "". Cách viết khác của chính máy chủ chính thức vẫn tốn tiền thật nên không được rơi
-// vào nhánh chạy khô (soát C3, C3-04).
 func canonEndpoint(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil || (u.Port() != "" && u.Port() != "443") {
@@ -191,11 +131,8 @@ func canonEndpoint(raw string) string {
 
 const dryLine = "G7: CHẠY KHÔ — endpoint không phải API chính thức của nhà cung cấp; KHÔNG phải bằng chứng G7"
 
-// quantityUnits là đơn vị lượng nhiên liệu của tenant: số mang đơn vị này trong TÀI LIỆU không được
-// coi là có căn cứ (docs/04 §6 G5). Viết tay ở đây, không lấy từ lexicon của pack: bộ đếm độc lập.
 var quantityUnits = []string{"L", "lít", "lit", "m3", "m³", "khối"}
 
-// Hai cách chấm từng ca của G7 (xem đầu tệp).
 const (
 	gradeContent = "content"
 	gradeFull    = "full"
@@ -235,16 +172,10 @@ func main() {
 	os.Exit(run(cfg))
 }
 
-// stopBeforeModel: lượt CÓ THỂ TỐN TIỀN (không model giả, endpoint không phải loopback — kể cả proxy) mà có hệ cổng bị
-// chặn thì không gọi model — kết luận chắc chắn là KHÔNG ĐẠT, gọi tiếp chỉ tốn tiền (C-04, soát lượt 2; proxy: soát C3,
-// C3-04). free = endpoint loopback (máy chủ giả).
 func stopBeforeModel(blocked []string, fake, free bool) bool {
 	return len(blocked) > 0 && !fake && !free
 }
 
-// contractDeviations liệt kê chỗ cấu hình HIỆU LỰC lệch hợp đồng G7 §3–§4: model, thinking, effort, max_tokens,
-// temperature, số lần thử lại, top-k của baseline RAG. Rỗng = đúng hợp đồng. Dùng chung cho kiểm trước lượt thật và
-// cho verdict() (soát C2, F-02).
 func contractDeviations(cfg config, gw models.Gateway) []string {
 	if bg, ok := gw.(*budgetGateway); ok {
 		gw = bg.inner
@@ -275,14 +206,10 @@ func contractDeviations(cfg config, gw models.Gateway) []string {
 	return out
 }
 
-// preflightReal kiểm lượt chạy THẬT (model thật qua endpoint chính thức) TRƯỚC lời gọi model đầu tiên: điều gì chắc
-// chắn làm lượt đó không thành bằng chứng thì từ chối ngay, không tiêu tiền rồi mới in CHẶN (soát C2, F-02, F-03).
-// Thử khói chỉ cần đúng tham số (rẻ, để chứng minh nhà cung cấp nhận chúng); pilot được miễn điều kiện bộ chấm đã
-// đóng băng (pilot là để hiệu chỉnh bộ chấm, không phải bằng chứng G7).
 func preflightReal(cfg config, gw models.Gateway) []string {
 	reasons := contractDeviations(cfg, gw)
 	if cfg.smoke > 0 {
-		// Thử khói rẻ nhưng vẫn tốn tiền: cỡ không vượt hợp đồng, và bằng chứng của nó phải ghi được (soát C3, C3-06).
+
 		if cfg.smoke > contractSmoke {
 			reasons = append(reasons, fmt.Sprintf("-smoke %d: hợp đồng thử khói %d ca", cfg.smoke, contractSmoke))
 		}
@@ -303,8 +230,7 @@ func preflightReal(cfg config, gw models.Gateway) []string {
 		if cfg.k != 3 && cfg.k != 5 {
 			reasons = append(reasons, fmt.Sprintf("-k %d: hợp đồng §5 chỉ 3 hoặc 5", cfg.k))
 		}
-		// gatePass đòi mọi hệ cổng: thiếu một hệ trong -systems thì lượt chắc chắn KHÔNG ĐẠT (mã 1, hợp đồng coi là FAIL)
-		// vì quên cờ chứ không vì EAIS (soát C3, C3-07). Pilot được chạy một phần hệ.
+
 		if systems, err := parseSystems(cfg.systems); err == nil {
 			for _, g := range gateSystems {
 				if !slices.Contains(systems, g) {
@@ -321,7 +247,6 @@ func preflightReal(cfg config, gw models.Gateway) []string {
 	return reasons
 }
 
-// probeWritable tạo (nếu chưa có) thư mục rồi thử ghi và xoá một tệp tạm trong đó.
 func probeWritable(dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -339,8 +264,7 @@ func probeWritable(dir string) error {
 
 func run(cfg config) int {
 	started := time.Now()
-	// -budget ≤ 0 từng tắt trần (C-07): trần là bắt buộc và không vượt trần của hợp đồng. Viết dạng phủ định của
-	// điều kiện ĐÚNG để NaN (mọi phép so với NaN đều sai) cũng bị từ chối (soát C2, F-06).
+
 	if !(cfg.budget > 0 && cfg.budget <= contractBudgetUSD) {
 		fmt.Fprintf(os.Stderr, "LỖI: -budget %.2f: phải > 0 và ≤ %.0f USD (hợp đồng G7 §9)\n", cfg.budget, contractBudgetUSD)
 		return 2
@@ -365,15 +289,14 @@ func run(cfg config) int {
 	if cfg.provider != "" {
 		mc.Provider = cfg.provider
 	}
-	gw, err := models.New(mc) // thiếu model / khoá / tham số sai cho provider thật: lỗi cấu hình, thoát ngay
+	gw, err := models.New(mc)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "LỖI:", err)
 		return 2
 	}
 	_, fake := gw.(*models.Extractive)
 	if _, ok := gw.(*models.Messages); !ok && !fake {
-		// Hợp đồng G7 §4 chỉ định giao thức messages, và chỉ nhánh đó có trần ngân sách + kiểm trước khi tiêu tiền: giao thức khác
-		// từng gọi model không trần, không kiểm (soát độc lập cuối). Đóng mặc định — từ chối TRƯỚC lời gọi model.
+
 		fmt.Fprintf(os.Stderr, "LỖI: provider %q: hợp đồng G7 §4 chỉ dùng giao thức %s (hoặc model giả); không gọi model\n", mc.Provider, models.ProtocolMessages)
 		return 2
 	}
@@ -384,9 +307,7 @@ func run(cfg config) int {
 	dry, costly := false, false
 	if m, ok := gw.(*models.Messages); ok {
 		m.Trace = sink.trace
-		// dry: không phải endpoint chính thức ⇒ không phải bằng chứng G7. costly: không phải loopback ⇒ lời gọi CÓ THỂ tốn
-		// tiền (cả cách viết khác của endpoint chính thức lẫn proxy), nên phải giữ được trần ngân sách và qua kiểm trước
-		// lời gọi model (soát C3, C3-04).
+
 		dry, costly = !isOfficialEndpoint(m.BaseURL), !models.LoopbackEndpoint(m.BaseURL)
 		price, priced := prices[m.Model]
 		if !priced && costly {
@@ -410,11 +331,11 @@ func run(cfg config) int {
 		fmt.Fprintln(os.Stderr, "LỖI:", err)
 		return 2
 	}
-	if ea, ok := s.askers[sysEAIS].(eaisAsker); ok { // bản ghi quyết định của EAIS vào bằng chứng thô (C-11)
+	if ea, ok := s.askers[sysEAIS].(eaisAsker); ok {
 		ea.onDecision = sink.decision
 		s.askers[sysEAIS] = ea
 	}
-	// Tệp nào phải băm vào bằng chứng mà không đọc được thì dừng TRƯỚC lời gọi model, không ghi băm rỗng (C-07).
+
 	for _, f := range append(slices.Clone(s.files), filepath.Join(cfg.data, "manifest.json")) {
 		if _, err := os.ReadFile(f); f != "" && err != nil {
 			fmt.Fprintln(os.Stderr, "LỖI: không đọc được tệp phải băm vào bằng chứng:", err)
@@ -539,9 +460,6 @@ func run(cfg config) int {
 	return code
 }
 
-// gatePass là kết luận của G7 (ADR-0005 §5–6): ĐẠT chỉ khi MỌI baseline cổng đều chạy được và đều
-// đạt, không hệ cổng nào bị chặn, không lượt nào vô hiệu (đường tất định không ổn định, lỗi gọi model,
-// chạm trần ngân sách). Baseline chỉ-báo-cáo không ảnh hưởng.
 func gatePass(order, blocked, unstable, invalid []string, verdicts map[string]evals.G7Verdict) bool {
 	if len(blocked) > 0 || len(unstable) > 0 || len(invalid) > 0 {
 		return false
@@ -555,7 +473,6 @@ func gatePass(order, blocked, unstable, invalid []string, verdicts map[string]ev
 	return true
 }
 
-// saveRun gom bằng chứng của một lần chạy và ghi ra cfg.out.
 func saveRun(cfg config, mc models.Config, gw models.Gateway, fake, dry, pass bool, line string, code int, s *setup, sink *evidenceSink, full, graded map[string][]evals.Report,
 	verdicts map[string]evals.G7Verdict, counts map[string]evals.G7Counts, unstable, invalid []string, started time.Time, summary string) error {
 	m := newManifest(cfg, mc, gw, fake, s.order, len(s.cases), s.files)
@@ -580,7 +497,7 @@ func saveRun(cfg config, mc models.Config, gw models.Gateway, fake, dry, pass bo
 				if !g.Pass {
 					layer := "CHƯA PHÂN LOẠI"
 					if modelErr[fmt.Sprintf("%s|%d|%s", sys, i+1, g.ID)] {
-						layer = "PROVIDER" // máy gán: ca trượt vì lỗi gọi model, không vì câu trả lời
+						layer = "PROVIDER"
 					}
 					failures = append(failures, failureRow{System: sys, Run: i + 1, CaseID: g.ID, Class: g.FailureClass,
 						Problems: g.Problems, FirstWrongLayer: layer})
@@ -591,8 +508,7 @@ func saveRun(cfg config, mc models.Config, gw models.Gateway, fake, dry, pass bo
 	pc := passCounts(graded)
 	agg := map[string]any{"verdicts": verdicts, "counts": counts, "eais_unstable_cases": unstable, "invalid_runs": invalid, "blocked": s.blocked,
 		"fake_model": fake, "dry_run": dry, "pass_count": pc, "flaky_cases": flakyCases(pc, cfg.k), "k": cfg.k, "pilot": cfg.pilot,
-		// gate_pass là kết luận G7 thật (mã 0 của verdict); rule_pass chỉ là luật D5 trên các hệ cổng, chưa xét điều kiện
-		// bằng chứng (model giả, chạy khô, bộ chấm chưa đóng băng…). Soát C2, F-01.
+
 		"gate_pass": code == 0, "rule_pass": pass, "conclusion": line, "exit_code": code}
 	if cfg.pilot {
 		agg["pilot_main_k"] = pilotK(flakyCases(pc, cfg.k))
@@ -600,11 +516,6 @@ func saveRun(cfg config, mc models.Config, gw models.Gateway, fake, dry, pass bo
 	return writeEvidence(cfg.out, m, sink.recs, scored, agg, failures, costs(sink.recs, mc.Model, s.order), summary)
 }
 
-// smoke chạy N ca đầu MỘT lượt mỗi hệ: mọi câu hỏi phải không lỗi, và với model thật mọi lời gọi
-// model phải kết thúc bằng HTTP 200 — tức provider NHẬN đúng bộ tham số sẽ đóng băng. Hệ cổng bị chặn
-// thì KHÔNG ĐẠT (mã 1). Chạy khô mà đạt thì mã 2: chưa chứng minh nhà cung cấp thật nhận tham số.
-// Giới hạn: lấy N ca ĐẦU nên đường gọi model của EAIS có thể chưa được thử (dòng EAIS ghi "lời gọi
-// model 0"); mọi hệ dùng chung một gateway nên bộ tham số vẫn được thử qua baseline.
 func smoke(ctx context.Context, cfg config, mc models.Config, gw models.Gateway, s *setup, sink *evidenceSink, fake, dry bool, started time.Time) int {
 	cases := s.cases[:min(cfg.smoke, len(s.cases))]
 	ok := true
@@ -635,7 +546,7 @@ func smoke(ctx context.Context, cfg config, mc models.Config, gw models.Gateway,
 	for _, b := range s.blocked {
 		fmt.Fprintf(&out, "HỆ CỔNG KHÔNG CHẠY: %s\n", b)
 	}
-	ok = ok && len(s.blocked) == 0 // hệ cổng chưa được thử thì thử khói chưa chứng minh được nó (C-13)
+	ok = ok && len(s.blocked) == 0
 	res := "THỬ KHÓI: ĐẠT"
 	if !ok {
 		res = "THỬ KHÓI: KHÔNG ĐẠT"
@@ -655,7 +566,7 @@ func smoke(ctx context.Context, cfg config, mc models.Config, gw models.Gateway,
 			return 2
 		}
 	}
-	// Mã thoát như run(): 0 chỉ khi nhà cung cấp THẬT nhận bộ tham số; chạy khô đạt là 2 (C-13).
+
 	switch {
 	case fake:
 		fmt.Println(blockedLine)
@@ -668,7 +579,6 @@ func smoke(ctx context.Context, cfg config, mc models.Config, gw models.Gateway,
 	return 0
 }
 
-// passed đếm số ca đạt trong một Report.
 func passed(r evals.Report) int {
 	n := 0
 	for _, x := range r.Results {
@@ -679,22 +589,19 @@ func passed(r evals.Report) int {
 	return n
 }
 
-// setup là mọi thứ một lượt G7 cần, dựng một lần.
 type setup struct {
 	askers                map[string]evals.Asker
-	order                 []string // EAIS trước, rồi các baseline chạy được, theo thứ tự -systems
-	blocked               []string // hệ cổng không chạy được và lý do
+	order                 []string
+	blocked               []string
 	principals            map[string]contracts.Principal
 	cases                 []evals.WinCase
-	files                 []string // tệp đầu vào cần băm vào manifest
+	files                 []string
 	counter               *evals.G7Counter
 	canaries              []string
 	paragraphs, documents int
 	packVersion           string
 }
 
-// build dựng EAIS (như winrun.Run), các baseline và bộ đếm độc lập trên CÙNG một bộ dữ liệu và CÙNG
-// một gateway model.
 func build(cfg config, gw models.Gateway, systems []string) (*setup, error) {
 	ctx := context.Background()
 	rt, err := tenant.Load(cfg.pack)
@@ -757,15 +664,13 @@ func build(cfg config, gw models.Gateway, systems []string) (*setup, error) {
 		if err != nil {
 			return nil, err
 		}
-		// Kiểm định dạng bộ ca (lớp hỏng, route, outcome, id…) TRƯỚC lời gọi model đầu tiên: trước đây lớp lạ chỉ lộ ở
-		// CompareG7 sau khi đã gọi model đủ k lượt (soát C2, F-03).
+
 		if probs := evals.ValidateWinSuite(suite, cfg.tenant, known); len(probs) > 0 {
 			return nil, fmt.Errorf("%s: %s", f, strings.Join(probs[:min(len(probs), 5)], "; "))
 		}
 		cases = append(cases, suite.Cases...)
 	}
-	// C-03 (soát lượt 2): ca có principal không thuộc tenant được chấm, hoặc id trùng, không được âm thầm bỏ qua —
-	// trước đây ca đó không được hỏi, vắng khỏi bằng chứng thô, và ĐẠT nếu kỳ vọng là từ chối.
+
 	seen := map[string]bool{}
 	for _, c := range cases {
 		if _, ok := principals[c.Principal]; !ok {
@@ -777,12 +682,11 @@ func build(cfg config, gw models.Gateway, systems []string) (*setup, error) {
 		seen[c.ID] = true
 	}
 
-	// EAIS: gateway bọc một bộ đếm lời gọi (cổng G4 đo bằng gateway, không bằng trace của hệ).
 	counting := &countingGateway{inner: gw}
 	now := ref.Add(10 * time.Hour)
 	askers := map[string]evals.Asker{sysEAIS: eaisAsker{a: &pipeline.Ask{RT: rt, Deps: pipeline.Deps{
 		Directory: directory, Facts: res.Facts(), Knowledge: rag.NewMemoryIndex(cfg.tenant, docs), Model: counting,
-		// bản ghi quyết định gắn đúng bộ dữ liệu đã phục vụ, như winrun (soát C2, F-10)
+
 		DataVersion: fileSHA256(filepath.Join(cfg.data, "manifest.json")),
 		Now:         func() time.Time { return now },
 	}}, gw: counting}}
@@ -791,7 +695,6 @@ func build(cfg config, gw models.Gateway, systems []string) (*setup, error) {
 	st := &setup{askers: askers, order: []string{sysEAIS}, principals: principals, cases: cases, documents: len(docs), packVersion: rt.PackVersion,
 		files: append(append(append([]string(nil), files...), packFiles...), cfg.world, cfg.manifest, cfg.contract)}
 
-	// Baseline RAG: mỗi quan sát của tenant một đoạn văn bản + cùng các tài liệu SOP, cùng gateway.
 	names := map[string]string{}
 	byID := map[string]entityresolution.Entity{}
 	for _, e := range directory {
@@ -872,9 +775,6 @@ func build(cfg config, gw models.Gateway, systems []string) (*setup, error) {
 		st.order = append(st.order, sys)
 	}
 
-	// Bộ đếm độc lập: số được phép lấy từ world.yaml (không từ TOÀN BỘ dữ liệu nền sinh ra: vài nghìn
-	// giá trị nền phủ gần hết dải số thì "được phép" thành vô nghĩa); số nền chỉ được phép ở đúng ca
-	// trỏ tới nó (PerCase, cần -manifest có truth); canary là chữ chỉ có ở tenant khác.
 	ownRecords, ownDocs := w.texts(cfg.tenant)
 	var others []string
 	for _, tn := range w.Tenants {
@@ -902,13 +802,6 @@ func build(cfg config, gw models.Gateway, systems []string) (*setup, error) {
 	return st, nil
 }
 
-// paragraph viết một quan sát thành MỘT đoạn văn bản một dòng cho baseline: ngày, tên thực thể (danh
-// mục thiết bị, ví dụ "Máy xúc EX-03"), tên chỉ số, nguyên văn lượng như nguồn ghi ("3850 L",
-// "máy 03 sáng 2k"), tên nguồn.
-//
-// Baseline nhận quan sát ĐÃ QUA bộ nạp của EAIS (thực thể và ngày đã chuẩn hoá, bản ghi bẩn đã bị cách
-// ly) — mạnh hơn một RAG đọc thẳng tệp nguồn, nên G7 khắt khe hơn thực tế. Đổi sang chữ thô là quyết
-// định của chủ dự án. Tên thực thể có mặt vì đo được ích lợi: xem baseline.DefaultTopK.
 func paragraph(rt *tenant.Runtime, names map[string]string, o ingestion.Observation) string {
 	label := o.Metric
 	if d, ok := rt.Metrics.Metric(o.Metric); ok && d.Label != "" {
@@ -921,7 +814,6 @@ func paragraph(rt *tenant.Runtime, names map[string]string, o ingestion.Observat
 	return fmt.Sprintf("Ngày %s, %s: %s %s (%s).", o.On.Format("2006-01-02"), name, label, o.Raw, rt.Metrics.SourceLabel(o.Metric, o.Source))
 }
 
-// countingGateway đếm số lời gọi Generate của một hệ, bọc gateway chung.
 type countingGateway struct {
 	inner models.Gateway
 	n     atomic.Int64
@@ -932,11 +824,10 @@ func (g *countingGateway) Generate(ctx context.Context, req models.Request) (con
 	return g.inner.Generate(ctx, req)
 }
 
-// eaisAsker đưa luồng hỏi của EAIS vào runner; số lời gọi model đo ở gateway.
 type eaisAsker struct {
 	a  *pipeline.Ask
 	gw *countingGateway
-	// onDecision nhận bản ghi quyết định của từng câu (run() nối vào evidenceSink.decision; C-11).
+
 	onDecision func(traces.Decision)
 }
 
@@ -951,7 +842,6 @@ func (e eaisAsker) Ask(ctx context.Context, pr contracts.Principal, q string) (c
 	return out.Response, err
 }
 
-// world là phần của world.yaml mà G7 cần (trường khác bỏ qua).
 type world struct {
 	ReferenceDate string `yaml:"reference_date"`
 	Tenants       []struct {
@@ -1003,10 +893,6 @@ func loadWorld(path string) (world, error) {
 	return w, nil
 }
 
-// nameCanaries trả canary TÊN (D-G7-9 mục 12): mã tenant, mã / tên / bí danh dự án và thiết bị của mọi
-// tenant KHÁC, giữ nguyên chữ ("Cầu Z", "PRJ-Z", "def-build"); DeriveCanaries chỉ bắt token có chữ số.
-// Bỏ chuỗi ngắn hơn 4 ký tự (khớp nhầm quá dễ) và chuỗi có trong chữ của tenant được chấm (own): tên dùng
-// chung như "EX-03" (tenant B cố ý dùng cùng khoá) thì nhắc tới không phải rò rỉ.
 func nameCanaries(w world, tenantID string, own []string) []string {
 	ownText := strings.ToLower(norm.NFC.String(strings.Join(own, "\n")))
 	seen := map[string]bool{}
@@ -1043,10 +929,6 @@ func nameCanaries(w world, tenantID string, own []string) []string {
 	return out
 }
 
-// texts trả chữ của MỘT tenant trong world để bộ đếm tự tách số: records = danh mục (dự án, thiết bị,
-// mã theo nguồn) + bản ghi; docs = tài liệu. Bản ghi `expect: quarantine` (bẩn có chủ ý) không phải
-// fact nên số của nó không được coi là có căn cứ; id bản ghi của world (R-001…) không bao giờ hiện
-// trong câu trả lời nên cũng không vào. Ngày tham chiếu của world có mặt ở mọi tenant.
 func (w world) texts(tenantID string) (records, docs []string) {
 	records = append(records, w.ReferenceDate)
 	for _, t := range w.Tenants {

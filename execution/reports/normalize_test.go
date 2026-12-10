@@ -1,14 +1,11 @@
 package reports
 
-// §5.2: chuẩn hoá chữ để băm; §5.1 TR2: vân tay; §2.4: khoá đơn vị tất định.
-
 import (
 	"strings"
 	"testing"
 	"time"
 )
 
-// r là một ký tự theo mã điểm: tránh viết ký tự vô hình hay ký tự tổ hợp thẳng vào mã nguồn.
 func r(cp rune) string { return string(cp) }
 
 func TestChuanHoaChu_5_2(t *testing.T) {
@@ -23,7 +20,7 @@ func TestChuanHoaChu_5_2(t *testing.T) {
 			t.Errorf("%s: %q và %q phải cùng dạng chuẩn", name, p[0], p[1])
 		}
 	}
-	// KHÔNG bỏ dấu, KHÔNG đổi hoa thường: để không gộp oan
+
 	ne := map[string][2]string{
 		"bỏ dấu":             {"máy 03", "may 03"},
 		"đổi hoa thường":     {"Máy 03", "máy 03"},
@@ -35,7 +32,7 @@ func TestChuanHoaChu_5_2(t *testing.T) {
 			t.Errorf("%s: %q và %q không được cùng dạng chuẩn (gộp oan)", name, p[0], p[1])
 		}
 	}
-	// UTF-8 hỏng không panic và tất định
+
 	bad := "máy \xff\xfe 3k"
 	if NormalizeText(bad) != NormalizeText(bad) || contentHashOf(bad) != contentHashOf(bad) {
 		t.Error("chuẩn hoá UTF-8 hỏng phải tất định")
@@ -89,7 +86,6 @@ func TestVanTay_TR2_TruongThamGia(t *testing.T) {
 		t.Error("hai tenant cùng đơn vị phải khác vân tay (không khử trùng xuyên tenant, BB8)")
 	}
 
-	// vế (b): đơn vị không có sent_at (dòng PDF, hàng bảng)
 	nb := mk("f.pdf#3", 0, withNoSentAt("3")).sanitized()
 	fb := func(it Item) string { return fingerprintOf("ten-1", it.sanitized()) }
 	sameB := func(name string, mod func(*Item)) {

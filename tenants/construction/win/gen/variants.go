@@ -8,14 +8,11 @@ import (
 	"strings"
 )
 
-// Bản ghi mang biến thể metamorphic (CONTRACT §4).
 const (
-	slipVariantID = "R-004" // phiếu kho: CSV, XLSX, JSON, CSV gõ tay (số kiểu Việt, đơn vị viết chữ)
-	chatVariantID = "R-001" // tin nhắn hiện trường: nhiều cách viết
+	slipVariantID = "R-004"
+	chatVariantID = "R-001"
 )
 
-// chatVariantTexts là cùng một tin nhắn viết bốn cách: bỏ dấu, viết đủ chữ, mã khác, đơn vị khác.
-// Quan sát chuẩn của cả bốn phải là một (thực thể, nghĩa, lượng, ngày, nguồn).
 var chatVariantTexts = []string{
 	"máy 03 sáng 2k",
 	"may 03 sang 2k",
@@ -31,8 +28,6 @@ type variantExpect struct {
 	ValueL   string `json:"value_l"`
 }
 
-// variantEntry là một mục của variants/manifest.json. Files là tệp dữ liệu chính của từng biến thể,
-// tương đối so với thư mục variants/ (nơi đặt manifest); thư mục chứa tệp là một bố cục đủ như mục 1.
 type variantEntry struct {
 	WorldID string        `json:"world_id"`
 	Tenant  string        `json:"tenant"`
@@ -41,7 +36,6 @@ type variantEntry struct {
 	Expect  variantExpect `json:"expect"`
 }
 
-// slipJSON là một phần tử của warehouse.json: cùng cột với warehouse.csv, mọi giá trị là chuỗi.
 type slipJSON struct {
 	RecordID      string `json:"record_id"`
 	SlipNo        string `json:"slip_no"`
@@ -56,8 +50,6 @@ func newVariant(r record) variantEntry {
 		Expect: variantExpect{Entity: r.Entity, Semantic: r.Semantic, Source: r.Source, On: r.On, ValueL: r.ValueL}}
 }
 
-// writeVariants sinh variants/<world_id>/<n>/ cho phiếu kho và tin nhắn, rồi variants/manifest.json.
-// Mỗi thư mục chỉ chứa MỘT bản ghi (các tệp khác chỉ có header) để nạp riêng ra đúng một quan sát.
 func writeVariants(w *world, out string) error {
 	slip, err := w.record(slipVariantID)
 	if err != nil {
@@ -78,7 +70,7 @@ func writeVariants(w *world, out string) error {
 		r.Format = f.format
 		recs := []record{r}
 		if f.file == "warehouse.json" {
-			recs = nil // JSON không thuộc bố cục chuẩn: bản ghi nằm ở warehouse.json
+			recs = nil
 		}
 		if err := writeVariantDir(w, dir, slip.Tenant, recs); err != nil {
 			return err
@@ -90,7 +82,7 @@ func writeVariants(w *world, out string) error {
 		}
 		slipV.Files = append(slipV.Files, path.Join(slip.ID, strconv.Itoa(i+1), f.file))
 	}
-	// Biểu diễn thứ tư: CSV gõ tay — số có dấu chấm nghìn ("3.850") và đơn vị viết chữ ("lít").
+
 	dir4 := filepath.Join(out, "variants", slip.ID, "4")
 	if err := writeVariantDir(w, dir4, slip.Tenant, nil); err != nil {
 		return err
@@ -112,13 +104,11 @@ func writeVariants(w *world, out string) error {
 	return writeJSON(filepath.Join(out, "variants", "manifest.json"), []variantEntry{slipV, chatV})
 }
 
-// writeVariantDir ghi một thư mục theo bố cục mục 1 chỉ với thiết bị của world và các bản ghi recs.
 func writeVariantDir(w *world, dir, tenant string, recs []record) error {
-	def, _ := w.tenant(tenant) // tenant của bản ghi đã được validate
+	def, _ := w.tenant(tenant)
 	return writeTenant(dir, tenantInput{def: def, records: recs, ref: w.ref}, func(any) {})
 }
 
-// writeSlipCSVHand ghi phiếu kho như người gõ tay: lượng có dấu chấm nghìn, đơn vị viết chữ.
 func writeSlipCSVHand(w *world, dir string, r record) error {
 	def, _ := w.tenant(r.Tenant)
 	e, ok := def.find(r.Entity)

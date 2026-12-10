@@ -1,8 +1,5 @@
 package reports
 
-// Bảng "lớp ca → test" (HOP-DONG §10) của các bước 2, 3a, 3b và kho PG. Cổng cấu trúc: mỗi lớp ca thuộc đơn vị này phải có ít nhất một test mang mã LCnn trong tên. Nếu ai xoá hoặc
-// đổi tên test làm một lớp ca mất chỗ đo thì test này đỏ. Lớp ca của bước 4 đến 9 (cờ loại từ chữ, thời gian, quyền người gửi, phục hồi đầy đủ, báo cáo xuất, nhánh form) CHƯA có ở đây.
-
 import (
 	"go/ast"
 	"go/parser"
@@ -14,14 +11,13 @@ import (
 	"testing"
 )
 
-// lcOfUnit: các lớp ca mà đơn vị này (kho bản ghi, sổ lần giao, TR1, TR2, TR3, quyết định của người, bản rời nhóm, kho PG) chịu trách nhiệm đo.
 var lcOfUnit = []string{
-	"LC01", "LC02", "LC03", "LC04", "LC05", "LC06", "LC07", "LC08", // bảo toàn, cách ly lưu bền (phần kho)
-	"LC15", "LC16", // APPLY và REJECT đính chính (cơ chế quyết định; nhận dạng đính chính từ chữ là bước 4)
-	"LC21", "LC22", "LC23", "LC24", "LC25", "LC26", "LC27", "LC28", // trùng: TR1, TR2, TR3
-	"LC53", "LC63", "LC64", "LC65", "LC66", "LC67", "LC70", // phục hồi phần kho: khởi động lại, đảo thứ tự, đồng thời, lỗi giữa giao dịch
-	"LC74", "LC75", "LC77", "LC78", "LC79", "LC80", // TR3: đồng thời, đến muộn, quyết định không miễn TR3, vân tay không có sent_at
-	"LC81", "LC83", "LC84", // bản rời nhóm (R6-01), màn hình cũ, bản được giữ rời nhóm sau quyết định
+	"LC01", "LC02", "LC03", "LC04", "LC05", "LC06", "LC07", "LC08",
+	"LC15", "LC16",
+	"LC21", "LC22", "LC23", "LC24", "LC25", "LC26", "LC27", "LC28",
+	"LC53", "LC63", "LC64", "LC65", "LC66", "LC67", "LC70",
+	"LC74", "LC75", "LC77", "LC78", "LC79", "LC80",
+	"LC81", "LC83", "LC84",
 }
 
 var lcToken = regexp.MustCompile(`LC\d{2}`)
@@ -71,7 +67,7 @@ func TestLCMap_MoiLopCaCuaDonViCoItNhatMotTest(t *testing.T) {
 	for _, k := range keys {
 		t.Logf("%s → %s", k, strings.Join(byLC[k], ", "))
 	}
-	// mọi mã LC trong tên test phải thuộc §10 (LC01 đến LC84): chặn gõ nhầm mã
+
 	for _, k := range keys {
 		var n int
 		for _, c := range k[2:] {

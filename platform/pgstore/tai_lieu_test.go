@@ -11,10 +11,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// Tài liệu có phiên bản trên PG (migration 0007, nhánh RAG U6a) — các ca soát độc lập U6a chỉ ra là chưa có gì canh.
-
-// CHECK của 0007 chặn ngày sai dạng và bản âm: chỉ mục so ngày theo chuỗi, một ngày viết lệch sẽ làm bản hết hiệu lực được phục vụ.
-// Tài liệu không có trong acl.json (ACL rỗng) nạp được và không ai đọc được — như đường bộ nhớ, không làm hỏng cả lần nạp.
 func TestTaiLieuPhienBanNapPG(t *testing.T) {
 	s, _, _ := open(t)
 	tenant := uniq("tai-lieu")
@@ -45,8 +41,6 @@ func TestTaiLieuPhienBanNapPG(t *testing.T) {
 	}
 }
 
-// Nâng cấp kho ĐANG CÓ dữ liệu trước 0007 lên 0007: dòng cũ còn nguyên (bản 0) và đọc được; Ready từ chối kho chưa áp 0007 (bảng có
-// mặt chưa chứng minh migration đã áp — thiếu cột thì lượt RAG / lần nạp đầu tiên mới lỗi); chính tệp 0007 chạy lại trần không lỗi.
 func TestMigration0007NangCapVaReady(t *testing.T) {
 	_, admin, app := open(t)
 	fa, fp := freshDB(t, admin, app)
@@ -55,7 +49,7 @@ func TestMigration0007NangCapVaReady(t *testing.T) {
 		t.Fatal(err)
 	}
 	conn := connect(t, fa)
-	for _, q := range []string{ // đưa kho về đúng hình dạng sau 0003, kèm một tài liệu cũ
+	for _, q := range []string{
 		"ALTER TABLE documents DROP CONSTRAINT documents_pkey",
 		"ALTER TABLE documents DROP COLUMN version, DROP COLUMN status, DROP COLUMN effective_from, DROP COLUMN effective_to, DROP COLUMN scope, DROP COLUMN hold",
 		"ALTER TABLE documents ADD CONSTRAINT documents_pkey PRIMARY KEY (tenant_id, id)",
@@ -94,8 +88,6 @@ func TestMigration0007NangCapVaReady(t *testing.T) {
 	}
 }
 
-// Chỉ mục tri thức giữ sẵn theo tenant không được phục vụ dữ liệu cũ: nạp lại trong cùng tiến trình, và nạp từ tiến trình KHÁC
-// (một Store riêng — như `eais ingest` khi server đang chạy), lượt sau phải thấy nội dung mới, kể cả khi số tài liệu không đổi.
 func TestChiMucGiuSanKhongCu(t *testing.T) {
 	s1, _, app := open(t)
 	s2, err := pgstore.Open(context.Background(), app)
@@ -124,13 +116,13 @@ func TestChiMucGiuSanKhongCu(t *testing.T) {
 	if got := hoi(s1); !strings.Contains(got, "24 giờ") {
 		t.Fatalf("lượt đầu: %q", got)
 	}
-	if err := s1.Load(ctx, nil, nil, sop("36 giờ")); err != nil { // cùng tiến trình, cùng số tài liệu
+	if err := s1.Load(ctx, nil, nil, sop("36 giờ")); err != nil {
 		t.Fatal(err)
 	}
 	if got := hoi(s1); !strings.Contains(got, "36 giờ") {
 		t.Errorf("nạp lại cùng tiến trình mà vẫn trả nội dung cũ: %q", got)
 	}
-	if err := s2.Load(ctx, nil, nil, sop("48 giờ")); err != nil { // tiến trình khác nạp
+	if err := s2.Load(ctx, nil, nil, sop("48 giờ")); err != nil {
 		t.Fatal(err)
 	}
 	if got := hoi(s1); !strings.Contains(got, "48 giờ") {
@@ -138,8 +130,6 @@ func TestChiMucGiuSanKhongCu(t *testing.T) {
 	}
 }
 
-// Nạp CHỈ tài liệu (F-019): LoadDocuments thay tài liệu của tenant mà danh mục và fact còn nguyên — module RAG công bố tài liệu không
-// được xoá dữ liệu nghiệp vụ. Load cũ vẫn thay cả bốn bảng (nạp tài liệu bằng Load thì mất fact, như trước).
 func TestNapTaiLieuGiuFact(t *testing.T) {
 	s, _, _ := open(t)
 	tenant := uniq("nap-tai-lieu")

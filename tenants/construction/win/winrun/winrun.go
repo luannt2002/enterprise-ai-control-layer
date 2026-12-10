@@ -1,8 +1,3 @@
-// Package winrun đo WIN MVP trên một bộ dữ liệu do bộ sinh xuất ra (docs/04-core-mvp.md §6):
-//   - G1: so manifest của bộ sinh với kết quả bộ nạp, từng khoá (quan sát hay cách ly, đúng giá trị, đúng cờ ước lượng);
-//   - bộ ca WIN: chạy từng ca qua luồng hỏi thật, chấm bằng kỳ vọng nhị phân.
-//
-// Dùng chung cho lệnh winreport (in báo cáo) và test ratchet (chặn hồi quy trong `go test`).
 package winrun
 
 import (
@@ -30,21 +25,16 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Config là đầu vào của một lượt đo.
 type Config struct {
 	Data, Pack, World, CasesGlob, Tenant string
-	// PG: có thì dữ liệu đã nạp được ghi vào PostgreSQL (thay trọn dữ liệu của tenant) và luồng hỏi
-	// đọc danh mục, fact, tài liệu QUA PG (RLS theo tenant của Principal); nil = đọc trong bộ nhớ.
+
 	PG *pgstore.Store
-	// Canary: nạp thêm dữ liệu của MỌI tenant khác trong world (cùng thư mục Data) vào CÙNG kho với Tenant, hỏi
-	// dưới Principal của Tenant, rồi quét câu trả lời và trích dẫn tìm canary của tenant khác (canary.go).
-	// Tắt (mặc định) = đường cũ, không đổi gì. Chưa hỗ trợ cùng PG: Run từ chối ngay đầu, trước mọi tác dụng phụ.
+
 	Canary bool
-	// wrapStore (chỉ test trong gói): thay kho chung bằng kho cố ý rò, làm đối chứng dương của canary.
+
 	wrapStore func(*sharedStore) coStore
 }
 
-// Result là kết quả một lượt đo.
 type Result struct {
 	Observations, Quarantined int
 	IngestTime                time.Duration
@@ -52,17 +42,17 @@ type Result struct {
 	G1Problems                []string
 	Cases                     []evals.WinCase
 	Report                    evals.Report
-	// CaseHashes: sha256 của từng tệp ca (G6: bộ ca đóng băng, băm ghi vào báo cáo).
+
 	CaseHashes map[string]string
-	// DataVersion: băm manifest của bộ dữ liệu đã nạp — ghi vào mọi bản ghi quyết định.
+
 	DataVersion string
-	// Decisions: số câu đã giao có bản ghi quyết định; ReplayProblems: ca phát lại ra khác bản ghi.
+
 	Decisions      int
 	ReplayProblems []string
-	// G1 metamorphic: số biểu diễn đã nạp riêng từng cái, theo bản ghi; biểu diễn ra khác kỳ vọng.
+
 	Variants        map[string]int
 	VariantProblems []string
-	// Canary: kết quả canary 2 tenant; nil khi Config.Canary tắt.
+
 	Canary *CanaryResult
 }
 
@@ -77,12 +67,10 @@ type manifest struct {
 		On       string `json:"on"`
 		ValueL   string `json:"value_l"`
 		Reason   string `json:"reason"`
-		Approx   bool   `json:"approx"` // người nhập ghi "khoảng", "≈", "2k": quan sát phải mang cờ ước lượng (K1)
+		Approx   bool   `json:"approx"`
 	} `json:"records"`
 }
 
-// G1ApproxMark là cụm nhận ra vấn đề G1 do lệch cờ ước lượng (không phải lệch thực thể, chỉ số, nguồn,
-// ngày hay số). Test ratchet dùng nó để tách các lệch cờ đã biết khỏi mọi lệch khác.
 const G1ApproxMark = "cờ ước lượng"
 
 type world struct {
@@ -101,7 +89,7 @@ type pipelineAsker struct {
 	a         *pipeline.Ask
 	model     *models.Extractive
 	decisions []traces.Decision
-	// scan (nil = không quét): gọi cho MỌI lần hỏi, kể cả lần lỗi — canary ghép lần hỏi với ca theo thứ tự.
+
 	scan func(question string, pr contracts.Principal, r contracts.AskResponse)
 }
 
@@ -119,11 +107,9 @@ func (p *pipelineAsker) Ask(ctx context.Context, pr contracts.Principal, q strin
 	return out.Response, err
 }
 
-// Run nạp dữ liệu của tenant, đo G1 và chạy bộ ca WIN.
 func Run(cfg Config) (Result, error) {
 	var out Result
-	// Từ chối này đứng ĐẦU Run: trước mọi tác dụng phụ (đọc pack / dữ liệu, và nhất là cfg.PG.Load bên dưới, thay trọn
-	// dữ liệu của tenant trong PG). Canary cần kho chung trong bộ nhớ (canary.go); đường PG chưa hỗ trợ.
+
 	if cfg.Canary && cfg.PG != nil {
 		return out, fmt.Errorf("canary chưa hỗ trợ đường PostgreSQL: chạy đường bộ nhớ")
 	}
@@ -186,7 +172,7 @@ func Run(cfg Config) (Result, error) {
 	if err != nil {
 		return out, err
 	}
-	model := &models.Extractive{} // WIN đo bằng model tất định; model thật là việc của G7 (W6)
+	model := &models.Extractive{}
 	now := ref.Add(10 * time.Hour)
 	deps := pipeline.Deps{
 		Directory: directory, Facts: res.Facts(), Knowledge: rag.NewMemoryIndex(cfg.Tenant, docs), Model: model,
@@ -229,7 +215,7 @@ func Run(cfg Config) (Result, error) {
 			return out, err
 		}
 	}
-	// G6 — phát lại: mọi câu đã giao chạy lại từ bản ghi quyết định phải ra đúng từng chặng.
+
 	out.Decisions = len(asker.decisions)
 	for _, d := range asker.decisions {
 		diff, err := ask.Replay(ctx, d)
@@ -243,10 +229,6 @@ func Run(cfg Config) (Result, error) {
 	return out, nil
 }
 
-// checkVariants là test metamorphic của G1: mỗi biểu diễn của CÙNG một bản ghi (CSV / XLSX / JSON,
-// tin nhắn viết nhiều kiểu) nằm ở thư mục riêng; nạp từng thư mục phải ra đúng MỘT quan sát của
-// bản ghi đó, và phép chiếu (thực thể, nghĩa, nguồn, ngày, giá trị ở đơn vị chuẩn) phải bằng kỳ vọng
-// của bộ sinh — không phải bằng một biểu diễn khác.
 func checkVariants(ctx context.Context, dir string, rt *tenant.Runtime, sm ingestion.SourceMap) (map[string]int, []string, error) {
 	b, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
 	if err != nil {
@@ -288,7 +270,6 @@ func checkVariants(ctx context.Context, dir string, rt *tenant.Runtime, sm inges
 	return counts, problems, nil
 }
 
-// fileHash trả sha256 (hex) của một tệp.
 func fileHash(path string) (string, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -298,7 +279,6 @@ func fileHash(path string) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// checkG1 so manifest (đáp án của bộ sinh) với kết quả bộ nạp theo từng khoá.
 func checkG1(path, tenantID string, res ingestion.Result) (int, []string, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -340,8 +320,7 @@ func checkG1(path, tenantID string, res ingestion.Result) (int, []string, error)
 				problems = append(problems, fmt.Sprintf("%s: được %s/%s/%s/%s/%s, muốn %s/%s/%s/%s/%s", r.Key,
 					o.Entity, o.Metric, o.Source, o.On.Format("2006-01-02"), o.Value.Number, r.Entity, r.Semantic, r.Source, r.On, r.ValueL))
 			} else if o.Value.Approx != r.Approx {
-				// mỗi bản ghi lệch chỉ ra MỘT vấn đề (báo cáo trừ "N/M khớp" theo số vấn đề): lệch trường chính
-				// báo trước, cờ ước lượng chỉ báo khi các trường chính đã khớp.
+
 				problems = append(problems, fmt.Sprintf("%s: %s được %v, muốn %v", r.Key, G1ApproxMark, o.Value.Approx, r.Approx))
 			}
 		case "quarantine":

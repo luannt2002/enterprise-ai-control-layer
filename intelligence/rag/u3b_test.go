@@ -13,7 +13,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// Thân có cấu trúc mục (dòng tiêu đề markdown) và danh sách có câu dẫn — dạng văn bản quy định thật (U3b, docs/ROADMAP-RAG.md §6.3).
 const thanQuyDinh = `## Chương I
 QUY ĐỊNH CHUNG
 #### Điều 2. Giải thích từ ngữ
@@ -52,7 +51,7 @@ func TestDuongDanMucVaGomDanhSach(t *testing.T) {
 		8:  "Chương II › Điều 18. Yêu cầu đối với trung tâm dữ liệu\n1. Cổng ra vào tòa nhà có người kiểm soát suốt ngày đêm.",
 		9:  "Chương II › Điều 18. Yêu cầu đối với trung tâm dữ liệu\n2. Hệ thống cấp độ 2 là hệ thống có một trong các tiêu chí sau:\na) Phục vụ hoạt động nội bộ của đơn vị;\nb) Phục vụ khách hàng không yêu cầu vận hành liên tục.",
 		12: "Chương II › Điều 18. Yêu cầu đối với trung tâm dữ liệu\n3. Dữ liệu camera lưu tối thiểu chín mươi ngày.",
-		13: "Chương II › Điều 18. Yêu cầu đối với trung tâm dữ liệu\n4. Kiểm tra định kỳ như sau:", // câu dẫn không có mục con SÂU hơn: đứng một mình
+		13: "Chương II › Điều 18. Yêu cầu đối với trung tâm dữ liệu\n4. Kiểm tra định kỳ như sau:",
 		14: "Chương II › Điều 18. Yêu cầu đối với trung tâm dữ liệu\n5. Không có mục con nên câu dẫn ở trên đứng một mình.",
 	} {
 		if by[seq] != want {
@@ -63,21 +62,19 @@ func TestDuongDanMucVaGomDanhSach(t *testing.T) {
 		t.Errorf("muốn 7 đoạn, có %d", len(ix.chunks))
 	}
 
-	// Hỏi theo cấu trúc văn bản: khoản của Điều 18 không có chữ "Điều 18" nhưng đường dẫn có.
 	ctx := context.Background()
 	pr := contracts.Principal{ID: "u", TenantID: "t", Kind: contracts.PrincipalUser, Roles: []string{"ks"}}
 	ev, err := ix.Retrieve(ctx, pr, "Điều 18 quy định gì?", 3)
 	if err != nil || len(ev) == 0 || !strings.Contains(ev[0].Text, "Điều 18") {
 		t.Errorf("hỏi Điều 18: %v %v", ids(ev), err)
 	}
-	// Câu liệt kê: MỘT đoạn mang đủ câu dẫn + các tiêu chí.
+
 	ev, err = ix.Retrieve(ctx, pr, "Hệ thống cấp độ 2 gồm những tiêu chí nào?", 3)
 	if err != nil || len(ev) == 0 || ev[0].ID != "QC#9" || !strings.Contains(ev[0].Text, "a) ") || !strings.Contains(ev[0].Text, "b) ") {
 		t.Errorf("câu liệt kê phải trúng đoạn câu dẫn + a), b): %v %v", ids(ev), err)
 	}
 }
 
-// Danh sách dài vượt trần: tách thành nhiều đoạn, đoạn nào cũng mở bằng câu dẫn; mã đoạn không trùng.
 func TestGomDanhSachTachTheoTran(t *testing.T) {
 	var b strings.Builder
 	b.WriteString("#### Điều 6. Nội dung quy chế\nQuy chế gồm các nội dung sau:\n")
@@ -100,8 +97,6 @@ func TestGomDanhSachTachTheoTran(t *testing.T) {
 	}
 }
 
-// Luật tiêu đề ở tầng nguồn: dòng khớp mẫu thành tiêu đề markdown đúng cấp (số dòng không đổi); mẫu hỏng / cấp ngoài 1..5 là lỗi;
-// không áp cho bảng tính.
 func TestLuatTieuDeCuaNguon(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "qc.txt"), []byte("Quy chế an toàn\nChương I\nĐiều 1. Phạm vi\n1. Quy chế áp dụng cho mọi đơn vị.\n"), 0o644); err != nil {
@@ -126,9 +121,6 @@ func TestLuatTieuDeCuaNguon(t *testing.T) {
 	}
 }
 
-// Tiêu đề không có nội dung bên dưới (tới tiêu đề cùng cấp / cao hơn, hoặc hết thân) thì chính nó là đoạn — "Điều 10. (Đã bãi bỏ)"
-// không được biến mất khỏi chỉ mục; tiêu đề cha có mục con thì chỉ nằm trong đường dẫn. Bất biến: mọi tiêu đề có mặt trong ít nhất
-// một đoạn.
 func TestTieuDeTrongVanLaDoan(t *testing.T) {
 	body := "## Chương I\n#### Điều 9. Phạm vi\n1. Nội dung.\n#### Điều 10. (Đã bãi bỏ)\n#### Điều 11. Hiệu lực\n1. Có hiệu lực.\n" +
 		"## Chương II\n#### Điều 12. (Đã bãi bỏ)"
@@ -149,8 +141,6 @@ func TestTieuDeTrongVanLaDoan(t *testing.T) {
 	}
 }
 
-// Soát độc lập 23/10: danh sách lồng ở lại cùng câu dẫn; tiêu đề chỉ có bảng bên dưới vẫn tìm được bằng chữ của nó; la mã từ (xi);
-// "+" sâu hơn "-"; luật tiêu đề không chạm hàng bảng.
 func TestGomDanhSachLongVaTieuDeTrenBang(t *testing.T) {
 	texts := func(body string) []string {
 		var out []string
@@ -169,7 +159,7 @@ func TestGomDanhSachLongVaTieuDeTrenBang(t *testing.T) {
 			t.Errorf("%s: muốn MỘT đoạn %q, được %q", name, c.want, got)
 		}
 	}
-	// Tách theo trần chỉ ở mục con cấp đầu: nhóm con (câu dẫn "1. … gồm:" + a), b)) không bị cắt đôi.
+
 	var b strings.Builder
 	b.WriteString("Quy chế gồm:\n")
 	for i := 1; i <= 6; i++ {

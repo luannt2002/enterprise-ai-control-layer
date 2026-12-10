@@ -7,7 +7,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// Bằng chứng mẫu — DỮ LIỆU test, không phải luật của core.
 func ev(id, subject, metric, period, source, number, unit string) contracts.Evidence {
 	return contracts.Evidence{ID: id, Subject: subject, Metric: metric, Period: period,
 		Source: contracts.SourceRef{SourceType: source}, Values: []contracts.Value{{Kind: contracts.ValueQuantity, Number: number, Unit: unit}}}
@@ -47,7 +46,6 @@ var (
 	sumClaim      = claim("EX-03", "reported_fuel", "2026-10-19", "4000", "L", "chat_message", "fact:R-001", "fact:R-002")
 )
 
-// validCases: câu đúng — 0 lần chặn oan.
 var validCases = map[string]bindCase{
 	"tổng một ngày":         {"Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L.", []contracts.Claim{mainClaim}},
 	"có ghi chú xung đột":   {"Dầu kho xuất của Máy xúc EX-03 ngày 19/10/2026: 3.850 L. Nguồn khác lệch số: ERP 3.900 L.", []contracts.Claim{mainClaim, conflictClaim}},
@@ -65,7 +63,7 @@ var validCases = map[string]bindCase{
 }
 
 func init() {
-	// "đếm chỗ lệch": số 3 là một claim đếm thật — viết lại cho đúng (3 chỗ kê, 2 chỗ còn lại).
+
 	c := validCases["đếm chỗ lệch"]
 	c.text = "Dầu kho xuất của Cầu A từ 01/10/2026 đến 31/10/2026: 15.200,5 L; còn 2 chỗ lệch khác."
 	c.claims = []contracts.Claim{
@@ -87,8 +85,6 @@ func TestBindClaimsKhongChanOan(t *testing.T) {
 	}
 }
 
-// Bảng "sai đúng một chiều": mỗi chiều ≥ 3 ca, mỗi ca chỉ sai đúng một chiều — 100% phải bị chặn,
-// và lý do phải nêu đúng chiều sai.
 func TestBindClaimsSaiDungMotChieu(t *testing.T) {
 	mod := func(c contracts.Claim, f func(*contracts.Claim)) []contracts.Claim {
 		v := *c.Value
@@ -146,7 +142,6 @@ func TestBindClaimsSaiDungMotChieu(t *testing.T) {
 	}
 }
 
-// Số hoặc ngày "trôi" khỏi claim (mẫu câu chèn số, model bịa ngày) bị chặn dù claim đúng.
 func TestBindClaimsSoVaNgayTroi(t *testing.T) {
 	for name, text := range map[string]string{
 		"số không thuộc claim":   "Dầu kho xuất của EX-03 ngày 19/10/2026: 3.850 L, định mức 5.000 L.",

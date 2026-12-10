@@ -1,8 +1,5 @@
 package commands
 
-// Vết của lượt lệnh (HOP-DONG §7.5, A29 phần dựng bản ghi): NewRecord biến Outcome thành traces.Record chín bước C0…C7 mà kho vết lưu được, đọc được
-// bằng `eais trace` (traces.FormatTable). Đỏ trước: NewRecord khởi đầu là hàm rỗng.
-
 import (
 	"encoding/json"
 	"slices"
@@ -26,7 +23,6 @@ func recordOf(t *testing.T, r Request, o Outcome, pr contracts.Principal) traces
 	return rec
 }
 
-// firstDeviant là "<mã> <tên>" của dòng BƯỚC LỆCH ĐẦU TIÊN trong bảng vết; "" khi bảng nói không có bước lệch; "?" khi bảng không nói gì.
 func firstDeviant(rec traces.Record) string {
 	table := traces.FormatTable(rec)
 	for _, l := range strings.Split(table, "\n") {
@@ -101,7 +97,6 @@ func evidenceIDs(s traces.Step) []string {
 	return ids
 }
 
-// Mỗi kết cục để lại đúng chặng gây ra nó ở dòng BƯỚC LỆCH ĐẦU TIÊN của bảng vết (A29 (b)): cột "Dừng ở đây thì" của HOP-DONG §7.5.
 func TestNewRecordMoiKetCuc(t *testing.T) {
 	dir, eng := user("u-dir", "director", ""), user("u-eng", "site_engineer", "PRJ-A")
 	other := user("u-other", "director", "")
@@ -109,9 +104,9 @@ func TestNewRecordMoiKetCuc(t *testing.T) {
 	cases := []struct {
 		name    string
 		run     func(w *world) (contracts.Principal, Request, Outcome)
-		stop    string // "<mã> <tên>" của bước lệch đầu tiên; "" = không có
+		stop    string
 		outcome string
-		fault   string // nhãn fault ở cấp bản ghi; "" khi lượt không lỗi
+		fault   string
 	}{
 		{"DONE", func(w *world) (contracts.Principal, Request, Outcome) {
 			r := req(1, "EX-03", day1)
@@ -214,8 +209,6 @@ func TestNewRecordMoiKetCuc(t *testing.T) {
 	}
 }
 
-// A29 (c) và M24 ở mức dựng bản ghi: "máy không tồn tại" và "máy ngoài phạm vi" cho hai vết GIỐNG HỆT nhau ngoài khoá máy người gọi đã gõ, trace_id,
-// mã lệnh; vết không nói lý do thật và không chứa giá trị ngoài quyền đọc.
 func TestNewRecordKhongLoPhanBietMayVaGiaTri(t *testing.T) {
 	pm := user("u-pm", "project_manager", "PRJ-A")
 	render := func(key string, n int) (string, traces.Record) {
@@ -231,8 +224,8 @@ func TestNewRecordKhongLoPhanBietMayVaGiaTri(t *testing.T) {
 		s := strings.NewReplacer(key, "<KEY>", out.Result.TraceID, "<TRACE>", cmdID(n), "<CMD>").Replace(string(b))
 		return s, rec
 	}
-	missing, recMissing := render("EX-99", 1) // không có trong danh mục
-	outside, _ := render("EX-09", 2)          // có, nhưng thuộc PRJ-B ngoài phạm vi của PRJ-A
+	missing, recMissing := render("EX-99", 1)
+	outside, _ := render("EX-09", 2)
 	if missing != outside {
 		t.Errorf("hai vết PERMISSION_DENIED khác nhau ngoài khoá máy, trace_id và mã lệnh:\n%s\n%s", missing, outside)
 	}
@@ -246,7 +239,6 @@ func TestNewRecordKhongLoPhanBietMayVaGiaTri(t *testing.T) {
 	}
 }
 
-// Lượt hạ tầng hỏng: bản ghi mang nhãn fault và thông điệp ĐÃ làm sạch ở cấp bản ghi (cột fault, error_message của kho vết), như lượt hỏi lỗi.
 func TestNewRecordLoiHaTangCoNhanVaThongDiepDaLamSach(t *testing.T) {
 	w := newWorld(t)
 	pr := user("u-dir", "director", "")
@@ -261,7 +253,7 @@ func TestNewRecordLoiHaTangCoNhanVaThongDiepDaLamSach(t *testing.T) {
 	if c6.Status != traces.StatusError || c6.Fault != "infra:postgres" || c6.Error == "" {
 		t.Errorf("bước C6 = %+v", c6)
 	}
-	// Result không đổi chữ nào so với trước khi dựng vết: nhãn đầy đủ chỉ ở vết.
+
 	if out.Result.Fault != "infra:postgres" || out.Result.FaultClass() != "infra" {
 		t.Errorf("result fault = %q", out.Result.Fault)
 	}

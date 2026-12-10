@@ -13,8 +13,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// Lớp viết lại câu hỏi qua giao thức chat completions, cấu hình theo vai REWRITE (EAIS_REWRITE_*): gửi câu hỏi mới + các lượt trước trong thẻ (thẻ trong
-// nội dung bị vô hiệu), đọc {"cau_hoi": [...]}; rỗng là "không viết lại", rác / lỗi máy chủ là lỗi BÊN THỨ BA. Máy chủ giả trên máy — không gọi mạng thật.
 func TestRewriter(t *testing.T) {
 	var got chatBody
 	reply, status := "", http.StatusOK
@@ -86,7 +84,6 @@ func TestRewriter(t *testing.T) {
 	}
 }
 
-// Từ vựng của pack đi trong thẻ <tu_vung> (thẻ trong nội dung bị vô hiệu); không có từ vựng thì không có thẻ.
 func TestRewriterTuVung(t *testing.T) {
 	var user string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -111,7 +108,6 @@ func TestRewriterTuVung(t *testing.T) {
 	}
 }
 
-// NewRewriter trả kiểu HẸP: không dùng làm gateway sinh câu S8 được (soát độc lập 26/10 — kiểu cũ có Generate, lách được cổng model của app).
 func TestRewriterKhongLaGateway(t *testing.T) {
 	r, err := NewRewriter(ServiceConfig{Provider: ProtocolChat, BaseURL: "http://127.0.0.1:1/v1", Model: "m", APIKey: "k"})
 	if err != nil {
@@ -122,7 +118,6 @@ func TestRewriterKhongLaGateway(t *testing.T) {
 	}
 }
 
-// Vai REWRITE cũng mang GatewayProvider sang Chat (cổng LLM phía sau đòi chọn tài khoản đích danh).
 func TestNewRewriterGatewayProvider(t *testing.T) {
 	r, err := NewRewriter(ServiceConfig{Provider: ProtocolChat, BaseURL: "http://127.0.0.1:1/v1", Model: "m", APIKey: "k", GatewayProvider: "acc_r"})
 	if err != nil || r.chat.GatewayProvider != "acc_r" {

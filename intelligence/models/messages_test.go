@@ -12,8 +12,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// Gateway Messages: gửi đúng giao thức (khoá, phiên bản, không gửi temperature — ADR-0005 §1, bằng chứng kèm id), đọc câu
-// trả lời + id bằng chứng thành claim, và gắn nhãn lỗi đúng loại. Máy chủ giả — không gọi mạng thật.
 func TestMessagesGateway(t *testing.T) {
 	var got messagesRequest
 	reply, status := "", http.StatusOK
@@ -55,7 +53,7 @@ func TestMessagesGateway(t *testing.T) {
 		{http.StatusTooManyRequests, `{}`, contracts.ThirdParty(ProtocolMessages, contracts.KindRateLimit)},
 		{http.StatusBadGateway, `{}`, contracts.ThirdParty(ProtocolMessages, contracts.KindUnavailable)},
 		{http.StatusUnauthorized, `{}`, contracts.FaultCode},
-		{http.StatusForbidden, `{}`, contracts.ThirdParty(ProtocolMessages, "http_403")}, // tài khoản bị từ chối: bên thứ ba (04/11)
+		{http.StatusForbidden, `{}`, contracts.ThirdParty(ProtocolMessages, "http_403")},
 		{http.StatusOK, `không phải json`, contracts.ThirdParty(ProtocolMessages, contracts.KindBadResponse)},
 	} {
 		status, reply = c.status, c.reply
@@ -63,22 +61,17 @@ func TestMessagesGateway(t *testing.T) {
 			t.Errorf("HTTP %d %q: nhãn lỗi = %q (lỗi %v), muốn %q", c.status, c.reply, contracts.FaultOf(err), err, c.label)
 		}
 	}
-	// C-05 (soát lượt 2): API trả 200 hợp lệ nhưng MODEL viết văn xuôi thay vì JSON ⇒ đó là đầu ra của model, không
-	// phải lỗi nhà cung cấp (hợp đồng G7 §10: PROVIDER = 429 / 5xx / quá giờ / không tới được). Bản nháp mang nguyên
-	// văn xuôi, KHÔNG có claim (cổng Bound của EAIS sẽ chặn); baseline thì được chấm theo nội dung câu đó. Kỳ vọng cũ
-	// (KindBadResponse) khẳng định hành vi sai: nó làm lời từ chối bằng văn xuôi của baseline thành PROVIDER + trượt.
+
 	status, reply = http.StatusOK, `{"content":[{"type":"text","text":"Tôi không thể trả lời câu hỏi này vì bằng chứng không đủ."}]}`
 	if d, err := m.Generate(ctx, req); err != nil || d.Text != "Tôi không thể trả lời câu hỏi này vì bằng chứng không đủ." || len(d.Claims) != 0 {
 		t.Errorf("model trả văn xuôi: được %+v (lỗi %v); muốn bản nháp mang nguyên văn, không claim, không lỗi", d, err)
 	}
-	// Không trả lời được: answer rỗng ⇒ bản nháp không claim (cổng Bound sẽ chặn, không giao).
+
 	status, reply = http.StatusOK, `{"content":[{"type":"text","text":"{\"answer\": \"\", \"evidence_ids\": []}"}]}`
 	if d, err := m.Generate(ctx, req); err != nil || d.Text != "" || len(d.Claims) != 0 {
 		t.Errorf("answer rỗng: được %+v (lỗi %v)", d, err)
 	}
-	// Phản hồi 200 mà model KHÔNG viết chữ nào, hoặc bị cắt / bị từ chối ở tầng nhà cung cấp, không phải câu trả lời
-	// của model. Trước đây chúng thành bản nháp rỗng, rồi "rỗng = từ chối" cho baseline ĐẠT oan các ca từ chối và
-	// không vào ngưỡng lượt vô hiệu (soát C2, F-04). Nay là lỗi (KindBadResponse), như thân không phải JSON.
+
 	for _, bad := range []string{
 		`{"content":[{"type":"thinking","thinking":"..."}],"stop_reason":"max_tokens","usage":{"output_tokens":1024}}`,
 		`{"content":[],"stop_reason":"end_turn"}`,
@@ -93,8 +86,6 @@ func TestMessagesGateway(t *testing.T) {
 	}
 }
 
-// New: model giả khi không cấu hình; model thật thiếu model / khoá là lỗi cấu hình (không rơi về
-// model giả); provider lạ bị từ chối.
 func TestNewTheoCauHinh(t *testing.T) {
 	if g, err := New(Config{}); err != nil || g == nil {
 		t.Errorf("không cấu hình: muốn model giả, được %v / %v", g, err)
@@ -118,8 +109,6 @@ func TestNewTheoCauHinh(t *testing.T) {
 	}
 }
 
-// Gateway Messages đưa TÊN NGUỒN của đoạn (tài liệu / bảng) cạnh mã đoạn: mã đoạn không nói đoạn thuộc đối tượng nào, thiếu tên nguồn thì model gán số
-// của bảng này cho đối tượng của bảng kia. Đoạn không có tên nguồn giữ dạng cũ "[mã] chữ".
 func TestMessagesDuaTenNguon(t *testing.T) {
 	var got messagesRequest
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

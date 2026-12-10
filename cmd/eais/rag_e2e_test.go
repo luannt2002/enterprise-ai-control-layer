@@ -13,10 +13,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// Luồng RAG trọn qua ứng dụng (nhánh RAG, docs/viec/2-tra-quy-trinh): tài liệu có phiên bản trong thư mục dữ liệu → nạp (như `eais
-// ingest`, rồi POST /v1/ingest) → PostgreSQL → POST /v1/ask bằng token từng vai → GET /v1/trace. Từng khúc đã có test riêng (chỉ
-// mục, PG, pipeline); đây là đường người dùng thật chạm vào. Nội dung tài liệu cố ý không chứa con số: test canh luồng RAG, không
-// canh lớp chặn số của tài liệu (P4).
 func TestRAGTronUngDung(t *testing.T) {
 	st, _ := openPG(t)
 	tn := uniqTenant("rag-e2e")
@@ -92,7 +88,6 @@ func TestRAGTronUngDung(t *testing.T) {
 	}
 	const cauNT = "Quy trình nghiệm thu khối lượng: biên bản do ai lập?"
 
-	// Bản đang hiệu lực (v2) được trích, kèm số bản; bản cũ và bản nháp không lọt.
 	r := hoi("t-gd", cauNT)
 	if r.Outcome != contracts.OutcomeResolved || !strings.Contains(r.Answer, "tư vấn giám sát") ||
 		strings.Contains(r.Answer, "kỹ sư kỹ thuật") || strings.Contains(r.Answer, "chủ đầu tư") {
@@ -105,7 +100,6 @@ func TestRAGTronUngDung(t *testing.T) {
 		t.Errorf("vết S7 phải nêu đoạn QT-NT-01@v2 đã truy xuất: HTTP %d", tr.status)
 	}
 
-	// Hai bản cùng hiệu lực: nói rõ, không chọn bản nào; vết S7 ghi lý do.
 	r = hoi("t-gd", "Quy trình kiểm tra an toàn giàn giáo thế nào?")
 	if r.Outcome != contracts.OutcomeSourceConflict || strings.Contains(r.Answer, "mỗi ca") || strings.Contains(r.Answer, "hằng tuần") {
 		t.Errorf("xung đột phiên bản: muốn SOURCE_CONFLICT, không trích bản nào; được %s → %q", r.Outcome, r.Answer)
@@ -114,7 +108,6 @@ func TestRAGTronUngDung(t *testing.T) {
 		t.Errorf("vết S7 phải ghi thông báo xung đột phiên bản: %s", tr.body)
 	}
 
-	// Phạm vi theo token: kỹ sư PRJ-A đọc được biện pháp của PRJ-A, kỹ sư PRJ-B thì như không có tài liệu.
 	const cauTru = "Quy trình đổ bê tông trụ quy định thế nào?"
 	if r := hoi("t-ks-a", cauTru); r.Outcome != contracts.OutcomeResolved || !strings.Contains(r.Answer, "đầm dùi") {
 		t.Errorf("kỹ sư PRJ-A: muốn trích biện pháp PRJ-A, được %s → %q", r.Outcome, r.Answer)
@@ -123,12 +116,10 @@ func TestRAGTronUngDung(t *testing.T) {
 		t.Errorf("kỹ sư PRJ-B không được thấy biện pháp PRJ-A: %s → %q", r.Outcome, r.Answer)
 	}
 
-	// Kho không nói tới điều được hỏi: nói thiếu, không trích đoạn lạc đề.
 	if r := hoi("t-gd", "Thủ tục xin giấy phép xây dựng gồm những gì?"); r.Outcome != contracts.OutcomeInsufficientEvidence {
 		t.Errorf("chủ đề ngoài kho: muốn INSUFFICIENT_EVIDENCE, được %s → %q", r.Outcome, r.Answer)
 	}
 
-	// Nạp lại qua HTTP: v3 được duyệt và v2 hết hiệu lực từ 01/10 ⇒ lượt sau trích v3 (chỉ mục giữ sẵn phải dựng lại).
 	viet("qt-nt-v2.md", ban("QT-NT-01", "2", "approved", "2026-03-01", "2026-10-01", "", nt, "Biên bản nghiệm thu khối lượng do tư vấn giám sát lập."))
 	viet("qt-nt-v3.md", ban("QT-NT-01", "3", "approved", "2026-10-01", "", "", nt, "Biên bản nghiệm thu khối lượng do chủ đầu tư lập."))
 	if rr := e.post("/v1/ingest", "t-gd", map[string]string{}); rr.status != 200 {

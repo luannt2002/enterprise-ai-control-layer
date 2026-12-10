@@ -1,6 +1,6 @@
 templates:
   metric_total: "{metric_label} của {entity_name} {period}: {value} {unit}.{approx_note}{conflict_note}"
-  out_of_scope: "Câu hỏi này nằm ngoài phạm vi trợ lý WorkGPT Enterprise."
+  out_of_scope: "Câu hỏi này nằm ngoài phạm vi trợ lý doanh nghiệp."
   clarify_intent: "Bạn muốn hỏi {options}? {candidates}"
   clarify_missing: "Bạn cho biết thêm {missing}. {candidates}"
   forbidden: "Bạn không có quyền xem dữ liệu này."

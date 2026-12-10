@@ -2,17 +2,14 @@ package commands
 
 import "testing"
 
-// Q-P1-10 / Q11 = A: capability của lệnh, metrics.read và phạm vi thực thể phải do CÙNG một vai thoả — người nhiều vai không ghép quyền
-// của vai này với phạm vi của vai kia. Mỗi ca: người hai vai bị từ chối ở C4 (không phiếu, một dòng audit REFUSED với đúng lý do thật), còn
-// đối chứng — cùng hai vai, một vai tự thoả cả ba — tạo được phiếu.
 func TestQ11QuyenVaPhamViCungMotVai(t *testing.T) {
 	for _, c := range []struct {
 		name  string
-		extra []string // capability của vai thêm "rong" (scope all)
-		role  string   // vai thứ nhất (scope attribute, PRJ-A)
-		key   string   // máy bị từ chối
-		real  string   // lý do thật ở audit
-		ok    string   // máy mà một vai tự thoả cả ba
+		extra []string
+		role  string
+		key   string
+		real  string
+		ok    string
 	}{
 		{"vai có quyền phạm vi hẹp + vai phạm vi rộng chỉ đọc số liệu", []string{"metrics.read"}, "project_manager", "EX-09", "thực thể ngoài phạm vi của người gọi", "EX-03"},
 		{"vai có quyền phạm vi hẹp + vai phạm vi rộng không capability", nil, "project_manager", "EX-09", "thực thể ngoài phạm vi của người gọi", "EX-03"},

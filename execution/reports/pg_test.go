@@ -1,9 +1,5 @@
 package reports
 
-// Kho PostgreSQL của bước 2 và 3 (pg.go, migration kho_bao_cao_ngay). Cùng bộ test của kho bộ nhớ chạy trên PG (forEachStore, đăng ký ở init), cộng các test chỉ PG có nghĩa: lược đồ,
-// RLS, quyền chỉ-thêm, ràng buộc, hai tenant, nhiều lô đồng thời, lỗi giữa giao dịch, sống sót qua khởi động lại, và so khớp với kho bộ nhớ trên chuỗi sự kiện ngẫu nhiên.
-// Thiếu EAIS_PG_ADMIN_DSN / EAIS_PG_DSN thì các test cần PG bỏ qua (SKIP); cổng scripts/kiem-skip-test.py coi SKIP là ĐỎ nên cổng phải chạy CÓ PG.
-
 import (
 	"context"
 	"errors"
@@ -44,7 +40,6 @@ func withPoolMax(dsn string, n int) string {
 	return u.String()
 }
 
-// pgSetup áp migration một lần cho cả bộ test, mở Store vai ứng dụng và một kết nối vai quản trị (đếm, kiểm lược đồ).
 func pgSetup(t *testing.T) (*pgstore.Store, *pgxpool.Pool) {
 	t.Helper()
 	admin, app := pgstore.EnvDSN()
@@ -78,8 +73,6 @@ func (s *PG) setAfterSlotRead(f func()) { s.afterSlotRead = f }
 
 var reportTables = []string{"report_records", "report_versions", "report_history", "delivery_ledger"}
 
-// schemaProblems đòi trạng thái ĐÍCH của migration và trả các chỗ lệch (rỗng = đúng): bốn bảng có đủ, RLS ENABLE + FORCE, đúng MỘT chính sách tenant_isolation, vai ứng dụng chỉ
-// có quyền cần thiết (sổ, lịch sử, phiên bản: SELECT + INSERT; bản ghi thêm UPDATE theo cột, trừ tenant_id và unit_key), không bỏ qua được RLS.
 func schemaProblems(ctx context.Context, admin *pgxpool.Pool) []string {
 	var bad []string
 	scalar := func(q string, args ...any) bool {
@@ -153,7 +146,6 @@ func migrationSQL(t *testing.T) string {
 	return string(b)
 }
 
-// Migration chạy lại được, và chạy lại ĐƯA VỀ trạng thái đích dù DB đã trôi (FORCE bị tắt, chính sách bị xoá, quyền cấp thêm): bộ kiểm lược đồ THẤY từng kiểu trôi (ca âm của chính bộ kiểm).
 func TestPGMigration_ChayLaiHoiTuVeTrangThaiDich(t *testing.T) {
 	_, admin := pgSetup(t)
 	ctx := context.Background()
@@ -190,7 +182,6 @@ func sqlState(err error) string {
 	return ""
 }
 
-// rawExec chạy MỘT câu lệnh bằng vai ứng dụng trong một giao dịch đã đặt tenant, rồi huỷ giao dịch (không để lại gì); trả lỗi của câu lệnh.
 func rawExec(t *testing.T, st *pgstore.Store, ctx context.Context, sql string, args ...any) error {
 	t.Helper()
 	tx, err := st.BeginTenantTx(ctx)
@@ -202,7 +193,6 @@ func rawExec(t *testing.T, st *pgstore.Store, ctx context.Context, sql string, a
 	return err
 }
 
-// RLS: hai tenant cùng khoá không rò sang nhau; vai ứng dụng không ghi được dòng của tenant khác, không sửa sổ, không xoá gì, không sửa cột khoá.
 func TestPGRLS_HaiTenantKhongRoVaQuyenChiThem(t *testing.T) {
 	st, admin := pgSetup(t)
 	pg := NewPG(st, testOptions())
@@ -249,14 +239,13 @@ func TestPGRLS_HaiTenantKhongRoVaQuyenChiThem(t *testing.T) {
 			t.Errorf("%s: muốn 42501 (thiếu quyền), được %v", name, err)
 		}
 	}
-	// GUC tenant chưa đặt: đóng mặc định (0 dòng) cả với kết nối ứng dụng trần
+
 	var n int
 	if err := admin.QueryRow(context.Background(), `SELECT count(*) FROM report_records WHERE tenant_id = $1`, tenA).Scan(&n); err != nil || n < 2 {
 		t.Errorf("quản trị đếm %d bản ghi của A (lỗi %v), muốn ≥ 2", n, err)
 	}
 }
 
-// Ràng buộc ở lược đồ chặn bản ghi sai dù một đường ghi khác bỏ qua tầng Go (đóng mặc định): HELD thiếu người nhận, ACCEPTED thiếu trường, mã ngoài danh sách đóng, DUPLICATE không mã…
 func TestPGRangBuoc_LuocDoChanBanGhiSai(t *testing.T) {
 	st, _ := pgSetup(t)
 	pg := NewPG(st, testOptions())
@@ -292,7 +281,7 @@ func TestPGRangBuoc_LuocDoChanBanGhiSai(t *testing.T) {
 	if err := rawExec(t, st, ctx, led("DUPLICATE", "duplicate_key", "d", "co")); err != nil {
 		t.Errorf("dòng sổ hợp lệ bị từ chối: %v", err)
 	}
-	// tenant rỗng bị chặn ở LƯỢC ĐỒ cho cả bốn bảng, kể cả với vai quản trị (đóng mặc định; như 0005 cho ba bảng của phiếu)
+
 	_, admin := pgSetup(t)
 	for _, q := range []string{
 		`INSERT INTO report_records (tenant_id, unit_key, kind, raw, disposition, fingerprint, content_sha256, version) VALUES ('', 'x', 'OCCURRED', ''::bytea, 'RETRACTED', 'f', 'c', 1)`,
@@ -313,7 +302,6 @@ func adminCount(t *testing.T, admin *pgxpool.Pool, table, tenant string) int {
 	return n
 }
 
-// Nhiều lô CÙNG tenant đồng thời: khoá tuần tự hoá TR3 làm kết cục là hàm của TẬP bản (như nạp tuần tự trên kho bộ nhớ), mỗi lô bảo toàn (BB1), phép kiểm tính chất đúng.
 func TestPG_LC74_NhieuLoCungTenant_DongThoi_KhoaTuanTuTR3(t *testing.T) {
 	st, _ := pgSetup(t)
 	pg := NewPG(st, testOptions())
@@ -365,12 +353,10 @@ func TestPG_LC74_NhieuLoCungTenant_DongThoi_KhoaTuanTuTR3(t *testing.T) {
 	}
 }
 
-// LC67: PG ngắt giữa lô (backend bị kết thúc ngay trước dòng sổ của đơn vị thứ ba): lỗi mang nhãn hạ tầng; không ghi nửa đơn vị (bản ghi, phiên bản, lịch sử, sổ cùng số); chạy lại (lô mới) hội tụ.
 func TestPG_LC67_LC64_LoiGiuaGiaoDich_KhongNuaGhi_ChayLaiHoiTu(t *testing.T) {
 	st, admin := pgSetup(t)
 	items := []Item{mk("u1", 0, withEntity("E1")), mk("u2", 0, withEntity("E2")), mk("u3", 0, withEntity("E3")), mk("u4", 0, withEntity("E4")), mk("u5", 0, withEntity("E5"))}
 
-	// (1) lỗi đơn giản giữa giao dịch: dòng sổ của đơn vị đầu bị từ chối sau khi bản ghi, phiên bản, lịch sử đã ghi trong cùng giao dịch
 	pg := NewPG(st, testOptions())
 	ctx, ten := newCtx("giua")
 	boom := errors.New("lỗi giả lập giữa giao dịch")
@@ -390,7 +376,6 @@ func TestPG_LC67_LC64_LoiGiuaGiaoDich_KhongNuaGhi_ChayLaiHoiTu(t *testing.T) {
 		}
 	}
 
-	// (2) PG ngắt thật: kết thúc backend của giao dịch ở đơn vị thứ ba
 	ctx2, ten2 := newCtx("ngat")
 	calls := 0
 	pg.hook = func(ctx context.Context, tx pgx.Tx, op string) error {
@@ -427,7 +412,7 @@ func TestPG_LC67_LC64_LoiGiuaGiaoDich_KhongNuaGhi_ChayLaiHoiTu(t *testing.T) {
 		}
 	}
 	pg.hook = nil
-	rc2, err := pg.DeliverBatch(ctx2, items) // chạy lại: một lô MỚI
+	rc2, err := pg.DeliverBatch(ctx2, items)
 	if err != nil {
 		t.Fatalf("chạy lại: %v", err)
 	}
@@ -445,7 +430,6 @@ func TestPG_LC67_LC64_LoiGiuaGiaoDich_KhongNuaGhi_ChayLaiHoiTu(t *testing.T) {
 	}
 }
 
-// LC53, LC64, CL3: HELD và QUARANTINED sống sót qua khởi động lại (Store mới, pool mới) y nguyên từng trường.
 func TestPG_LC53_LC64_BenVung_QuaKhoiDongLai_HeldVaQuarantinedConNguyen(t *testing.T) {
 	_, app := pgstore.EnvDSN()
 	_, _ = pgSetup(t)
@@ -466,7 +450,7 @@ func TestPG_LC53_LC64_BenVung_QuaKhoiDongLai_HeldVaQuarantinedConNguyen(t *testi
 	markDup(t, ctx, pg1, "b")
 	before := mustRecords(t, ctx, pg1)
 	beforeLed, _ := pg1.Ledger(ctx, "")
-	close1() // "dừng đột ngột"
+	close1()
 	pg2, close2 := open()
 	defer close2()
 	after := mustRecords(t, ctx, pg2)
@@ -495,8 +479,6 @@ func normHistory(hs []HistoryEntry) []HistoryEntry {
 	return out
 }
 
-// Cùng chuỗi sự kiện ngẫu nhiên (hạt giống cố định) trên kho bộ nhớ và kho PG cho cùng bản ghi, cùng lịch sử, cùng sổ (trừ dấu thời gian do hệ sinh): hai kho không lệch nhau về luật,
-// vì cùng một engine; test này bắt lệch ở phần ghi và đọc SQL (số thập phân, ngày, byte của raw, thứ tự, null).
 func TestPGSoKhop_BoNhoVaPG_ChuoiNgauNhien(t *testing.T) {
 	st, _ := pgSetup(t)
 	pg := NewPG(st, testOptions())
@@ -505,7 +487,7 @@ func TestPGSoKhop_BoNhoVaPG_ChuoiNgauNhien(t *testing.T) {
 		ctx, _ := newCtx("sokhop")
 		gm, gp := newGenRun(31000+int64(s), mem, ctx), newGenRun(31000+int64(s), pg, ctx)
 		steps := gm.steps()
-		_ = gp.steps() // cùng số số ngẫu nhiên đã dùng: hai bộ sinh đi cùng một đường
+		_ = gp.steps()
 		for i := 0; i < steps; i++ {
 			dm, _, em := gm.step(t)
 			dp, _, ep := gp.step(t)

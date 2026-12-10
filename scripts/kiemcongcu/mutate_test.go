@@ -10,10 +10,6 @@ import (
 	"testing"
 )
 
-// Lỗi 5c của soát độc lập 23/10: scripts/mutate.sh từng đo đột biến mà không chạy nền, nên trên nền đã đỏ mọi đột biến đều "bị bắt"
-// giả. Các ca dưới chạy mutate.sh thật trên một module Go tạm (không chạm repo): bắt, sống, nền đỏ, đỏ sai chỗ, chưa có nền.
-
-// mod dựng module tạm: a.go (F trả 1, G trả 2), a_test.go (TestF, TestG); thêm "đỏ sẵn" thì có một test luôn đỏ.
 func mod(t *testing.T, doSan bool) string {
 	t.Helper()
 	d := t.TempDir()
@@ -26,8 +22,6 @@ func mod(t *testing.T, doSan bool) string {
 	return d
 }
 
-// cleanEnv là môi trường của tiến trình test trừ các biến mà mutate.sh đọc (MUTATE_*, PKGS, hai DSN của PG): biến của môi trường gọi
-// không được đổi kỳ vọng của test (soát độc lập 5c-6).
 func cleanEnv() []string {
 	var out []string
 	for _, kv := range os.Environ() {
@@ -40,7 +34,6 @@ func cleanEnv() []string {
 	return out
 }
 
-// mutate chạy scripts/mutate.sh trong thư mục d với env thêm; trả đầu ra và mã thoát.
 func mutate(t *testing.T, d string, env []string, args ...string) (string, int) {
 	t.Helper()
 	script, err := filepath.Abs(filepath.Join("..", "mutate.sh"))
@@ -124,8 +117,6 @@ func TestMutateNenCoSan(t *testing.T) {
 	}
 }
 
-// Khoá của nền phải đổi khi có tệp CHƯA track mới (test mới chưa `git add`): `git diff` không thấy tệp chưa track, nên nền XANH cũ
-// bị dùng lại và đột biến "bị bắt" giả trên nền thật ra đã đỏ.
 func TestMutateNenDoiKhiCoTepChuaTrack(t *testing.T) {
 	d := mod(t, false)
 	for _, c := range [][]string{{"init", "-q"}, {"add", "."}, {"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "nen"}} {
@@ -145,8 +136,6 @@ func TestMutateNenDoiKhiCoTepChuaTrack(t *testing.T) {
 	}
 }
 
-// Biến MUTATE_* / PKGS / DSN của môi trường gọi (ví dụ một lượt đột biến chạy ./... trên chính gói này) không được đổi kỳ vọng của test
-// (soát độc lập 5c-6): mỗi lần gọi mutate.sh chỉ thấy đúng env do test đặt.
 func TestMutateKhongKeThuaMoiTruong(t *testing.T) {
 	t.Setenv("MUTATE_NEN_CO_SAN", "1")
 	t.Setenv("MUTATE_TEST_MUON", "^TestZ$")

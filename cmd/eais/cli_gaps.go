@@ -13,24 +13,17 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// gapOutcomes là kết cục của lượt hỏi mà kho chưa trả lời được: người lấp kho đọc các câu này để biết tài liệu nào còn thiếu / chưa rõ bản.
 var gapOutcomes = []string{string(contracts.OutcomeInsufficientEvidence), string(contracts.OutcomeOutOfScope), string(contracts.OutcomeSourceConflict)}
 
-// heldMarker: dấu "bản bị cổng chất lượng giữ" trong lý do của bước S7 (bản ghi bền giữ giải thích ở steps, không ở decision.why).
-// shortcut: khớp chuỗi mà noteNotice (core/pipeline/ask.go) viết vào vết; vết chưa có trường riêng cho bản bị giữ — có trường thì đọc trường.
 const heldMarker = " giữ lại: "
 
 const heldColumn = "giữ lại"
 
-// gapRow là một lượt của báo cáo, chỉ gồm thứ vết đã lưu (câu hỏi là câu ĐÃ qua bộ che của vết).
 type gapRow struct {
 	day, outcome, intent, question string
 	held                           bool
 }
 
-// cmdGaps in báo cáo LỖ HỔNG KHO của một tenant: đếm theo ngày và theo chủ đề các lượt INSUFFICIENT_EVIDENCE / OUT_OF_SCOPE /
-// SOURCE_CONFLICT và lượt có bản tài liệu bị cổng nạp giữ, rồi kê câu hỏi để người lấp kho đọc. Lượt lỗi (hạ tầng, bên thứ ba) không
-// phải lỗ của kho nên không tính.
 func cmdGaps(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	st, tctx, _, tenantID, ok := traceOpen(ctx, "gaps", args, stderr, 0)
 	if !ok {
@@ -50,15 +43,12 @@ func cmdGaps(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// readGaps đọc trong MỘT giao dịch đã đặt tenant (RLS): tổng lượt hỏi (không tính lượt lệnh) và các lượt thuộc báo cáo. Ngày là ngày của
-// đồng hồ lượt (Decision.Now, mang múi giờ tenant), không phải ngày UTC của asked_at.
-// shortcut: quét mọi lượt của tenant, không lọc khoảng ngày — thêm cờ khoảng ngày khi kho vết lớn tới mức lệnh chậm.
 func readGaps(ctx context.Context, st *pgstore.Store) (int, []gapRow, error) {
 	tx, err := st.BeginTenantTx(ctx)
 	if err != nil {
 		return 0, nil, err
 	}
-	defer tx.Rollback(ctx) // chỉ đọc
+	defer tx.Rollback(ctx)
 	tool := string(contracts.RouteTool)
 	var total int
 	if err := tx.QueryRow(ctx, `SELECT count(*) FROM decision_records WHERE route <> $1`, tool).Scan(&total); err != nil {
@@ -93,7 +83,6 @@ func readGaps(ctx context.Context, st *pgstore.Store) (int, []gapRow, error) {
 	return total, out, rows.Err()
 }
 
-// gapReport dựng báo cáo: hai bảng đếm (theo ngày, theo chủ đề = ý định S4 của lượt) và danh sách câu hỏi, câu lặp nhiều lần lên trước.
 func gapReport(tenantID string, total int, rows []gapRow) string {
 	var s strings.Builder
 	gaps, held := 0, 0

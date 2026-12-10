@@ -12,8 +12,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/tenants/construction/win/gen"
 )
 
-// Bộ kiểm metamorphic G1 có chặn thật: kỳ vọng của bộ sinh lệch 1 lít thì MỌI biểu diễn của bản ghi
-// đó bị báo, bản ghi kia không bị báo oan.
 func TestCheckVariantsBatDuocLech(t *testing.T) {
 	dir := t.TempDir()
 	if err := gen.Generate("../world.yaml", dir, "functional", 42); err != nil {

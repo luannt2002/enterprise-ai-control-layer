@@ -13,7 +13,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/simulations/fixtures"
 )
 
-// congTrinhHoi dựng luồng hỏi của pack cầu đường (danh mục + fact mẫu) trên kho tài liệu docs, hỏi câu cau bằng vai giám đốc lúc now.
 func congTrinhHoi(t *testing.T, now time.Time, cau string, docs ...rag.Document) (Outcome, *models.Extractive) {
 	t.Helper()
 	rt, err := tenant.Load("../../tenants/construction/pack")
@@ -43,8 +42,6 @@ func sopNhienLieu(v int, from, to, body string) rag.Document {
 		Status: rag.StatusApproved, EffectiveFrom: from, EffectiveTo: to, Body: body}
 }
 
-// Câu truy xuất của phần tri thức trong câu HYBRID chỉ gồm vế mang ý định tri thức. Đưa cả câu làm chủ đề thì chữ của vế số liệu ("tổng cộng", "lít",
-// "cấp"…) bị chỉ mục đếm là từ ngoài kho, phần quy trình im oan ("Chưa có tài liệu…") dù tài liệu nói đúng điều được hỏi.
 func TestHybridTriThucChiVeTriThuc(t *testing.T) {
 	out, m := congTrinhHoi(t, time.Date(2026, 10, 19, 10, 0, 0, 0, time.FixedZone("ICT", 7*3600)),
 		"EX-03 hôm nay được cấp tổng cộng bao nhiêu lít dầu, rồi quy trình đối soát khi lệch là gì?",
@@ -60,8 +57,6 @@ func TestHybridTriThucChiVeTriThuc(t *testing.T) {
 	}
 }
 
-// Mốc người hỏi nêu quyết bản tài liệu, kể cả khi mốc nằm ở VẾ SỐ LIỆU của câu HYBRID (vế tri thức chỉ đổi câu truy xuất): hỏi ngày 19/10 thì trích bản
-// hiệu lực ngày 19/10 (48 giờ), không phải bản của hôm nay (24 giờ), và câu giao nói rõ đã trả theo mốc nào.
 func TestHybridTriThucTheoMocCauHoi(t *testing.T) {
 	v1 := sopNhienLieu(1, "2025-01-01", "2026-10-20", "1. Khi lượng xuất kho và lượng tiêu thụ đo được của một máy lệch nhau quá dung sai, tổ trưởng kho lập biên bản đối soát trong vòng 48 giờ.")
 	v2 := sopNhienLieu(2, "2026-10-20", "", "1. Khi lượng xuất kho và lượng tiêu thụ đo được của một máy lệch nhau quá dung sai, tổ trưởng kho lập biên bản đối soát trong vòng 24 giờ.")

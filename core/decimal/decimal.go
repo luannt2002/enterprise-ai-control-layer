@@ -76,7 +76,6 @@ func Cmp(a, b string) (int, error) {
 	return x.Cmp(y), nil
 }
 
-// Within báo |a - b| <= tol bằng số hữu tỷ chính xác (không làm tròn trung gian).
 func Within(a, b, tol string) (bool, error) {
 	x, ok1 := Parse(a)
 	y, ok2 := Parse(b)

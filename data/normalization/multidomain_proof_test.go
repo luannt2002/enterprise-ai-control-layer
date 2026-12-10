@@ -45,7 +45,6 @@ func TestMultiDomainNormalizationProof(t *testing.T) {
 			t.Fatalf("Compile Spa lexicon: %v", err)
 		}
 
-		// Input không dấu + ngày tương đối + mã KH + số ước lượng + quy đổi liệu trình + tiền viết tắt "tr"
 		in := eng.Normalize("hom qua khach kh0123 mua khoang 2 lieu trinh gia 15tr", normalization.Options{Now: now})
 		if in.HasBlockingIssues() {
 			t.Fatalf("không kỳ vọng blocking issues: invalid=%v amb=%v", in.InvalidDates, in.Ambiguities)
@@ -77,13 +76,11 @@ func TestMultiDomainNormalizationProof(t *testing.T) {
 			t.Fatalf("money = %+v; muốn 15000000 VND", moneys)
 		}
 
-		// Viết tắt mơ hồ "LT: 5" → bắt buộc trả Ambiguities, không đoán bừa
 		ambIn := eng.Normalize("LT: 5", normalization.Options{Now: now})
 		if !ambIn.HasBlockingIssues() || len(ambIn.Ambiguities) != 1 {
 			t.Fatalf("kỳ vọng bắt Ambiguity cho 'LT: 5', nhận: %+v", ambIn.Ambiguities)
 		}
 
-		// Ngày không có thật trên lịch → bắt buộc ghi vào InvalidDates
 		badDateIn := eng.Normalize("dat lich ngay 31/02 cho KH-0123", normalization.Options{Now: now})
 		if !badDateIn.HasBlockingIssues() || len(badDateIn.InvalidDates) != 1 {
 			t.Fatalf("kỳ vọng bắt InvalidDates cho '31/02', nhận: %+v", badDateIn.InvalidDates)
@@ -109,7 +106,6 @@ func TestMultiDomainNormalizationProof(t *testing.T) {
 			t.Fatalf("Compile F&B lexicon: %v", err)
 		}
 
-		// Số viết bằng chữ tiếng Việt + mã đơn hàng + quy đổi thùng → lon + cộng chính xác bằng decimal
 		in := eng.Normalize("Đơn PO-2026-009 nhập 3 thùng cộng 12 lon, giá hai mươi lăm nghìn đồng, phí 250 USD", normalization.Options{Now: now})
 		qtys := in.SpansOf(contracts.ValueQuantity)
 		if len(qtys) != 2 {
@@ -127,7 +123,7 @@ func TestMultiDomainNormalizationProof(t *testing.T) {
 		if len(moneys) != 2 || moneys[0].Value.Number != "25000" || moneys[0].Value.Unit != "VND" || moneys[1].Value.Number != "250" || moneys[1].Value.Unit != "USD" {
 			t.Fatalf("money spans sai: %+v", moneys)
 		}
-		// Tách biệt chiều tiền tệ: không cho đổi USD sang VND khi không có tỷ giá
+
 		if _, err := eng.Convert(moneys[1].Value, "VND"); err == nil {
 			t.Fatal("kỳ vọng Convert(USD → VND) báo lỗi khác dimension")
 		}
@@ -149,7 +145,6 @@ func TestMultiDomainNormalizationProof(t *testing.T) {
 			t.Fatalf("Compile construction lexicon: %v", err)
 		}
 
-		// Chuỗi bẩn cực đoan: NFD macOS + ZWSP chen giữa chữ số (3\u200b850) + full-width (４ khối) + chữ đ/Đ + kiểu bỏ dấu cũ/mới
 		dirty := norm.NFD.String("Hôm qua máy EX03 cấp 3\u200b850 ℓ và ４ khối dầu, phiếu PX912")
 		in := eng.Normalize(dirty, normalization.Options{Now: now})
 		for _, sp := range in.Spans {

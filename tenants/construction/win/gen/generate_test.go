@@ -1,5 +1,3 @@
-// Kiểm bộ sinh dữ liệu WIN qua API công khai (Generate) và đọc lại tệp đầu ra như một bộ nạp độc
-// lập: không import bộ nạp, chỉ đọc CSV/XLSX/JSON/JSONL/PDF bằng thư viện chuẩn, excelize, pdftotext.
 package gen_test
 
 import (
@@ -128,7 +126,6 @@ func readJSONL(t *testing.T, path string) []map[string]string {
 	return out
 }
 
-// pdfText đọc PDF bằng pdftotext -layout, trả các dòng không rỗng.
 func pdfText(t *testing.T, path string) []string {
 	t.Helper()
 	if _, err := exec.LookPath("pdftotext"); err != nil {
@@ -149,7 +146,6 @@ func pdfText(t *testing.T, path string) []string {
 
 var pdfRecordLine = regexp.MustCompile(`^(\d+)\. (.+)$`)
 
-// tenantKeys trả tập khoá "đường dẫn#id" của mọi bản ghi thật có trong một thư mục tenant.
 func tenantKeys(t *testing.T, dir string) map[string]bool {
 	t.Helper()
 	keys := map[string]bool{}
@@ -181,7 +177,7 @@ func tenantKeys(t *testing.T, dir string) map[string]bool {
 	pdfs, _ := filepath.Glob(filepath.Join(dir, "reports", "*.pdf"))
 	for _, p := range pdfs {
 		lines := pdfText(t, p)
-		day := strings.TrimSuffix(filepath.Base(p), ".pdf") // YYYY-MM-DD
+		day := strings.TrimSuffix(filepath.Base(p), ".pdf")
 		if want := "Báo cáo ngày " + day[8:] + "/" + day[5:7] + "/" + day[:4]; lines[0] != want {
 			t.Errorf("%s: dòng đầu %q, cần %q", p, lines[0], want)
 		}
@@ -202,7 +198,6 @@ func tenantKeys(t *testing.T, dir string) map[string]bool {
 	return keys
 }
 
-// diffKeys trả khoá chỉ có ở a và khoá chỉ có ở b.
 func diffKeys(a, b map[string]bool) (onlyA, onlyB []string) {
 	for k := range a {
 		if !b[k] {
@@ -261,7 +256,6 @@ func TestDeterministic(t *testing.T) {
 	}
 	sameTree(t, ha, hb)
 
-	// PDF phải mang ngày tạo/sửa cố định (nếu không, hai lần chạy khác giây sẽ ra byte khác nhau).
 	pdf, err := os.ReadFile(filepath.Join(a, "abc-infra", "reports", "2026-10-19.pdf"))
 	if err != nil {
 		t.Fatal(err)
@@ -272,13 +266,11 @@ func TestDeterministic(t *testing.T) {
 		}
 	}
 
-	// Chạy lại vào thư mục đã có dữ liệu cũ vẫn ra đúng cùng một cây tệp.
 	if err := gen.Generate(worldPath, a, "functional", 42); err != nil {
 		t.Fatal(err)
 	}
 	sameTree(t, ha, hashTree(t, a))
 
-	// Đối chứng: seed khác thì dữ liệu nền phải khác, để phép so ở trên không rỗng.
 	c := hashTree(t, build(t, "functional", 43))
 	if c[filepath.Join("abc-infra", "warehouse.csv")] == ha[filepath.Join("abc-infra", "warehouse.csv")] {
 		t.Error("seed 43 ra cùng warehouse.csv với seed 42: seed không có tác dụng")
@@ -328,11 +320,8 @@ func TestManifestCoversEveryRecordBothWays(t *testing.T) {
 	}
 }
 
-// cell là một hàng bản ghi có cấu trúc rút từ tệp: mã thiết bị, lượng và đơn vị đúng như nguồn ghi.
 type cell struct{ code, qty, unit string }
 
-// structuredRows đọc các tệp có cấu trúc của một tenant thành "đường dẫn#id" → hàng, kèm bảng tra
-// mã thiết bị hợp lệ theo từng bảng mã (warehouse_slip, erp, fuel_sensor) từ entities.json.
 func structuredRows(t *testing.T, dir string) (map[string]cell, map[string]map[string]bool) {
 	t.Helper()
 	var ents struct {
@@ -378,9 +367,6 @@ func structuredRows(t *testing.T, dir string) (map[string]cell, map[string]map[s
 	return rows, known
 }
 
-// Mục manifest phải khớp NỘI DUNG tệp, không chỉ khớp khoá: quan sát mang đúng lượng, và lý do cách ly
-// thấy được ngay trong ô (ô trống, mã lạ, đơn vị kg, số quá lớn). Tin nhắn và PDF là chữ tự do nên
-// chỉ do bộ nạp đọc, không kiểm ở đây.
 func TestManifestAgreesWithFileContent(t *testing.T) {
 	root := build(t, "functional", 42)
 	checked := 0
@@ -399,7 +385,7 @@ func TestManifestAgreesWithFileContent(t *testing.T) {
 			switch e.Expect {
 			case "observation":
 				if r.unit == "m3" {
-					qty *= 1000 // phiếu ghi theo khối: 1,2 m3 → 1200 L
+					qty *= 1000
 				}
 				want, _ := strconv.ParseFloat(e.ValueL, 64)
 				if err != nil || (r.unit != "L" && r.unit != "m3") || !known[ns[file]][r.code] || qty != want {
@@ -429,7 +415,6 @@ func TestManifestAgreesWithFileContent(t *testing.T) {
 	}
 }
 
-// Đối chứng cho phép so tập khoá: bớt một khoá hay thêm một khoá thừa đều phải bị bắt.
 func TestKeyComparerCatchesDrift(t *testing.T) {
 	root := build(t, "functional", 42)
 	files := tenantKeys(t, filepath.Join(root, "abc-infra"))
@@ -488,7 +473,6 @@ func TestGoldenCases(t *testing.T) {
 		t.Errorf("hàng R-016 trong xlsx = %q (nguồn phải ghi 1,2 m3)", got)
 	}
 
-	// Bốn bản ghi bẩn: lý do đúng, và tệp render ĐÚNG như raw gợi ý.
 	dirty := map[string]struct{ reason, row string }{
 		"R-021": {"missing_value", "R-021,PX-0999,EX-03,2026-10-19,,L"},
 		"R-022": {"unknown_entity", "R-022,PX-0998,EX-99,2026-10-19,500,L"},
@@ -516,7 +500,6 @@ func TestGoldenCases(t *testing.T) {
 		t.Errorf("canary chỉ được có R-B01 trong phiếu kho, có %v", got)
 	}
 
-	// Tin nhắn: ngày quan sát = ngày của sent_at theo +07:00; text = raw.
 	msgs := readJSONL(t, filepath.Join(root, "abc-infra", "messages.jsonl"))
 	if len(msgs) != 3 || msgs[0]["text"] != "máy 03 sáng 2k" || !strings.HasPrefix(msgs[0]["sent_at"], "2026-10-19T") || !strings.HasSuffix(msgs[0]["sent_at"], "+07:00") {
 		t.Errorf("messages.jsonl = %v", msgs)
@@ -538,7 +521,6 @@ func TestPDFVietnameseReadable(t *testing.T) {
 	}
 }
 
-// Tệp không có bản ghi vẫn phải tạo: chỉ header, hoặc [] / rỗng / {}.
 func TestEmptyFilesStillCreated(t *testing.T) {
 	dir := filepath.Join(build(t, "functional", 42), "def-build")
 	for f, header := range map[string]string{
@@ -565,8 +547,6 @@ func TestEmptyFilesStillCreated(t *testing.T) {
 	}
 }
 
-// Dữ liệu nền: 40 thiết bị FX thuộc 4 dự án nền riêng × các ngày của cửa sổ 30 ngày trừ ngày của
-// world, ERP khoảng 50% ngày lệch 0–20 L, lỗi bơm theo tỉ lệ, và không chạm thiết bị hay ngày của world.
 func TestBaseData(t *testing.T) {
 	root := build(t, "functional", 42)
 	dir := filepath.Join(root, "abc-infra")
@@ -612,14 +592,13 @@ func TestBaseData(t *testing.T) {
 	}
 	for _, e := range ents.Equipment {
 		if !strings.HasPrefix(e.ID, "FX-") {
-			want[e.Project]-- // thiết bị world vẫn ở đúng dự án của nó
+			want[e.Project]--
 		}
 	}
 	if want["PRJ-A"] != 0 || want["PRJ-B"] != 0 {
 		t.Errorf("thiết bị của world không còn ở đúng PRJ-A / PRJ-B: %v", want)
 	}
 
-	// Ngày của world.yaml; cửa sổ functional là 2026-09-21…2026-10-20 (30 ngày).
 	worldDates := map[string]bool{"2026-09-15": true, "2026-09-20": true, "2026-09-22": true, "2026-10-19": true, "2026-10-20": true}
 	days := 0
 	for d := time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC); !d.After(time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC)); d = d.AddDate(0, 0, 1) {
@@ -633,7 +612,7 @@ func TestBaseData(t *testing.T) {
 
 	m := readManifest(t, root)
 	reasons, slips, erps, sensors := map[string]int{}, 0, 0, 0
-	slipQty := map[string]int{} // "FX-001|2026-10-19" → lượng phiếu sạch
+	slipQty := map[string]int{}
 	for _, r := range m.Records {
 		if r.WorldID != "" || r.Tenant != "abc-infra" {
 			continue
@@ -679,7 +658,7 @@ func TestBaseData(t *testing.T) {
 	for _, r := range erp {
 		id, ok := erpAsset[r["asset_id"]]
 		if !ok {
-			continue // ERP của world
+			continue
 		}
 		if r["material"] != "DIESEL" || r["uom"] != "L" {
 			t.Errorf("ERP nền sai material/uom: %v", r)
@@ -697,8 +676,6 @@ func TestBaseData(t *testing.T) {
 	}
 }
 
-// Hồ sơ smoke: cùng seed vẫn ra cùng byte ở quy mô lớn, đủ cỡ, và tỉ lệ lỗi bơm đúng như đã ghi
-// (2% thiếu lượng, 1% mã lạ, 0,5% đơn vị kg trên phiếu kho nền).
 func TestSmokeProfile(t *testing.T) {
 	if testing.Short() {
 		t.Skip("hồ sơ smoke ghi ≈ 90 MB mỗi lần; bỏ qua khi chạy -short")
@@ -730,7 +707,7 @@ func TestSmokeProfile(t *testing.T) {
 	if total < 300000 {
 		t.Errorf("smoke chỉ có %d bản ghi, cần ≥ 300.000", total)
 	}
-	slips := 400 * 360 // 400 thiết bị × (365 ngày trừ 5 ngày của world)
+	slips := 400 * 360
 	for reason, per10000 := range map[string][2]int{"missing_value": {150, 250}, "unknown_entity": {75, 125}, "unit_dimension": {38, 62}} {
 		if n := reasons[reason]; n*10000 < per10000[0]*slips || n*10000 > per10000[1]*slips {
 			t.Errorf("smoke: lỗi %s %d/%d phiếu nằm ngoài %d–%d phần vạn", reason, n, slips, per10000[0], per10000[1])
@@ -738,8 +715,6 @@ func TestSmokeProfile(t *testing.T) {
 	}
 }
 
-// Dữ liệu nền không được làm lệch tổng theo dự án của world: không bản ghi nền nào thuộc dự án của
-// world, nên "Cầu A tháng 9" vẫn đúng 3.500 + 1.100 + 800 = 5.400 L như world.yaml.
 func TestBaseDataLeavesWorldProjectTotalsUntouched(t *testing.T) {
 	root := build(t, "functional", 42)
 	var ents struct {
@@ -799,7 +774,7 @@ func TestVariants(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(dir, "entities.json")); err != nil {
 				t.Errorf("%s: thiếu entities.json trong thư mục biến thể", f)
 			}
-			// Mỗi thư mục biến thể chứa đúng MỘT bản ghi, theo bố cục chuẩn.
+
 			n := len(tenantKeys(t, dir))
 			switch filepath.Base(p) {
 			case "warehouse.json":

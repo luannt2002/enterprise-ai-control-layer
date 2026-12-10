@@ -11,8 +11,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// TestPGAuthStoreFullSSOLifecycle kiểm chứng toàn bộ luồng 1.1.1 trên PostgreSQL THẬT
-// (migration 0012 → UpsertUser → Login → Thin JWT → Authenticate qua auth_sessions → Delegate AI Agent → Logout thu hồi tức thì).
 func TestPGAuthStoreFullSSOLifecycle(t *testing.T) {
 	adminDSN := os.Getenv("EAIS_ADMIN_DSN")
 	appDSN := os.Getenv("EAIS_APP_DSN")
@@ -73,12 +71,10 @@ func TestPGAuthStoreFullSSOLifecycle(t *testing.T) {
 	}
 	jwtAuth := auth.NewJWTAuthenticator(signer, st)
 
-	// 1. Sai mật khẩu → ErrUnauthenticated
 	if _, err := sso.Login(ctx, auth.SSOLoginRequest{Email: email, Password: "wrong"}); !errors.Is(err, auth.ErrUnauthenticated) {
 		t.Fatalf("sai password phải trả ErrUnauthenticated, nhận: %v", err)
 	}
 
-	// 2. Đăng nhập thành công trên PostgreSQL → lưu auth_sessions + cấp Thin JWT
 	loginResp, err := sso.Login(ctx, auth.SSOLoginRequest{Email: email, Password: "PG#Secret2026"})
 	if err != nil {
 		t.Fatalf("Login PG: %v", err)
@@ -87,7 +83,6 @@ func TestPGAuthStoreFullSSOLifecycle(t *testing.T) {
 		t.Fatalf("Principal sau login PG sai: %+v", loginResp.Principal)
 	}
 
-	// 3. Xác thực Thin JWT đọc ngược từ bảng auth_sessions trong PostgreSQL
 	pr, err := jwtAuth.Authenticate(ctx, loginResp.AccessToken)
 	if err != nil {
 		t.Fatalf("Authenticate PG: %v", err)
@@ -96,7 +91,6 @@ func TestPGAuthStoreFullSSOLifecycle(t *testing.T) {
 		t.Fatalf("Principal từ auth_sessions PG sai: %+v", pr)
 	}
 
-	// 4. Ủy quyền AI Agent → lưu phiên riêng trong auth_sessions
 	delResp, err := sso.DelegateToAgent(ctx, pr, auth.DelegateRequest{
 		AgentID:    "agent-fin-copilot",
 		Scopes:     []string{"metrics.read"},
@@ -113,7 +107,6 @@ func TestPGAuthStoreFullSSOLifecycle(t *testing.T) {
 		t.Fatalf("Agent Principal từ PG sai: %+v", agentPr)
 	}
 
-	// 5. Logout thu hồi tức thì trên PostgreSQL → gọi lại Authenticate phải lỗi
 	if err := sso.Logout(ctx, loginResp.AccessToken); err != nil {
 		t.Fatalf("Logout PG: %v", err)
 	}

@@ -11,7 +11,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-// nhungHong: như nhungDem nhưng lời gọi thứ hongTu trở đi lỗi (hongTu = 0: không lỗi) — hạn mức theo phút cạn giữa chừng.
 type nhungHong struct {
 	*nhungDem
 	goi, hongTu int
@@ -25,7 +24,6 @@ func (e *nhungHong) Embed(ctx context.Context, texts []string, q bool) ([][]floa
 	return e.nhungDem.Embed(ctx, texts, q)
 }
 
-// Nhúng đứt giữa chừng (D-RAG-09): phần đã nhúng được GHI ngay, lần chạy lại chỉ gửi phần còn thiếu — không trả tiền nhúng lại cả kho.
 func TestNhungGhiTungPhanPG(t *testing.T) {
 	admin, app := EnvDSN()
 	if admin == "" || app == "" {

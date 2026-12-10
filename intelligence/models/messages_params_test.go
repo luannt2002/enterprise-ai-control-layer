@@ -16,13 +16,10 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-// okReply là câu trả lời hợp lệ của máy chủ giả: JSON answer + id bằng chứng.
 const okReply = `{"content":[{"type":"text","text":"{\"answer\": \"Lập biên bản trong vòng 24 giờ.\", \"evidence_ids\": [\"SOP#0\"]}"}],"usage":{"input_tokens":10,"output_tokens":5}}`
 
 var paramsReq = Request{Question: "Biên bản lập trong bao lâu?", Evidence: []contracts.Evidence{{ID: "SOP#0", Text: "Lập biên bản trong vòng 24 giờ."}}}
 
-// rawBodies dựng máy chủ giả ghi lại thân từng yêu cầu dưới dạng map (để thấy khoá nào có mặt) và
-// trả lời theo hàm reply.
 func rawBodies(t *testing.T, reply func(body map[string]any) (int, string)) (*httptest.Server, *[]map[string]any) {
 	t.Helper()
 	var got []map[string]any
@@ -41,8 +38,6 @@ func rawBodies(t *testing.T, reply func(body map[string]any) (int, string)) (*ht
 	return srv, &got
 }
 
-// Mặc định KHÔNG gửi tham số sampling nào: model hiện hành trả 400 với mọi temperature / top_p /
-// top_k khác mặc định (ADR-0005 §1), nên client gửi "temperature": 0 là hỏng mọi lời gọi.
 func TestMessagesMacDinhKhongGuiSampling(t *testing.T) {
 	srv, got := rawBodies(t, func(map[string]any) (int, string) { return http.StatusOK, okReply })
 	m := &Messages{Provider: ProtocolMessages, BaseURL: srv.URL, APIKey: "k", Model: "m", MaxTokens: 64}
@@ -56,7 +51,6 @@ func TestMessagesMacDinhKhongGuiSampling(t *testing.T) {
 	}
 }
 
-// Provider từ chối temperature (như model hiện hành): client cấu hình mặc định vẫn trả lời được.
 func TestMessagesProviderTuChoiTemperature(t *testing.T) {
 	srv, _ := rawBodies(t, func(b map[string]any) (int, string) {
 		if _, ok := b["temperature"]; ok {
@@ -71,9 +65,6 @@ func TestMessagesProviderTuChoiTemperature(t *testing.T) {
 	}
 }
 
-// Tham số đã cấu hình được gửi đúng hình dạng của API (tài liệu nhà cung cấp, tra 20/10/2026):
-// temperature là số (kể cả 0 — con trỏ khác nil), thinking = {"type": …}, effort nằm trong
-// output_config. Provider NHẬN temperature thì client vẫn gửi được khi được cấu hình.
 func TestMessagesGuiThamSoDaCauHinh(t *testing.T) {
 	srv, got := rawBodies(t, func(map[string]any) (int, string) { return http.StatusOK, okReply })
 	zero := 0.0
@@ -99,8 +90,6 @@ func TestMessagesGuiThamSoDaCauHinh(t *testing.T) {
 	}
 }
 
-// Lỗi tạm (429, 5xx) được thử lại có lùi, mỗi lần gửi đều có vết; Calls đếm MỘT lời gọi logic.
-// Lỗi cấu hình (4xx khác) không thử lại. Hết lượt thử thì trả lỗi đúng nhãn của lần cuối.
 func TestMessagesThuLai(t *testing.T) {
 	seq := []int{http.StatusTooManyRequests, http.StatusServiceUnavailable, http.StatusOK}
 	n := 0
@@ -131,20 +120,17 @@ func TestMessagesThuLai(t *testing.T) {
 		}
 	}
 
-	// 400: không thử lại dù còn lượt.
 	seq, n, traces = []int{http.StatusBadRequest}, 0, nil
 	if _, err := m.Generate(context.Background(), paramsReq); contracts.FaultOf(err) != contracts.FaultCode || len(traces) != 1 {
 		t.Errorf("400: muốn lỗi cấu hình sau 1 lần gửi, được %v sau %d lần", err, len(traces))
 	}
 
-	// 503 mãi: 1 + MaxRetries lần gửi rồi trả lỗi "không phục vụ được".
 	seq, n, traces = []int{http.StatusServiceUnavailable}, 0, nil
 	if _, err := m.Generate(context.Background(), paramsReq); contracts.FaultOf(err) != contracts.ThirdParty(ProtocolMessages, contracts.KindUnavailable) || len(traces) != 3 {
 		t.Errorf("503 mãi: muốn lỗi Unavailable sau 3 lần gửi, được %v sau %d lần", err, len(traces))
 	}
 }
 
-// Cấu hình sai bị chặn lúc khởi động; ConfigFromEnv đọc đủ biến mới, thử lại mặc định 2.
 func TestNewKiemThamSo(t *testing.T) {
 	base := Config{Provider: ProtocolMessages, Model: "m", APIKey: "k", BaseURL: "https://api.example.com"}
 	for _, c := range []Config{
@@ -176,8 +162,6 @@ func TestNewKiemThamSo(t *testing.T) {
 	}
 }
 
-// Thời gian lùi nhân đôi mỗi lần thử lại, có trần, và không tràn số với số lần thử lớn (bản soát mã: S4,
-// M24). Trước đây lần thử thứ 35 tràn thành số âm, tức bắn ngay.
 func TestBackoffDoublesWithCap(t *testing.T) {
 	for _, c := range []struct {
 		base    time.Duration
@@ -203,8 +187,6 @@ func TestBackoffDoublesWithCap(t *testing.T) {
 	}
 }
 
-// Huỷ ctx trong lúc chờ lùi: trả ngay, lỗi gói đúng ctx.Err() để errors.Is nhận ra huỷ / quá hạn (bản soát
-// mã: S4, M23b); không gửi thêm lần nào.
 func TestBackoffStopsOnContextCancel(t *testing.T) {
 	n, waits := 0, 0
 	srv, _ := rawBodies(t, func(map[string]any) (int, string) { n++; return http.StatusServiceUnavailable, `{}` })
@@ -212,21 +194,19 @@ func TestBackoffStopsOnContextCancel(t *testing.T) {
 	m := &Messages{Provider: ProtocolMessages, BaseURL: srv.URL, APIKey: "k", Model: "m", MaxTokens: 64, MaxRetries: 5, Backoff: time.Hour,
 		sleep: func(c context.Context, _ time.Duration) error { waits++; cancel(); return c.Err() }}
 	_, err := m.Generate(ctx, paramsReq)
-	// Đếm cả số lần chờ: nếu bỏ qua lỗi huỷ, vòng lặp vẫn thử tiếp (lần gửi sau hỏng ngay ở tầng
-	// truyền tải nên máy chủ không thấy) — chỉ số lần chờ lộ ra điều đó.
+
 	if !errors.Is(err, context.Canceled) || n != 1 || waits != 1 {
 		t.Errorf("huỷ ctx khi chờ: lỗi %v (errors.Is Canceled = %v), %d lần gửi, %d lần chờ; muốn Canceled sau đúng 1 lần gửi, 1 lần chờ", err, errors.Is(err, context.Canceled), n, waits)
 	}
 }
 
-// C-18 (soát lượt 2): khoá chỉ được gửi qua https, hoặc http tới loopback (máy chủ giả khi chạy khô).
 func TestNewChiNhanHTTPSHoacLoopback(t *testing.T) {
 	for url, ok := range map[string]bool{
 		"https://api.example.com": true, "http://127.0.0.1:25480": true, "http://localhost:8080": true, "http://[::1]:9": true,
 		"http://example.com": false, "http://10.0.0.5:8080": false, "ftp://127.0.0.1": false,
-		// thông tin xác thực trong URL sẽ bị ghi nguyên văn vào manifest.json của bằng chứng (soát C2, F-11)
+
 		"https://user:pw@api.example.com": false, "http://nguoidung:matkhau@127.0.0.1:25490": false, "https://user@api.example.com": false,
-		// tên máy không phân biệt hoa thường
+
 		"http://LOCALHOST:25490": true,
 	} {
 		_, err := New(Config{Provider: ProtocolMessages, Model: "m", APIKey: "k", BaseURL: url})
@@ -236,7 +216,6 @@ func TestNewChiNhanHTTPSHoacLoopback(t *testing.T) {
 	}
 }
 
-// Từ chối URL có thông tin xác thực mà không in lại mật khẩu trong thông báo lỗi (soát C2, F-11).
 func TestLoiEndpointKhongInMatKhau(t *testing.T) {
 	_, err := New(Config{Provider: ProtocolMessages, Model: "m", APIKey: "k", BaseURL: "http://nguoidung:matkhau-bi-mat@127.0.0.1:25490"})
 	if err == nil {
@@ -247,7 +226,6 @@ func TestLoiEndpointKhongInMatKhau(t *testing.T) {
 	}
 }
 
-// C-18: không đi theo chuyển hướng HTTP — khoá không được gửi lại tới đích khác.
 func TestKhongTheoChuyenHuong(t *testing.T) {
 	var keyAtTarget atomic.Int64
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -274,7 +252,6 @@ func TestKhongTheoChuyenHuong(t *testing.T) {
 	}
 }
 
-// C-18: EAIS_MODEL_MAX_TOKENS hỏng là lỗi cấu hình, không bị bỏ im lặng về mặc định.
 func TestMaxTokensHongLaLoi(t *testing.T) {
 	for _, v := range []string{"abc", "-5", "0"} {
 		t.Setenv("EAIS_MODEL_PROVIDER", ProtocolMessages)
@@ -288,8 +265,6 @@ func TestMaxTokensHongLaLoi(t *testing.T) {
 	}
 }
 
-// Thông báo lỗi chỉ in scheme://host của endpoint bị từ chối: khoá đặt trong path / query / fragment của URL (gateway kiểu
-// "?api_key=…") không được ra log (soát C3, C3-08; F-11 mới bỏ phần user:pass@).
 func TestLoiEndpointChiInSchemeVaHost(t *testing.T) {
 	for _, u := range []string{"http://gateway.example.com/v1?api_key=BIMAT123", "http://gateway.example.com/BIMAT123/", "http://gateway.example.com/v1#BIMAT123"} {
 		_, err := New(Config{Provider: ProtocolMessages, Model: "m", APIKey: "k", BaseURL: u})
@@ -302,12 +277,10 @@ func TestLoiEndpointChiInSchemeVaHost(t *testing.T) {
 	}
 }
 
-// Lỗi truyền tải (không kết nối được, hết giờ) của net/http mang URL ĐẦY ĐỦ của yêu cầu: khoá đặt trong path / query / fragment của
-// endpoint không được ra thông báo lỗi hay bản ghi lần gửi (Trace → raw-runs.jsonl, ket-qua.md của g7run) — soát fd4d19c + 246eabb, F6.
 func TestLoiTruyenTaiKhongInBiMatTrongURL(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	host := srv.URL
-	srv.Close() // máy chủ đã đóng: mọi lần gửi lỗi kết nối
+	srv.Close()
 	g, err := New(Config{Provider: ProtocolMessages, Model: "m", APIKey: "khoa-gia", BaseURL: host + "/BIMATPATH/?api_key=BIMATQUERY#BIMATFRAG"})
 	if err != nil {
 		t.Fatal(err)
@@ -328,8 +301,6 @@ func TestLoiTruyenTaiKhongInBiMatTrongURL(t *testing.T) {
 	}
 }
 
-// Biến model chuẩn là EAIS_MODEL_*; biến cùng tên tiền tố EACL_MODEL_* (tên dùng 21/10/2026 trước D-RM-02, D-G7-8 dặn đặt
-// khoá ở đó) chỉ được đọc khi biến EAIS_ KHÔNG được đặt — đặt EAIS_ (kể cả rỗng) luôn thắng.
 func TestConfigFromEnvTienToTuongThich(t *testing.T) {
 	for _, k := range []string{"EAIS_MODEL_PROVIDER", "EAIS_MODEL", "EAIS_MODEL_API_KEY", "EACL_MODEL_PROVIDER", "EACL_MODEL", "EACL_MODEL_API_KEY"} {
 		t.Setenv(k, "")

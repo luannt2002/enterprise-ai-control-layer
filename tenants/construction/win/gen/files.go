@@ -12,12 +12,10 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-// create mở tệp ghi mới (cắt nội dung cũ) với quyền 0644 cho mọi tệp đầu ra.
 func create(path string) (*os.File, error) {
 	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 }
 
-// csvFile ghi CSV theo từng dòng; lỗi ghi được giữ lại và trả ở close.
 type csvFile struct {
 	f *os.File
 	w *csv.Writer
@@ -33,7 +31,7 @@ func newCSV(path string, header []string) (*csvFile, error) {
 	return c, nil
 }
 
-func (c *csvFile) row(cols ...string) { _ = c.w.Write(cols) } // lỗi nằm trong c.w.Error()
+func (c *csvFile) row(cols ...string) { _ = c.w.Write(cols) }
 
 func (c *csvFile) close() error {
 	c.w.Flush()
@@ -44,12 +42,10 @@ func (c *csvFile) close() error {
 	return err
 }
 
-// jsonArray ghi mảng JSON mỗi phần tử một dòng (hợp lệ JSON, ghi được hàng trăm nghìn phần tử mà
-// không giữ hết trong bộ nhớ). prefix/suffix bọc quanh mảng, dùng cho manifest.json.
 type jsonArray struct {
 	f      *os.File
-	out    bytes.Buffer // phần chờ ghi xuống đĩa
-	one    bytes.Buffer // phần tử đang mã hoá
+	out    bytes.Buffer
+	one    bytes.Buffer
 	enc    *json.Encoder
 	suffix string
 	n      int
@@ -83,7 +79,7 @@ func (j *jsonArray) add(v any) {
 	j.out.WriteString("\n")
 	j.out.Write(bytes.TrimRight(j.one.Bytes(), "\n"))
 	j.n++
-	if j.out.Len() > 1<<16 { // xả định kỳ để bộ nhớ không phình
+	if j.out.Len() > 1<<16 {
 		j.flush()
 	}
 }
@@ -108,7 +104,6 @@ func (j *jsonArray) close() error {
 	return err
 }
 
-// writeJSON ghi một giá trị JSON thụt lề; không escape HTML để chữ <, >, & giữ nguyên.
 func writeJSON(path string, v any) error {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -120,7 +115,6 @@ func writeJSON(path string, v any) error {
 	return os.WriteFile(path, buf.Bytes(), 0o644)
 }
 
-// writeJSONL ghi mỗi phần tử một dòng; không có phần tử thì tệp rỗng (JSONL không có header).
 func writeJSONL[T any](path string, rows []T) error {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -133,7 +127,6 @@ func writeJSONL[T any](path string, rows []T) error {
 	return os.WriteFile(path, buf.Bytes(), 0o644)
 }
 
-// writeCSVRows ghi CSV nhỏ từ bộ nhớ.
 func writeCSVRows(path string, header []string, rows [][]string) error {
 	c, err := newCSV(path, header)
 	if err != nil {
@@ -145,8 +138,6 @@ func writeCSVRows(path string, header []string, rows [][]string) error {
 	return c.close()
 }
 
-// writeXLSX ghi một sheet; MỌI ô là chuỗi, đúng "như nguồn ghi" (ngày YYYY-MM-DD, "1,2" không bị
-// Excel hiểu thành số). excelize giữ ngày tạo cố định và xếp tệp trong zip theo tên nên byte ổn định.
 func writeXLSX(path, sheet string, header []string, rows [][]string) error {
 	x := excelize.NewFile()
 	defer x.Close()
@@ -173,7 +164,6 @@ func writeXLSX(path, sheet string, header []string, rows [][]string) error {
 	return os.WriteFile(path, buf.Bytes(), 0o644)
 }
 
-// fontDir là thư mục chứa DejaVuSans.ttf (font có tiếng Việt, ≈, ³). Đổi bằng WIN_FONT_DIR.
 func fontDir() string {
 	if d := os.Getenv("WIN_FONT_DIR"); d != "" {
 		return d
@@ -181,15 +171,13 @@ func fontDir() string {
 	return "/usr/share/fonts/truetype/dejavu"
 }
 
-// writePDF ghi báo cáo ngày: dòng đầu là tiêu đề, mỗi dòng sau là "<n>. <raw>". Ngày tạo/sửa đặt cố
-// định, bỏ nén và sắp danh mục để cùng đầu vào ra cùng byte.
 func writePDF(path, heading string, lines []string, stamp time.Time) error {
 	pdf := fpdf.New("P", "mm", "A4", fontDir())
 	pdf.SetCompression(false)
 	pdf.SetCatalogSort(true)
 	pdf.SetCreationDate(stamp)
 	pdf.SetModificationDate(stamp)
-	pdf.AddUTF8Font("DejaVu", "", "DejaVuSans.ttf") // chỉ tên tệp: fpdf tự ghép với fontDir
+	pdf.AddUTF8Font("DejaVu", "", "DejaVuSans.ttf")
 	pdf.SetFont("DejaVu", "", 12)
 	pdf.AddPage()
 	for _, l := range append([]string{heading}, lines...) {

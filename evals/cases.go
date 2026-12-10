@@ -1,7 +1,3 @@
-// Package evals nạp và kiểm bộ ca kiểm thử của tenant (docs/CONVENTIONS.md §5).
-//
-// Bộ ca theo hợp đồng này (tenants/*/evals/cases.yaml) mới được kiểm hình dạng, chưa chạy qua pipeline: tệp này bảo đảm bộ ca
-// là DỮ LIỆU máy đọc được và đúng hợp đồng. Bộ ca không ai kiểm thì chỉ là văn xuôi. Ca WIN chạy qua pipeline ở runner.go (RunWin).
 package evals
 
 import (
@@ -14,8 +10,6 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Keys là 23 khoá bắt buộc của một ca, theo thứ tự trong CONVENTIONS §5. Khoá không áp dụng
-// thì ghi null, không được xoá.
 var Keys = []string{"id", "tenant", "domain", "business_process", "scenario", "entry_type", "category",
 	"input", "preconditions", "sources", "expected_route", "expected_tools", "expected_context",
 	"expected_output_properties", "expected_state", "must_not_do", "business_rules", "permissions",
@@ -36,12 +30,10 @@ func setOf(xs ...string) map[string]bool {
 	return m
 }
 
-// Case là một ca đã nạp, giữ dạng khoá → giá trị để kiểm được cả khoá thiếu lẫn khoá lạ.
 type Case map[string]any
 
 func (c Case) str(key string) string { s, _ := c[key].(string); return s }
 
-// Load đọc tệp ca: một danh sách YAML các ca.
 func Load(path string) ([]Case, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -54,7 +46,6 @@ func Load(path string) ([]Case, error) {
 	return cases, nil
 }
 
-// Validate trả MỌI lỗi hợp đồng của bộ ca thuộc một tenant (rỗng = đạt).
 func Validate(cases []Case, tenant string) []string {
 	var out []string
 	bad := func(i int, c Case, format string, a ...any) {
@@ -110,7 +101,6 @@ func Validate(cases []Case, tenant string) []string {
 	return out
 }
 
-// Categories đếm số ca theo category (để báo cáo độ phủ, không phải cổng).
 func Categories(cases []Case) map[string]int {
 	m := map[string]int{}
 	for _, c := range cases {

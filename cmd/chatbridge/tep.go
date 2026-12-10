@@ -1,9 +1,5 @@
 package main
 
-// Đường TỆP (attachments kind=file): tải tệp người hỏi gửi rồi rút CHỮ (docx, xlsx, pdf có lớp chữ, văn bản thuần) để đưa model. Chống SSRF như ảnh
-// (host khớp hậu tố FILE_HOSTS, https 443, IP sau phân giải phải công khai) — khác ảnh ở chỗ được theo chuyển hướng (máy chủ tệp của ứng dụng chat
-// chuyển 2 bước qua host khác), mỗi bước phải lại khớp FILE_HOSTS. Byte chỉ nằm trong bộ nhớ.
-
 import (
 	"archive/zip"
 	"bytes"
@@ -30,19 +26,17 @@ import (
 const (
 	fileFetchTimeout = 60 * time.Second
 	maxFileRedirects = 3
-	maxZipEntryBytes = 40 << 20 // trần byte giải nén mỗi phần trong docx / xlsx (chống zip bomb)
-	maxFileRunes     = 60_000   // trần ký tự chữ của cả lượt đưa model
-	maxFileImages    = 20       // trần số ảnh dán trong tệp gửi model (cộng trần byte / điểm ảnh của đường ảnh)
-	// fileRecentWindow: tệp relation "recent" gửi trong chừng này trước câu hỏi thì tính (người hỏi gửi tệp, gõ vài câu rồi mới gọi bot). Rộng hơn ảnh vì
-	// tệp hiếm và câu hỏi sau tệp thường về tệp.
+	maxZipEntryBytes = 40 << 20
+	maxFileRunes     = 60_000
+	maxFileImages    = 20
+
 	fileRecentWindow = contextWindow
 )
 
-// fileFailReply: câu trả khi không tải / không đọc được tệp (tên tệp, lỗi ngắn — không URL). Không bao giờ trả lời như thể không có tệp.
 const fileFailReply = "Em chưa đọc được tệp «%s» (%v). Anh/chị gửi lại dạng docx, xlsx hoặc pdf có chữ, hoặc dán nội dung giúp em nhé."
 
 type fileFetcher struct {
-	img    *imageFetcher // dùng lại hostOK + allow (IP công khai)
+	img    *imageFetcher
 	max    int64
 	client *http.Client
 }
@@ -75,7 +69,6 @@ func (f *fileFetcher) urlOK(u *url.URL) error {
 	return nil
 }
 
-// get tải một tệp, tối đa f.max byte. Lỗi không mang URL.
 func (f *fileFetcher) get(ctx context.Context, raw string) ([]byte, error) {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -108,14 +101,12 @@ func (f *fileFetcher) get(ctx context.Context, raw string) ([]byte, error) {
 	return b, nil
 }
 
-// extractText rút chữ theo NỘI DUNG (không tin đuôi tên tệp): zip ⇒ docx / xlsx, %PDF ⇒ pdftotext, UTF-8 hợp lệ ⇒ văn bản thuần. docx trả thêm ảnh
-// dán trong tệp theo thứ tự xuất hiện (chữ có dấu [ẢNH n] tại chỗ ảnh).
 func extractText(ctx context.Context, b []byte) (string, [][]byte, error) {
 	s, err := extractPlain(ctx, b)
 	if err != nil || !bytes.HasPrefix(b, []byte("PK\x03\x04")) {
 		return s, nil, err
 	}
-	zr, _ := zip.NewReader(bytes.NewReader(b), int64(len(b))) // extractPlain đã mở được
+	zr, _ := zip.NewReader(bytes.NewReader(b), int64(len(b)))
 	return docxImages(zr, s)
 }
 
@@ -152,8 +143,6 @@ func extractPlain(ctx context.Context, b []byte) (string, error) {
 	return "", errors.New("loại tệp chưa đọc được (chỉ docx, xlsx, pdf có chữ, văn bản)")
 }
 
-// docxImages thay dấu ảnh (\x00rId\x00, docxText) bằng [ẢNH n] và trả ảnh jpeg / png / webp / gif theo đúng thứ tự đó (tối đa maxFileImages);
-// ảnh loại khác (emf…) hay quá trần thành [ẢNH: không gửi được].
 func docxImages(zr *zip.Reader, s string) (string, [][]byte, error) {
 	target := map[string]string{}
 	if f := zipPart(zr, "word/_rels/document.xml.rels"); f != nil {
@@ -221,7 +210,6 @@ func openPart(f *zip.File) (io.ReadCloser, error) {
 	}{io.LimitReader(rc, maxZipEntryBytes), rc}, nil
 }
 
-// docxText: chữ trong w:t; hết đoạn (w:p) xuống dòng, w:tab / w:br như tab / xuống dòng, hết ô bảng (w:tc) chèn " | ".
 func docxText(f *zip.File) (string, error) {
 	rc, err := openPart(f)
 	if err != nil {
@@ -242,7 +230,7 @@ func docxText(f *zip.File) (string, error) {
 		switch t := tok.(type) {
 		case xml.StartElement:
 			switch t.Name.Local {
-			case "blip": // ảnh dán: <a:blip r:embed="rIdN"/> — docxImages thay bằng [ẢNH n]
+			case "blip":
 				for _, at := range t.Attr {
 					if at.Name.Local == "embed" {
 						sb.WriteString("\x00" + at.Value + "\x00")
@@ -272,7 +260,6 @@ func docxText(f *zip.File) (string, error) {
 	}
 }
 
-// xlsxText: mỗi trang tính một khối "[Trang <tệp>]", mỗi hàng một dòng, ô ngăn bằng tab; ô kiểu chuỗi dùng chung (t="s") tra sharedStrings.
 func xlsxText(zr *zip.Reader) (string, error) {
 	var shared []string
 	if f := zipPart(zr, "xl/sharedStrings.xml"); f != nil {
@@ -375,7 +362,6 @@ func walkXML(f *zip.File, fn func(*xml.Decoder, xml.StartElement) error) error {
 	}
 }
 
-// fileAttachments: tệp (kind=file) của lượt, cũ → mới. "quoted" / "self" luôn tính; "recent" khi gửi trong fileRecentWindow trước câu hỏi.
 func (in inbound) fileAttachments() []attachment {
 	var out []attachment
 	for _, a := range in.Attachments {
@@ -393,7 +379,6 @@ func (in inbound) fileAttachments() []attachment {
 	return out
 }
 
-// truncateRunes cắt s còn n ký tự, báo đã cắt.
 func truncateRunes(s string, n int) (string, bool) {
 	if utf8.RuneCountInString(s) <= n {
 		return s, false
@@ -402,11 +387,10 @@ func truncateRunes(s string, n int) (string, bool) {
 	return string(r[:n]), true
 }
 
-// fileImageURIs nối ảnh dán trong tệp (data URI) vào uris, giữ chung trần maxImagePixels điểm ảnh và maxBytes byte của cả lượt với ảnh chat.
 func fileImageURIs(uris []string, imgs [][]byte, maxBytes int64) ([]string, error) {
 	var px, n int64
 	for _, u := range uris {
-		n += int64(len(u)) * 3 / 4 // ước byte gốc từ base64 — đủ cho trần
+		n += int64(len(u)) * 3 / 4
 	}
 	for i, b := range imgs {
 		mt := http.DetectContentType(b)

@@ -6,13 +6,11 @@ import (
 	"os"
 	"strings"
 
-	"github.com/luannt2002/enterprise-ai-control-layer/core/auth"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/policy"
 	"go.yaml.in/yaml/v3"
 )
 
-// worldFile là phần của world.yaml mà ứng dụng cần: ngày tham chiếu (đồng hồ "world") và principal của từng tenant (token dev + danh bạ mock SSO).
 type worldFile struct {
 	ReferenceDate string `yaml:"reference_date"`
 	Tenants       []struct {
@@ -43,11 +41,8 @@ func loadWorld(path string) (worldFile, error) {
 	return w, nil
 }
 
-// devTokenPrefix mở đầu mọi token dev. Token dev là THÔNG TIN CÔNG KHAI suy ra từ world.yaml (không phải bí mật): chỉ dùng được khi
-// chạy với -dev, và -dev chỉ nghe loopback.
 const devTokenPrefix = "dev-"
 
-// devPrincipals dựng bảng token dev → principal từ world.yaml: token = "dev-<tenant>-<principal>".
 func devPrincipals(w worldFile) (map[string]contracts.Principal, error) {
 	out := map[string]contracts.Principal{}
 	for _, tn := range w.Tenants {
@@ -86,13 +81,6 @@ func devPrincipals(w worldFile) (map[string]contracts.Principal, error) {
 	return out, nil
 }
 
-func bearerToken(header string) (string, bool) { return auth.BearerToken(header) }
-
-// fullAccess báo principal có TOÀN QUYỀN dữ liệu của tenant theo policy của pack: có một vai phạm vi "all" mà nắm MỌI capability
-// pack định nghĩa (hợp capability của mọi vai). Không nêu tên vai hay capability nào — pack khác cho kết quả khác. Hai nơi dùng nó:
-//   - nạp lại dữ liệu (THAY toàn bộ dữ liệu của tenant, nên chỉ vai nắm trọn quyền đọc mới được);
-//   - đọc vết của người khác trong tenant (vết mang câu hỏi, câu trả lời và bằng chứng; người đã đọc được mọi dữ liệu của tenant thì
-//     đọc vết không lộ thêm gì). Người còn lại chỉ đọc được vết của chính mình.
 func fullAccess(pol policy.Policy, pr contracts.Principal) bool {
 	all := map[string]bool{}
 	for _, rd := range pol.Roles {
@@ -109,15 +97,13 @@ func fullAccess(pol policy.Policy, pr contracts.Principal) bool {
 		for _, c := range rd.Capabilities {
 			have[c] = true
 		}
-		if len(have) == len(all) { // vai nắm đủ mọi capability
+		if len(have) == len(all) {
 			return true
 		}
 	}
 	return false
 }
 
-// checkListenAddr từ chối địa chỉ nghe không phải loopback: ở chế độ -dev, token là thông tin công khai nên cổng KHÔNG được mở ra
-// ngoài máy. Chỉ nhận IP loopback tường minh hoặc "localhost"; ":8080" hay "0.0.0.0:8080" (mọi giao diện) bị từ chối.
 func checkListenAddr(addr string) error {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
@@ -129,11 +115,9 @@ func checkListenAddr(addr string) error {
 	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
 		return nil
 	}
-	return fmt.Errorf("địa chỉ nghe %q không phải loopback: chế độ -dev dùng token công khai nên chỉ được nghe 127.0.0.1 / ::1 / localhost", addr)
+	return fmt.Errorf("địa chỉ nghe %q không phải loopback: chế độ -dev chỉ được nghe 127.0.0.1 / ::1 / localhost", addr)
 }
 
-// loopbackHost báo giá trị tiêu đề Host có trỏ về loopback không (chống DNS rebinding: trang web ngoài trỏ tên của nó về 127.0.0.1
-// rồi gọi server dev từ trình duyệt của người dùng sẽ mang Host lạ).
 func loopbackHost(hostHeader string) bool {
 	host := hostHeader
 	if h, _, err := net.SplitHostPort(hostHeader); err == nil {

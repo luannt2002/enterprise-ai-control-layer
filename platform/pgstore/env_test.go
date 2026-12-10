@@ -7,8 +7,6 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-// DSN chuẩn là EAIS_PG_*; biến cùng tên tiền tố EACL_PG_* (tên dùng 21/10/2026 trước D-RM-02) chỉ được đọc khi biến EAIS_
-// KHÔNG được đặt — đặt EAIS_ (kể cả rỗng) luôn thắng. Không cần PG.
 func TestEnvDSNTienToTuongThich(t *testing.T) {
 	for _, k := range []string{"EAIS_PG_ADMIN_DSN", "EAIS_PG_DSN", "EACL_PG_ADMIN_DSN", "EACL_PG_DSN"} {
 		t.Setenv(k, "")

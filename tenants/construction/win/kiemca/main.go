@@ -1,9 +1,3 @@
-// kiemca kiểm ĐỊNH DẠNG các tệp ca WIN mà KHÔNG chạy EAIS và KHÔNG in nội dung ca (câu hỏi, kỳ vọng): dùng cho bộ giữ
-// lại trước khi chạy, vì người viết mã không được đọc kỳ vọng của bộ giữ lại (ADR-0006 §3). In số ca theo lớp hỏng, số ca
-// có kỳ vọng số liệu, và lỗi định dạng (mã ca + tên trường, như evals.ValidateWinSuite). Thoát 0 khi không lỗi, 1 khi có
-// lỗi định dạng, 2 khi không đọc được tệp.
-//
-//	go run ./tenants/construction/win/kiemca -world tenants/construction/win/world.yaml -tenant abc-infra tệp-ca.yaml…
 package main
 
 import (
@@ -24,7 +18,6 @@ func main() {
 	os.Exit(run(os.Stdout, *world, *tenant, flag.Args()))
 }
 
-// worldPrincipals là phần của world.yaml mà việc kiểm định dạng cần: id principal của từng tenant.
 type worldPrincipals struct {
 	Tenants []struct {
 		ID         string `yaml:"id"`

@@ -51,8 +51,21 @@ type Fault struct {
 	Err   error
 }
 
-func (f *Fault) Error() string { return f.Err.Error() }
-func (f *Fault) Unwrap() error { return f.Err }
+func (f *Fault) Error() string {
+	if f == nil {
+		return ""
+	}
+	if f.Err == nil {
+		return f.Label
+	}
+	return f.Err.Error()
+}
+func (f *Fault) Unwrap() error {
+	if f == nil {
+		return nil
+	}
+	return f.Err
+}
 
 // Label gắn nhãn cho err. Lỗi nil trả nil; lỗi đã có nhãn thì giữ nhãn gần nhất —
 // tầng trong biết rõ hơn tầng ngoài ai là người gây lỗi.

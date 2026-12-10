@@ -21,6 +21,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/luannt2002/enterprise-ai-control-layer/core/auth"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/pipeline"
 	"github.com/luannt2002/enterprise-ai-control-layer/execution/commands"
@@ -51,18 +52,34 @@ type counters struct {
 
 // server là lớp HTTP của app. Chỉ GỌI pipeline.Ask.Handle như hiện có: không chỉnh câu trả lời, không thêm luật nào vào luồng hỏi.
 type server struct {
-	app        *app
-	st         store
-	log        *slog.Logger
-	principals map[string]contracts.Principal // token → principal (chế độ dev: suy từ world.yaml)
-	askTimeout time.Duration
-	hostGuard  bool // chế độ dev: Host phải là loopback
-	cnt        counters
-	ingestMu   sync.Mutex
+	app           *app
+	st            store
+	log           *slog.Logger
+	principals    map[string]contracts.Principal // token → principal (chế độ dev: suy từ world.yaml)
+	authenticator auth.Authenticator             // Strategy xác thực Bearer token → Principal (phi-PII)
+	sso           auth.SSOProvider               // Tầng SSO (login, userinfo, token exchange ủy quyền AI agent)
+	askTimeout    time.Duration
+	hostGuard     bool // chế độ dev: Host phải là loopback
+	cnt           counters
+	ingestMu      sync.Mutex
 }
 
 func newServer(a *app, principals map[string]contracts.Principal, log *slog.Logger) *server {
-	return &server{app: a, st: a.st, log: log, principals: principals, askTimeout: 660 * time.Second}
+	return &server{
+		app:           a,
+		st:            a.st,
+		log:           log,
+		principals:    principals,
+		authenticator: auth.NewStaticAuthenticator(principals),
+		askTimeout:    660 * time.Second,
+	}
+}
+
+// withSSO gắn SSOProvider và JWTAuthenticator vào server (định tuyến tường minh: JWT → jwtAuth, non-JWT → fallback).
+func (s *server) withSSO(sso auth.SSOProvider, jwtAuth auth.Authenticator) *server {
+	s.sso = sso
+	s.authenticator = auth.NewTokenRouterAuthenticator(jwtAuth, s.authenticator)
+	return s
 }
 
 // errBody là thân mọi phản hồi lỗi. trace_id chỉ có khi vết của lượt đã lưu bền được.
@@ -94,6 +111,12 @@ type askRequest struct {
 func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
+	if s.sso != nil {
+		mux.HandleFunc("POST /v1/auth/sso/login", s.ssoLogin)
+		mux.HandleFunc("POST /v1/auth/sso/delegate", s.authed(s.ssoDelegate))
+		mux.HandleFunc("POST /v1/auth/sso/logout", s.authed(s.ssoLogout))
+		mux.HandleFunc("GET /v1/auth/userinfo", s.authed(s.ssoUserInfo))
+	}
 	mux.HandleFunc("POST /v1/ask", s.authed(s.ask))
 	mux.HandleFunc("POST /v1/evidence", s.authed(s.evidence))
 	mux.HandleFunc("POST /v1/ingest", s.authed(s.ingest))
@@ -167,17 +190,85 @@ func (s *server) authed(h func(http.ResponseWriter, *http.Request, contracts.Pri
 	return func(w http.ResponseWriter, r *http.Request) {
 		reason := "thiếu hoặc sai dạng tiêu đề Authorization"
 		if tok, ok := bearerToken(r.Header.Get("Authorization")); ok {
-			if pr, found := s.principals[tok]; found {
-				h(w, r, clonePrincipal(pr))
-				return
+			if s.authenticator != nil {
+				if pr, err := s.authenticator.Authenticate(r.Context(), tok); err == nil {
+					h(w, r, pr.Clone())
+					return
+				} else {
+					reason = err.Error()
+				}
 			}
-			reason = "token lạ"
 		}
 		s.cnt.Unauthenticated.Add(1)
 		s.log.Warn("chưa xác thực", "lý do", reason, "method", r.Method, "path", r.URL.Path, "remote", r.RemoteAddr)
 		w.Header().Set("WWW-Authenticate", `Bearer realm="eais"`)
 		writeJSON(w, http.StatusUnauthorized, errBody{Error: "chưa xác thực: cần tiêu đề Authorization: Bearer <token>", Fault: contracts.FaultPolicy})
 	}
+}
+
+const maxAuthBody = 8 << 10
+
+func (s *server) ssoLogin(w http.ResponseWriter, r *http.Request) {
+	var req auth.SSOLoginRequest
+	if err := decodeJSONBody(r.Body, maxAuthBody, &req); err != nil {
+		writeJSON(w, http.StatusBadRequest, errBody{Error: err.Error(), Fault: contracts.FaultInput})
+		return
+	}
+	resp, err := s.sso.Login(r.Context(), req)
+	if err != nil {
+		if errors.Is(err, auth.ErrUnauthenticated) {
+			w.Header().Set("WWW-Authenticate", `Bearer realm="eais"`)
+			writeJSON(w, http.StatusUnauthorized, errBody{Error: err.Error(), Fault: contracts.FaultPolicy})
+			return
+		}
+		writeJSON(w, contracts.HTTPStatus(err), errBody{Error: err.Error(), Fault: contracts.FaultOf(err)})
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (s *server) ssoDelegate(w http.ResponseWriter, r *http.Request, pr contracts.Principal) {
+	var req auth.DelegateRequest
+	if err := decodeJSONBody(r.Body, maxAuthBody, &req); err != nil {
+		writeJSON(w, http.StatusBadRequest, errBody{Error: err.Error(), Fault: contracts.FaultInput})
+		return
+	}
+	resp, err := s.sso.DelegateToAgent(r.Context(), pr, req)
+	if err != nil {
+		writeJSON(w, contracts.HTTPStatus(err), errBody{Error: err.Error(), Fault: contracts.FaultOf(err)})
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (s *server) ssoLogout(w http.ResponseWriter, r *http.Request, _ contracts.Principal) {
+	tok, ok := auth.BearerToken(r.Header.Get("Authorization"))
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, errBody{Error: "thiếu token", Fault: contracts.FaultPolicy})
+		return
+	}
+	if err := s.sso.Logout(r.Context(), tok); err != nil {
+		writeJSON(w, contracts.HTTPStatus(err), errBody{Error: err.Error(), Fault: contracts.FaultOf(err)})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"revoked": true})
+}
+
+func (s *server) ssoUserInfo(w http.ResponseWriter, r *http.Request, pr contracts.Principal) {
+	profile, err := s.sso.UserInfo(r.Context(), pr)
+	if err != nil {
+		writeJSON(w, contracts.HTTPStatus(err), errBody{Error: err.Error(), Fault: contracts.FaultOf(err)})
+		return
+	}
+	writeJSON(w, http.StatusOK, profile)
+}
+
+func decodeJSONBody(body io.Reader, limit int64, dst any) error {
+	dec := json.NewDecoder(io.LimitReader(body, limit+1))
+	if err := dec.Decode(dst); err != nil {
+		return fmt.Errorf("JSON không hợp lệ: %w", err)
+	}
+	return nil
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

@@ -12,41 +12,230 @@
 //   - mọi lượt truy được: route, bằng chứng, phán quyết kiểm, phiên bản pack.
 package contracts
 
-import "time"
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+)
 
-// TenantID là định danh tenant (UUID dạng chuỗi).
+// TenantID là định danh tổ chức / công ty sở hữu dữ liệu (ranh giới cô lập cứng RLS).
 type TenantID string
 
-// PrincipalKind phân biệt người dùng với tài khoản dịch vụ.
+// WorkspaceID là định danh không gian làm việc / nhóm / phòng ban bên trong một Tenant.
+type WorkspaceID string
+
+// PrincipalKind phân biệt loại tác nhân: người thật, dịch vụ tự động, hoặc tác nhân AI.
 type PrincipalKind string
 
 const (
 	PrincipalUser    PrincipalKind = "user"
 	PrincipalService PrincipalKind = "service"
+	PrincipalAgent   PrincipalKind = "agent"
 )
 
-// Principal là danh tính ĐÃ XÁC THỰC của bên gọi.
-//
-// Tenant của một lượt lấy từ đây chứ không từ body: tin `tenant_id` trong body nghĩa là
-// ai tới được cổng cũng hỏi được dữ liệu của mọi tenant.
-type Principal struct {
-	ID       string        `json:"id"`
-	TenantID TenantID      `json:"tenant_id"`
-	Kind     PrincipalKind `json:"kind"`
-	Roles    []string      `json:"roles"`
-	// Attributes là thuộc tính ABAC (attribute-based access control — phân quyền theo
-	// thuộc tính), ví dụ project=A, department=fuel.
-	Attributes map[string]string `json:"attributes,omitempty"`
+// Valid kiểm tra PrincipalKind thuộc tập hợp lệ.
+func (k PrincipalKind) Valid() bool {
+	return k == PrincipalUser || k == PrincipalService || k == PrincipalAgent
 }
 
-// HasRole báo principal có vai trò đó không.
-func (p Principal) HasRole(role string) bool {
-	for _, r := range p.Roles {
-		if r == role {
-			return true
+// DefaultWorkspaceID là workspace mặc định dùng tường minh khi tenant chưa phân chia nhiều workspace.
+const DefaultWorkspaceID WorkspaceID = "default"
+
+// ScopeInheritAll là phạm vi ủy quyền tường minh cho phép Actor kế thừa toàn bộ quyền của Principal.
+// Tuyệt đối không dùng slice rỗng để ngầm hiểu là toàn quyền (fail-closed).
+const ScopeInheritAll = "*"
+
+// ExecutionMode phân loại TƯỜNG MINH ai đang thực thi lượt hiện tại.
+type ExecutionMode string
+
+const (
+	ModeHumanDirect          ExecutionMode = "human_direct"             // Chính nhân viên trực tiếp thao tác
+	ModeAgentOnBehalfOfHuman ExecutionMode = "agent_on_behalf_of_human" // AI Agent hành động thay mặt nhân viên
+	ModeServiceDirect        ExecutionMode = "service_direct"           // Hệ thống/cron tự động chạy ngầm
+	ModeAgentAutonomous      ExecutionMode = "agent_autonomous"         // AI Agent chạy độc lập không gắn nhân viên
+	ModeDelegatedOther       ExecutionMode = "delegated_other"          // Các trường hợp ủy quyền hợp lệ khác
+	ModeInvalid              ExecutionMode = "invalid"                  // Danh tính không hợp lệ (fail-closed)
+)
+
+// Actor biểu diễn tác nhân trực tiếp thực thi hành động THAY MẶT cho Principal
+// (mô hình Dual Identity theo chuẩn RFC 8693 `act` claim).
+type Actor struct {
+	ID           string        `json:"id"`
+	Kind         PrincipalKind `json:"kind"`
+	DelegationID string        `json:"delegation_id,omitempty"`
+	// Scopes liệt kê TƯỜNG MINH các quyền được ủy quyền (fail-closed: rỗng = từ chối; dùng ScopeInheritAll="*" nếu kế thừa hết).
+	Scopes []string `json:"scopes"`
+}
+
+// Validate kiểm tra tính hợp lệ của Actor ủy quyền (fail-closed).
+func (a *Actor) Validate() error {
+	if a == nil {
+		return nil
+	}
+	if strings.TrimSpace(a.ID) == "" {
+		return Errorf(FaultPolicy, "actor ủy quyền thiếu id")
+	}
+	if !a.Kind.Valid() {
+		return Errorf(FaultPolicy, fmt.Sprintf("actor kind không hợp lệ: %q", a.Kind))
+	}
+	if len(a.Scopes) == 0 {
+		return Errorf(FaultPolicy, "actor ủy quyền phải khai báo scopes tường minh (không được để rỗng)")
+	}
+	for _, sc := range a.Scopes {
+		if strings.TrimSpace(sc) == "" {
+			return Errorf(FaultPolicy, "actor ủy quyền chứa scope rỗng")
 		}
 	}
-	return false
+	return nil
+}
+
+// AllowsScope kiểm tra phạm vi ủy quyền có cho phép capability/scope này không (fail-closed).
+func (a *Actor) AllowsScope(scope string) bool {
+	if a == nil {
+		return true
+	}
+	if scope == "" || len(a.Scopes) == 0 {
+		return false
+	}
+	return slices.Contains(a.Scopes, ScopeInheritAll) || slices.Contains(a.Scopes, scope)
+}
+
+// Clone trả bản sao độc lập của Actor.
+func (a *Actor) Clone() *Actor {
+	if a == nil {
+		return nil
+	}
+	cp := *a
+	cp.Scopes = slices.Clone(a.Scopes)
+	return &cp
+}
+
+// Principal là danh tính ĐÃ XÁC THỰC (phi-PII) của bên gọi đi vào lõi kiểm soát.
+//
+// Tenant và Workspace luôn lấy từ token đã xác thực tại cổng Auth, tuyệt đối không lấy từ body request.
+type Principal struct {
+	ID          string            `json:"id"`
+	TenantID    TenantID          `json:"tenant_id"`
+	WorkspaceID WorkspaceID       `json:"workspace_id,omitempty"`
+	Kind        PrincipalKind     `json:"kind"`
+	ActedBy     *Actor            `json:"acted_by,omitempty"`
+	Roles       []string          `json:"roles"`
+	Permissions []string          `json:"permissions,omitempty"`
+	Attributes  map[string]string `json:"attributes,omitempty"`
+}
+
+// Validate kiểm tra ràng buộc bất biến của Principal trước khi cho vào lõi kiểm soát (fail-closed).
+func (p Principal) Validate() error {
+	if strings.TrimSpace(p.ID) == "" {
+		return Errorf(FaultPolicy, "principal thiếu id")
+	}
+	if strings.TrimSpace(string(p.TenantID)) == "" {
+		return Errorf(FaultPolicy, "principal thiếu tenant_id")
+	}
+	if !p.Kind.Valid() {
+		return Errorf(FaultPolicy, fmt.Sprintf("principal kind không hợp lệ: %q", p.Kind))
+	}
+	if p.ActedBy != nil {
+		if err := p.ActedBy.Validate(); err != nil {
+			return err
+		}
+		if p.ActedBy.ID == p.ID {
+			return Errorf(FaultPolicy, "actor ủy quyền không được trùng id với principal")
+		}
+	}
+	return nil
+}
+
+// HasRole báo principal có vai trò nghiệp vụ đó không.
+func (p Principal) HasRole(role string) bool {
+	return slices.Contains(p.Roles, role)
+}
+
+// HasPermission báo principal có quyền tường minh (từ IdP/SSO) đó không.
+func (p Principal) HasPermission(perm string) bool {
+	return perm != "" && slices.Contains(p.Permissions, perm)
+}
+
+// ExecutionMode trả về chế độ thực thi tường minh (Single Source of Truth cho Policy & Audit).
+func (p Principal) ExecutionMode() ExecutionMode {
+	if !p.Kind.Valid() {
+		return ModeInvalid
+	}
+	if p.ActedBy == nil {
+		switch p.Kind {
+		case PrincipalUser:
+			return ModeHumanDirect
+		case PrincipalService:
+			return ModeServiceDirect
+		case PrincipalAgent:
+			return ModeAgentAutonomous
+		default:
+			return ModeInvalid
+		}
+	}
+	if !p.ActedBy.Kind.Valid() {
+		return ModeInvalid
+	}
+	if p.Kind == PrincipalUser && p.ActedBy.Kind == PrincipalAgent {
+		return ModeAgentOnBehalfOfHuman
+	}
+	return ModeDelegatedOther
+}
+
+// IsHumanDirect trả true khi đích thân con người trực tiếp thao tác (không qua AI/service ủy quyền).
+func (p Principal) IsHumanDirect() bool {
+	return p.ExecutionMode() == ModeHumanDirect
+}
+
+// IsDelegated trả true khi hành động đang được thực thi thay mặt chủ thẻ.
+func (p Principal) IsDelegated() bool {
+	return p.ActedBy != nil
+}
+
+// IsAgentActing trả true khi tác nhân AI trực tiếp thực thi (dù độc lập hay thay mặt nhân viên).
+func (p Principal) IsAgentActing() bool {
+	mode := p.ExecutionMode()
+	return mode == ModeAgentOnBehalfOfHuman || mode == ModeAgentAutonomous
+}
+
+// EffectiveActorID trả ID của tác nhân trực tiếp bấm nút (Actor nếu ủy quyền, ngược lại là chủ thẻ).
+func (p Principal) EffectiveActorID() string {
+	if p.ActedBy != nil && p.ActedBy.ID != "" {
+		return p.ActedBy.ID
+	}
+	return p.ID
+}
+
+// DelegationAllows kiểm tra lớp ủy quyền (nếu có) có cho phép scope/capability này không.
+func (p Principal) DelegationAllows(scope string) bool {
+	if p.ActedBy == nil {
+		return true
+	}
+	return p.ActedBy.AllowsScope(scope)
+}
+
+// AuditIdentity trả chuỗi truy vết danh tính chuẩn cho Trace/Audit (sạch PII).
+func (p Principal) AuditIdentity() string {
+	if p.ActedBy != nil {
+		return fmt.Sprintf("%s (acted_by: %s:%s)", p.ID, p.ActedBy.Kind, p.ActedBy.ID)
+	}
+	return p.ID
+}
+
+// Clone trả bản sao độc lập của Principal để các request không dùng chung slice/map.
+func (p Principal) Clone() Principal {
+	p.Roles = slices.Clone(p.Roles)
+	p.Permissions = slices.Clone(p.Permissions)
+	p.ActedBy = p.ActedBy.Clone()
+	if p.Attributes != nil {
+		m := make(map[string]string, len(p.Attributes))
+		for k, v := range p.Attributes {
+			m[k] = v
+		}
+		p.Attributes = m
+	}
+	return p
 }
 
 // ---------------------------------------------------------------------------

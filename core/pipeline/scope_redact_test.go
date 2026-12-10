@@ -65,7 +65,7 @@ func TestNewScopeRedactorKhoaVaTen(t *testing.T) {
 	a := &Ask{RT: rt, Deps: Deps{Directory: dir}}
 	dz := contracts.EntityRef{ID: "DZ-03", Key: "DZ-03", Name: "Máy ủi DZ-03", Type: "equipment"}
 	ex := contracts.EntityRef{ID: "EX-03", Key: "EX-03", Name: "Máy xúc EX-03", Type: "equipment"}
-	eng := contracts.Principal{ID: "u-eng", TenantID: "abc-infra", Roles: []string{"site_engineer"}, Attributes: map[string]string{"entity_scope": "PRJ-A"}}
+	eng := contracts.Principal{ID: "u-eng", TenantID: "abc-infra", Kind: contracts.PrincipalUser, Roles: []string{"site_engineer"}, Attributes: map[string]string{"entity_scope": "PRJ-A"}}
 	ctx := context.Background()
 	if got := a.newScopeRedactor(ctx, eng, "DZ-03 hôm nay được cấp bao nhiêu dầu?", []contracts.EntityRef{dz, ex}).tokens; !slices.Equal(got, []string{"Máy ủi DZ-03"}) {
 		t.Errorf("gõ khoá DZ-03: tokens = %q, muốn chỉ tên", got)
@@ -73,7 +73,7 @@ func TestNewScopeRedactorKhoaVaTen(t *testing.T) {
 	if got := a.newScopeRedactor(ctx, eng, "máy 03 hôm nay được cấp bao nhiêu dầu?", []contracts.EntityRef{dz, ex}).tokens; !slices.Equal(got, []string{"Máy ủi DZ-03", "DZ-03"}) {
 		t.Errorf("không gõ khoá: tokens = %q, muốn tên rồi khoá", got)
 	}
-	dirPr := contracts.Principal{ID: "u-dir", TenantID: "abc-infra", Roles: []string{"director"}}
+	dirPr := contracts.Principal{ID: "u-dir", TenantID: "abc-infra", Kind: contracts.PrincipalUser, Roles: []string{"director"}}
 	if got := a.newScopeRedactor(ctx, dirPr, "máy 03 hôm nay được cấp bao nhiêu dầu?", []contracts.EntityRef{dz, ex}).tokens; len(got) != 0 {
 		t.Errorf("người toàn quyền: tokens = %q, muốn rỗng", got)
 	}
@@ -109,7 +109,7 @@ func TestNewScopeRedactorKhoaMaTenRieng(t *testing.T) {
 		{ID: "e-0002", Type: "equipment", Key: "DZ-03", Name: "Máy ủi DZ-03", Parent: "PRJ-B"},
 	}}
 	a := &Ask{RT: rt, Deps: Deps{Directory: dir}}
-	eng := contracts.Principal{ID: "u-eng", TenantID: "abc-infra", Roles: []string{"site_engineer"}, Attributes: map[string]string{"entity_scope": "PRJ-A"}}
+	eng := contracts.Principal{ID: "u-eng", TenantID: "abc-infra", Kind: contracts.PrincipalUser, Roles: []string{"site_engineer"}, Attributes: map[string]string{"entity_scope": "PRJ-A"}}
 	ex := contracts.EntityRef{ID: "e-0001", Key: "EX-03", Name: "Máy xúc EX-03", Type: "equipment"}
 	dz := contracts.EntityRef{ID: "e-0002", Key: "DZ-03", Name: "Máy ủi DZ-03", Type: "equipment"}
 	for _, c := range []struct {

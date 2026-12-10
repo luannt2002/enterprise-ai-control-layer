@@ -127,13 +127,18 @@ func (a *Ask) Handle(ctx context.Context, pr contracts.Principal, req contracts.
 	if err := validateRequest(req); err != nil {
 		return Outcome{}, err
 	}
-	// S1 — tenant lấy từ principal đã xác thực, không từ thân yêu cầu; principal của tenant
-	// khác không được chạm vào runtime (pack, dữ liệu) của tenant này.
+	// S1 — danh tính & tenant lấy từ principal đã xác thực, không từ thân yêu cầu; dùng duy nhất Principal.Validate().
+	if err := pr.Validate(); err != nil {
+		return Outcome{}, err
+	}
 	if string(pr.TenantID) != a.RT.Meta.Tenant {
 		return Outcome{}, contracts.Errorf(contracts.FaultPolicy, "principal không thuộc tenant của runtime")
 	}
-	// Từ đây mọi truy vấn mang tenant của Principal: tầng lưu trữ đặt GUC cho RLS từ giá trị này.
+	// Từ đây mọi truy vấn mang tenant (và workspace nếu có) của Principal: tầng lưu trữ đặt GUC cho RLS từ giá trị này.
 	ctx = contracts.WithTenant(ctx, pr.TenantID)
+	if pr.WorkspaceID != "" {
+		ctx = contracts.WithWorkspace(ctx, pr.WorkspaceID)
+	}
 	ctx = context.WithValue(ctx, askedKey{}, req.Text)
 	ctx = context.WithValue(ctx, conversationKey{}, req.ConversationID)
 	var led *draftLedger // sổ bản nháp của lượt, chỉ để S10 đối chiếu với câu giao (why.go); noWhy thì không có sổ

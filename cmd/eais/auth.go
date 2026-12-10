@@ -4,24 +4,29 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"slices"
 	"strings"
 
+	"github.com/luannt2002/enterprise-ai-control-layer/core/auth"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/policy"
 	"go.yaml.in/yaml/v3"
 )
 
-// worldFile là phần của world.yaml mà ứng dụng cần: ngày tham chiếu (đồng hồ "world") và principal của từng tenant (token dev). Các
-// trường còn lại của world.yaml (thực thể, bản ghi nguồn…) là của bộ sinh; yaml không strict nên bỏ qua chúng.
+// worldFile là phần của world.yaml mà ứng dụng cần: ngày tham chiếu (đồng hồ "world") và principal của từng tenant (token dev + danh bạ mock SSO).
 type worldFile struct {
 	ReferenceDate string `yaml:"reference_date"`
 	Tenants       []struct {
 		ID         string `yaml:"id"`
 		Principals []struct {
-			ID          string `yaml:"id"`
-			Role        string `yaml:"role"`
-			EntityScope string `yaml:"entity_scope"`
+			ID          string   `yaml:"id"`
+			WorkspaceID string   `yaml:"workspace_id"`
+			Kind        string   `yaml:"kind"`
+			Role        string   `yaml:"role"`
+			Permissions []string `yaml:"permissions"`
+			EntityScope string   `yaml:"entity_scope"`
+			DisplayName string   `yaml:"display_name"`
+			Email       string   `yaml:"email"`
+			Department  string   `yaml:"department"`
 		} `yaml:"principals"`
 	} `yaml:"tenants"`
 }
@@ -42,9 +47,7 @@ func loadWorld(path string) (worldFile, error) {
 // chạy với -dev, và -dev chỉ nghe loopback.
 const devTokenPrefix = "dev-"
 
-// devPrincipals dựng bảng token dev → principal từ world.yaml: token = "dev-<tenant>-<principal>". Tra theo chuỗi nguyên văn (không
-// tách chuỗi) nên không mơ hồ; hai (tenant, principal) cho cùng một token là lỗi cấu hình, từ chối thay vì chọn một bên. Principal
-// mang đúng tenant, vai và phạm vi thực thể khai trong world.yaml — không có gì đến từ yêu cầu.
+// devPrincipals dựng bảng token dev → principal từ world.yaml: token = "dev-<tenant>-<principal>".
 func devPrincipals(w worldFile) (map[string]contracts.Principal, error) {
 	out := map[string]contracts.Principal{}
 	for _, tn := range w.Tenants {
@@ -52,9 +55,23 @@ func devPrincipals(w worldFile) (map[string]contracts.Principal, error) {
 			if tn.ID == "" || p.ID == "" || p.Role == "" {
 				return nil, fmt.Errorf("world: principal thiếu tenant, id hoặc vai (tenant %q, id %q)", tn.ID, p.ID)
 			}
-			pr := contracts.Principal{ID: p.ID, TenantID: contracts.TenantID(tn.ID), Kind: contracts.PrincipalUser, Roles: []string{p.Role}}
+			kind := contracts.PrincipalUser
+			if p.Kind != "" {
+				kind = contracts.PrincipalKind(p.Kind)
+			}
+			pr := contracts.Principal{
+				ID:          p.ID,
+				TenantID:    contracts.TenantID(tn.ID),
+				WorkspaceID: contracts.WorkspaceID(p.WorkspaceID),
+				Kind:        kind,
+				Roles:       []string{p.Role},
+				Permissions: p.Permissions,
+			}
 			if p.EntityScope != "" {
 				pr.Attributes = map[string]string{"entity_scope": p.EntityScope}
+			}
+			if err := pr.Validate(); err != nil {
+				return nil, fmt.Errorf("world: principal không hợp lệ (%s/%s): %w", tn.ID, p.ID, err)
 			}
 			tok := devTokenPrefix + tn.ID + "-" + p.ID
 			if _, dup := out[tok]; dup {
@@ -69,32 +86,7 @@ func devPrincipals(w worldFile) (map[string]contracts.Principal, error) {
 	return out, nil
 }
 
-// bearerToken lấy token từ tiêu đề Authorization ("Bearer <token>", tên scheme không phân biệt hoa thường — RFC 7235). Thiếu, sai
-// scheme hay token rỗng thì ok = false.
-func bearerToken(header string) (string, bool) {
-	const scheme = "bearer "
-	if len(header) <= len(scheme) || !strings.EqualFold(header[:len(scheme)], scheme) {
-		return "", false
-	}
-	tok := strings.TrimSpace(header[len(scheme):])
-	if tok == "" || strings.ContainsAny(tok, " \t") {
-		return "", false
-	}
-	return tok, true
-}
-
-// clonePrincipal sao principal để một lượt không chung slice / map với bảng token (Decision giữ tham chiếu tới chúng).
-func clonePrincipal(p contracts.Principal) contracts.Principal {
-	p.Roles = slices.Clone(p.Roles)
-	if p.Attributes != nil {
-		m := make(map[string]string, len(p.Attributes))
-		for k, v := range p.Attributes {
-			m[k] = v
-		}
-		p.Attributes = m
-	}
-	return p
-}
+func bearerToken(header string) (string, bool) { return auth.BearerToken(header) }
 
 // fullAccess báo principal có TOÀN QUYỀN dữ liệu của tenant theo policy của pack: có một vai phạm vi "all" mà nắm MỌI capability
 // pack định nghĩa (hợp capability của mọi vai). Không nêu tên vai hay capability nào — pack khác cho kết quả khác. Hai nơi dùng nó:

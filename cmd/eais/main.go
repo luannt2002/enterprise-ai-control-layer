@@ -27,6 +27,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/luannt2002/enterprise-ai-control-layer/core/auth"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
@@ -218,6 +219,23 @@ func serveDev(ctx context.Context, cfg config, addr string, principals map[strin
 		return 1
 	}
 	srv := newServer(a, principals, log)
+	if signingKey := os.Getenv("EAIS_SSO_SIGNING_KEY"); signingKey != "" {
+		issuer := os.Getenv("EAIS_SSO_ISSUER")
+		if issuer == "" {
+			issuer = "eais-sso"
+		}
+		signer, err := auth.NewHS256Signer([]byte(signingKey), issuer, nil)
+		if err != nil {
+			fmt.Fprintln(stderr, "serve: khởi tạo JWT signer thất bại:", err)
+			return 1
+		}
+		sso, err := auth.NewDirectorySSOProvider(signer, st, st, nil)
+		if err != nil {
+			fmt.Fprintln(stderr, "serve: khởi tạo SSO provider thất bại:", err)
+			return 1
+		}
+		srv.withSSO(sso, auth.NewJWTAuthenticator(signer, st))
+	}
 	srv.hostGuard = true
 	ln, err := listenLoopback(addr)
 	if err != nil {

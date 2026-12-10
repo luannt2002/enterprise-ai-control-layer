@@ -31,7 +31,8 @@ type Store struct {
 	// Semantic, nếu khác nil, bật truy hồi lai cho chỉ mục tri thức: vector của đoạn đọc từ document_vectors (migration 0008) theo không
 	// gian Semantic.Embedder.Name(), đồng bộ bằng EmbedKnowledge. nil = chỉ từ khoá (cmd/eais khi pack chưa bật hybrid_retrieval, D-RAG-09). Đặt trước khi phục vụ, không
 	// đổi sau đó.
-	Semantic *rag.Semantic
+	Semantic    *rag.Semantic
+	tablePrefix string
 }
 
 type knowledgeEntry struct {

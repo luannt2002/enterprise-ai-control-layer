@@ -7,6 +7,8 @@ import (
 
 type tenantKey struct{}
 
+type workspaceKey struct{}
+
 type knowledgeKey struct{}
 
 // WithTenant gắn tenant của Principal ĐÃ XÁC THỰC vào ngữ cảnh. Chỉ S1 của luồng gọi hàm này;
@@ -20,6 +22,17 @@ func WithTenant(ctx context.Context, id TenantID) context.Context {
 // phải từ chối, không truy vấn.
 func TenantFrom(ctx context.Context) (TenantID, bool) {
 	id, ok := ctx.Value(tenantKey{}).(TenantID)
+	return id, ok && id != ""
+}
+
+// WithWorkspace gắn workspace của Principal ĐÃ XÁC THỰC vào ngữ cảnh.
+func WithWorkspace(ctx context.Context, id WorkspaceID) context.Context {
+	return context.WithValue(ctx, workspaceKey{}, id)
+}
+
+// WorkspaceFrom trả workspace đã gắn vào ngữ cảnh; rỗng hoặc thiếu trả ok = false.
+func WorkspaceFrom(ctx context.Context) (WorkspaceID, bool) {
+	id, ok := ctx.Value(workspaceKey{}).(WorkspaceID)
 	return id, ok && id != ""
 }
 

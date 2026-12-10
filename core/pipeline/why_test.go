@@ -193,7 +193,7 @@ func TestVisibleCandidatesGhiLyDoBiLoai(t *testing.T) {
 	}
 	ctx := contracts.WithTenant(context.Background(), "abc-infra")
 	dz, ex := contracts.EntityRef{ID: "DZ-03", Key: "DZ-03"}, contracts.EntityRef{ID: "EX-03", Key: "EX-03"}
-	eng := contracts.Principal{ID: "u", TenantID: "abc-infra", Roles: []string{"site_engineer"}, Attributes: map[string]string{"entity_scope": "PRJ-A"}}
+	eng := contracts.Principal{ID: "u", TenantID: "abc-infra", Kind: contracts.PrincipalUser, Roles: []string{"site_engineer"}, Attributes: map[string]string{"entity_scope": "PRJ-A"}}
 
 	a := &Ask{RT: rt, Deps: Deps{Directory: dir}}
 	shown, hidden := a.visibleCandidates(ctx, eng, []contracts.EntityRef{dz, ex})
@@ -201,7 +201,7 @@ func TestVisibleCandidatesGhiLyDoBiLoai(t *testing.T) {
 		t.Errorf("kỹ sư PRJ-A: hiển thị %v, loại %+v", shown, hidden)
 	}
 	// vai xem được tất cả: không loại ai
-	director := contracts.Principal{ID: "d", TenantID: "abc-infra", Roles: []string{"director"}}
+	director := contracts.Principal{ID: "d", TenantID: "abc-infra", Kind: contracts.PrincipalUser, Roles: []string{"director"}}
 	if shown, hidden = a.visibleCandidates(ctx, director, []contracts.EntityRef{dz, ex}); len(shown) != 2 || len(hidden) != 0 {
 		t.Errorf("giám đốc: hiển thị %v, loại %+v", shown, hidden)
 	}

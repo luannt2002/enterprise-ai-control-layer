@@ -1,0 +1,44 @@
+unmatched_route: REJECT
+unmatched_template: out_of_scope
+narrow_parent: {type: customer, label: khách hàng}
+quantity_markers: [bao nhiêu, mấy, tổng]
+
+intents:
+  - name: hoi_tin_nhan_zalo
+    label: sản lượng tin nhắn Zalo
+    route: SQL_QUERY
+    keywords: [tin nhắn, zalo, nhắn tin]
+    terms: [message_volume]
+    metric_by_term: {message_volume: zalo_messages_count}
+    priority: 20
+    template: metric_total
+    capability: metrics.read
+    slots:
+      - {name: subject, label: bot hoặc khách hàng, from: entity, types: [bot, customer], required: true}
+      - {name: period, label: thời gian, from: period, default: today}
+
+  - name: hoi_thoi_luong_tong_dai
+    label: thời lượng gọi tổng đài
+    route: SQL_QUERY
+    keywords: [tổng đài, cuộc gọi, cdr]
+    terms: [call_duration]
+    metric_by_term: {call_duration: callcenter_duration_sec}
+    priority: 20
+    template: metric_total
+    capability: metrics.read
+    slots:
+      - {name: subject, label: khách hàng, from: entity, types: [customer], required: true}
+      - {name: period, label: thời gian, from: period, default: today}
+
+  - name: hoi_doanh_thu_thanh_toan
+    label: doanh thu thanh toán gói
+    route: SQL_QUERY
+    keywords: [thanh toán, doanh thu, gia hạn]
+    terms: [payment_amount]
+    metric_by_term: {payment_amount: payment_revenue_vnd}
+    priority: 20
+    template: metric_total
+    capability: metrics.read
+    slots:
+      - {name: subject, label: bot hoặc khách hàng, from: entity, types: [bot, customer], required: true}
+      - {name: period, label: thời gian, from: period, default: today}

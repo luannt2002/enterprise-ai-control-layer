@@ -1,0 +1,43 @@
+units:
+  - {unit: msg, kind: quantity, dimension: messaging, to_base: "1", aliases: [tin, tin nhắn, message, msg]}
+  - {unit: call, kind: quantity, dimension: calling, to_base: "1", aliases: [cuộc gọi, call]}
+  - {unit: sec, kind: quantity, dimension: duration, to_base: "1", aliases: [s, giây, giay, sec]}
+  - {unit: min, kind: quantity, dimension: duration, to_base: "60", aliases: [p, phút, phut, min]}
+  - {unit: h, kind: quantity, dimension: duration, to_base: "3600", aliases: [h, giờ, gio, tiếng]}
+  - {unit: day, kind: quantity, dimension: subscription_days, to_base: "1", aliases: [ngày, ngay, day]}
+  - {unit: month, kind: quantity, dimension: subscription_days, to_base: "30", aliases: [tháng gói, goi thang]}
+  - {unit: bot, kind: quantity, dimension: bot_quota, to_base: "1", aliases: [bot, tài khoản bot]}
+  - {unit: order, kind: quantity, dimension: orders, to_base: "1", aliases: [đơn, đơn hàng, order]}
+  - {unit: token, kind: quantity, dimension: ai_usage, to_base: "1", aliases: [token, lượt ai]}
+  - {unit: VND, kind: money, dimension: currency, to_base: "1", aliases: [đ, đồng, dong, vnđ, vnd]}
+  - {unit: USD, kind: money, dimension: currency_usd, to_base: "1", aliases: [usd, đô, đô la]}
+
+multipliers:
+  - {factor: "1000", aliases: [k]}
+  - {factor: "1000000", aliases: [tr, triệu, củ]}
+
+approx_markers: [khoảng, tầm, cỡ, gần, chừng, ước, xấp xỉ, "≈", "~"]
+
+terms:
+  - {term: message_volume, label: sản lượng tin nhắn, aliases: [tin nhắn zalo, sản lượng tin nhắn, lượng tin nhắn], default_unit: msg}
+  - {term: call_duration, label: thời lượng cuộc gọi, aliases: [thời lượng gọi, tổng đài, cước gọi, cuộc gọi cdr], default_unit: sec}
+  - {term: payment_amount, label: doanh thu thanh toán, aliases: [thanh toán, doanh thu, gia hạn, cước gói], default_unit: VND}
+  - {term: campaign_reach, label: chiến dịch marketing, aliases: [chiến dịch, campaign, gửi tin hàng loạt], default_unit: msg}
+  - {term: ai_assist, label: lượt dùng AI Assist, aliases: [ai assist, trợ lý ai, tiêu thụ token], default_unit: token}
+  - {term: shopee_order, label: đơn hàng Shopee, aliases: [đơn shopee, shopee bridge], default_unit: order}
+
+abbreviations:
+  - abbr: CD
+    meanings:
+      - {term: campaign_reach, when_next_dimension: messaging}
+      - {term: call_duration, default: true}
+  - abbr: TT
+    meanings:
+      - {term: payment_amount, when_next_dimension: currency}
+      - {term: ai_assist, default: true}
+
+codes:
+  - {type: order, pattern: 'ORD-?(?P<n>\d{4,10})', format: 'ORD-{n}', upper: true}
+  - {type: bot, pattern: 'BOT-?(?P<n>\d{2,6})', format: 'BOT-{n}', upper: true}
+  - {type: campaign, pattern: 'CMP-?(?P<n>\d{2,6})', format: 'CMP-{n}', upper: true}
+  - {type: customer, pattern: 'CID-?(?P<n>\d{2,6})', format: 'CID-{n}', upper: true}

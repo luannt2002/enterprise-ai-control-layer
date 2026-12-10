@@ -1,0 +1,27 @@
+metrics:
+  - id: zalo_messages_count
+    label: Sản lượng tin nhắn Zalo
+    unit: msg
+    entity_types: [bot, customer]
+    min: "0"
+    max: "10000000"
+    sources:
+      - {type: zalo_messages, authority: 1, label: bảng zalo_workgpt_messages}
+
+  - id: callcenter_duration_sec
+    label: Thời lượng gọi tổng đài
+    unit: sec
+    entity_types: [customer]
+    min: "0"
+    max: "10000000"
+    sources:
+      - {type: callcenter_cdrs, authority: 1, label: bảng callcenter_cdrs}
+
+  - id: payment_revenue_vnd
+    label: Doanh thu thanh toán gói
+    unit: VND
+    entity_types: [bot, customer]
+    min: "0"
+    max: "100000000000"
+    sources:
+      - {type: payment_history, authority: 1, label: bảng zalo_workgpt_manager_payment_history}

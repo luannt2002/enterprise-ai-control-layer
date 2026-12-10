@@ -1,0 +1,5 @@
+id: workgpt-enterprise
+tenant: workgpt-corp
+version: 0.1.0
+language: vi
+timezone: Asia/Ho_Chi_Minh

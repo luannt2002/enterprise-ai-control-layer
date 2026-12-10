@@ -1,0 +1,26 @@
+entities_file: entities.json
+entity_lists:
+  - {list: customers, type: customer}
+  - {list: bots, type: bot, parent_field: customer_id}
+
+sources:
+  - type: zalo_messages
+    metric: zalo_messages_count
+    files: [{path: zalo-messages.csv, format: csv}]
+    fields: {record_id: id, entity: bot_id, date: day, quantity: msg_count}
+    default_unit: msg
+    entity_namespace: workgpt
+
+  - type: callcenter_cdrs
+    metric: callcenter_duration_sec
+    files: [{path: callcenter-cdrs.csv, format: csv}]
+    fields: {record_id: call_id, entity: customer_id, date: day, quantity: duration_sec}
+    default_unit: sec
+    entity_namespace: workgpt
+
+  - type: payment_history
+    metric: payment_revenue_vnd
+    files: [{path: payment-history.csv, format: csv}]
+    fields: {record_id: order_id, entity: bot_id, date: day, quantity: amount}
+    default_unit: VND
+    entity_namespace: workgpt

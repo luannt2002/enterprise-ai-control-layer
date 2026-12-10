@@ -74,12 +74,12 @@ type AbbrMeaning struct {
 	Default bool `yaml:"default"`
 }
 
-// CodeDef là mẫu một loại mã định danh.
 type CodeDef struct {
-	Type    string `yaml:"type"`
-	Pattern string `yaml:"pattern"` // regexp RE2, dùng nhóm có tên để dựng dạng chuẩn
-	Format  string `yaml:"format"`  // ví dụ "{w}/{a}R{r}"; rỗng = giữ nguyên văn
-	Upper   bool   `yaml:"upper"`
+	Type          string `yaml:"type"`
+	Pattern       string `yaml:"pattern"`
+	Format        string `yaml:"format"`
+	Upper         bool   `yaml:"upper"`
+	CaseSensitive bool   `yaml:"case_sensitive"`
 }
 
 type unitAlias struct {
@@ -177,6 +177,10 @@ func Compile(lex Lexicon) (*Engine, error) {
 	}
 
 	for _, a := range lex.ApproxMarkers {
+		if strings.TrimSpace(a) == "" {
+			fail("approx_markers có phần tử rỗng")
+			continue
+		}
 		e.approx = append(e.approx, NFC(a))
 	}
 
@@ -250,7 +254,11 @@ func Compile(lex Lexicon) (*Engine, error) {
 			fail("mã thiếu type/pattern: %+v", c)
 			continue
 		}
-		re, err := regexp.Compile(`^(?:` + c.Pattern + `)`)
+		expr := `^(?i:` + c.Pattern + `)`
+		if c.CaseSensitive {
+			expr = `^(?:` + c.Pattern + `)`
+		}
+		re, err := regexp.Compile(expr)
 		if err != nil {
 			fail("mã %s: pattern không biên dịch được: %v", c.Type, err)
 			continue

@@ -242,84 +242,124 @@ func (p Principal) Clone() Principal {
 // Giá trị có kiểu và kết quả chuẩn hoá
 // ---------------------------------------------------------------------------
 
-// ValueKind là kiểu ngữ nghĩa của một giá trị đã chuẩn hoá.
 type ValueKind string
 
 const (
-	ValueNumber   ValueKind = "number"   // số trần, chưa biết đơn vị
-	ValueQuantity ValueKind = "quantity" // số + đơn vị đo (L, m, m3, h…)
-	ValueMoney    ValueKind = "money"    // số + tiền tệ
-	ValueDate     ValueKind = "date"     // một ngày, dạng YYYY-MM-DD
-	ValuePeriod   ValueKind = "period"   // một khoảng ngày [Text = "YYYY-MM-DD/YYYY-MM-DD"]
-	ValueTime     ValueKind = "time"     // giờ trong ngày, dạng HH:MM
-	ValueCode     ValueKind = "code"     // mã định danh (mã máy, mã phiếu, mã size…)
-	ValueTerm     ValueKind = "term"     // thuật ngữ chuẩn của pack (viết tắt đã mở)
+	ValueNumber   ValueKind = "number"
+	ValueQuantity ValueKind = "quantity"
+	ValueMoney    ValueKind = "money"
+	ValueDate     ValueKind = "date"
+	ValuePeriod   ValueKind = "period"
+	ValueTime     ValueKind = "time"
+	ValueCode     ValueKind = "code"
+	ValueTerm     ValueKind = "term"
 )
 
-// Value là một giá trị đã chuẩn hoá.
-//
-// Number là chuỗi thập phân CHUẨN ("4000", "0.35", "1602000"), không phải float64:
-// số tiền và số lượng phải so khớp tuyệt đối, còn float biến "1602000" thành một số
-// có thể lệch ở chữ số cuối sau một phép nhân đơn vị.
+func (k ValueKind) Valid() bool {
+	switch k {
+	case ValueNumber, ValueQuantity, ValueMoney, ValueDate, ValuePeriod, ValueTime, ValueCode, ValueTerm:
+		return true
+	default:
+		return false
+	}
+}
+
+// Value: Number lưu chuỗi thập phân chuẩn (không dùng float64 để tránh sai số); Approx=true là ước lượng, không dùng chốt sổ.
 type Value struct {
 	Kind   ValueKind `json:"kind"`
 	Number string    `json:"number,omitempty"`
-	Unit   string    `json:"unit,omitempty"` // đơn vị chuẩn của pack (L, m, VND…)
-	Text   string    `json:"text,omitempty"` // mã, ngày, khoảng ngày, giờ, thuật ngữ ở dạng chuẩn
-	// Approx = người nhập ghi "khoảng/tầm/cỡ/~": đây là ƯỚC LƯỢNG, không phải số đo.
-	// Ước lượng không được dùng làm số chính thức trong báo cáo.
-	Approx bool `json:"approx,omitempty"`
+	Unit   string    `json:"unit,omitempty"`
+	Text   string    `json:"text,omitempty"`
+	Approx bool      `json:"approx,omitempty"`
 }
 
-// Span là một đoạn trong câu gốc đã được nhận ra và chuẩn hoá.
+func (v Value) Validate() error {
+	if !v.Kind.Valid() {
+		return Errorf(FaultData, fmt.Sprintf("value kind không hợp lệ: %q", v.Kind))
+	}
+	switch v.Kind {
+	case ValueNumber:
+		if strings.TrimSpace(v.Number) == "" {
+			return Errorf(FaultData, "value number thiếu trường number")
+		}
+	case ValueQuantity, ValueMoney:
+		if strings.TrimSpace(v.Number) == "" || strings.TrimSpace(v.Unit) == "" {
+			return Errorf(FaultData, fmt.Sprintf("value %s phải có đủ number và unit", v.Kind))
+		}
+	case ValueDate:
+		if _, err := time.Parse("2006-01-02", v.Text); err != nil {
+			return Errorf(FaultData, fmt.Sprintf("value date sai định dạng YYYY-MM-DD: %q", v.Text))
+		}
+	case ValuePeriod:
+		start, end, ok := strings.Cut(v.Text, "/")
+		if !ok {
+			return Errorf(FaultData, fmt.Sprintf("value period sai định dạng YYYY-MM-DD/YYYY-MM-DD: %q", v.Text))
+		}
+		t1, err1 := time.Parse("2006-01-02", start)
+		t2, err2 := time.Parse("2006-01-02", end)
+		if err1 != nil || err2 != nil || t2.Before(t1) {
+			return Errorf(FaultData, fmt.Sprintf("value period không hợp lệ: %q", v.Text))
+		}
+	case ValueTime:
+		if _, err := time.Parse("15:04", v.Text); err != nil {
+			return Errorf(FaultData, fmt.Sprintf("value time sai định dạng HH:MM: %q", v.Text))
+		}
+	case ValueCode, ValueTerm:
+		if strings.TrimSpace(v.Text) == "" {
+			return Errorf(FaultData, fmt.Sprintf("value %s thiếu trường text", v.Kind))
+		}
+	}
+	return nil
+}
+
 type Span struct {
-	Kind  ValueKind `json:"kind"`
-	Raw   string    `json:"raw"`   // nguyên văn trong NormalizedInput.Raw
-	Start int       `json:"start"` // vị trí byte trong NormalizedInput.Raw
-	End   int       `json:"end"`
-	Value Value     `json:"value"`
-	// Confidence = 1 khi luật khớp chắc chắn; < 1 khi có suy luận, ví dụ đơn vị lấy
-	// từ thuật ngữ đứng cạnh ("dầu 4k" → lít).
-	Confidence float64 `json:"confidence"`
-	Rule       string  `json:"rule"` // luật sinh ra span — để truy khi chuẩn hoá sai
+	Kind       ValueKind `json:"kind"`
+	Raw        string    `json:"raw"`
+	Start      int       `json:"start"`
+	End        int       `json:"end"`
+	Value      Value     `json:"value"`
+	Confidence float64   `json:"confidence"`
+	Rule       string    `json:"rule"`
 }
 
-// Ambiguity là chỗ chuẩn hoá KHÔNG được tự quyết.
+func (s Span) Validate() error {
+	if s.Start < 0 || s.End < s.Start {
+		return Errorf(FaultData, fmt.Sprintf("span có vị trí không hợp lệ: [%d:%d]", s.Start, s.End))
+	}
+	if s.Confidence < 0 || s.Confidence > 1 {
+		return Errorf(FaultData, fmt.Sprintf("span confidence ngoài [0,1]: %v", s.Confidence))
+	}
+	if s.Kind != s.Value.Kind {
+		return Errorf(FaultData, fmt.Sprintf("span.kind (%q) lệch với span.value.kind (%q)", s.Kind, s.Value.Kind))
+	}
+	return s.Value.Validate()
+}
+
 type Ambiguity struct {
 	Raw        string  `json:"raw"`
 	Candidates []Value `json:"candidates"`
 	Reason     string  `json:"reason"`
 }
 
-// NormalizedInput là kết quả chặng S2.
 type NormalizedInput struct {
-	// Raw là nguyên văn sau khi gấp ký tự "nhìn giống" (toàn chiều rộng → ASCII, khoảng trắng lạ → dấu
-	// cách, "ℓ" → "l", ký tự vô hình chen giữa chữ số bị bỏ) rồi NFC; vị trí của mọi span trỏ vào đây.
-	Raw string `json:"raw"`
-	// Text là dạng để so khớp: chữ thường, khoảng trắng gộp, giữ dấu tiếng Việt.
-	Text string `json:"text"`
-	// Folded là Text đã bỏ dấu tiếng Việt — khách gõ không dấu vẫn khớp từ khoá.
-	Folded string `json:"folded"`
-	// Canonical là Text với mỗi span thay bằng dạng chuẩn ("dầu 4k" → "dầu 4000 L").
-	// Dùng cho truy vấn tìm kiếm để nạp và hỏi đối xứng.
-	Canonical   string      `json:"canonical"`
-	Spans       []Span      `json:"spans"`
-	Ambiguities []Ambiguity `json:"ambiguities,omitempty"`
-	// InvalidDates là nguyên văn các cụm có DẠNG ngày ("31/02", "32/10/2026", "31/09/26") nhưng không đọc được thành
-	// một ngày trên lịch. Chúng KHÔNG sinh span ngày — nên nếu không ghi lại ở đây, câu hỏi ngày hỏng sẽ lặng lẽ
-	// được hiểu như không nêu ngày và rơi về ngày mặc định (P5: không đoán im lặng).
-	InvalidDates []string `json:"invalid_dates,omitempty"`
+	Raw          string      `json:"raw"`
+	Text         string      `json:"text"`
+	Folded       string      `json:"folded"`
+	Canonical    string      `json:"canonical"`
+	Spans        []Span      `json:"spans"`
+	Ambiguities  []Ambiguity `json:"ambiguities,omitempty"`
+	InvalidDates []string    `json:"invalid_dates,omitempty"`
 }
 
-// SpansOf trả các span thuộc kiểu cho trước, theo thứ tự xuất hiện.
+func (n NormalizedInput) HasBlockingIssues() bool {
+	return len(n.InvalidDates) > 0 || len(n.Ambiguities) > 0
+}
+
 func (n NormalizedInput) SpansOf(kinds ...ValueKind) []Span {
 	var out []Span
 	for _, s := range n.Spans {
-		for _, k := range kinds {
-			if s.Kind == k {
-				out = append(out, s)
-				break
-			}
+		if slices.Contains(kinds, s.Kind) {
+			out = append(out, s)
 		}
 	}
 	return out

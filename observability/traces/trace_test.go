@@ -16,7 +16,7 @@ func (c *fakeClock) now() time.Time {
 	return c.t
 }
 
-func TestMeasureGhiChangVaKhongNuotLoi(t *testing.T) {
+func TestMeasureWriteChangAndNoNuotError(t *testing.T) {
 	c := &fakeClock{t: time.Unix(0, 0), step: 10 * time.Millisecond}
 	tr := New(c.now)
 	_, err := Measure(tr, "normalize", func() (int, error) { return 0, errors.New("hỏng") })
@@ -29,7 +29,7 @@ func TestMeasureGhiChangVaKhongNuotLoi(t *testing.T) {
 	}
 }
 
-func TestUnaccountedPhoiKhoangTrong(t *testing.T) {
+func TestUnaccountedExposesTimingGap(t *testing.T) {
 	c := &fakeClock{t: time.Unix(0, 0), step: 10 * time.Millisecond}
 	tr := New(c.now)
 	_ = tr.Do("route", func() error { return nil })
@@ -43,7 +43,7 @@ func TestUnaccountedPhoiKhoangTrong(t *testing.T) {
 	}
 }
 
-func TestMeasure2ChoGiaTriCoKhong(t *testing.T) {
+func TestMeasure2ForValueWithNo(t *testing.T) {
 	tr := New(nil)
 	v, ok := Measure2(tr, "cache_get", func() (string, bool) { return "x", true })
 	if v != "x" || !ok || len(tr.Spans()) != 1 {

@@ -17,7 +17,7 @@ func whyOf(r Result) string {
 	return strings.Join(r.Why.Reasons, "\n") + "\n--\n" + strings.Join(r.Why.Rejected, "\n")
 }
 
-func TestClassifyGiaiThichKhopDuVaKhopMotPhan(t *testing.T) {
+func TestClassifyExplainFullMatchAndPartialMatch(t *testing.T) {
 	yes := func(string) bool { return true }
 	set, err := Compile([]Def{
 		{Name: "issued", Route: "SQL_QUERY", Keywords: []string{"cấp"}, Terms: []string{"diesel_fuel"}, Priority: 20, Capability: "m"},
@@ -65,7 +65,7 @@ func TestClassifyGiaiThichKhopDuVaKhopMotPhan(t *testing.T) {
 	}
 }
 
-func TestClassifyNguonUngVienHoiLai(t *testing.T) {
+func TestClassifySourceCandidateClarify(t *testing.T) {
 	originOf := func(r Result, id string) (Origin, bool) {
 		for _, o := range r.Why.Origins {
 			if o.ID == id {
@@ -126,7 +126,7 @@ func TestClassifyNguonUngVienHoiLai(t *testing.T) {
 	}
 }
 
-func TestClassifyNguonUngVienKhongGhiLap(t *testing.T) {
+func TestClassifySourceCandidateNoDuplicates(t *testing.T) {
 	dz, ex := ent("DZ-03", "equipment"), ent("EX-03", "equipment")
 	three := []contracts.AmbiguousMention{alias("may 3", "equipment", dz, ex), alias("may 3", "equipment", dz, ex), alias("may 3", "equipment", dz, ex)}
 	if r := classifyRes(t, contracts.Resolution{Ambiguous: three}); len(r.Why.Origins) != 2 {
@@ -140,7 +140,7 @@ func TestClassifyNguonUngVienKhongGhiLap(t *testing.T) {
 	}
 }
 
-func TestClassifyTrichMenhDeHoiKhongThoatNhay(t *testing.T) {
+func TestClassifyExtractClauseHoiUnescapedQuotes(t *testing.T) {
 	yes := func(string) bool { return true }
 	set, _ := Compile([]Def{{Name: "q", Route: "SQL_QUERY", Keywords: []string{"cấp"}, Capability: "m"}}, yes, yes)
 	set.SetOptions(Options{FocusMarkers: []string{"đúng không"}})
@@ -151,7 +151,7 @@ func TestClassifyTrichMenhDeHoiKhongThoatNhay(t *testing.T) {
 	}
 }
 
-func TestClassifyGiaiThichSoLuongYDinhYeuVaCumTuKhoa(t *testing.T) {
+func TestClassifyExplainNumberQuantityIntentYeuAndCumFromKey(t *testing.T) {
 	yes := func(string) bool { return true }
 	slots := []SlotDef{{Name: "subject", From: "entity", Types: []string{"equipment"}, Required: true}, {Name: "period", From: "period", Default: "today"}}
 	in := contracts.NormalizedInput{Raw: "EX-03 dầu đúng không", Spans: []contracts.Span{
@@ -198,7 +198,7 @@ func TestClassifyGiaiThichSoLuongYDinhYeuVaCumTuKhoa(t *testing.T) {
 	}
 }
 
-func TestClassifyGiaiThichKheKyThieuChiSoThieuVaTriThucHoa(t *testing.T) {
+func TestClassifyExplainSlotPeriodMissingMetricMissingAndKnowledgeHoa(t *testing.T) {
 	yes := func(string) bool { return true }
 	subject := SlotDef{Name: "subject", From: "entity", Types: []string{"equipment"}, Required: true}
 	ex := ent("EX-03", "equipment")

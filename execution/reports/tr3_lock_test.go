@@ -27,7 +27,7 @@ func (l *lockRecorder) slotRecords(entity, day string) ([]*Record, error) {
 	return l.txn.slotRecords(entity, day)
 }
 
-func TestKhoaTuanTu_MoiLanDocNhomCoKhoaTruoc_KhoaTangDan(t *testing.T) {
+func TestKeySequential_EachLaneReadGroupWithKeyBefore_KeyIncreaseDan(t *testing.T) {
 	m := NewMemory(testOptions())
 	var attempts [][]string
 	reads, multi := 0, 0
@@ -79,7 +79,7 @@ func TestKhoaTuanTu_MoiLanDocNhomCoKhoaTruoc_KhoaTangDan(t *testing.T) {
 	}
 }
 
-func TestKhoaTuanTu_SuaTinDoiOSangOCoKhoaNhoHon_ChayLaiVanDung(t *testing.T) {
+func TestKeySequential_FixMsgChangeCellSangCellWithKeySmallThan_RunAgainStillValid(t *testing.T) {
 	m := NewMemory(testOptions())
 	ctx, tenant := newCtx("relock")
 	mustDeliver(t, ctx, m, "b", 1, mk("a", 0))
@@ -109,7 +109,7 @@ func TestKhoaTuanTu_SuaTinDoiOSangOCoKhoaNhoHon_ChayLaiVanDung(t *testing.T) {
 	}
 }
 
-func TestLC74_HaiTienTrinhDongThoi_DungMotBanAcceptedMotBanHeld(t *testing.T) {
+func TestLC74_TwoMoneyTrinhLineThoi_ValidSingleVersionAcceptedSingleVersionHeld(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		for round := 0; round < 100; round++ {
 			ctx, _ := newCtx("lc74")
@@ -156,7 +156,7 @@ type barrierSetter interface{ setAfterSlotRead(f func()) }
 
 func (m *Memory) setAfterSlotRead(f func()) { m.afterSlotRead = f }
 
-func TestDB26_DiemDungGiuaDocNhomVaGhi_KhoaChanDua(t *testing.T) {
+func TestDB26_DiemValidMidReadGroupAndWrite_KeyBlocksDua(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		bs, ok := env.st.(barrierSetter)
 		if !ok {
@@ -187,7 +187,7 @@ func TestDB26_DiemDungGiuaDocNhomVaGhi_KhoaChanDua(t *testing.T) {
 	})
 }
 
-func TestKhoaTuanTu_ApplyBanGocOOKhacCoKhoaNhoHon_ChayLaiVanDung(t *testing.T) {
+func TestKeySequential_ApplyVersionRootOODifferentWithKeySmallThan_RunAgainStillValid(t *testing.T) {
 	m := NewMemory(testOptions())
 	ctx, tenant := newCtx("relockap")
 	days := []string{"2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23", "2026-10-24"}
@@ -213,7 +213,7 @@ func TestKhoaTuanTu_ApplyBanGocOOKhacCoKhoaNhoHon_ChayLaiVanDung(t *testing.T) {
 	}
 }
 
-func TestPG_R01_ThaoTacHonHopDongThoi_KhongChetKhoa(t *testing.T) {
+func TestPG_R01_ThaoTacThanContractThoi_NoChetKey(t *testing.T) {
 	st, _ := pgSetup(t)
 	pg := NewPG(st, testOptions())
 	const workers, perWorker, rounds = 6, 25, 98

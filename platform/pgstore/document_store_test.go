@@ -11,7 +11,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-func TestTaiLieuPhienBanNapPG(t *testing.T) {
+func TestDocumentVersionIngestPG(t *testing.T) {
 	s, _, _ := open(t)
 	tenant := uniq("tai-lieu")
 	ctx := contracts.WithTenant(context.Background(), tenant)
@@ -41,7 +41,7 @@ func TestTaiLieuPhienBanNapPG(t *testing.T) {
 	}
 }
 
-func TestMigration0007NangCapVaReady(t *testing.T) {
+func TestMigration0007NangLevelAndReady(t *testing.T) {
 	_, admin, app := open(t)
 	fa, fp := freshDB(t, admin, app)
 	ctx := context.Background()
@@ -88,7 +88,7 @@ func TestMigration0007NangCapVaReady(t *testing.T) {
 	}
 }
 
-func TestChiMucGiuSanKhongCu(t *testing.T) {
+func TestOnlySectionKeepsFloorNoLegacy(t *testing.T) {
 	s1, _, app := open(t)
 	s2, err := pgstore.Open(context.Background(), app)
 	if err != nil {
@@ -130,7 +130,7 @@ func TestChiMucGiuSanKhongCu(t *testing.T) {
 	}
 }
 
-func TestNapTaiLieuGiuFact(t *testing.T) {
+func TestIngestDocumentKeepsFact(t *testing.T) {
 	s, _, _ := open(t)
 	tenant := uniq("nap-tai-lieu")
 	ctx := contracts.WithTenant(context.Background(), tenant)

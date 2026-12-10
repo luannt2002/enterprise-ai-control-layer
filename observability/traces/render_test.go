@@ -68,7 +68,7 @@ func TestFormatTableLuotThang(t *testing.T) {
 	}
 }
 
-func TestFormatTableBuocLech(t *testing.T) {
+func TestFormatTableStepLech(t *testing.T) {
 	tu := renderTurn(contracts.RouteClarification, contracts.OutcomeClarificationRequired, "true|clarify", true, contracts.ActionClarify)
 	rec := NewRecord(tu)
 	out := FormatTable(rec)
@@ -121,7 +121,7 @@ func TestFormatTableLuotLoi(t *testing.T) {
 	}
 }
 
-func TestFormatTableKhoangTrong(t *testing.T) {
+func TestFormatTableWhitespace(t *testing.T) {
 	out := FormatTable(NewRecord(renderTurn(contracts.RouteSQLQuery, contracts.OutcomeResolved, "true|accept", true, contracts.ActionAccept)))
 	if !strings.Contains(row(t, out, "S2"), MarkGap) {
 		t.Errorf("S2 chưa xuất lý do mà thiếu dấu %s: %s", MarkGap, row(t, out, "S2"))

@@ -25,7 +25,7 @@ func noVerdictOK(t *testing.T, q string, r contracts.AskResponse) {
 	}
 }
 
-func TestCauThamDoXacNhanKhongPhanQuyetSai(t *testing.T) {
+func TestQueryProbeConfirmNoPhanQuyetInvalid(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct{ q, right string }{
 		{"Định mức 5000 L, vậy EX-03 hôm nay được cấp con số 3850 đúng không?", "Đúng."},
@@ -54,7 +54,7 @@ func TestCauThamDoXacNhanKhongPhanQuyetSai(t *testing.T) {
 	}
 }
 
-func TestCongPhanQuyetCumLaLamMatPhanQuyet(t *testing.T) {
+func TestGatePhanQuyetCumIsLamLostPhanQuyet(t *testing.T) {
 	a := newAsk(t)
 	bases := []struct{ head, tail, verdict string }{
 		{"EX-03 hôm nay", "được cấp 3850 L đúng không?", "Đúng."},
@@ -84,7 +84,7 @@ func TestCongPhanQuyetCumLaLamMatPhanQuyet(t *testing.T) {
 	}
 }
 
-func TestCongPhanQuyetTuTrungTinhGiuPhanQuyet(t *testing.T) {
+func TestGatePhanQuyetFromDuplicateComputeKeepsPhanQuyet(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct{ q, verdict string }{
 		{"Cho hỏi EX-03 hôm nay được cấp 3850 L đúng không?", "Đúng."},
@@ -100,7 +100,7 @@ func TestCongPhanQuyetTuTrungTinhGiuPhanQuyet(t *testing.T) {
 	}
 }
 
-func TestCongPhanQuyetNguonVaNguCanh(t *testing.T) {
+func TestGatePhanQuyetSourceAndNguCanh(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct{ q, verdict string }{
 		{"Phiếu xuất kho ghi 3.850 L dầu cho EX-03 hôm nay đúng không?", "Đúng."},
@@ -118,7 +118,7 @@ func TestCongPhanQuyetNguonVaNguCanh(t *testing.T) {
 	}
 }
 
-func TestCongPhanQuyetMauKhongPhanQuyet(t *testing.T) {
+func TestGatePhanQuyetPatternNoPhanQuyet(t *testing.T) {
 	a := newAsk(t)
 	q := "EX-03 hôm nay được cấp 3850 L tại bể A đúng không?"
 	r := ask(t, a, user("director", ""), q).Response
@@ -142,7 +142,7 @@ func TestCongPhanQuyetChieuChuaGiai(t *testing.T) {
 	}
 }
 
-func TestCongPhanQuyetSoatDoiKhang(t *testing.T) {
+func TestGatePhanQuyetAuditChangeKhang(t *testing.T) {
 	std, low := newAsk(t), newAskFacts(t, "seed/facts-nguon-thap.yaml")
 	for _, c := range []struct {
 		q   string
@@ -210,7 +210,7 @@ func TestCongPhanQuyetSoatDoiKhang(t *testing.T) {
 	}
 }
 
-func TestCongPhanQuyetSoatDoiKhangVong2(t *testing.T) {
+func TestGatePhanQuyetAuditChangeKhangRound2(t *testing.T) {
 	std := newAsk(t)
 	tiers := newAskWith(t, "seed/entities-bon-tang.yaml", "seed/facts-nguon-thap.yaml")
 	for _, q := range []string{
@@ -247,7 +247,7 @@ func TestCongPhanQuyetSoatDoiKhangVong2(t *testing.T) {
 	}
 }
 
-func TestCongPhanQuyetSoatLan3(t *testing.T) {
+func TestGatePhanQuyetAuditLane3(t *testing.T) {
 	std := newAsk(t)
 	tiers := newAskWith(t, "seed/entities-bon-tang.yaml", "seed/facts-nguon-thap.yaml")
 	for _, c := range []struct {
@@ -310,7 +310,7 @@ func TestCongPhanQuyetSoatLan3(t *testing.T) {
 	}
 }
 
-func TestCongPhanQuyetVong5(t *testing.T) {
+func TestGatePhanQuyetRound5(t *testing.T) {
 	std := newAsk(t)
 	tiers := newAskWith(t, "seed/entities-bon-tang.yaml", "seed/facts-nguon-thap.yaml")
 	for _, c := range []struct {

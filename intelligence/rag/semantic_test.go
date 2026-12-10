@@ -101,7 +101,7 @@ func ksLai(scope string) contracts.Principal {
 	return pr
 }
 
-func TestLaiTimDuocChuKhacTaiLieu(t *testing.T) {
+func TestHybridFindsSemanticMatch(t *testing.T) {
 	ctx := context.Background()
 	const cau = "Ai ký nhận khi bàn giao?"
 	tu := NewMemoryIndex("t", khoLai())
@@ -126,7 +126,7 @@ func TestLaiTimDuocChuKhacTaiLieu(t *testing.T) {
 	}
 }
 
-func TestLaiPhamVi(t *testing.T) {
+func TestHybridEnforcesScope(t *testing.T) {
 	ix := chiMucLai(t, khoLai(), &nhungGia{khaiNiem: khaiNiemThu})
 	ix.InScope = theoThuocTinh
 	const cau = "Đổ vữa thế nào?"
@@ -141,7 +141,7 @@ func TestLaiPhamVi(t *testing.T) {
 	}
 }
 
-func TestLaiQuyenTheoTungBan(t *testing.T) {
+func TestHybridEnforcesPerVersionACL(t *testing.T) {
 	ix := chiMucLai(t, khoLai(), &nhungGia{khaiNiem: khaiNiemThu})
 	const cau = "Vữa trộn thế nào?"
 	if ev, err := ix.Retrieve(context.Background(), ksLai(""), cau, 3); err != nil || containsPrefix(ev, "QC@v2") || !containsPrefix(ev, "QC@v1") {
@@ -153,7 +153,7 @@ func TestLaiQuyenTheoTungBan(t *testing.T) {
 	}
 }
 
-func TestLaiXungDotPhienBan(t *testing.T) {
+func TestHybridDetectsVersionConflict(t *testing.T) {
 	ix := chiMucLai(t, khoLai(), &nhungGia{khaiNiem: khaiNiemThu})
 	_, err := ix.Retrieve(context.Background(), ksLai(""), "Kiểm tra dàn giáo khi nào?", 3)
 	var n *VersionNotice
@@ -162,7 +162,7 @@ func TestLaiXungDotPhienBan(t *testing.T) {
 	}
 }
 
-func TestLaiXungDotDungSau(t *testing.T) {
+func TestHybridRanksVersionConflict(t *testing.T) {
 	ix := chiMucLai(t, khoLai(), &nhungGia{khaiNiem: khaiNiemThu})
 	ev, err := ix.Retrieve(context.Background(), ksLai(""), "Nghiệm thu dàn giáo thế nào?", 3)
 	if err != nil || len(ev) == 0 || ev[0].ID != "NT@v2#0" || containsPrefix(ev, "GG") {
@@ -170,7 +170,7 @@ func TestLaiXungDotDungSau(t *testing.T) {
 	}
 }
 
-func TestLaiBietImVaXepLai(t *testing.T) {
+func TestHybridSilencesAndReranks(t *testing.T) {
 	ctx := context.Background()
 	ix := chiMucLai(t, khoLai(), &nhungGia{khaiNiem: khaiNiemThu})
 	ix.Semantic.MinScore = 0.5
@@ -199,7 +199,7 @@ func TestLaiBietImVaXepLai(t *testing.T) {
 	}
 }
 
-func TestLaiThieuVectorVaLoiEmbedder(t *testing.T) {
+func TestHybridMissingVectorsAndEmbedderError(t *testing.T) {
 	ctx := context.Background()
 	e := &nhungGia{khaiNiem: khaiNiemThu}
 	ix := chiMucLai(t, khoLai(), e)
@@ -228,7 +228,7 @@ func ids(ev []contracts.Evidence) []string {
 	return out
 }
 
-func TestLaiKhongNguongDungLuatChuDe(t *testing.T) {
+func TestHybridWithoutThresholdUsesTopicRule(t *testing.T) {
 	e := &nhungGia{khaiNiem: khaiNiemThu}
 	ix := chiMucLai(t, khoLai(), e)
 	e.goi = 0
@@ -244,7 +244,7 @@ func TestLaiKhongNguongDungLuatChuDe(t *testing.T) {
 	}
 }
 
-func TestLaiHoaDiemTheoBan(t *testing.T) {
+func TestHybridBreaksScoreTiesByVersion(t *testing.T) {
 	docs := []Document{
 		{ID: "A", Tenant: "t", Version: 2, Status: StatusApproved, EffectiveFrom: "2025-01-01", ACL: []string{"ks"}, Title: "Quy trình nghiệm thu", Body: "1. Biên bản nghiệm thu."},
 		{ID: "A", Tenant: "t", Version: 1, Status: StatusApproved, EffectiveFrom: "2025-01-01", ACL: []string{"ks"}, Title: "Quy trình nghiệm thu", Body: "1. Biên bản nghiệm thu."},

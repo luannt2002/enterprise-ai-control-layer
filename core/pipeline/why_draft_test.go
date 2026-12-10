@@ -23,7 +23,7 @@ func sha12(s string) string {
 	return hex.EncodeToString(sum[:])[:12]
 }
 
-func TestTextDigestDemKyTuVaLamSachTruoc(t *testing.T) {
+func TestTextDigestCountPeriodFromAndLamSachBefore(t *testing.T) {
 	if n, h := textDigest("  ệệệ \n"); n != 3 || h != sha12("ệệệ") {
 		t.Errorf("khoảng trắng đầu / cuối không tính, đếm ký tự (không phải byte): %d %s", n, h)
 	}
@@ -87,7 +87,7 @@ func TestNoteDraftTungChu(t *testing.T) {
 	}
 }
 
-func TestDongS8QuaChoChePhamViVaWithholdQuoted(t *testing.T) {
+func TestLineS8ViaForMaskScopeAndWithholdQuoted(t *testing.T) {
 	a := &Ask{}
 	var why traces.Why
 	a.noteModelDraft(context.Background(), &why, "", "extractive", "Máy ủi DZ-03 cần đối soát theo quy trình")
@@ -230,7 +230,7 @@ func TestQuantityTriggerKhopAsksFactQuantity(t *testing.T) {
 	}
 }
 
-func TestNoteExitChiGhiNhanhThoatSom(t *testing.T) {
+func TestNoteExitOnlyWriteFastThoatSom(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
 		t.Fatalf("nạp pack: %v", err)

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestTepKhongChuBiGiu(t *testing.T) {
+func TestTextlessDocumentHeld(t *testing.T) {
 	dir := t.TempDir()
 	viet := func(rel, body string) {
 		t.Helper()
@@ -41,7 +41,7 @@ func TestTepKhongChuBiGiu(t *testing.T) {
 	}
 }
 
-func TestBangMatPhanCachBanDauBiGiu(t *testing.T) {
+func TestTableMissingSeparatorHeld(t *testing.T) {
 	ban := func(id, body string) string {
 		return "---\nid: " + id + "\nversion: 1\nstatus: approved\n---\n# Định mức " + id + "\n" + body
 	}

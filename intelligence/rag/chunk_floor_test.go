@@ -63,7 +63,7 @@ func diemOf(ev []contracts.Evidence) string {
 	return strings.Join(s, " ")
 }
 
-func TestSanTungDoanTatNhuCu(t *testing.T) {
+func TestChunkFloorDisabledKeepsBehavior(t *testing.T) {
 	const cu, cuKe = "A@v1#0=0.900 B@v1#0=0.800 C@v1#0=0.500 D@v1#0=0.300 E@v1#0=0.200", " A@v1#1=0.200"
 	for _, c := range []struct {
 		ten          string
@@ -84,7 +84,7 @@ func TestSanTungDoanTatNhuCu(t *testing.T) {
 	}
 }
 
-func TestSanTungDoanBat(t *testing.T) {
+func TestChunkFloorFiltersWeakChunks(t *testing.T) {
 	for _, c := range []struct {
 		ten          string
 		floor, ratio float64
@@ -116,7 +116,7 @@ func TestSanTungDoanBat(t *testing.T) {
 	}
 }
 
-func TestSanTungDoanDoanThemVaVuot(t *testing.T) {
+func TestChunkFloorWithExtendedAndBeyond(t *testing.T) {
 	bang := Document{ID: "T", Tenant: "t", Version: 1, Status: StatusApproved, EffectiveFrom: "2025-01-01", ACL: []string{"ks"}, Title: "Bảng đo",
 		Body: "| Tiêu chí | Giá trị |\n|---|---|\n| Độ nhớt mẫu | 53 đ=0.2 |"}
 	ix := chiMucLai(t, append(khoSan(), bang), &nhungGia{khaiNiem: khaiNiemThu})

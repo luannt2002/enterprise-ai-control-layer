@@ -12,7 +12,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-func TestDonVectorKhongGianCu(t *testing.T) {
+func TestSingleVectorNoGianLegacy(t *testing.T) {
 	admin, app := EnvDSN()
 	if admin == "" || app == "" {
 		t.Skip("chưa có EAIS_PG_ADMIN_DSN / EAIS_PG_DSN — xem deploy/docker-compose.yml")

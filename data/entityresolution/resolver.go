@@ -22,8 +22,7 @@ type Entity struct {
 	Key     string
 	Name    string
 	Aliases []Alias
-
-	Parent string
+	Parent  string
 }
 
 type Directory interface {
@@ -85,7 +84,6 @@ func (ci *CompiledIndex) Resolve(in contracts.NormalizedInput) contracts.Resolut
 	var res contracts.Resolution
 	for i := 0; i < len(words); {
 		matched := false
-
 		for n := min(ci.maxLen, len(words)-i); n >= 1; n-- {
 			mention := strings.Join(words[i:i+n], " ")
 			cands, ok := ci.index[mention]
@@ -147,16 +145,7 @@ func keySpans(s string) []keySpan {
 		cur.Reset()
 	}
 	for i, r := range s {
-		var fr rune
-		if r < utf8.RuneSelf {
-			if r >= 'A' && r <= 'Z' {
-				fr = r + ('a' - 'A')
-			} else {
-				fr = r
-			}
-		} else {
-			fr, _ = utf8.DecodeRuneInString(normalization.Fold(string(r)))
-		}
+		fr := foldKeyRune(r)
 		digit, letter := unicode.IsDigit(fr), unicode.IsLetter(fr)
 		if !digit && !letter {
 			flush()
@@ -176,45 +165,32 @@ func keySpans(s string) []keySpan {
 	return out
 }
 
+func foldKeyRune(r rune) rune {
+	if r < utf8.RuneSelf {
+		if r >= 'A' && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		return r
+	}
+	return normalization.FoldRune(r)
+}
+
 func Key(s string) string {
-	s = normalization.Fold(normalization.NFC(s))
-	var parts []string
-	var cur strings.Builder
-	curDigit := false
-	flush := func() {
-		if cur.Len() == 0 {
-			return
-		}
-		p := cur.String()
-		if curDigit {
-			p = strings.TrimLeft(p, "0")
-			if p == "" {
-				p = "0"
-			}
-		}
-		parts = append(parts, p)
-		cur.Reset()
+	spans := keySpans(s)
+	if len(spans) == 0 {
+		return ""
 	}
-	for _, r := range s {
-		switch {
-		case unicode.IsDigit(r):
-			if !curDigit {
-				flush()
-			}
-			curDigit = true
-			cur.WriteRune(r)
-		case unicode.IsLetter(r):
-			if curDigit {
-				flush()
-			}
-			curDigit = false
-			cur.WriteRune(r)
-		default:
-			flush()
-		}
+	if len(spans) == 1 {
+		return spans[0].word
 	}
-	flush()
-	return strings.Join(parts, " ")
+	var b strings.Builder
+	for i, sp := range spans {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		b.WriteString(sp.word)
+	}
+	return b.String()
 }
 
 func commonType(refs []contracts.EntityRef) string {
@@ -259,7 +235,7 @@ func Lineage(ctx context.Context, dir Directory, id string) ([]string, error) {
 	if err != nil {
 		return nil, contracts.Label(contracts.Infra("directory"), err)
 	}
-	byID := map[string]Entity{}
+	byID := make(map[string]Entity, len(all))
 	for _, e := range all {
 		byID[e.ID] = e
 	}

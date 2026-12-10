@@ -42,7 +42,7 @@ func TestFromConfig(t *testing.T) {
 	}
 }
 
-func TestExtractiveNoiDoanCungMuc(t *testing.T) {
+func TestExtractiveNoiChunkSameSection(t *testing.T) {
 	src := contracts.SourceRef{SourceType: "document", Name: "TT09", DocumentID: "TT09", DocumentVersion: 1}
 	dan := "Chương I › Điều 2. Giải thích từ ngữ\nTrong Thông tư này, các từ ngữ dưới đây được hiểu như sau:\n"
 	e1 := contracts.Evidence{ID: "TT09@v1#33", Text: dan + "1. Rủi ro công nghệ thông tin là khả năng xảy ra tổn thất.", Source: src, Confidence: 14.2}

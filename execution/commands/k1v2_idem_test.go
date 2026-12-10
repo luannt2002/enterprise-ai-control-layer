@@ -57,7 +57,7 @@ func twinWorld(t *testing.T) (*world, *twinStore, *Pipeline) {
 	return w, hook, twin
 }
 
-func TestR5ThayPhieuCuaBanSinhDoiThiPhatLai(t *testing.T) {
+func TestR5ThayTicketOfVersionSinhChangeThenReplay(t *testing.T) {
 	w, hook, twin := twinWorld(t)
 	p, r := user("p-1", "director", ""), req(900, "EX-03", day1)
 	var first Outcome
@@ -84,7 +84,7 @@ func TestR5ThayPhieuCuaBanSinhDoiThiPhatLai(t *testing.T) {
 	w.counters(1, 1)
 }
 
-func TestR5ThayPhieuMoKhiKhoaVuaBiDungChoNoiDungKhacThiLaKhoaDungLai(t *testing.T) {
+func TestR5ThayTicketOpenWhenKeyJustIsValidForNoiValidDifferentThenIsKeyValidAgain(t *testing.T) {
 	w, hook, twin := twinWorld(t)
 	other := user("p-0", "accountant", "")
 	wantDone(t, w.run(other, req(899, "EX-04", day1)), false)
@@ -104,7 +104,7 @@ func TestR5ThayPhieuMoKhiKhoaVuaBiDungChoNoiDungKhacThiLaKhoaDungLai(t *testing.
 	}
 }
 
-func TestR5KhongTraLaiDuocSoLenhThiStoreUnavailable(t *testing.T) {
+func TestR5NoReturnAgainAllowedNumberCommandThenStoreUnavailable(t *testing.T) {
 	w, hook, _ := twinWorld(t)
 	wantDone(t, w.run(user("p-0", "accountant", ""), req(901, "EX-03", day1)), false)
 	boom := errors.New("lỗi thô: kho không trả lời lần tra thứ hai")
@@ -143,7 +143,7 @@ func (j *jitterReads) FindOpenTicket(ctx context.Context, subjectKey, metric, da
 	return j.Store.FindOpenTicket(ctx, subjectKey, metric, day)
 }
 
-func TestGuiLaiDongThoiKhongRaoMoiLuotDeuDone(t *testing.T) {
+func TestSendAgainLineThoiNoRaoEachTurnAllDone(t *testing.T) {
 	const lanes, rounds = 6, 100
 	p, r := user("p-1", "director", ""), req(903, "EX-03", day1)
 	for round := range rounds {
@@ -174,7 +174,7 @@ func TestGuiLaiDongThoiKhongRaoMoiLuotDeuDone(t *testing.T) {
 	}
 }
 
-func TestLuotDoneSauPhanLoaiLaiKhongCoBuocLech(t *testing.T) {
+func TestTurnDoneAfterPhanKindAgainWithoutStepLech(t *testing.T) {
 	w := newWorld(t)
 	const n = 4
 	var prs []contracts.Principal
@@ -199,7 +199,7 @@ func TestLuotDoneSauPhanLoaiLaiKhongCoBuocLech(t *testing.T) {
 	}
 }
 
-func TestLoiMangDauCommitUnknownLuonLaUnknown(t *testing.T) {
+func TestErrorArrayStartCommitUnknownLuonIsUnknown(t *testing.T) {
 	cases := map[string]error{
 		"trước COMMIT cộng từ COMMIT":     errors.Join(ErrBeforeCommit, ErrCommitUnknown),
 		"từ COMMIT cộng trước COMMIT":     errors.Join(ErrCommitUnknown, ErrBeforeCommit),
@@ -287,7 +287,7 @@ func codeIndex(t *testing.T, o Outcome, code string) int {
 	return -1
 }
 
-func TestRunBatPanicVaPhanLoaiTheoDiemGhi(t *testing.T) {
+func TestRunOnPanicAndPhanKindByDiemWrite(t *testing.T) {
 	boomNow := func() time.Time { panic("panic của đồng hồ") }
 	boomID := func() string { panic("panic của bộ sinh mã") }
 	director, engineer := user("p-1", "director", ""), user("p-se", "site_engineer", "PRJ-A")
@@ -356,7 +356,7 @@ func TestRunBatPanicVaPhanLoaiTheoDiemGhi(t *testing.T) {
 	}
 }
 
-func TestSauPanicDocLaiGuiLaiCungKhoaPhatLai(t *testing.T) {
+func TestAfterPanicReplaySendAgainSameKeyReplay(t *testing.T) {
 	w := newWorld(t, func(d *Deps) { d.Store = panicAt{Store: d.Store, method: "ReadBack"} })
 	p, r := user("p-1", "director", ""), req(951, "EX-03", day1)
 	if _, leaked := runBatPanic(w, p, r); leaked != nil {
@@ -371,7 +371,7 @@ func TestSauPanicDocLaiGuiLaiCungKhoaPhatLai(t *testing.T) {
 	}
 }
 
-func TestPanicKhiPhatLaiDocLaiLaUnknown(t *testing.T) {
+func TestPanicWhenReplayReplayIsUnknown(t *testing.T) {
 	w := newWorld(t)
 	p, r := user("p-1", "director", ""), req(952, "EX-03", day1)
 	wantDone(t, w.run(p, r), false)
@@ -391,7 +391,7 @@ func TestPanicKhiPhatLaiDocLaiLaUnknown(t *testing.T) {
 	w.check(tenantA, want{tickets: 1, ledger: 1, executed: 1})
 }
 
-func TestPanicLaErrorThiCauseBocBangW(t *testing.T) {
+func TestPanicIsErrorThenCauseBocTableW(t *testing.T) {
 	sentinel := errors.New("lỗi mốc của panic")
 	w := newWorld(t, func(d *Deps) { d.Directory = panicDir{sentinel} })
 	o, leaked := runBatPanic(w, user("p-1", "director", ""), req(953, "EX-03", day1))

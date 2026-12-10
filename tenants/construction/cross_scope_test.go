@@ -21,7 +21,7 @@ func taiLieuPhamVi(acl, scope []string) rag.Document {
 			"2. Kế toán chỉ đối chiếu hoá đơn sau khi biên bản đối soát được ký."}
 }
 
-func TestPhamViDuPhongRAGBangPolicy(t *testing.T) {
+func TestScopeFallbackRAGTablePolicy(t *testing.T) {
 	rt, err := tenant.Load("pack")
 	if err != nil {
 		t.Fatalf("nạp pack: %v", err)
@@ -65,7 +65,7 @@ func TestPhamViDuPhongRAGBangPolicy(t *testing.T) {
 	}
 }
 
-func TestHaiVaiTachQuyenDocVaACL(t *testing.T) {
+func TestTwoRolesSplitPermissionReadAndACL(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		roles []string
@@ -105,7 +105,7 @@ func TestHaiVaiTachQuyenDocVaACL(t *testing.T) {
 	}
 }
 
-func TestHaiVaiDuPhongS4(t *testing.T) {
+func TestTwoRolesFallbackS4(t *testing.T) {
 	q := "Tổ trưởng kho phải đối soát khi nào?"
 	pr := user("site_engineer", "")
 	pr.Roles = []string{"site_engineer", "accountant"}

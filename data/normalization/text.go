@@ -30,6 +30,8 @@ var foldTable = func() map[rune]rune {
 	return m
 }()
 
+func FoldRune(r rune) rune { return foldRune(r) }
+
 func foldRune(r rune) rune {
 	r = unicode.ToLower(r)
 	if f, ok := foldTable[r]; ok {
@@ -63,10 +65,12 @@ func ToneKey(s string) string {
 	return norm.NFC.String(base.String()) + string(tone)
 }
 
-func HasDiacritic(s string) bool { return hasDiacritic(s) }
+func HasDiacritic(s string) bool {
+	return hasDiacriticNFC(NFC(s))
+}
 
-func hasDiacritic(s string) bool {
-	for _, r := range NFC(s) {
+func hasDiacriticNFC(s string) bool {
+	for _, r := range s {
 		if _, ok := foldTable[unicode.ToLower(r)]; ok {
 			return true
 		}
@@ -114,41 +118,13 @@ func tokenize(s string) []token {
 		start := i
 		switch {
 		case unicode.IsSpace(r):
-			for i < len(s) {
-				r2, w2 := utf8.DecodeRuneInString(s[i:])
-				if !unicode.IsSpace(r2) {
-					break
-				}
-				i += w2
-			}
+			i = scanSpace(s, i)
 			toks = append(toks, token{tokSpace, s[start:i], start, i})
 		case unicode.IsDigit(r) || isSignedNumberAt(s, i):
-			i += w
-			for i < len(s) {
-				r2, w2 := utf8.DecodeRuneInString(s[i:])
-				if unicode.IsDigit(r2) {
-					i += w2
-					continue
-				}
-				if (r2 == '.' || r2 == ',') && i+w2 < len(s) {
-					r3, _ := utf8.DecodeRuneInString(s[i+w2:])
-					if unicode.IsDigit(r3) {
-						i += w2
-						continue
-					}
-				}
-				break
-			}
+			i = scanNumber(s, i+w)
 			toks = append(toks, token{tokNum, s[start:i], start, i})
 		case unicode.IsLetter(r) || unicode.Is(unicode.Mn, r):
-			i += w
-			for i < len(s) {
-				r2, w2 := utf8.DecodeRuneInString(s[i:])
-				if !unicode.IsLetter(r2) && !unicode.Is(unicode.Mn, r2) {
-					break
-				}
-				i += w2
-			}
+			i = scanWord(s, i+w)
 			toks = append(toks, token{tokWord, s[start:i], start, i})
 		default:
 			i += w
@@ -156,6 +132,47 @@ func tokenize(s string) []token {
 		}
 	}
 	return toks
+}
+
+func scanSpace(s string, i int) int {
+	for i < len(s) {
+		r, w := utf8.DecodeRuneInString(s[i:])
+		if !unicode.IsSpace(r) {
+			break
+		}
+		i += w
+	}
+	return i
+}
+
+func scanNumber(s string, i int) int {
+	for i < len(s) {
+		r, w := utf8.DecodeRuneInString(s[i:])
+		if unicode.IsDigit(r) {
+			i += w
+			continue
+		}
+		if (r == '.' || r == ',') && i+w < len(s) {
+			r3, _ := utf8.DecodeRuneInString(s[i+w:])
+			if unicode.IsDigit(r3) {
+				i += w
+				continue
+			}
+		}
+		break
+	}
+	return i
+}
+
+func scanWord(s string, i int) int {
+	for i < len(s) {
+		r, w := utf8.DecodeRuneInString(s[i:])
+		if !unicode.IsLetter(r) && !unicode.Is(unicode.Mn, r) {
+			break
+		}
+		i += w
+	}
+	return i
 }
 
 func isBoundaryAfter(s string, i int) bool {
@@ -238,7 +255,7 @@ func matchAliasPrefix(s string, i int, alias string, caseSensitive bool) (int, b
 		j += w
 	}
 	if !caseSensitive && !strings.EqualFold(s[i:j], alias) {
-		if segHasDiacritic || hasDiacritic(s) {
+		if segHasDiacritic || hasDiacriticNFC(s) {
 			return 0, false
 		}
 	}

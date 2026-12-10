@@ -8,7 +8,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/execution/commands"
 )
 
-func TestTraceDiffLuotLenhTuChoiRoRang(t *testing.T) {
+func TestTraceDiffTurnCommandRejectRoRang(t *testing.T) {
 	st, admin := openPG(t)
 	e := newEnv(t, st)
 	dropTicketRows(t, admin, e.tenantA, e.tenantB)

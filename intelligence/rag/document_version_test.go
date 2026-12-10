@@ -56,7 +56,7 @@ func TestRetrieveChiBanDangHieuLuc(t *testing.T) {
 	}
 }
 
-func TestRetrieveHaiBanCungHieuLucLaXungDot(t *testing.T) {
+func TestRetrieveTwoVersionSameDiffLucIsConflict(t *testing.T) {
 	ix := NewMemoryIndex("a", []Document{
 		dinhMuc("SOP-NL-ĐM-01", 2, StatusApproved, "2025-01-01", "", "17"),
 		dinhMuc("SOP-NL-ĐM-01", 3, StatusApproved, "2026-03-01", "", "18"),
@@ -75,7 +75,7 @@ func TestRetrieveHaiBanCungHieuLucLaXungDot(t *testing.T) {
 	}
 }
 
-func TestRetrieveKhongCoBanHieuLuc(t *testing.T) {
+func TestRetrieveWithoutVersionDiffLuc(t *testing.T) {
 	ix := NewMemoryIndex("a", []Document{
 		dinhMuc("SOP-NL-ĐM-01", 2, StatusApproved, "2025-01-01", "2026-03-01", "16"),
 		dinhMuc("SOP-NL-ĐM-01", 3, StatusNeedsReview, "2026-03-01", "", "17"),
@@ -94,7 +94,7 @@ func TestRetrieveKhongCoBanHieuLuc(t *testing.T) {
 	}
 }
 
-func TestRetrieveTrangThaiChuaDuyetKhongPhucVu(t *testing.T) {
+func TestRetrieveStatusNotYetDuyetNoPhucVu(t *testing.T) {
 	for _, st := range []string{StatusDraft, StatusNeedsReview, StatusSuperseded} {
 		ix := NewMemoryIndex("a", []Document{dinhMuc("SOP-X", 1, st, "2026-01-01", "", "17")})
 		ix.Now = ngay("2026-10-19")
@@ -107,7 +107,7 @@ func TestRetrieveTrangThaiChuaDuyetKhongPhucVu(t *testing.T) {
 	}
 }
 
-func TestRetrievePhamViKhongLo(t *testing.T) {
+func TestRetrieveScopeNoLeak(t *testing.T) {
 	a := dinhMuc("SOP-NL-ĐM-01", 2, StatusApproved, "2025-01-01", "", "17")
 	b := dinhMuc("SOP-NL-ĐM-01", 3, StatusApproved, "2026-03-01", "", "18")
 	a.Scope, b.Scope = []string{"PRJ-B"}, []string{"PRJ-B"}
@@ -140,7 +140,7 @@ func TestRetrievePhamViKhongLo(t *testing.T) {
 	}
 }
 
-func TestRetrieveTaiLieuKhongPhienBanGiuNguyen(t *testing.T) {
+func TestRetrieveDocumentNoVersionPreserves(t *testing.T) {
 	ix := NewMemoryIndex("a", testDocs())
 	ev, err := ix.Retrieve(context.Background(), principal("a", "site_engineer"), "Biên bản đối soát phải lập trong bao lâu?", 3)
 	if err != nil || len(ev) == 0 || ev[0].ID != "SOP-1#0" || ev[0].Source.DocumentVersion != 0 {
@@ -253,7 +253,7 @@ func TestLoadMarkdownKhaiSaiKhac(t *testing.T) {
 	}
 }
 
-func TestRetrievePhamViTheoTungBan(t *testing.T) {
+func TestRetrieveScopeByTungVersion(t *testing.T) {
 	v2 := dinhMuc("SOP-NL-ĐM-01", 2, StatusApproved, "2025-01-01", "", "16")
 	v3 := dinhMuc("SOP-NL-ĐM-01", 3, StatusApproved, "2026-03-01", "", "17")
 	v2.Scope, v3.Scope = []string{"PRJ-A"}, []string{"PRJ-B"}
@@ -275,7 +275,7 @@ func TestRetrievePhamViTheoTungBan(t *testing.T) {
 	}
 }
 
-func TestRetrieveThongBaoGiuaHaiTaiLieu(t *testing.T) {
+func TestRetrieveNoticeMidTwoDocument(t *testing.T) {
 	doc := func(id string, v int, st, to, title, body string) Document {
 		return Document{ID: id, Tenant: "a", Title: title, ACL: []string{"r"}, Version: v, Status: st, EffectiveFrom: "2025-01-01", EffectiveTo: to, Body: body}
 	}
@@ -318,7 +318,7 @@ func TestRetrieveNgayChuyenBan(t *testing.T) {
 	}
 }
 
-func TestRetrieveBanDaThayTheKhongCheTaiLieuMoi(t *testing.T) {
+func TestRetrieveVersionAlreadyThayTokenNoMaskDocumentEach(t *testing.T) {
 	cu := dinhMuc("SOP-CU", 1, StatusSuperseded, "2025-01-01", "", "17")
 	moi := dinhMuc("SOP-MOI", 1, StatusApproved, "2026-03-01", "", "17")
 	ix := NewMemoryIndex("a", []Document{cu, moi})

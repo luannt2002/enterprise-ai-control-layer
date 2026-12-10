@@ -31,7 +31,7 @@ func draftLine(prefix, how, text string) string {
 
 const sopBody = "1. Khi lượng xuất kho và lượng tiêu thụ đo được lệch quá dung sai, tổ trưởng kho lập biên bản đối soát trong vòng 24 giờ."
 
-func TestVetS8XuatBanNhapRouteSoLieu(t *testing.T) {
+func TestTraceS8ExportDraftRouteMetrics(t *testing.T) {
 	turn := realTurn(t, realAsk(t), person("director", ""), "EX-03 hôm nay được cấp bao nhiêu lít dầu?")
 	ans := turn.Response.Answer
 	if utf8.RuneCountInString(ans) <= 80 {
@@ -47,7 +47,7 @@ func TestVetS8XuatBanNhapRouteSoLieu(t *testing.T) {
 	}
 }
 
-func TestVetS8XuatBanNhapRouteMauCau(t *testing.T) {
+func TestTraceS8ExportDraftRouteTemplate(t *testing.T) {
 	a := realAsk(t)
 	for _, c := range []struct {
 		name string
@@ -74,7 +74,7 @@ func TestVetS8XuatBanNhapRouteMauCau(t *testing.T) {
 	}
 }
 
-func TestVetS8XuatBanNhapRouteTriThuc(t *testing.T) {
+func TestTraceS8ExportDraftRouteKnowledge(t *testing.T) {
 	turn := realTurn(t, realAsk(t), person("director", ""), "Quy trình xử lý chênh lệch nhiên liệu là gì?")
 	if !strings.Contains(turn.Response.Answer, sopBody) {
 		t.Fatalf("tiền đề: câu giao phải chứa bản nháp %q, được %q", sopBody, turn.Response.Answer)
@@ -88,7 +88,7 @@ func TestVetS8XuatBanNhapRouteTriThuc(t *testing.T) {
 	}
 }
 
-func TestVetS8XuatBanNhapHybrid(t *testing.T) {
+func TestTraceS8ExportDraftHybrid(t *testing.T) {
 	turn := realTurn(t, realAsk(t), person("director", ""), "EX-03 hôm nay được cấp bao nhiêu dầu, và theo quy trình thì khi lệch phải làm gì?")
 	if turn.Plan.Route != contracts.RouteHybrid || turn.Decision.Outcome != "RESOLVED" {
 		t.Fatalf("tiền đề: route %s outcome %s", turn.Plan.Route, turn.Decision.Outcome)
@@ -106,7 +106,7 @@ func TestVetS8XuatBanNhapHybrid(t *testing.T) {
 	}
 }
 
-func TestVetS8BiMatVatQuaChoCatKhongLot(t *testing.T) {
+func TestTraceS8SecretVatViaForTrimBlocked(t *testing.T) {
 	const secret = "sk-abcdefghij0123456789zzzz"
 	body := "Quy trình xử lý chênh lệch nhiên liệu: " + strings.Repeat("ab ", 9) + "mã kho " + secret + " dùng cho kho."
 	if at := utf8.RuneCountInString(body[:strings.Index(body, "sk-")]); at < 70 || at > 76 {
@@ -129,7 +129,7 @@ func TestVetS8BiMatVatQuaChoCatKhongLot(t *testing.T) {
 	}
 }
 
-func TestVetS8MauThatCuaCauXacNhan(t *testing.T) {
+func TestTraceS8PatternThatOfQueryConfirm(t *testing.T) {
 	a := realAsk(t)
 	for _, c := range []struct{ q, tmpl string }{
 		{"EX-03 hôm nay được cấp 3850 L đúng không?", "confirm_yes"},

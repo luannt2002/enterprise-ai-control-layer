@@ -3,6 +3,7 @@ package tenant
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -35,25 +36,21 @@ var allowedPlaceholderNames = []string{
 	"left_label", "right_label", "left_value", "right_value",
 }
 
+var allowedPlaceholderSet = func() map[string]struct{} {
+	m := make(map[string]struct{}, len(allowedPlaceholderNames))
+	for _, name := range allowedPlaceholderNames {
+		m[name] = struct{}{}
+	}
+	return m
+}()
+
 func AllowedPlaceholderNames() []string {
-	out := make([]string, len(allowedPlaceholderNames))
-	copy(out, allowedPlaceholderNames)
-	return out
+	return slices.Clone(allowedPlaceholderNames)
 }
 
 func IsAllowedPlaceholder(name string) bool {
-	switch name {
-	case "metric_label", "entity_name", "entity_key", "period",
-		"value", "unit", "approx_note", "conflict_note", "assumption_note",
-		"missing", "candidates", "options", "reason", "unsupported_note",
-		"claimed", "others", "others_note",
-		"conflicts", "conflict_more", "count",
-		"title", "procedure",
-		"left_label", "right_label", "left_value", "right_value":
-		return true
-	default:
-		return false
-	}
+	_, ok := allowedPlaceholderSet[name]
+	return ok
 }
 
 func loadAndValidateTemplates(dir string, rt *Runtime, mf metricsFile, inf intentsFile) []string {
@@ -63,8 +60,23 @@ func loadAndValidateTemplates(dir string, rt *Runtime, mf metricsFile, inf inten
 	}
 	rt.Templates = tf.Templates
 
+	needed, problems := collectRequiredTemplates(rt, tf.Templates, mf, inf)
+	for _, name := range needed {
+		if _, ok := tf.Templates[name]; !ok {
+			problems = append(problems, "templates.yaml: thiếu mẫu câu "+name)
+		}
+	}
+	if rt.Meta.ExpertMode() {
+		problems = append(problems, validateExpertTemplates(tf.Templates)...)
+	}
+	problems = append(problems, validateAssumptionTemplates(tf.Templates, inf)...)
+	problems = append(problems, validateTemplateBodies(tf.Templates)...)
+	return problems
+}
+
+func collectRequiredTemplates(rt *Runtime, tpls map[string]string, mf metricsFile, inf intentsFile) ([]string, []string) {
 	var problems []string
-	needed := append([]string{}, requiredTemplates...)
+	needed := slices.Clone(requiredTemplates)
 	if len(mf.Metrics) > 0 {
 		needed = append(needed, metricTemplates...)
 	}
@@ -74,30 +86,25 @@ func loadAndValidateTemplates(dir string, rt *Runtime, mf metricsFile, inf inten
 	if len(inf.ConfirmMarkers) > 0 {
 		needed = append(needed, confirmTemplates...)
 	}
-	rag := false
+	hasRAG := false
 	for _, d := range inf.Intents {
 		if d.Template != "" {
 			needed = append(needed, d.Template)
 		}
-		rag = rag || contracts.RouteKind(d.Route) == contracts.RouteRAG
-		if _, ok := tf.Templates[d.Template+"_model"]; rt.Meta.AnswerModel && contracts.RouteKind(d.Route) == contracts.RouteRAG && !ok {
-			problems = append(problems, fmt.Sprintf("templates.yaml: pack bật answer_model nhưng ý định tri thức %s thiếu mẫu %s_model", d.Name, d.Template))
+		if contracts.RouteKind(d.Route) == contracts.RouteRAG {
+			hasRAG = true
+			if rt.Meta.AnswerModel {
+				if _, ok := tpls[d.Template+"_model"]; !ok {
+					problems = append(problems, fmt.Sprintf("templates.yaml: pack bật answer_model nhưng ý định tri thức %s thiếu mẫu %s_model", d.Name, d.Template))
+				}
+			}
 		}
 	}
-	if rag {
+	if hasRAG {
 		needed = append(needed, knowledgeTemplates...)
 	}
 	if rt.Meta.ExpertMode() {
 		needed = append(needed, expertTemplates...)
-		for _, name := range expertTemplates {
-			text, ok := tf.Templates[name]
-			switch {
-			case ok && !strings.Contains(text, "{procedure}"):
-				problems = append(problems, fmt.Sprintf("templates.yaml: mẫu %s thiếu {procedure}", name))
-			case ok && strings.IndexFunc(strings.ReplaceAll(text, "{procedure}", ""), unicode.IsLetter) < 0:
-				problems = append(problems, fmt.Sprintf("templates.yaml: mẫu %s không có nhãn (chữ ngoài {procedure})", name))
-			}
-		}
 	}
 	if len(inf.ComparisonMarkers) > 0 {
 		needed = append(needed, "compare_total")
@@ -108,24 +115,45 @@ func loadAndValidateTemplates(dir string, rt *Runtime, mf metricsFile, inf inten
 			needed = append(needed, u.Template)
 		}
 	}
-	for _, name := range needed {
-		if _, ok := tf.Templates[name]; !ok {
-			problems = append(problems, "templates.yaml: thiếu mẫu câu "+name)
+	return needed, problems
+}
+
+func validateExpertTemplates(tpls map[string]string) []string {
+	var problems []string
+	for _, name := range expertTemplates {
+		text, ok := tpls[name]
+		if !ok {
+			continue
+		}
+		if !strings.Contains(text, "{procedure}") {
+			problems = append(problems, fmt.Sprintf("templates.yaml: mẫu %s thiếu {procedure}", name))
+		} else if strings.IndexFunc(strings.ReplaceAll(text, "{procedure}", ""), unicode.IsLetter) < 0 {
+			problems = append(problems, fmt.Sprintf("templates.yaml: mẫu %s không có nhãn (chữ ngoài {procedure})", name))
 		}
 	}
+	return problems
+}
+
+func validateAssumptionTemplates(tpls map[string]string, inf intentsFile) []string {
+	var problems []string
 	for _, d := range inf.Intents {
 		if d.Assumption == "" {
 			continue
 		}
 		for _, name := range []string{d.Template, "no_data", "needs_review"} {
-			if text, ok := tf.Templates[name]; ok && !strings.Contains(text, "{assumption_note}") {
+			if text, ok := tpls[name]; ok && !strings.Contains(text, "{assumption_note}") {
 				problems = append(problems, fmt.Sprintf("templates.yaml: ý định %s có assumption nhưng mẫu %s thiếu {assumption_note}", d.Name, name))
 			}
 		}
 	}
-	for name, text := range tf.Templates {
+	return problems
+}
+
+func validateTemplateBodies(tpls map[string]string) []string {
+	var problems []string
+	for name, text := range tpls {
 		if base, ok := strings.CutSuffix(name, "_model"); ok {
-			if _, has := tf.Templates[base]; !has {
+			if _, has := tpls[base]; !has {
 				problems = append(problems, fmt.Sprintf("templates.yaml: mẫu %s không có mẫu gốc %s", name, base))
 			}
 			if !strings.Contains(text, "{procedure}") {

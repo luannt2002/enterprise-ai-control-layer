@@ -34,7 +34,7 @@ func secretQuestions(piece string) map[string]string {
 	}
 }
 
-func TestVetDuBiMatCoNhayKepKhongLot(t *testing.T) {
+func TestTraceFullSecretWithNhayDoubleBlocked(t *testing.T) {
 	for _, c := range secretCases {
 		for place, q := range secretQuestions(c.piece) {
 			t.Run(c.name+"/"+place, func(t *testing.T) {
@@ -58,7 +58,7 @@ func TestVetDuBiMatCoNhayKepKhongLot(t *testing.T) {
 	}
 }
 
-func TestVetDuMenhDeHoiDuocTrichNguyenVan(t *testing.T) {
+func TestTraceFullClauseHoiAllowedTrichNguyenStill(t *testing.T) {
 	s4 := stepOf(t, steps(t, person("director", ""), "đội báo 4k, báo cáo ghi 4 m3, vậy EX-03 được cấp 4k dầu đúng không?"), "S4")
 	want := "từ khoá lấy trong mệnh đề hỏi “vậy EX-03 được cấp 4k dầu đúng không” (mệnh đề chứa cụm xác nhận quyết định ý định, các mệnh đề trước là ngữ cảnh)"
 	if !slices.Contains(strings.Split(s4.Reason, "; "), want) {
@@ -95,7 +95,7 @@ func whyBytes(steps []traces.Step) (n int) {
 
 const maxWhyBytes = 12 << 10
 
-func TestVetDuCanTrenKichThuocKhiCauDaiVaBiDanhNhieuUngVien(t *testing.T) {
+func TestTraceFullRequireTrenKichBelongsToWhenQueryDaiAndIsDanhMultipleCandidate(t *testing.T) {
 	q := strings.Repeat("máy 03 ", 150) + "được cấp bao nhiêu dầu?"
 	for _, pr := range []contracts.Principal{person("director", ""), person("site_engineer", "PRJ-A")} {
 		t.Run(pr.Roles[0], func(t *testing.T) {
@@ -118,7 +118,7 @@ func TestVetDuCanTrenKichThuocKhiCauDaiVaBiDanhNhieuUngVien(t *testing.T) {
 	}
 }
 
-func TestVetDuNguoiHoiKhongThayTenVaPhamViCuaUngVienNgoaiPhamVi(t *testing.T) {
+func TestTraceFullUserNoThayNameAndScopeOfCandidateOutOfScope(t *testing.T) {
 	eng := person("site_engineer", "PRJ-A")
 	for _, q := range []string{"Máy 03 hôm nay được cấp bao nhiêu dầu?", "DZ-03 hôm nay được cấp bao nhiêu dầu?", "RL-02 và máy 03 hôm nay được cấp bao nhiêu dầu?"} {
 		t.Run(q, func(t *testing.T) {

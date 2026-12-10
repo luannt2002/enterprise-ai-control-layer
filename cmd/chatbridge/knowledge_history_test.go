@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func TestLichSuKhoCoLuotEAIS(t *testing.T) {
+func TestHistoryCorpusWithTurnEAIS(t *testing.T) {
 	ea := func(n int, w http.ResponseWriter, r *http.Request) {
 		if n == 1 {
 			eaisWith("**Theo tài liệu A:** dùng chất chống lắng X.\n\nLiều theo phiếu kỹ thuật.", "RESOLVED", "RAG", true)(n, w, r)
@@ -41,7 +41,7 @@ func TestLichSuKhoCoLuotEAIS(t *testing.T) {
 	}
 }
 
-func TestLichSuKhoBoDungChungKhongGhi(t *testing.T) {
+func TestHistoryCorpusDropValidSharedNoWrite(t *testing.T) {
 	ea := newRecorder(t, eaisWith("đáp kho", "RESOLVED", "RAG", true))
 	e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"MODE": "eais", "EAIS_URL": ea.srv.URL})
 	if cbs := e.hoi("100", "r-1", "hỏi kho"); len(cbs) != 1 || cbs[0].text() != "đáp kho" || ea.hits() != 1 {
@@ -110,7 +110,7 @@ func TestLichSuKhoBangChanTri(t *testing.T) {
 	}
 }
 
-func TestLichSuKhoLuotQuaTranKhongXoaLichSu(t *testing.T) {
+func TestHistoryCorpusTurnViaCapNoDeleteHistory(t *testing.T) {
 	t0 := time.Now()
 	h := newHistory(6, 10, time.Hour)
 	h.add("2", "q1", "a1", t0)

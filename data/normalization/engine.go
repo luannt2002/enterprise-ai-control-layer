@@ -7,6 +7,7 @@ import (
 	"unicode"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
+	"github.com/luannt2002/enterprise-ai-control-layer/core/decimal"
 )
 
 type Options struct {
@@ -16,10 +17,19 @@ type Options struct {
 	Cell   bool
 }
 
-var builtinMultipliers = []multAlias{
-	{"nghìn", "1000"}, {"ngàn", "1000"}, {"triệu", "1000000"}, {"trăm", "100"},
-	{"chục", "10"}, {"tỷ", "1000000000"}, {"tỉ", "1000000000"},
-}
+var builtinMultipliers = func() []multAlias {
+	raw := []struct{ alias, factor string }{
+		{"nghìn", "1000"}, {"ngàn", "1000"}, {"triệu", "1000000"}, {"trăm", "100"},
+		{"chục", "10"}, {"tỷ", "1000000000"}, {"tỉ", "1000000000"},
+	}
+	out := make([]multAlias, len(raw))
+	for i, r := range raw {
+		rat, _ := decimal.Parse(r.factor)
+		bi, _ := new(big.Int).SetString(r.factor, 10)
+		out[i] = multAlias{alias: r.alias, factor: r.factor, factorRat: rat, factorInt: bi}
+	}
+	return out
+}()
 
 func (e *Engine) MultiplierAliases(minFactor string) []string {
 	lo, ok := new(big.Int).SetString(minFactor, 10)
@@ -28,7 +38,7 @@ func (e *Engine) MultiplierAliases(minFactor string) []string {
 	}
 	var out []string
 	for _, m := range e.mults {
-		if f, ok := new(big.Int).SetString(m.factor, 10); ok && f.Cmp(lo) >= 0 {
+		if m.factorInt != nil && m.factorInt.Cmp(lo) >= 0 {
 			out = append(out, m.alias)
 		}
 	}
@@ -57,37 +67,19 @@ func (e *Engine) Normalize(text string, opt Options) contracts.NormalizedInput {
 			continue
 		}
 		if t.kind == tokNum && !afterRatioWord(raw, t.start) {
-			sp, next, ok, bad := matchNumericDate(raw, toks, i, opt.Now)
-			if ok && e.quantityFollows(raw, sp) {
-				ok = false
-			}
-			if e.quantityFollows(raw, bad) {
-				bad = contracts.Span{}
-			}
-			if ok {
+			if sp, next, bad, matched := e.matchNumericTemporal(raw, toks, i, opt.Now); matched {
 				spans, i = append(spans, sp), next
 				continue
-			}
-			if bad.Raw != "" {
+			} else if bad.Raw != "" {
 				invalid, invalidEnd = append(invalid, bad.Raw), bad.End
-			}
-			if sp, next, ok := matchClock(raw, toks, i); ok {
-				spans, i = append(spans, sp), next
-				continue
 			}
 		}
 		if t.kind == tokWord && t.start >= invalidEnd {
-			sp, next, ok, bad := matchDayMonth(raw, toks, i, opt.Now)
-			if ok {
+			if sp, next, bad, matched := matchWordTemporal(raw, toks, i, opt.Now); matched {
 				spans, i = append(spans, sp), next
 				continue
-			}
-			if bad.Raw != "" {
+			} else if bad.Raw != "" {
 				invalid, invalidEnd = append(invalid, bad.Raw), bad.End
-			}
-			if sp, next, ok := matchRelativeDate(raw, toks, i, opt.Now); ok {
-				spans, i = append(spans, sp), next
-				continue
 			}
 		}
 		if end, ok := e.matchApprox(raw, t); ok {
@@ -95,34 +87,9 @@ func (e *Engine) Normalize(text string, opt Options) contracts.NormalizedInput {
 			approxUntil = i + 3
 			continue
 		}
-		if t.kind == tokNum || t.kind == tokWord {
-			if sp, next, ok := e.matchQuantity(raw, toks, i, opt.Layout); ok {
-				if i <= approxUntil {
-					sp.Value.Approx = true
-				}
-				if !opt.Cell {
-					markUncertainGroup(raw, &sp)
-				}
-				spans, i = append(spans, sp), next
-				continue
-			}
-		}
-		if opt.Layout && t.kind == tokWord {
-			if sp, next, ok := e.matchUnitFirst(raw, toks, i); ok {
-				spans, i = append(spans, sp), next
-				continue
-			}
-		}
-		if t.kind == tokWord {
-			if ab, ok := e.abbrs[t.text]; ok && isBoundaryAfter(raw, t.end) {
-				spans = append(spans, pendingAbbrSpan(t.text, ab.Abbr, t.start, t.end))
-				i++
-				continue
-			}
-			if sp, next, ok := e.matchTerm(raw, toks, i); ok {
-				spans, i = append(spans, sp), next
-				continue
-			}
+		if sp, next, ok := e.matchValueOrTerm(raw, toks, i, opt, approxUntil); ok {
+			spans, i = append(spans, sp), next
+			continue
 		}
 		i++
 	}
@@ -140,6 +107,69 @@ func (e *Engine) Normalize(text string, opt Options) contracts.NormalizedInput {
 		Ambiguities:  ambs,
 		InvalidDates: invalid,
 	}
+}
+
+func (e *Engine) matchNumericTemporal(raw string, toks []token, i int, now time.Time) (contracts.Span, int, contracts.Span, bool) {
+	sp, next, ok, bad := matchNumericDate(raw, toks, i, now)
+	if ok && e.quantityFollows(raw, sp) {
+		ok = false
+	}
+	if e.quantityFollows(raw, bad) {
+		bad = contracts.Span{}
+	}
+	if ok {
+		return sp, next, contracts.Span{}, true
+	}
+	if bad.Raw != "" {
+		return contracts.Span{}, i, bad, false
+	}
+	if sp, next, ok := matchClock(raw, toks, i); ok {
+		return sp, next, contracts.Span{}, true
+	}
+	return contracts.Span{}, i, contracts.Span{}, false
+}
+
+func matchWordTemporal(raw string, toks []token, i int, now time.Time) (contracts.Span, int, contracts.Span, bool) {
+	sp, next, ok, bad := matchDayMonth(raw, toks, i, now)
+	if ok {
+		return sp, next, contracts.Span{}, true
+	}
+	if bad.Raw != "" {
+		return contracts.Span{}, i, bad, false
+	}
+	if sp, next, ok := matchRelativeDate(raw, toks, i, now); ok {
+		return sp, next, contracts.Span{}, true
+	}
+	return contracts.Span{}, i, contracts.Span{}, false
+}
+
+func (e *Engine) matchValueOrTerm(raw string, toks []token, i int, opt Options, approxUntil int) (contracts.Span, int, bool) {
+	t := toks[i]
+	if t.kind == tokNum || t.kind == tokWord {
+		if sp, next, ok := e.matchQuantity(raw, toks, i, opt.Layout); ok {
+			if i <= approxUntil {
+				sp.Value.Approx = true
+			}
+			if !opt.Cell {
+				markUncertainGroup(raw, &sp)
+			}
+			return sp, next, true
+		}
+	}
+	if opt.Layout && t.kind == tokWord {
+		if sp, next, ok := e.matchUnitFirst(raw, toks, i); ok {
+			return sp, next, true
+		}
+	}
+	if t.kind == tokWord {
+		if ab, ok := e.abbrs[t.text]; ok && isBoundaryAfter(raw, t.end) {
+			return pendingAbbrSpan(t.text, ab.Abbr, t.start, t.end), i + 1, true
+		}
+		if sp, next, ok := e.matchTerm(raw, toks, i); ok {
+			return sp, next, true
+		}
+	}
+	return contracts.Span{}, i, false
 }
 
 func Raw(s string) string { return NFC(foldLookalikes(s)) }
@@ -224,14 +254,12 @@ func (e *Engine) Convert(v contracts.Value, to string) (contracts.Value, error) 
 	if from.Dimension != target.Dimension {
 		return v, contracts.Errorf(contracts.FaultData, "không đổi được "+from.Dimension+" sang "+target.Dimension)
 	}
-	n, ok := parseDecimal(v.Number)
+	n, ok := decimal.Parse(v.Number)
 	if !ok {
 		return v, contracts.Errorf(contracts.FaultData, "số không hợp lệ: "+v.Number)
 	}
-	fb, _ := parseDecimal(from.ToBase)
-	tb, _ := parseDecimal(target.ToBase)
-	out := new(big.Rat).Mul(n, fb)
-	out.Quo(out, tb)
-	v.Number, v.Unit = formatDecimal(out), target.Unit
+	out := new(big.Rat).Mul(n, e.unitToBase[v.Unit])
+	out.Quo(out, e.unitToBase[to])
+	v.Number, v.Unit = decimal.Format(out), target.Unit
 	return v, nil
 }

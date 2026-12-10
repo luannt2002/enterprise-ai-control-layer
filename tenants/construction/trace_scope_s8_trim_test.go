@@ -9,7 +9,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-func TestVetS8KhoaVatQuaChoCatKhongLot(t *testing.T) {
+func TestTraceS8KeyVatViaForTrimBlocked(t *testing.T) {
 	const (
 		name = "Máy ủi DZ-03"
 		q    = "Quy trình xử lý chênh lệch nhiên liệu của máy 03 là gì?"

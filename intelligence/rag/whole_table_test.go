@@ -35,7 +35,7 @@ func traLoi(rep *contracts.RetrievalReport) context.Context {
 	return contracts.WithKnowledgeQuery(context.Background(), contracts.KnowledgeQuery{WholeTables: true, Report: rep})
 }
 
-func TestCaBangKhiTraLoi(t *testing.T) {
+func TestWholeTableReturnedOnAnswer(t *testing.T) {
 	ix := NewMemoryIndex("a", []Document{{ID: "VT", Tenant: "a", Version: 2, Status: StatusApproved, Title: "Danh mục vật tư", ACL: []string{"r"}, Body: bangVatTu}})
 	const hoi = "Phá bọt gồm những gì?"
 	var rep contracts.RetrievalReport
@@ -61,7 +61,7 @@ func TestCaBangKhiTraLoi(t *testing.T) {
 	}
 }
 
-func TestCaBangGiuChoVaKhongLap(t *testing.T) {
+func TestWholeTableDeduplicatesSlots(t *testing.T) {
 	body := "Phá bọt phải khuấy chậm.\n" + bangVatTu[strings.Index(bangVatTu, "\n")+1:] + "\nPhá bọt bảo quản nơi khô."
 	ix := NewMemoryIndex("a", []Document{{ID: "VT", Tenant: "a", Title: "Danh mục vật tư", ACL: []string{"r"}, Body: body}})
 	ev, err := ix.Retrieve(traLoi(&contracts.RetrievalReport{}), principal("a", "r"), "Phá bọt", 4)
@@ -82,7 +82,7 @@ func TestCaBangGiuChoVaKhongLap(t *testing.T) {
 	}
 }
 
-func TestCaBangGopVoiCauDan(t *testing.T) {
+func TestWholeTableMergesLeadInSentence(t *testing.T) {
 	body := "Mức xử lý theo số ngày nộp trễ:\n| Số ngày trễ | Mức xử lý |\n|---|---|\n| Từ 1 đến 3 ngày | Nhắc nhở |\n| Trên 3 ngày | Cảnh cáo |\n| Trên 10 ngày | Kỷ luật |"
 	ix := NewMemoryIndex("a", []Document{{ID: "D", Tenant: "a", Title: "Quy định nộp hồ sơ", ACL: []string{"r"}, Body: body}})
 	ev, err := ix.Retrieve(traLoi(&contracts.RetrievalReport{}), principal("a", "r"), "Mức xử lý cảnh cáo khi nộp trễ", 3)
@@ -98,7 +98,7 @@ func TestCaBangGopVoiCauDan(t *testing.T) {
 	}
 }
 
-func TestCaBangQuaTranGiuTungHang(t *testing.T) {
+func TestOversizedTableKeepsIndividualRows(t *testing.T) {
 	nhieuHang := "| Mã | Mô tả |\n|---|---|\n"
 	for i := range maxTableRows + 1 {
 		nhieuHang += fmt.Sprintf("| M%d | mục %d |\n", i, i)
@@ -129,7 +129,7 @@ func TestCaBangQuaTranGiuTungHang(t *testing.T) {
 	}
 }
 
-func TestCaBangDuongLai(t *testing.T) {
+func TestWholeTableInHybridPath(t *testing.T) {
 	docs := []Document{{ID: "VT", Tenant: "t", Version: 1, Status: StatusApproved, Title: "Danh mục vật tư", ACL: []string{"ks"}, Body: bangVatTu}}
 	ix := chiMucLai(t, docs, &nhungGia{khaiNiem: [][]string{{"phá bọt", "khử bọt"}}})
 	ix.Semantic.MinScore = 0.1

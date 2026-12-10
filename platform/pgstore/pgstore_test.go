@@ -58,7 +58,7 @@ func uniq(p string) contracts.TenantID {
 	return contracts.TenantID(id)
 }
 
-func TestGUCLayTuNguCanh(t *testing.T) {
+func TestGUCGetFromNguCanh(t *testing.T) {
 	s, _, _ := open(t)
 	a := uniq("ta")
 	got, err := s.Setting(contracts.WithTenant(context.Background(), a))
@@ -77,7 +77,7 @@ func TestGUCLayTuNguCanh(t *testing.T) {
 	}
 }
 
-func TestOpenTuChoiVaiVuotRLS(t *testing.T) {
+func TestOpenRejectRoleExceedRLS(t *testing.T) {
 	_, admin, app := open(t)
 	ctx := context.Background()
 	u, err := url.Parse(admin)
@@ -348,7 +348,7 @@ func TestLoadDongThoiCungTenant(t *testing.T) {
 	}
 }
 
-func TestLoadThayDuLieuMotTenant(t *testing.T) {
+func TestLoadThayDataSingleTenant(t *testing.T) {
 	s, _, _ := open(t)
 	a, b := uniq("ta"), uniq("tb")
 	seed(t, s, a, "Máy xúc EX-03", "3850", "")

@@ -8,7 +8,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-func TestDiffMoiChang(t *testing.T) {
+func TestDiffEachChang(t *testing.T) {
 	base := Decision{
 		Normalized: []string{"code:EX-03=EX-03"}, Entities: []string{"EX-03"}, Intent: "fuel_issued", Slots: []string{"subject=EX-03"},
 		Route: "SQL_QUERY", Outcome: "RESOLVED", Evidence: []string{"fact:R-004"}, Verdict: "true|accept", Answer: "3.850 L",
@@ -35,7 +35,7 @@ func TestDiffMoiChang(t *testing.T) {
 	}
 }
 
-func TestWhyCompactGopDongGiongNhauVaCatDanhSach(t *testing.T) {
+func TestWhyCompactMergeLineSameNhauAndTrimList(t *testing.T) {
 	var n Notes
 	for range 3 {
 		n.Reason("cụm “máy 03” khớp 2 thực thể")
@@ -70,7 +70,7 @@ func TestWhyCompactGopDongGiongNhauVaCatDanhSach(t *testing.T) {
 	}
 }
 
-func TestWhyWithholdQuotedChiThayChuCuaNguoiHoi(t *testing.T) {
+func TestWhyWithholdQuotedOnlyThayTextOfUser(t *testing.T) {
 	var n Notes
 	n.Reason("từ khoá lấy trong mệnh đề hỏi %s (mệnh đề chứa cụm xác nhận)", contracts.Quote(`đuôi bí mật" đúng không`))
 	n.Reason("cụm %s khớp %s, khoá %s", contracts.Quote("máy 03"), "EX-03", contracts.Quote("may 3"))

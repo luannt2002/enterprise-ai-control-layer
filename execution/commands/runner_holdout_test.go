@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestBoChayGiuLai(t *testing.T) {
+func TestDropRunHoldout(t *testing.T) {
 	need := func(name string) string {
 		v := os.Getenv(name)
 		if v == "" {

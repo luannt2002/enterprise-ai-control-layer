@@ -13,7 +13,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-func TestPhanLoaiLoiPG(t *testing.T) {
+func TestPhanKindErrorPG(t *testing.T) {
 	for _, c := range []struct {
 		name      string
 		err       error
@@ -71,7 +71,7 @@ func TestPhanLoaiLoiPG(t *testing.T) {
 	}
 }
 
-func TestLoiPGThatQuaInTenant(t *testing.T) {
+func TestErrorPGThatViaPrintTenant(t *testing.T) {
 	admin, app := EnvDSN()
 	if admin == "" || app == "" {
 		t.Skip("chưa có EAIS_PG_ADMIN_DSN / EAIS_PG_DSN — xem deploy/docker-compose.yml")

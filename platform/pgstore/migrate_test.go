@@ -56,7 +56,7 @@ func TestMigrateDongThoiTrenDBTrong(t *testing.T) {
 	}
 }
 
-func TestMigrateDanhTinhBangChecksum(t *testing.T) {
+func TestMigrateDanhComputeTableChecksum(t *testing.T) {
 	_, admin, app := open(t)
 	fa, _ := freshDB(t, admin, app)
 	ctx := context.Background()
@@ -158,7 +158,7 @@ func TestMigrateDanhTinhBangChecksum(t *testing.T) {
 	}
 }
 
-func TestMigration0010TenantKhongRong(t *testing.T) {
+func TestMigration0010TenantNoEmpty(t *testing.T) {
 	_, admin, app := open(t)
 	fa, _ := freshDB(t, admin, app)
 	ctx := context.Background()

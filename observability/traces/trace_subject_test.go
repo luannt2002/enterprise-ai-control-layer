@@ -17,7 +17,7 @@ func (modelDoiTuongKhac) Generate(_ context.Context, req models.Request) (contra
 	return contracts.Draft{Text: t, Model: "gia", Claims: []contracts.Claim{{Text: t, EvidenceIDs: []string{req.Evidence[0].ID}}}}, nil
 }
 
-func TestDoiTuongLechS9KhongPhaiS6(t *testing.T) {
+func TestSubjectLechS9NotS6(t *testing.T) {
 	a := realAsk(t)
 	q, director := "Quy trình xử lý chênh lệch nhiên liệu là gì?", person("director", "")
 	a.RT.ExclusiveSubjects = [][][]string{{{"nhiên liệu"}, {"điện năng"}}}
@@ -40,7 +40,7 @@ func TestDoiTuongLechS9KhongPhaiS6(t *testing.T) {
 	}
 }
 
-func TestDoiTuongHybridChiXetVeTriThuc(t *testing.T) {
+func TestSubjectHybridOnlyXetSideKnowledge(t *testing.T) {
 	a := realAsk(t)
 	a.RT.ExclusiveSubjects = [][][]string{{{"dầu"}, {"nhiên liệu"}}}
 	out := realTurn(t, a, person("director", ""), "EX-03 hôm nay được cấp bao nhiêu dầu, và theo quy trình thì khi lệch phải làm gì?")

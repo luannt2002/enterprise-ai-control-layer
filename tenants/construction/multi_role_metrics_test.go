@@ -12,7 +12,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/simulations/fixtures"
 )
 
-func TestHaiVaiSoLieuMotVai(t *testing.T) {
+func TestTwoRolesMetricsSingleRole(t *testing.T) {
 	a, _ := newAskTriThuc(t)
 	roles := maps.Clone(a.RT.Policy.Roles)
 	roles["xem_tat_ca"] = policy.RoleDef{Scope: "all"}

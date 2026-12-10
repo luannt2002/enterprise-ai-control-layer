@@ -134,7 +134,7 @@ func TestEqualAuthorityConflictRequiresReview(t *testing.T) {
 	}
 }
 
-func TestUocLuongDuocDanhDau(t *testing.T) {
+func TestApproximateValuesMarked(t *testing.T) {
 	v := lit("4000")
 	v.Approx = true
 	r := query(t, catalog(t), MemoryStore{fact("a", "reported_fuel", "EX-03", v, "chat_message", 17)}, "reported_fuel")
@@ -143,7 +143,7 @@ func TestUocLuongDuocDanhDau(t *testing.T) {
 	}
 }
 
-func TestLocTheoThucTheDuocPhep(t *testing.T) {
+func TestFilterByAllowedEntities(t *testing.T) {
 	s := MemoryStore{
 		fact("a", "reported_fuel", "EX-03", lit("4000"), "chat_message", 8),
 		fact("b", "reported_fuel", "EX-07", lit("9999"), "chat_message", 8),
@@ -159,7 +159,7 @@ func TestLocTheoThucTheDuocPhep(t *testing.T) {
 	}
 }
 
-func TestChiSoLaVaDonViSai(t *testing.T) {
+func TestUnknownMetricAndWrongUnitRejected(t *testing.T) {
 	c := catalog(t)
 	if _, err := c.Query(context.Background(), MemoryStore{}, MetricQuery{Metric: "nope"}); contracts.FaultOf(err) != contracts.FaultCode {
 		t.Fatalf("chỉ số chưa khai báo là lỗi mã: %v", err)
@@ -191,7 +191,7 @@ func TestCompileRejectsInvalidCatalog(t *testing.T) {
 	}
 }
 
-func TestCompareHaiChiSo(t *testing.T) {
+func TestCompareTwoMetrics(t *testing.T) {
 	s := MemoryStore{
 		fact("r1", "reported_fuel", "EX-03", lit("2000"), "chat_message", 7),
 		fact("r2", "reported_fuel", "EX-03", lit("2000"), "chat_message", 9),

@@ -11,7 +11,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-func TestKhoiPhucDauCauKhongDau(t *testing.T) {
+func TestRestoreDiacriticsOnUnaccentedQuery(t *testing.T) {
 	ix := NewMemoryIndex("t", khoLai())
 	ix.Now = func() time.Time { return time.Date(2026, 10, 20, 10, 0, 0, 0, time.UTC) }
 	ks := ksLai("")

@@ -1,15 +1,12 @@
 package normalization
 
 import (
-	"math/big"
 	"strings"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/decimal"
 )
 
-func parseDecimal(s string) (*big.Rat, bool) { return decimal.Parse(s) }
-
-func formatDecimal(r *big.Rat) string { return decimal.Format(r) }
+var thousandSepReplacer = strings.NewReplacer(".", "", ",", "")
 
 func parseLocaleNumber(s string) (value string, ambiguous bool, ok bool) {
 	for _, minus := range []string{"-", "−"} {
@@ -27,7 +24,7 @@ func parseLocaleNumber(s string) (value string, ambiguous bool, ok bool) {
 	dots := strings.Count(s, ".")
 	commas := strings.Count(s, ",")
 	clean := func(intPart, fracPart string) (string, bool) {
-		n := strings.NewReplacer(".", "", ",", "").Replace(intPart)
+		n := thousandSepReplacer.Replace(intPart)
 		if fracPart != "" {
 			n += "." + fracPart
 		}

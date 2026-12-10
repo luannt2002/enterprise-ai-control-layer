@@ -1,6 +1,10 @@
 package normalization
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/luannt2002/enterprise-ai-control-layer/core/decimal"
+)
 
 func TestParseLocaleNumber(t *testing.T) {
 	cases := []struct {
@@ -77,7 +81,7 @@ func TestParseViNumberWords(t *testing.T) {
 		v, _, hasScale, ok := parseViNumberWords(toks, 0)
 		got := ""
 		if ok {
-			got = formatDecimal(v)
+			got = decimal.Format(v)
 		}
 		if ok != c.ok || got != c.want || hasScale != c.hasScale {
 			t.Errorf("parseViNumberWords(%q) = %q scale=%v ok=%v, muốn %q scale=%v ok=%v", c.in, got, hasScale, ok, c.want, c.hasScale, c.ok)

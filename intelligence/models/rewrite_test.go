@@ -84,7 +84,7 @@ func TestRewriter(t *testing.T) {
 	}
 }
 
-func TestRewriterTuVung(t *testing.T) {
+func TestRewriterFromVung(t *testing.T) {
 	var user string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var b chatBody
@@ -108,7 +108,7 @@ func TestRewriterTuVung(t *testing.T) {
 	}
 }
 
-func TestRewriterKhongLaGateway(t *testing.T) {
+func TestRewriterIsNotGateway(t *testing.T) {
 	r, err := NewRewriter(ServiceConfig{Provider: ProtocolChat, BaseURL: "http://127.0.0.1:1/v1", Model: "m", APIKey: "k"})
 	if err != nil {
 		t.Fatal(err)

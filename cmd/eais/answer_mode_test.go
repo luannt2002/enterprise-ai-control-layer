@@ -9,7 +9,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/models"
 )
 
-func TestAnswerFallbackGiuBanNhapCoKieu(t *testing.T) {
+func TestAnswerFallbackKeepsDraftTyped(t *testing.T) {
 	tra := func(y ...contracts.Claim) answerFallback {
 		g := gatewayFunc(func(context.Context, models.Request) (contracts.Draft, error) {
 			return contracts.Draft{Text: "ý", Claims: y, Model: "m"}, nil

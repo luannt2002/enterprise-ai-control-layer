@@ -15,7 +15,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-func TestNguongPackLechModelKhongKhoiDong(t *testing.T) {
+func TestPackThresholdModelMismatchBlocksStartup(t *testing.T) {
 	m := newMayNhungGia(t)
 	for _, c := range []struct {
 		ten, model, minEnv, muon string
@@ -51,7 +51,7 @@ func TestNguongPackLechModelKhongKhoiDong(t *testing.T) {
 	}
 }
 
-func TestNguongPackGiaTri(t *testing.T) {
+func TestPackThresholdValues(t *testing.T) {
 	t.Setenv("EAIS_RERANK_PROVIDER", models.ProtocolRerank)
 	t.Setenv("EAIS_RERANK_MODEL", "xep-gia")
 	t.Setenv("EAIS_RAG_MIN_SCORE", "0.175")
@@ -74,7 +74,7 @@ func TestNguongPackGiaTri(t *testing.T) {
 	}
 }
 
-func TestNguongPackNoiVaoChiMuc(t *testing.T) {
+func TestPackThresholdsWiredToIndex(t *testing.T) {
 	m := newMayNhungGia(t)
 	datBienLai(t, m.srv.URL, true)
 	for _, c := range []struct {
@@ -101,7 +101,7 @@ func TestNguongPackNoiVaoChiMuc(t *testing.T) {
 	}
 }
 
-func TestEvidenceLogCoSan(t *testing.T) {
+func TestEvidenceLogWithFloor(t *testing.T) {
 	const vet = "sàn từng đoạn loại 1 đoạn khỏi ngữ cảnh (sàn 0.250): E@v1#0 0.200"
 	kv := evidenceLog(contracts.Principal{}, "câu", 6, contracts.RetrievalReport{Floored: vet}, nil, time.Now())
 	for i := 0; i+1 < len(kv); i += 2 {

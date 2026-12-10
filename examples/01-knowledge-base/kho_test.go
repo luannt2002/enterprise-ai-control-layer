@@ -95,12 +95,12 @@ func napKho(t *testing.T, tn string) []rag.Document {
 	return docs
 }
 
-func TestKhoTriThucTrungTinh(t *testing.T) {
+func TestCorpusKnowledgeDuplicateCompute(t *testing.T) {
 	const tn = "so-tay-mau"
 	chay(t, tn, rag.NewMemoryIndex(tn, napKho(t, tn)).Retrieve)
 }
 
-func TestKhoTriThucTrungTinhQuaPG(t *testing.T) {
+func TestCorpusKnowledgeDuplicateComputeViaPG(t *testing.T) {
 	admin, app := pgstore.EnvDSN()
 	if admin == "" || app == "" {
 		t.Skip("chưa có EAIS_PG_ADMIN_DSN / EAIS_PG_DSN — xem deploy/docker-compose.yml")
@@ -128,7 +128,7 @@ func TestKhoTriThucTrungTinhQuaPG(t *testing.T) {
 	}
 }
 
-func TestLuongHoiTrungTinh(t *testing.T) {
+func TestQuantityHoiDuplicateCompute(t *testing.T) {
 	rt, err := tenant.Load("pack")
 	if err != nil {
 		t.Fatalf("pack trung tính: %v", err)

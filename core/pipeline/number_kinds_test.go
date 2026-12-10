@@ -38,7 +38,7 @@ type loaiSoS9 struct {
 	mass           bool
 }
 
-func TestLoaiSoS9CaDuong(t *testing.T) {
+func TestNumberKindsS9Positive(t *testing.T) {
 	for _, c := range []struct {
 		loaiSoS9
 		vet []string
@@ -97,7 +97,7 @@ func TestLoaiSoS9CaDuong(t *testing.T) {
 	}
 }
 
-func TestLoaiSoS9CaAm(t *testing.T) {
+func TestNumberKindsS9Negative(t *testing.T) {
 	for _, c := range []loaiSoS9{
 		{ten: "số hiệu bảng người hỏi gõ dùng như lượng", hoi: "Theo quy trình, bảng 3.3 mẫu lần 2 gồm những gì",
 			doan: []string{"| Thành phần A | 70 |"}, nhap: "Dùng 3.3 kg thành phần A."},
@@ -170,7 +170,7 @@ func TestLoaiSoS9CaAm(t *testing.T) {
 	}
 }
 
-func TestLoaiSoS9GiuCaAmCu(t *testing.T) {
+func TestNumberKindsS9KeepsLegacyNegative(t *testing.T) {
 	a, _ := soTayAsk(t)
 	a.RT.Meta.NumberKinds = true
 	for _, c := range []struct{ cau, dau string }{

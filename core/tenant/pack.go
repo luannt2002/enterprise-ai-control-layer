@@ -3,6 +3,7 @@ package tenant
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -133,11 +134,11 @@ func loadMetrics(dir string, rt *Runtime) (metricsFile, []string) {
 
 func loadIntents(dir string, rt *Runtime) (intentsFile, []string) {
 	var inf intentsFile
-	var problems []string
 	if err := meta.DecodeStrict(filepath.Join(dir, "intents.yaml"), &inf); err != nil {
 		return inf, []string{err.Error()}
 	}
 
+	var problems []string
 	termKnown := func(t string) bool { _, ok := rt.Normalizer.Term(t); return ok }
 	metricKnown := func(m string) bool {
 		if rt.Metrics == nil {
@@ -156,6 +157,21 @@ func loadIntents(dir string, rt *Runtime) (intentsFile, []string) {
 		rt.Intents = set
 	}
 
+	problems = append(problems, validateIntentSettings(inf)...)
+	problems = append(problems, checkExclusiveSubjects(inf.ExclusiveSubjects)...)
+
+	rt.Router = router.Settings{UnmatchedRoute: inf.UnmatchedRoute, UnmatchedTemplate: inf.UnmatchedTemplate, NarrowParent: inf.NarrowParent}
+	rt.ConfirmMarkers = inf.ConfirmMarkers
+	rt.ClaimNeutral = inf.ClaimNeutralWords
+	rt.QuantityMarkers = inf.QuantityMarkers
+	rt.KnowledgeFallback = inf.KnowledgeFallback
+	rt.KnowledgeMinCover = inf.KnowledgeFallbackMinCover
+	rt.ExclusiveSubjects = inf.ExclusiveSubjects
+	return inf, problems
+}
+
+func validateIntentSettings(inf intentsFile) []string {
+	var problems []string
 	if r := contracts.RouteKind(inf.UnmatchedRoute); !r.Valid() {
 		problems = append(problems, fmt.Sprintf("intents.yaml: unmatched_route %q không thuộc 12 route", inf.UnmatchedRoute))
 	} else if !intent.Installed(r) {
@@ -169,16 +185,7 @@ func loadIntents(dir string, rt *Runtime) (intentsFile, []string) {
 	} else if c != nil && inf.KnowledgeFallback == "" {
 		problems = append(problems, "intents.yaml: knowledge_fallback_min_cover chỉ có nghĩa khi bật knowledge_fallback")
 	}
-
-	rt.Router = router.Settings{UnmatchedRoute: inf.UnmatchedRoute, UnmatchedTemplate: inf.UnmatchedTemplate, NarrowParent: inf.NarrowParent}
-	rt.ConfirmMarkers = inf.ConfirmMarkers
-	rt.ClaimNeutral = inf.ClaimNeutralWords
-	rt.QuantityMarkers = inf.QuantityMarkers
-	rt.KnowledgeFallback = inf.KnowledgeFallback
-	rt.KnowledgeMinCover = inf.KnowledgeFallbackMinCover
-	problems = append(problems, checkExclusiveSubjects(inf.ExclusiveSubjects)...)
-	rt.ExclusiveSubjects = inf.ExclusiveSubjects
-	return inf, problems
+	return problems
 }
 
 func validateIntentRefs(rt *Runtime, set *intent.Set, inf intentsFile, termKnown func(string) bool) []string {
@@ -206,10 +213,59 @@ func validateIntentRefs(rt *Runtime, set *intent.Set, inf intentsFile, termKnown
 	return problems
 }
 
+func precomputeSourceNames(cat *sourceoftruth.Catalog) (byMetric map[string][]string, all []string) {
+	if cat == nil {
+		return nil, nil
+	}
+	ids := cat.MetricIDs()
+	byMetric = make(map[string][]string, len(ids))
+	for _, id := range ids {
+		m, ok := cat.Metric(id)
+		if !ok {
+			continue
+		}
+		var names []string
+		for _, src := range m.Sources {
+			if src.Label != "" {
+				names = append(names, src.Label)
+			}
+			names = append(names, src.Aliases...)
+		}
+		byMetric[id] = names
+		all = append(all, names...)
+	}
+	return byMetric, all
+}
+
+func precomputeUnitAliases(norm *normalization.Engine) map[string][]string {
+	byDim := map[string][]string{}
+	seenDim := map[string]bool{}
+	for _, u := range norm.Units() {
+		if seenDim[u.Dimension] {
+			continue
+		}
+		seenDim[u.Dimension] = true
+		var out []string
+		money := false
+		for _, du := range norm.UnitsOf(u.Dimension) {
+			out = append(out, du.Aliases...)
+			money = money || du.Kind == "money"
+		}
+		if money {
+			out = append(out, norm.MultiplierAliases("1000000")...)
+		}
+		byDim[u.Dimension] = out
+	}
+	return byDim
+}
+
 func buildIntentOptions(rt *Runtime, inf intentsFile) intent.Options {
+	sourceNamesByMetric, allSourceNames := precomputeSourceNames(rt.Metrics)
+	unitAliasesByDim := precomputeUnitAliases(rt.Normalizer)
+
 	return intent.Options{
 		Unsupported:           inf.UnsupportedMeanings,
-		IgnorePhrases:         append(append([]string(nil), inf.IgnorePhrases...), inf.ConfirmMarkers...),
+		IgnorePhrases:         append(slices.Clone(inf.IgnorePhrases), inf.ConfirmMarkers...),
 		DefaultTerms:          inf.DefaultTerms,
 		FocusMarkers:          inf.ConfirmMarkers,
 		QuantityMarkers:       inf.QuantityMarkers,
@@ -220,28 +276,13 @@ func buildIntentOptions(rt *Runtime, inf intentsFile) intent.Options {
 		ConditionMarkers:      inf.ConditionMarkers,
 		SourceVerbs:           inf.SourceVerbs,
 		ConditionCloseMarkers: inf.ConditionCloseMarkers,
+		NeutralWords:          inf.ClaimNeutralWords,
 		SourceNames: func(metric string) []string {
-			if rt.Metrics == nil {
-				return nil
+			if metric == "" {
+				return allSourceNames
 			}
-			ids := rt.Metrics.MetricIDs()
-			if metric != "" {
-				ids = []string{metric}
-			}
-			var out []string
-			for _, id := range ids {
-				if m, ok := rt.Metrics.Metric(id); ok {
-					for _, src := range m.Sources {
-						if src.Label != "" {
-							out = append(out, src.Label)
-						}
-						out = append(out, src.Aliases...)
-					}
-				}
-			}
-			return out
+			return sourceNamesByMetric[metric]
 		},
-		NeutralWords: inf.ClaimNeutralWords,
 		QuantityFits: func(metric string, v contracts.Value) bool {
 			def, ok := rt.Metrics.Metric(metric)
 			if !ok {
@@ -272,16 +313,7 @@ func buildIntentOptions(rt *Runtime, inf intentsFile) intent.Options {
 			return d.Left, d.Right, ok
 		},
 		UnitAliases: func(dim string) []string {
-			var out []string
-			money := false
-			for _, u := range rt.Normalizer.UnitsOf(dim) {
-				out = append(out, u.Aliases...)
-				money = money || u.Kind == "money"
-			}
-			if money {
-				out = append(out, rt.Normalizer.MultiplierAliases("1000000")...)
-			}
-			return out
+			return unitAliasesByDim[dim]
 		},
 		Measurable: func(t string) bool {
 			d, ok := rt.Normalizer.Term(t)

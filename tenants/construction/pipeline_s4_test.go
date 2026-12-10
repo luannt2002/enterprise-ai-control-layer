@@ -11,7 +11,7 @@ import (
 
 const giaDinhChung = "Hiểu là dầu kho xuất; nếu bạn hỏi tiêu thụ / đội báo / hoá đơn thì nói rõ."
 
-func TestS4KhongKhopYDinhKhongPhaiNgoaiPhamVi(t *testing.T) {
+func TestS4NoMatchIntentNotOutOfScope(t *testing.T) {
 	a := newAsk(t)
 	director := user("director", "")
 
@@ -120,7 +120,7 @@ func TestS4KhongKhopYDinhKhongPhaiNgoaiPhamVi(t *testing.T) {
 	}
 }
 
-func TestS4HoiLaiPhamViVaUngVien(t *testing.T) {
+func TestS4ClarifyScopeAndCandidate(t *testing.T) {
 	a := newAsk(t)
 	engB := user("site_engineer", "PRJ-B")
 	if r := ask(t, a, engB, "Cho mình xem tình hình dầu của lu 02 hôm qua").Response; r.Route != contracts.RouteReject ||
@@ -143,7 +143,7 @@ func TestS4HoiLaiPhamViVaUngVien(t *testing.T) {
 	}
 }
 
-func TestS4HoiLaiChiKeYDinhCoQuyen(t *testing.T) {
+func TestS4ClarifyOnlyAdjacentIntentWithPermission(t *testing.T) {
 	a := newAsk(t)
 	q := "Cầu A tuần này bơm dầu thế nào rồi?"
 	r := ask(t, a, user("director", ""), q).Response
@@ -162,7 +162,7 @@ func TestS4HoiLaiChiKeYDinhCoQuyen(t *testing.T) {
 	}
 }
 
-func TestS4CauTraLoiYDinhChungNoiRoGiaDinh(t *testing.T) {
+func TestS4QueryAnswerIntentSharedNoiRoPriceTop(t *testing.T) {
 	a := newAsk(t)
 	director := user("director", "")
 
@@ -180,7 +180,7 @@ func TestS4CauTraLoiYDinhChungNoiRoGiaDinh(t *testing.T) {
 	}
 }
 
-func TestS4DauKhongPhaiNhienLieuMoiBiDanh(t *testing.T) {
+func TestS4StartNotNhienLieuEachIsDanh(t *testing.T) {
 	a := newAsk(t)
 	director := user("director", "")
 	for _, alias := range []string{"dầu nhớt", "nhớt", "dầu thủy lực", "dầu thuỷ lực", "dầu hộp số", "dầu bôi trơn", "mỡ bôi trơn", "dầu ăn",
@@ -203,7 +203,7 @@ func TestS4DauKhongPhaiNhienLieuMoiBiDanh(t *testing.T) {
 	}
 }
 
-func TestS4NoSauH4(t *testing.T) {
+func TestS4NoAfterH4(t *testing.T) {
 	a := newAsk(t)
 	director := user("director", "")
 	for _, c := range []struct{ q, notIntent string }{

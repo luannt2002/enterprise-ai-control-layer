@@ -394,7 +394,7 @@ func runRandomSequences(t *testing.T, st Store, seed int64, sequences int) {
 	}
 }
 
-func TestR601_PhepKiemTinhChat_SauMoiSuKien_BoSinhNgauNhien(t *testing.T) {
+func TestR601_PhepCheckComputeChat_AfterEachEvent_DropSinhNgauNhien(t *testing.T) {
 	forEachStore(t, func(t *testing.T, env storeEnv) {
 		n := 20000
 		if env.name != "bonho" {
@@ -404,7 +404,7 @@ func TestR601_PhepKiemTinhChat_SauMoiSuKien_BoSinhNgauNhien(t *testing.T) {
 	})
 }
 
-func TestR601_BoSinhCoChamDuongRoiNhom(t *testing.T) {
+func TestR601_DropSinhWithSlowDuongRoiGroup(t *testing.T) {
 	st := NewMemory(testOptions())
 	returned, superseded, rejectedChain := 0, 0, 0
 	for s := 0; s < 3000; s++ {
@@ -438,7 +438,7 @@ func TestR601_BoSinhCoChamDuongRoiNhom(t *testing.T) {
 	}
 }
 
-func TestBoSinh_TatDinh_CungHatGiongCungKetQua(t *testing.T) {
+func TestDropSinh_OffTop_SameHatSameSameResult(t *testing.T) {
 	run := func() map[string]string {
 		st := NewMemory(testOptions())
 		ctx, _ := newCtx("det")
@@ -462,7 +462,7 @@ func TestBoSinh_TatDinh_CungHatGiongCungKetQua(t *testing.T) {
 	}
 }
 
-func TestSettle_LaDiemBatDong(t *testing.T) {
+func TestSettle_IsDiemOnLine(t *testing.T) {
 	m := NewMemory(testOptions())
 	for s := 0; s < 600; s++ {
 		ctx, tenant := newCtx("fix")
@@ -538,7 +538,7 @@ func exitWays() []exitWay {
 	}
 }
 
-func TestR602_MoiDuongRoiNhom_KhongBanNaoRoiKhoiTong(t *testing.T) {
+func TestR602_EachDuongRoiGroup_NoVersionNaoRoiKhoiTotal(t *testing.T) {
 	type kState struct {
 		name  string
 		build func(t *testing.T, ctx context.Context, st Store)

@@ -9,7 +9,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-func TestVetDuChuMoiQuaBoLamSach(t *testing.T) {
+func TestTraceFullTextEachViaDropLamSach(t *testing.T) {
 	secret := "AKIA" + strings.Repeat("Q7", 8)
 	turn := realTurn(t, realAsk(t), person("director", ""), "EX-03 hôm nay được cấp 4k dầu đúng không?")
 	w := &turn.Decision.Why
@@ -35,7 +35,7 @@ func TestVetDuChuMoiQuaBoLamSach(t *testing.T) {
 	}
 }
 
-func TestVetDuKhongDoiQuyetDinhVaTaiLap(t *testing.T) {
+func TestTraceFullDoesNotChangeDecisionAndLoadLap(t *testing.T) {
 	q := "RL-02 và máy 03 hôm nay được cấp 3850 L đúng không?"
 	a, b := realTurn(t, realAsk(t), person("director", ""), q), realTurn(t, realAsk(t), person("director", ""), q)
 	for range 20 {
@@ -54,7 +54,7 @@ func TestVetDuKhongDoiQuyetDinhVaTaiLap(t *testing.T) {
 	}
 }
 
-func TestVetDuBanGhiBenKhongGiuWhyHaiLan(t *testing.T) {
+func TestTraceFullRecordBenNoKeepsWhyTwoLane(t *testing.T) {
 	turn := realTurn(t, realAsk(t), person("director", ""), "EX-03 hôm nay được cấp bao nhiêu lít dầu?")
 	if len(turn.Decision.Why.Route.Reasons) == 0 {
 		t.Fatal("tiền đề: lượt thật phải mang Why")

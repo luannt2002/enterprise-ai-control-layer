@@ -114,7 +114,7 @@ func laiEnv(t *testing.T, st store, bat bool) (*env, error) {
 	return &env{t: t, st: st, app: a, srv: srv, ts: ts, logs: logs, packDir: packDir, dataRoot: dataRoot}, nil
 }
 
-func TestTruyHoiLaiBatTheoPack(t *testing.T) {
+func TestRetrievalAgainOnByPack(t *testing.T) {
 	st, _ := openPG(t)
 	m := newMayNhungGia(t)
 	datBienLai(t, m.srv.URL, true)
@@ -145,7 +145,7 @@ func TestTruyHoiLaiBatTheoPack(t *testing.T) {
 	}
 }
 
-func TestTruyHoiLaiNhungLoiThiNapBaoLoi(t *testing.T) {
+func TestRetrievalAgainEmbedErrorThenIngestBaoError(t *testing.T) {
 	st, _ := openPG(t)
 	m := newMayNhungGia(t)
 	datBienLai(t, m.srv.URL, false)
@@ -159,7 +159,7 @@ func TestTruyHoiLaiNhungLoiThiNapBaoLoi(t *testing.T) {
 	}
 }
 
-func TestTruyHoiLaiNhungLucKhoiDong(t *testing.T) {
+func TestRetrievalAgainEmbedLucKhoiLine(t *testing.T) {
 	st, _ := openPG(t)
 	m := newMayNhungGia(t)
 	datBienLai(t, m.srv.URL, false)
@@ -206,7 +206,7 @@ func TestTruyHoiLaiNhungLucKhoiDong(t *testing.T) {
 	}
 }
 
-func TestTruyHoiLaiServeNhungLoiKhongNghe(t *testing.T) {
+func TestRetrievalAgainServeEmbedErrorNoNghe(t *testing.T) {
 	st, _ := openPG(t)
 	m := newMayNhungGia(t)
 	datBienLai(t, m.srv.URL, false)
@@ -230,7 +230,7 @@ func TestTruyHoiLaiServeNhungLoiKhongNghe(t *testing.T) {
 	}
 }
 
-func TestTruyHoiLaiTatKhiThieuMotVe(t *testing.T) {
+func TestRetrievalAgainOffWhenMissingSingleSide(t *testing.T) {
 	m := newMayNhungGia(t)
 	for _, c := range []struct {
 		ten            string
@@ -262,7 +262,7 @@ func TestTruyHoiLaiTatKhiThieuMotVe(t *testing.T) {
 	}
 }
 
-func TestTruyHoiLaiCauHinhHong(t *testing.T) {
+func TestRetrievalAgainConfigHong(t *testing.T) {
 	m := newMayNhungGia(t)
 	datBienLai(t, m.srv.URL, true)
 	if _, err := laiEnv(t, newMemStore(), true); err == nil || !strings.Contains(err.Error(), "cần kho PG") {

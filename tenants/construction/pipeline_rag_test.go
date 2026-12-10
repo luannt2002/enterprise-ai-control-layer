@@ -43,7 +43,7 @@ func TestRAGPhienBanTraBanHieuLuc(t *testing.T) {
 	}
 }
 
-func TestRAGPhienBanXungDot(t *testing.T) {
+func TestRAGVersionConflict(t *testing.T) {
 	a, m := newAskPhienBan(t, sopBan(1, rag.StatusApproved, "2025-01-01", "", "24 giờ"), sopBan(2, rag.StatusApproved, "2026-03-01", "", "48 giờ"))
 	r := ask(t, a, user("director", ""), cauQuyTrinh).Response
 	if r.Outcome != contracts.OutcomeSourceConflict || m.Calls() != 0 {
@@ -61,7 +61,7 @@ func TestRAGPhienBanXungDot(t *testing.T) {
 	}
 }
 
-func TestRAGPhienBanKhongCoBanHieuLuc(t *testing.T) {
+func TestRAGVersionWithoutVersionDiffLuc(t *testing.T) {
 	a, m := newAskPhienBan(t, sopBan(1, rag.StatusApproved, "2025-01-01", "2026-03-01", "24 giờ"), sopBan(2, rag.StatusNeedsReview, "2026-03-01", "", "48 giờ"))
 	r := ask(t, a, user("director", ""), cauQuyTrinh).Response
 	if r.Outcome != contracts.OutcomeInsufficientEvidence || m.Calls() != 0 || !strings.Contains(r.Answer, "v1, v2") || strings.Contains(r.Answer, "24 giờ") {
@@ -107,7 +107,7 @@ func TestRAGHybridModelLoi(t *testing.T) {
 	}
 }
 
-func TestRAGModelTuChoi(t *testing.T) {
+func TestRAGModelReject(t *testing.T) {
 	a, _ := newAskPhienBan(t, sopBan(2, rag.StatusApproved, "2026-03-01", "", "48 giờ"))
 	a.Deps.Model = modelTuChoi{}
 	r := ask(t, a, user("director", ""), cauQuyTrinh).Response
@@ -151,7 +151,7 @@ func (modelLoi) Generate(context.Context, models.Request) (contracts.Draft, erro
 	return contracts.Draft{}, errors.New("model hết giờ")
 }
 
-func TestRAGNgayHoiVaPhamViTuLuot(t *testing.T) {
+func TestRAGDateHoiAndScopeFromTurn(t *testing.T) {
 	a, m := newAsk(t), &models.Extractive{}
 	ban1 := sopBan(1, rag.StatusApproved, "2025-01-01", "2026-03-01", "24 giờ")
 	ban2 := sopBan(2, rag.StatusApproved, "2026-03-01", "", "48 giờ")
@@ -174,7 +174,7 @@ func TestRAGNgayHoiVaPhamViTuLuot(t *testing.T) {
 	}
 }
 
-func TestRAGPhamViCungVaiNgayTenantPhatLai(t *testing.T) {
+func TestRAGScopeSameRoleDateTenantReplay(t *testing.T) {
 	a, m := newAsk(t), &models.Extractive{}
 	ban1 := sopBan(1, rag.StatusApproved, "2025-01-01", "2026-03-01", "24 giờ")
 	ban2 := sopBan(2, rag.StatusApproved, "2026-03-01", "", "48 giờ")
@@ -202,7 +202,7 @@ func TestRAGPhamViCungVaiNgayTenantPhatLai(t *testing.T) {
 	}
 }
 
-func TestRAGKhongTraLoiBangDoanLacDe(t *testing.T) {
+func TestRAGNoAnswerTableChunkLacDe(t *testing.T) {
 	docs, err := rag.LoadMarkdown("knowledge/s7/kho", "abc-infra")
 	if err != nil {
 		t.Fatal(err)
@@ -220,7 +220,7 @@ func TestRAGKhongTraLoiBangDoanLacDe(t *testing.T) {
 	}
 }
 
-func TestRAGVetViSaoKhiThongBaoVaLoi(t *testing.T) {
+func TestRAGTraceViSaoWhenNoticeAndError(t *testing.T) {
 	a, _ := newAskPhienBan(t, sopBan(1, rag.StatusApproved, "2025-01-01", "", "24 giờ"), sopBan(2, rag.StatusApproved, "2026-03-01", "", "48 giờ"))
 	ctx := ask(t, a, user("director", ""), cauQuyTrinh).Decision.Why.Context
 	if s := strings.Join(ctx.Reasons, " | "); !strings.Contains(s, "version_conflict") || !strings.Contains(s, "v1") || !strings.Contains(s, "v2") {

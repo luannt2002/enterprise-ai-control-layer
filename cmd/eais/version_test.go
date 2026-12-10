@@ -99,7 +99,7 @@ func TestBuildRevisionThat(t *testing.T) {
 	}
 }
 
-func TestPhienBanMaKhongBiLamSachChe(t *testing.T) {
+func TestVersionCodeNoIsLamSachMask(t *testing.T) {
 	for name, v := range map[string]string{
 		"mã git":              "0123456789abcdef0123456789abcdef01234567",
 		"mã git bẩn":          "0123456789abcdef0123456789abcdef01234567+dirty",
@@ -113,7 +113,7 @@ func TestPhienBanMaKhongBiLamSachChe(t *testing.T) {
 	}
 }
 
-func TestBuildVersionLaBienLienKet(t *testing.T) {
+func TestBuildVersionIsBoundaryLienKet(t *testing.T) {
 	raw, err := os.ReadFile(repoPath("scripts/chay-thu.sh"))
 	if err != nil {
 		t.Fatal(err)

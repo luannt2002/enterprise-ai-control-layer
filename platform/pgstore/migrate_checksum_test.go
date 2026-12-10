@@ -2,7 +2,7 @@ package pgstore
 
 import "testing"
 
-func TestChecksumMigrationBoQuaCRLF(t *testing.T) {
+func TestChecksumMigrationSkipCRLF(t *testing.T) {
 	lf := checksum([]byte("CREATE TABLE a (x int);\nGRANT SELECT ON a TO eais_app;\n"))
 	if crlf := checksum([]byte("CREATE TABLE a (x int);\r\nGRANT SELECT ON a TO eais_app;\r\n")); crlf != lf {
 		t.Errorf("CRLF ra checksum khác LF: %s ≠ %s", crlf, lf)

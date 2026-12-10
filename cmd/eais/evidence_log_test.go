@@ -12,7 +12,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-func TestBangChungLog(t *testing.T) {
+func TestEvidenceLog(t *testing.T) {
 	const tn = "so-tay-bang-chung-log"
 	rt := loadExamplePack(t, tn)
 	a := exampleApp(t, newMemStore(), rt, repoPath("examples/01-knowledge-base/docs"))

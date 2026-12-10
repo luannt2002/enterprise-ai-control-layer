@@ -6,7 +6,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-func TestValidStageLenh(t *testing.T) {
+func TestValidStageCommand(t *testing.T) {
 	for stage, want := range map[string]bool{
 		"C0": true, "C1": true, "C2": true, "C3": true, "C4": true, "C4b": true, "C5": true, "C6": true, "C7": true,
 		"C8": false, "C9": false, "C": false, "C04": false, "C10": false, "c0": false, "C4B": false, "C4c": false, "C-1": false,
@@ -20,7 +20,7 @@ func TestValidStageLenh(t *testing.T) {
 	}
 }
 
-func TestRecordLenhValidate(t *testing.T) {
+func TestRecordCommandValidate(t *testing.T) {
 	stages := []string{"C0", "C1", "C2", "C3", "C4", "C4b", "C5", "C6", "C7"}
 	rec := traces.Record{Decision: traces.Decision{TraceID: "t-1"}}
 	for i, s := range stages {

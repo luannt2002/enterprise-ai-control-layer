@@ -12,7 +12,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-func TestNguonTriThucPostgres(t *testing.T) {
+func TestSourceKnowledgePostgres(t *testing.T) {
 	_, admin, _ := open(t)
 	ctx := context.Background()
 	conn, err := pgx.Connect(ctx, admin)

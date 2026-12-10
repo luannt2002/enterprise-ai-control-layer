@@ -38,17 +38,32 @@ type IdentityDirectory interface {
 	FindByTenantAndUser(ctx context.Context, tenantID contracts.TenantID, userID string) (DirectoryEntry, bool, error)
 }
 
+type tenantUserKey struct {
+	tenantID contracts.TenantID
+	userID   string
+}
+
 type MemoryIdentityDirectory struct {
-	entries []DirectoryEntry
+	byEmail      map[string]DirectoryEntry
+	byTenantUser map[tenantUserKey]DirectoryEntry
 }
 
 func NewMemoryIdentityDirectory(entries []DirectoryEntry) *MemoryIdentityDirectory {
-	cp := make([]DirectoryEntry, len(entries))
-	for i, e := range entries {
+	byEmail := make(map[string]DirectoryEntry, len(entries))
+	byTenantUser := make(map[tenantUserKey]DirectoryEntry, len(entries))
+	for _, e := range entries {
 		e.Principal = e.Principal.Clone()
-		cp[i] = e
+		if email := strings.ToLower(strings.TrimSpace(e.Profile.Email)); email != "" {
+			if _, exists := byEmail[email]; !exists {
+				byEmail[email] = e
+			}
+		}
+		key := tenantUserKey{tenantID: e.Principal.TenantID, userID: e.Principal.ID}
+		if _, exists := byTenantUser[key]; !exists {
+			byTenantUser[key] = e
+		}
 	}
-	return &MemoryIdentityDirectory{entries: cp}
+	return &MemoryIdentityDirectory{byEmail: byEmail, byTenantUser: byTenantUser}
 }
 
 func (d *MemoryIdentityDirectory) FindByEmail(_ context.Context, email string) (DirectoryEntry, bool, error) {
@@ -56,23 +71,21 @@ func (d *MemoryIdentityDirectory) FindByEmail(_ context.Context, email string) (
 	if needle == "" {
 		return DirectoryEntry{}, false, nil
 	}
-	for _, e := range d.entries {
-		if strings.ToLower(e.Profile.Email) == needle {
-			e.Principal = e.Principal.Clone()
-			return e, true, nil
-		}
+	entry, ok := d.byEmail[needle]
+	if !ok {
+		return DirectoryEntry{}, false, nil
 	}
-	return DirectoryEntry{}, false, nil
+	entry.Principal = entry.Principal.Clone()
+	return entry, true, nil
 }
 
 func (d *MemoryIdentityDirectory) FindByTenantAndUser(_ context.Context, tenantID contracts.TenantID, userID string) (DirectoryEntry, bool, error) {
-	for _, e := range d.entries {
-		if e.Principal.TenantID == tenantID && e.Principal.ID == userID {
-			e.Principal = e.Principal.Clone()
-			return e, true, nil
-		}
+	entry, ok := d.byTenantUser[tenantUserKey{tenantID: tenantID, userID: userID}]
+	if !ok {
+		return DirectoryEntry{}, false, nil
 	}
-	return DirectoryEntry{}, false, nil
+	entry.Principal = entry.Principal.Clone()
+	return entry, true, nil
 }
 
 type SSOLoginRequest struct {
@@ -177,34 +190,10 @@ func (p *DirectorySSOProvider) Login(ctx context.Context, req SSOLoginRequest) (
 }
 
 func (p *DirectorySSOProvider) DelegateToAgent(ctx context.Context, subject contracts.Principal, req DelegateRequest) (DelegateResponse, error) {
-	if err := subject.Validate(); err != nil {
+	agentID, err := validateDelegation(subject, req)
+	if err != nil {
 		return DelegateResponse{}, err
 	}
-	if subject.ExecutionMode() != contracts.ModeHumanDirect {
-		return DelegateResponse{}, contracts.Errorf(contracts.FaultPolicy, "chỉ nhân viên thao tác trực tiếp mới được ủy quyền cho AI agent")
-	}
-	agentID := strings.TrimSpace(req.AgentID)
-	if agentID == "" {
-		return DelegateResponse{}, contracts.Errorf(contracts.FaultInput, "thiếu agent_id khi cấp token ủy quyền")
-	}
-	if agentID == subject.ID {
-		return DelegateResponse{}, contracts.Errorf(contracts.FaultPolicy, "agent_id không được trùng id người dùng")
-	}
-	if req.TTLSeconds < 0 {
-		return DelegateResponse{}, contracts.Errorf(contracts.FaultInput, "ttl_seconds không được âm")
-	}
-	if len(req.Scopes) == 0 {
-		return DelegateResponse{}, contracts.Errorf(contracts.FaultInput, "bắt buộc khai báo scopes tường minh khi ủy quyền cho AI agent")
-	}
-	for _, sc := range req.Scopes {
-		if strings.TrimSpace(sc) == "" {
-			return DelegateResponse{}, contracts.Errorf(contracts.FaultInput, "scopes ủy quyền không được chứa phần tử rỗng")
-		}
-		if len(subject.Permissions) > 0 && sc != contracts.ScopeInheritAll && !subject.HasPermission(sc) {
-			return DelegateResponse{}, contracts.Errorf(contracts.FaultPolicy, fmt.Sprintf("không thể ủy quyền scope %q vượt quá quyền của chủ thẻ", sc))
-		}
-	}
-
 	ttl := p.delegateTTL
 	if req.TTLSeconds > 0 {
 		ttl = min(time.Duration(req.TTLSeconds)*time.Second, maxDelegationTTL)
@@ -231,6 +220,37 @@ func (p *DirectorySSOProvider) DelegateToAgent(ctx context.Context, subject cont
 		ExecutionMode: delegated.ExecutionMode(),
 		AuditIdentity: delegated.AuditIdentity(),
 	}, nil
+}
+
+func validateDelegation(subject contracts.Principal, req DelegateRequest) (string, error) {
+	if err := subject.Validate(); err != nil {
+		return "", err
+	}
+	if subject.ExecutionMode() != contracts.ModeHumanDirect {
+		return "", contracts.Errorf(contracts.FaultPolicy, "chỉ nhân viên thao tác trực tiếp mới được ủy quyền cho AI agent")
+	}
+	agentID := strings.TrimSpace(req.AgentID)
+	if agentID == "" {
+		return "", contracts.Errorf(contracts.FaultInput, "thiếu agent_id khi cấp token ủy quyền")
+	}
+	if agentID == subject.ID {
+		return "", contracts.Errorf(contracts.FaultPolicy, "agent_id không được trùng id người dùng")
+	}
+	if req.TTLSeconds < 0 {
+		return "", contracts.Errorf(contracts.FaultInput, "ttl_seconds không được âm")
+	}
+	if len(req.Scopes) == 0 {
+		return "", contracts.Errorf(contracts.FaultInput, "bắt buộc khai báo scopes tường minh khi ủy quyền cho AI agent")
+	}
+	for _, sc := range req.Scopes {
+		if strings.TrimSpace(sc) == "" {
+			return "", contracts.Errorf(contracts.FaultInput, "scopes ủy quyền không được chứa phần tử rỗng")
+		}
+		if len(subject.Permissions) > 0 && sc != contracts.ScopeInheritAll && !subject.HasPermission(sc) {
+			return "", contracts.Errorf(contracts.FaultPolicy, fmt.Sprintf("không thể ủy quyền scope %q vượt quá quyền của chủ thẻ", sc))
+		}
+	}
+	return agentID, nil
 }
 
 func (p *DirectorySSOProvider) Logout(ctx context.Context, token string) error {

@@ -27,7 +27,7 @@ func TestLabelReferences(t *testing.T) {
 	}
 }
 
-func TestEvidenceTraVetVaNhan(t *testing.T) {
+func TestEvidenceReturnTraceAndLabel(t *testing.T) {
 	a, _ := soTayAsk(t)
 	a.RT.Meta.ReferencePrefixes = []string{"QT-NGHI"}
 	pr := soTayNguoi(a, "nhan-vien")

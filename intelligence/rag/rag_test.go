@@ -29,7 +29,7 @@ func principal(tenant string, roles ...string) contracts.Principal {
 	return contracts.Principal{ID: "u", TenantID: contracts.TenantID(tenant), Kind: contracts.PrincipalUser, Roles: roles}
 }
 
-func TestRetrieveTenantVaACL(t *testing.T) {
+func TestRetrieveEnforcesTenantAndACL(t *testing.T) {
 	ix := NewMemoryIndex("a", testDocs())
 	ctx := context.Background()
 	q := "Biên bản đối soát phải lập trong bao lâu?"
@@ -56,7 +56,7 @@ func TestRetrieveTenantVaACL(t *testing.T) {
 	}
 }
 
-func TestRetrieveLuatDauVaCumNghiVan(t *testing.T) {
+func TestRetrieveDiacriticAndQueryRules(t *testing.T) {
 	ix := NewMemoryIndex("a", testDocs())
 	ctx := context.Background()
 	dir := principal("a", "director")
@@ -87,7 +87,7 @@ func TestRetrieveLuatDauVaCumNghiVan(t *testing.T) {
 	}
 }
 
-func TestRetrieveTatDinh(t *testing.T) {
+func TestRetrieveDeterministicOrder(t *testing.T) {
 	var docs []Document
 	for i := range 30 {
 
@@ -124,7 +124,7 @@ func TestRetrieveTatDinh(t *testing.T) {
 	}
 }
 
-func TestRetrieveACLRongKhongAiDoc(t *testing.T) {
+func TestRetrieveEmptyACLDeniesAll(t *testing.T) {
 	docs := []Document{{ID: "SOP-NOACL", Tenant: "a", Title: "Quy trình bảo dưỡng máy xúc", Body: "1. Thay dầu thuỷ lực sau 500 giờ máy."}}
 	ix := NewMemoryIndex("a", docs)
 	for _, role := range []string{"director", "accountant", "site_engineer", "driver", ""} {

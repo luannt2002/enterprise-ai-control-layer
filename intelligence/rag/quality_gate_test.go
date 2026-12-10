@@ -36,7 +36,7 @@ func banSo(docs []Document, v int) Document {
 
 const dauBan = "---\nid: SOP-NL-ĐM-01\nversion: %d\nstatus: approved\n---\n# Định mức nhiên liệu thiết bị\n"
 
-func TestCongChatLuongBangMatCot(t *testing.T) {
+func TestQualityGateHoldsMissingTableColumns(t *testing.T) {
 	v2 := strings.Replace(dauBan, "%d", "2", 1) + "| Loại máy | Định mức (L/giờ máy) | Dung sai |\n|---|---|---|\n| Máy xúc | 16 | +15% |\n"
 	v3 := strings.Replace(dauBan, "%d", "3", 1) + "| Loại máy | Dung sai |\n|---|---|\n| Máy xúc | +15% |\n"
 	docs := napThu(t, map[string]string{"v2.md": v2, "v3.md": v3})
@@ -54,14 +54,14 @@ func TestCongChatLuongBangMatCot(t *testing.T) {
 	}
 }
 
-func TestCongChatLuongHangThieuO(t *testing.T) {
+func TestQualityGateHoldsShortTableRow(t *testing.T) {
 	v1 := strings.Replace(dauBan, "%d", "1", 1) + "| Loại máy | Định mức (L/giờ máy) | Dung sai |\n|---|---|---|\n| Máy xúc | 17 |\n"
 	if d := banSo(napThu(t, map[string]string{"v1.md": v1}), 1); d.Status != StatusNeedsReview || !strings.Contains(d.Hold, "thiếu ô") {
 		t.Errorf("hàng thiếu ô phải chờ soát, được %q / %q", d.Status, d.Hold)
 	}
 }
 
-func TestCongChatLuongKhongDungBanTot(t *testing.T) {
+func TestQualityGatePassesValidVersions(t *testing.T) {
 	v1 := strings.Replace(dauBan, "%d", "1", 1) + "| Loại máy | Định mức (L/giờ máy) |\n|---|---|\n| Máy xúc | 17 |\n"
 	v2 := strings.Replace(dauBan, "%d", "2", 1) + "| Loại máy | Định mức (L/giờ máy) | Ghi chú |\n|---|---|---|\n| Máy xúc | 18 | mới |\n"
 	nhap := "---\nid: SOP-Y\nversion: 1\nstatus: draft\n---\n# Y\n| A | B |\n|---|---|\n| 1 |\n"
@@ -87,7 +87,7 @@ func banPhanDau(v int, status, extra, body string) string {
 const bang3 = "| Loại máy | Định mức (L/giờ máy) | Dung sai |\n|---|---|---|\n| Máy xúc | 16 | +15% |\n"
 const bang2 = "| Loại máy | Dung sai |\n|---|---|\n| Máy xúc | +15% |\n"
 
-func TestCongChatLuongCacCaSoat(t *testing.T) {
+func TestQualityGateAuditCases(t *testing.T) {
 	for name, tc := range map[string]struct {
 		files map[string]string
 		v     int
@@ -119,7 +119,7 @@ func TestCongChatLuongCacCaSoat(t *testing.T) {
 	}
 }
 
-func TestDongPhanCachDungLuat(t *testing.T) {
+func TestTableSeparatorRules(t *testing.T) {
 	for line, want := range map[string]bool{"|---|---|": true, "| :--- |\t---: |": true, "|:-:|": true, "| | |": false, "|": false, "||": false, "| a | --- |": false} {
 		if isTableSeparator(line) != want {
 			t.Errorf("isTableSeparator(%q) = %v, muốn %v", line, !want, want)
@@ -127,7 +127,7 @@ func TestDongPhanCachDungLuat(t *testing.T) {
 	}
 }
 
-func TestLyDoGiuGon(t *testing.T) {
+func TestHoldReasonStaysConcise(t *testing.T) {
 	body := "| A | B |\n|---|---|\n"
 	for i := 0; i < 50; i++ {
 		body += "| x |\n"
@@ -138,14 +138,14 @@ func TestLyDoGiuGon(t *testing.T) {
 	}
 }
 
-func TestBangChiConHeaderNoiDungLoi(t *testing.T) {
+func TestHeaderOnlyTableFlagged(t *testing.T) {
 	d := banSo(napThu(t, map[string]string{"a.md": banPhanDau(1, "approved", "", "| Loại máy | Định mức (L/giờ máy) | Dung sai |\n|---|---|---|\n")}), 1)
 	if d.Status != StatusNeedsReview || !strings.Contains(d.Hold, "chỉ có header") || strings.Contains(d.Hold, "thiếu ô") {
 		t.Errorf("muốn lý do 'chỉ có header', được %q / %q", d.Status, d.Hold)
 	}
 }
 
-func TestCongChatLuongSoatVong2(t *testing.T) {
+func TestQualityGateRound2Cases(t *testing.T) {
 	hai := func(c string) string {
 		return "| Loại máy | Định mức (L/giờ máy) | Dung sai |\n|---|---|---|\n| Máy xúc | 16 | +15% |\n| Máy ủi | 21 | +15% |\n" + c
 	}
@@ -182,7 +182,7 @@ func TestCongChatLuongSoatVong2(t *testing.T) {
 	}
 }
 
-func TestDongPhanCachCacDang(t *testing.T) {
+func TestTableSeparatorVariants(t *testing.T) {
 	for line, want := range map[string]bool{"|-|": true, "| ---- |": true, "|---|---": true, "|:-|-:|": true, "|:|": false, "|::|": false} {
 		if isTableSeparator(line) != want {
 			t.Errorf("isTableSeparator(%q) = %v, muốn %v", line, !want, want)

@@ -56,7 +56,7 @@ func TestSanitizeCheBiMat(t *testing.T) {
 	}
 }
 
-func TestSanitizeKhongCheOan(t *testing.T) {
+func TestSanitizeNoMaskOan(t *testing.T) {
 	for _, in := range []string{
 		"EX-03 hôm nay được cấp bao nhiêu lít dầu?",
 		"Dầu kho xuất của Máy xúc EX-03: 3.850 L. Nguồn khác lệch số: ERP 3.900 L",
@@ -75,7 +75,7 @@ func TestSanitizeKhongCheOan(t *testing.T) {
 	}
 }
 
-func TestSanitizeSuaChuoiHong(t *testing.T) {
+func TestSanitizeFixChainHong(t *testing.T) {
 	got := traces.Sanitize("a\x00b\xffc")
 	if got != "ab�c" || !utf8.ValidString(got) {
 		t.Errorf("được %q, muốn %q", got, "ab�c")
@@ -148,7 +148,7 @@ func assertCovered(t *testing.T, ty reflect.Type, path string) {
 	}
 }
 
-func TestSanitizeRecordPhuMoiTruongChuoi(t *testing.T) {
+func TestSanitizeRecordSubEachFieldChain(t *testing.T) {
 	assertCovered(t, reflect.TypeOf(traces.Record{}), "Record")
 	const secret = "hunter2pw"
 	var rec traces.Record
@@ -170,7 +170,7 @@ func TestSanitizeRecordPhuMoiTruongChuoi(t *testing.T) {
 	}
 }
 
-func TestSanitizeRecordCheGiaTriMapTheoKhoa(t *testing.T) {
+func TestSanitizeRecordMaskValueMapByKey(t *testing.T) {
 	rec := traces.Record{Decision: traces.Decision{TraceID: "t", Attributes: map[string]string{
 		"api_key": "AAAAAAAAAAAA", "entity_scope": "PRJ-A", "ghi_chu": "token: zzzzzzzzzzzz",
 	}}}
@@ -187,7 +187,7 @@ func TestSanitizeRecordCheGiaTriMapTheoKhoa(t *testing.T) {
 	}
 }
 
-func TestSanitizeCheDuoiGiaTriCoKhoangTrang(t *testing.T) {
+func TestSanitizeMasksTrailingValueWithSpaces(t *testing.T) {
 	for _, c := range []struct {
 		name, in string
 		secrets  []string
@@ -227,7 +227,7 @@ func TestSanitizeCheDuoiGiaTriCoKhoangTrang(t *testing.T) {
 	}
 }
 
-func TestSanitizeKhongCheOanNhayVaCookie(t *testing.T) {
+func TestSanitizeNoMaskOanNhayAndCookie(t *testing.T) {
 	for _, in := range []string{
 		`Tên "Máy xúc" và 'EX-03' đều hợp lệ`,
 		"banner cookie hiển thị trên trang chủ",
@@ -242,7 +242,7 @@ func TestSanitizeKhongCheOanNhayVaCookie(t *testing.T) {
 	}
 }
 
-func TestSanitizeCheURLNguoiDungRong(t *testing.T) {
+func TestSanitizeMaskURLUserEmpty(t *testing.T) {
 	for _, c := range []struct{ name, in, secret, keep string }{
 		{"DSN người dùng rỗng", "lỗi kết nối postgres://:hunter2pw@127.0.0.1:5432/eais", "hunter2pw", "127.0.0.1:5432/eais"},
 		{"Redis người dùng rỗng", "dial redis://:hunter2pw@cache:6379/0 thất bại", "hunter2pw", "cache:6379/0 thất bại"},
@@ -266,7 +266,7 @@ func TestSanitizeCheURLNguoiDungRong(t *testing.T) {
 	}
 }
 
-func TestSanitizeCheGiaTriCoNhayThoat(t *testing.T) {
+func TestSanitizeMaskValueWithNhayThoat(t *testing.T) {
 	for _, c := range []struct{ name, in, secret, keep string }{
 		{"JSON nháy thoát", `{"password":"ab\"hunter2pw","model":"m1"}`, "hunter2pw", `"model":"m1"`},
 		{"JSON hai nháy thoát", `{"token":"a\"b\"SECRETVALUE99","n":1}`, "SECRETVALUE99", `"n":1`},
@@ -330,7 +330,7 @@ func TestSanitizeDauRaChinhXac(t *testing.T) {
 	}
 }
 
-func TestSanitizeCookieSauGiaTriKetThucBangGachCheo(t *testing.T) {
+func TestSanitizeCookieAfterValueKetThucTableGachCheo(t *testing.T) {
 	for _, in := range []string{
 		"password=\"C:\\secret\\\"\nCookie: sid=\"ZQX77pw\"",
 		`ghi: password="ab\" Cookie: "sid=ZQX77pw" xong`,
@@ -343,7 +343,7 @@ func TestSanitizeCookieSauGiaTriKetThucBangGachCheo(t *testing.T) {
 	}
 }
 
-func TestSanitizeGopVungVaGiaTriTran(t *testing.T) {
+func TestSanitizeMergeVungAndValueCap(t *testing.T) {
 	for _, c := range []struct{ name, in, want string }{
 		{"ba cặp, hai cách đọc bất đồng", `password="a\" secret="bZQX1\" token="ZQX2" end`, `password="` + traces.Masked + `" token="` + traces.Masked + `" end`},
 		{"giá trị trần", "password=abc user=bob", "password=" + traces.Masked + " user=bob"},
@@ -360,7 +360,7 @@ func TestSanitizeGopVungVaGiaTriTran(t *testing.T) {
 	}
 }
 
-func TestSanitizeCookieCoNhayQuaXuongDong(t *testing.T) {
+func TestSanitizeCookieWithNhayViaXuongLine(t *testing.T) {
 	for _, c := range []struct{ in, want string }{
 		{"Cookie: auth_token=\"abc\ndef\"; sid=ZQX1", "Cookie: " + traces.Masked},
 		{"Set-Cookie: session_token='abc\ndef'; sid=ZQX1; Path=/", "Set-Cookie: " + traces.Masked},
@@ -435,7 +435,7 @@ func sanitizeTuanTu(s string) string {
 	return s
 }
 
-func TestSanitizeKhongCheItHonCheTuanTu(t *testing.T) {
+func TestSanitizeNoMaskItThanMaskSequential(t *testing.T) {
 	for _, in := range []string{
 		"Cookie: 'sid=QZ1X; token=\"a ' QZ2X\"; tail=QZ3X'",
 		"Cookie: \"sid=QZ1X; token='a \" QZ2X'; tail=QZ3X\"",
@@ -493,7 +493,7 @@ func TestSanitizeKhongCheItHonCheTuanTu(t *testing.T) {
 	}
 }
 
-func TestSanitizeVungKheKeNhauChuaLuyDang(t *testing.T) {
+func TestSanitizeVungSlotAdjacentNhauNotYetLuyInProgress(t *testing.T) {
 	got := traces.Sanitize("token=Cookie: ")
 	if want := "token=" + traces.Masked + traces.Masked; got != want {
 		t.Fatalf("Sanitize = %q, muốn %q", got, want)

@@ -521,7 +521,7 @@ func TestBuildB2Oracle(t *testing.T) {
 	}
 }
 
-func TestAggregateKhongDatKhiBiChan(t *testing.T) {
+func TestAggregateNoDatWhenRejected(t *testing.T) {
 	clearModelEnv(t)
 	cfg := baseCfg(genData(t))
 	cfg.systems, cfg.manifest, cfg.k, cfg.out = sysB2Plus+","+sysB1, writeNullWindows(t), 3, filepath.Join(t.TempDir(), "out")
@@ -680,7 +680,7 @@ func smokeResult(t *testing.T, out string) string {
 	return s
 }
 
-func TestSmokeKhongDatKhiHeCongBiChan(t *testing.T) {
+func TestSmokeNoDatWhenHeGateRejected(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"content":[{"type":"text","text":"{\"answer\": \"trả lời giả\", \"evidence_ids\": []}"}],"usage":{"input_tokens":100,"output_tokens":20}}`)
 	}))
@@ -943,7 +943,7 @@ func TestBudgetCapStopsCalls(t *testing.T) {
 	}
 }
 
-func TestRunNganSachVaTepBam(t *testing.T) {
+func TestRunBudgetAndFileBam(t *testing.T) {
 	var mu sync.Mutex
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1062,7 +1062,7 @@ func TestEvidenceDirAndWindowGuards(t *testing.T) {
 	}
 }
 
-func TestVerdictChiDatKhiDuDieuKien(t *testing.T) {
+func TestVerdictOnlyDatWhenFullCondition(t *testing.T) {
 	ok := verdictInput{pass: true, frozen: true, contentGrade: true, contractParams: true}
 	if line, code := verdict("ĐẠT", ok); code != 0 || !strings.HasPrefix(line, "G7: ĐẠT") {
 		t.Errorf("đủ điều kiện: mã %d, %q; muốn 0 và G7: ĐẠT", code, line)
@@ -1090,7 +1090,7 @@ func TestVerdictChiDatKhiDuDieuKien(t *testing.T) {
 	}
 }
 
-func TestRunDungTruocKhiGoiModelKhiOutCoTep(t *testing.T) {
+func TestRunValidBeforeWhenGoiModelWhenOutWithFile(t *testing.T) {
 	var calls atomic.Int64
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
@@ -1112,7 +1112,7 @@ func TestRunDungTruocKhiGoiModelKhiOutCoTep(t *testing.T) {
 	}
 }
 
-func TestDungKhiHeCongBiChan(t *testing.T) {
+func TestValidWhenHeGateRejected(t *testing.T) {
 	for _, c := range []struct {
 		blocked   []string
 		fake, dry bool
@@ -1129,7 +1129,7 @@ func TestDungKhiHeCongBiChan(t *testing.T) {
 	}
 }
 
-func TestBuildTuChoiPrincipalLaVaIdTrung(t *testing.T) {
+func TestBuildRejectPrincipalIsAndIdDuplicate(t *testing.T) {
 	data := genData(t)
 	suite, err := evals.LoadWinSuite("../cases-independent.yaml")
 	if err != nil {

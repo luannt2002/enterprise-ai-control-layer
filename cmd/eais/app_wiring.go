@@ -356,13 +356,7 @@ type meteredRewriter struct{ inner pipeline.QueryRewriter }
 
 func (m meteredRewriter) Rewrite(ctx context.Context, req pipeline.RewriteRequest) (pipeline.RewriteResult, error) {
 	r, err := m.inner.Rewrite(ctx, req)
-	if acc, ok := ctx.Value(usageKey{}).(*usageAcc); ok {
-		acc.mu.Lock()
-		acc.calls++
-		acc.tokens.InputTokens += r.Usage.InputTokens
-		acc.tokens.OutputTokens += r.Usage.OutputTokens
-		acc.mu.Unlock()
-	}
+	countUsage(ctx, r.Usage)
 	return r, err
 }
 

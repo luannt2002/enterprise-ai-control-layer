@@ -17,7 +17,7 @@ func rejectedLine(prefix string, runes int, hash string) string {
 	return fmt.Sprintf("%sbản nháp bị loại: %d ký tự · băm %s (bản nháp ở S8; lý do loại: các vi phạm nêu ở lý do)", prefix, runes, hash)
 }
 
-func TestVetS9BanNhapBiLoaiTriThuc(t *testing.T) {
+func TestTraceS9DraftDroppedKnowledge(t *testing.T) {
 	a := realAsk(t)
 	a.Deps.Model = unboundModel{}
 	turn := realTurn(t, a, person("director", ""), "Quy trình xử lý chênh lệch nhiên liệu là gì?")
@@ -43,7 +43,7 @@ func TestVetS9BanNhapBiLoaiTriThuc(t *testing.T) {
 	}
 }
 
-func TestVetS9BanNhapBiLoaiRouteSoLieu(t *testing.T) {
+func TestTraceS9DraftDroppedRouteMetrics(t *testing.T) {
 	a := realAsk(t)
 	a.RT.Templates["metric_total"] += " Định mức thêm 12345 lít."
 	turn := realTurn(t, a, person("director", ""), "EX-03 hôm nay được cấp bao nhiêu lít dầu?")
@@ -64,7 +64,7 @@ func TestVetS9BanNhapBiLoaiRouteSoLieu(t *testing.T) {
 	}
 }
 
-func TestVetS9BanNhapBiLoaiHybrid(t *testing.T) {
+func TestTraceS9DraftDroppedHybrid(t *testing.T) {
 	a := realAsk(t)
 	a.Deps.Model = unboundModel{}
 	turn := realTurn(t, a, person("director", ""), "EX-03 hôm nay được cấp bao nhiêu dầu, và theo quy trình thì khi lệch phải làm gì?")
@@ -78,7 +78,7 @@ func TestVetS9BanNhapBiLoaiHybrid(t *testing.T) {
 	}
 }
 
-func TestVetS9KhongBiLoaiThiKhongCoDong(t *testing.T) {
+func TestTraceS9NoDroppedThenWithoutLine(t *testing.T) {
 	for _, q := range []string{"Quy trình xử lý chênh lệch nhiên liệu là gì?", "EX-03 hôm nay được cấp bao nhiêu lít dầu?"} {
 		s9 := stepOf(t, traces.NewRecord(realTurn(t, realAsk(t), person("director", ""), q)).Steps, "S9")
 		if slices.ContainsFunc(s9.Rejected, func(x string) bool { return strings.Contains(x, traces.RejectedDraft) }) {

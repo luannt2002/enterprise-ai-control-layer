@@ -165,7 +165,7 @@ func TestVerdictGap(t *testing.T) {
 	}
 }
 
-func TestViTuDauCauVong5(t *testing.T) {
+func TestPredicateStartQueryRound5(t *testing.T) {
 	for _, c := range []struct {
 		s          string
 		plain, brk bool
@@ -238,7 +238,7 @@ func TestViTuDauCauVong5(t *testing.T) {
 	}
 }
 
-func TestSubjectGapPhamViHoi(t *testing.T) {
+func TestSubjectGapScopeHoi(t *testing.T) {
 	s := subjectFacts{id: "EX-03", ancestors: map[string]bool{"PRJ-A": true}}
 	names := []mention{{start: 0, end: 5, ids: []string{"EX-03"}}, {start: 30, end: 37, ids: []string{"PRJ-A"}}}
 	if got := s.gap(names, 20); got != "subject" {

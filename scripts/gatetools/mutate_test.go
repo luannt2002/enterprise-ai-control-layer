@@ -65,7 +65,7 @@ func sum(t *testing.T, p string) [32]byte {
 	return sha256.Sum256(b)
 }
 
-func TestMutateNenXanhVaKetCuc(t *testing.T) {
+func TestMutateShouldXanhAndKetCuc(t *testing.T) {
 	d := mod(t, false)
 	env := []string{"MUTATE_NEN_DIR=" + t.TempDir(), "PKGS=./..."}
 	a := filepath.Join(d, "a.go")
@@ -87,7 +87,7 @@ func TestMutateNenXanhVaKetCuc(t *testing.T) {
 	}
 }
 
-func TestMutateNenDoThiKhongDo(t *testing.T) {
+func TestMutateShouldDoThenNoDo(t *testing.T) {
 	d := mod(t, true)
 	a := filepath.Join(d, "a.go")
 	before := sum(t, a)
@@ -103,7 +103,7 @@ func TestMutateNenDoThiKhongDo(t *testing.T) {
 	}
 }
 
-func TestMutateNenCoSan(t *testing.T) {
+func TestMutateShouldWithFloor(t *testing.T) {
 	d := mod(t, false)
 	env := []string{"MUTATE_NEN_DIR=" + t.TempDir(), "PKGS=./...", "MUTATE_NEN_CO_SAN=1"}
 	if out, rc := mutate(t, d, env, "a.go", "return 1", "return 3", "M-chua-co"); rc != 5 || !strings.Contains(out, "CHƯA CÓ NỀN") {
@@ -117,7 +117,7 @@ func TestMutateNenCoSan(t *testing.T) {
 	}
 }
 
-func TestMutateNenDoiKhiCoTepChuaTrack(t *testing.T) {
+func TestMutateShouldChangeWhenWithFileNotYetTrack(t *testing.T) {
 	d := mod(t, false)
 	for _, c := range [][]string{{"init", "-q"}, {"add", "."}, {"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "nen"}} {
 		cmd := exec.Command("git", c...)
@@ -136,7 +136,7 @@ func TestMutateNenDoiKhiCoTepChuaTrack(t *testing.T) {
 	}
 }
 
-func TestMutateKhongKeThuaMoiTruong(t *testing.T) {
+func TestMutateNoAdjacentExtraEachField(t *testing.T) {
 	t.Setenv("MUTATE_NEN_CO_SAN", "1")
 	t.Setenv("MUTATE_TEST_MUON", "^TestZ$")
 	t.Setenv("MUTATE_NEN_PHUT", "abc")

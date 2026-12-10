@@ -4,6 +4,7 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -57,7 +58,7 @@ func stepOf(t *testing.T, steps []traces.Step, stage string) traces.Step {
 	return traces.Step{}
 }
 
-func TestBuildStepsMuoiMotBuoc(t *testing.T) {
+func TestBuildStepsMuoiSingleStep(t *testing.T) {
 	steps := traces.BuildSteps(sampleTurn())
 	if len(steps) != 11 {
 		t.Fatalf("muốn 11 bước, được %d", len(steps))
@@ -99,7 +100,7 @@ func TestBuildStepsThoiGian(t *testing.T) {
 	}
 }
 
-func TestBuildStepsChuaGhiKhongBia(t *testing.T) {
+func TestBuildStepsNotYetWriteNoBia(t *testing.T) {
 	if traces.NotRecorded != "chưa ghi — cần móc trong core/pipeline (làn 1)" {
 		t.Fatalf("giá trị NotRecorded đổi: %q", traces.NotRecorded)
 	}
@@ -131,7 +132,7 @@ func TestBuildStepsChuaGhiKhongBia(t *testing.T) {
 	}
 }
 
-func TestBuildStepsXungDot(t *testing.T) {
+func TestBuildStepsConflict(t *testing.T) {
 	s6 := stepOf(t, traces.BuildSteps(sampleTurn()), "S6")
 	if s6.Status != traces.StatusDeviant {
 		t.Errorf("S6 có xung đột phải lệch, được %q", s6.Status)
@@ -145,7 +146,7 @@ func TestBuildStepsXungDot(t *testing.T) {
 	}
 }
 
-func TestBuildStepsBangChungCoNguon(t *testing.T) {
+func TestBuildStepsEvidenceWithSource(t *testing.T) {
 	s7 := stepOf(t, traces.BuildSteps(sampleTurn()), "S7")
 	if len(s7.Evidence) != 2 || s7.Evidence[0].ID != "E1" || s7.Evidence[0].Source.SourceType != "warehouse_slip" || s7.Evidence[1].Source.SourceType != "erp" {
 		t.Errorf("bằng chứng và nguồn: %+v", s7.Evidence)
@@ -155,7 +156,7 @@ func TestBuildStepsBangChungCoNguon(t *testing.T) {
 	}
 }
 
-func TestBuildStepsHoiLai(t *testing.T) {
+func TestBuildStepsClarify(t *testing.T) {
 	turn := sampleTurn()
 	turn.Decision.Route, turn.Decision.Outcome, turn.Decision.Verdict = "CLARIFICATION", "CLARIFICATION_REQUIRED", "true|clarify"
 	turn.Decision.Entities, turn.Decision.Evidence = []string{"?EX-03|DZ-03"}, nil
@@ -270,17 +271,27 @@ func TestRecordValidate(t *testing.T) {
 	}
 }
 
-func TestBuildStepsMoiTenSpanGanDungMotBuoc(t *testing.T) {
-	src, err := os.ReadFile("../../core/pipeline/ask.go")
+func TestBuildStepsEachSpanMapsToExactlyOneStage(t *testing.T) {
+	files, err := filepath.Glob("../../core/pipeline/*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
+	re := regexp.MustCompile(`traces\.Measure2?\(tr, "([a-z_]+)"|\btr\.Do\("([a-z_]+)"`)
 	seen := map[string]bool{}
-	for _, m := range regexp.MustCompile(`traces\.Measure2?\(tr, "([a-z_]+)"|\btr\.Do\("([a-z_]+)"`).FindAllStringSubmatch(string(src), -1) {
-		seen[m[1]+m[2]] = true
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		src, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range re.FindAllStringSubmatch(string(src), -1) {
+			seen[m[1]+m[2]] = true
+		}
 	}
 	if len(seen) < 8 {
-		t.Fatalf("tiền đề: chỉ tìm thấy %d tên span trong ask.go (muốn ≥ 8: normalize, resolve, intent, route, execute, retrieve, generate, validate): %v", len(seen), seen)
+		t.Fatalf("tiền đề: chỉ tìm thấy %d tên span trong core/pipeline (muốn ≥ 8: normalize, resolve, intent, route, execute, retrieve, generate, validate): %v", len(seen), seen)
 	}
 	turn := sampleTurn()
 	turn.Spans = nil

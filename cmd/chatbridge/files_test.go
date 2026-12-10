@@ -154,7 +154,7 @@ func TestTaiTepChuyenHuong(t *testing.T) {
 	}
 }
 
-func TestTepCuaSoThoiGian(t *testing.T) {
+func TestFileOfNumberTime(t *testing.T) {
 	now := time.Now().UTC()
 	at := func(d time.Duration) string { return now.Add(-d).Format(time.RFC3339) }
 	in := inbound{SentAt: now, Attachments: []attachment{

@@ -91,7 +91,7 @@ func TestViNumber(t *testing.T) {
 	}
 }
 
-func TestRunWinSoChinhTheoGiaTriVaViTri(t *testing.T) {
+func TestRunWinNumberMainByValueAndViTri(t *testing.T) {
 	for _, c := range []struct {
 		so, donVi, traLoi string
 		dat               bool

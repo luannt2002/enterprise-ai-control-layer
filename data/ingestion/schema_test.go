@@ -57,7 +57,7 @@ func napLuocDo(t *testing.T, sources string) (string, ingestion.SourceMap, *tena
 	return dir, sm, rt
 }
 
-func TestLuocDoDanhMucDoPackKhai(t *testing.T) {
+func TestPackDeclaredCatalogSchema(t *testing.T) {
 	dir, sm, rt := napLuocDo(t, luocDoKhac)
 	entities, err := ingestion.LoadDirectory(dir, sm)
 	if err != nil {

@@ -12,7 +12,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/intent"
 )
 
-func TestGopSoTinhRaPhanTramNgam(t *testing.T) {
+func TestMergeDerivedNumberImplicitPercent(t *testing.T) {
 	const hoi = "Theo quy trình, pha 500 g mẫu thì cân bao nhiêu g chất A?"
 	for _, dap := range []string{"Với 500 g mẫu: cân 435 g chất A.", "Cân 500 g × 87 % = 435 g chất A."} {
 		a := loaiSoAsk(t, true, false, dap, "| Chất A (%) | 87 |\n| Số mẻ thử | 2 |")
@@ -26,14 +26,14 @@ func TestGopSoTinhRaPhanTramNgam(t *testing.T) {
 	}
 }
 
-func TestGopSoTinhRaKhongNhanKetQua0(t *testing.T) {
+func TestMergeDerivedNumberRejectsResult0(t *testing.T) {
 	a := loaiSoAsk(t, true, true, "Chất C: 2 kg × 3 % = 0 kg.", "Chất C chiếm 3 %.")
 	if r := hoiSoTay(t, a, "nhan-vien", "c1", "Theo quy trình, mẻ 2 kg mẫu B thì chất C cân bao nhiêu gam").Response; r.Outcome != contracts.OutcomeSystemFailure {
 		t.Errorf("muốn SYSTEM_FAILURE, được %s %q", r.Outcome, r.Answer)
 	}
 }
 
-func TestGopMaTrongTenNguon(t *testing.T) {
+func TestMergeCodeInSourceName(t *testing.T) {
 	a, _ := soTayAsk(t)
 	e, err := normalization.Compile(normalization.Lexicon{Codes: []normalization.CodeDef{{Type: "material", Pattern: `(?i)X-?(?P<n>\d{4})`, Format: "X-{n}", Upper: true}}})
 	if err != nil {
@@ -65,7 +65,7 @@ func (k khoGhi) Retrieve(ctx context.Context, _ contracts.Principal, _ string, _
 	return k.ev, nil
 }
 
-func TestGopLuotHoiCoBangThemVaNhanThamKhao(t *testing.T) {
+func TestMergeAskTurnWithExtraTableAndLabelReference(t *testing.T) {
 	a, _ := soTayAsk(t)
 	a.RT.Meta.WholeTables, a.RT.Meta.TableSlots, a.RT.Meta.AdjacentChunks, a.RT.Meta.ReferencePrefixes = true, 2, 1, []string{"VN-"}
 	var kq contracts.KnowledgeQuery
@@ -87,7 +87,7 @@ func (k khoGhiCau) Retrieve(_ context.Context, _ contracts.Principal, q string, 
 	return nil, nil
 }
 
-func TestGopTraBangMaChuan(t *testing.T) {
+func TestMergeReturnTableCodeChuan(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
 		t.Fatal(err)
@@ -109,7 +109,7 @@ func TestGopTraBangMaChuan(t *testing.T) {
 	}
 }
 
-func TestGopDoPhuQuaMaCuaCau(t *testing.T) {
+func TestMergeCoverageViaCodeOfQuery(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
 		t.Fatal(err)

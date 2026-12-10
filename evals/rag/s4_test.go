@@ -104,7 +104,7 @@ func phuVaiTaiLieu(rt *tenant.Runtime, docs []rag.Document) []string {
 	for _, d := range docs {
 		for _, v := range d.ACL {
 			if _, ok := rt.Policy.Roles[v]; !ok {
-				rt.Policy.Roles[v] = policy.RoleDef{Capabilities: []string{"documents.read"}, Scope: "attribute"}
+				rt.Policy.SetRole(v, policy.RoleDef{Capabilities: []string{"documents.read"}, Scope: "attribute"})
 				them = append(them, v)
 			}
 		}

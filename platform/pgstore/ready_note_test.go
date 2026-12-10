@@ -8,7 +8,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-func TestMigration0011ReadyNeuCotThieu(t *testing.T) {
+func TestMigration0011ReadyIfColumnMissing(t *testing.T) {
 	_, admin, app := open(t)
 	fa, fp := freshDB(t, admin, app)
 	ctx := context.Background()

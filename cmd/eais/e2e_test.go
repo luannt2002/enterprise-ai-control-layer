@@ -21,7 +21,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-func TestVetBenQuaKhoiDongLai(t *testing.T) {
+func TestTraceBenViaKhoiLineAgain(t *testing.T) {
 	st, admin := openPG(t)
 	e := newEnv(t, st)
 	resp := decodeAs[contracts.AskResponse](t, e.ask(tokDirector, qSQL))
@@ -275,7 +275,7 @@ func freshPG(t *testing.T, admin, app string) (string, string) {
 	return au.String(), pu.String()
 }
 
-func TestKhoChuaMigrateTuChoiKhoiDong(t *testing.T) {
+func TestCorpusNotYetMigrateRejectKhoiLine(t *testing.T) {
 	_, _ = openPG(t)
 	admin, app := pgstore.EnvDSN()
 	fa, fp := freshPG(t, admin, app)

@@ -13,7 +13,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/execution/commands"
 )
 
-func TestPackThatCoToolLenh(t *testing.T) {
+func TestPackThatWithToolCommand(t *testing.T) {
 	pack := repoPath("tenants/construction/pack")
 	rt, err := tenant.Load(pack)
 	if err != nil {
@@ -42,7 +42,7 @@ func TestPackThatCoToolLenh(t *testing.T) {
 	}
 }
 
-func TestToolsYamlGhiNguongChiLaDemo(t *testing.T) {
+func TestToolsYamlThresholdIsDemoOnly(t *testing.T) {
 	b, err := os.ReadFile(repoPath("tenants/construction/pack/tools.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -67,7 +67,7 @@ func mutatePack(t *testing.T, packDir, file, from, to string) {
 	}
 }
 
-func TestNewAppCauHinhLenhHongKhongKhoiDong(t *testing.T) {
+func TestNewAppConfigCommandHongNoKhoiLine(t *testing.T) {
 	cases := []struct {
 		name    string
 		file    string
@@ -120,7 +120,7 @@ func TestNewAppCauHinhLenhHongKhongKhoiDong(t *testing.T) {
 	})
 }
 
-func TestNewAppKhongCoToolLenhThiCanhBao(t *testing.T) {
+func TestNewAppWithoutToolCommandThenWarning(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		edit func(t *testing.T, packDir string)
@@ -163,7 +163,7 @@ func TestNewAppKhongCoToolLenhThiCanhBao(t *testing.T) {
 	}
 }
 
-func TestServeDevCauHinhLenhHongKhongChay(t *testing.T) {
+func TestServeDevConfigCommandHongNoRun(t *testing.T) {
 	openPG(t)
 	packDir, dataRoot := tenantFixtures(t, uniqTenant("lenh-hong"))
 	mutatePack(t, packDir, "tools.yaml", "capability: tickets.create", `capability: ""`)

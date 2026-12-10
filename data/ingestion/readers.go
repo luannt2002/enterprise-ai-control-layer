@@ -9,53 +9,15 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/xuri/excelize/v2"
 )
 
 const DefaultMaxFileBytes int64 = 50 * 1024 * 1024
-
-const DefaultPDFTimeout = 30 * time.Second
-
-type TextExtractor interface {
-	PDFText(path string) (string, error)
-}
-
-type ContextTextExtractor interface {
-	PDFTextContext(ctx context.Context, path string) (string, error)
-}
-
-type PdfToText struct {
-	Timeout time.Duration
-}
-
-func (p PdfToText) PDFTextContext(ctx context.Context, path string) (string, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	timeout := p.Timeout
-	if timeout <= 0 {
-		timeout = DefaultPDFTimeout
-	}
-	cctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	out, err := exec.CommandContext(cctx, "pdftotext", "-layout", "-enc", "UTF-8", path, "-").Output()
-	if err != nil {
-		return "", contracts.Label(contracts.Infra("pdftotext"), fmt.Errorf("pdftotext %s: %w", path, err))
-	}
-	return string(out), nil
-}
-
-func (p PdfToText) PDFText(path string) (string, error) {
-	return p.PDFTextContext(context.Background(), path)
-}
 
 type FormatReader func(ctx context.Context, path string, f FileSpec, x TextExtractor) ([]map[string]string, error)
 
@@ -152,17 +114,17 @@ func readFileBounded(path string, maxBytes int64) ([]byte, error) {
 const rowProblem = "\x00row_problem"
 
 func table(header []string, rows [][]string) []map[string]string {
-	var out []map[string]string
+	out := make([]map[string]string, 0, len(rows))
 	for _, r := range rows {
 		m := make(map[string]string, len(header))
 		for i, h := range header {
+			key := strings.TrimSpace(h)
 			if i < len(r) {
-				m[strings.TrimSpace(h)] = r[i]
+				m[key] = r[i]
 			} else {
-				m[strings.TrimSpace(h)] = ""
+				m[key] = ""
 			}
 		}
-
 		var extra []string
 		for _, x := range r[min(len(r), len(header)):] {
 			if strings.TrimSpace(x) != "" {
@@ -209,7 +171,6 @@ func fillVerticalMerges(f *excelize.File, sheet string, rows [][]string) {
 		if err1 != nil || err2 != nil || er <= sr {
 			continue
 		}
-
 		for rIdx := sr - 1; rIdx <= er-1 && rIdx < len(rows); rIdx++ {
 			for cIdx := sc - 1; cIdx <= ec-1; cIdx++ {
 				for len(rows[rIdx]) <= cIdx {
@@ -311,58 +272,4 @@ func readJSONL(path string, maxBytes int64) ([]map[string]string, error) {
 		raw = append(raw, o)
 	}
 	return objects(raw), sc.Err()
-}
-
-var pdfLine = regexp.MustCompile(`^\s*(\d+)\.\s+(.+?)\s*$`)
-
-func readPDFLines(ctx context.Context, path string, f FileSpec, x TextExtractor) ([]map[string]string, error) {
-	if err := checkFileSize(path, f.MaxBytes); err != nil {
-		return nil, err
-	}
-	var (
-		txt string
-		err error
-	)
-	if cx, ok := x.(ContextTextExtractor); ok {
-		txt, err = cx.PDFTextContext(ctx, path)
-	} else {
-		txt, err = x.PDFText(path)
-	}
-	if err != nil {
-		return nil, err
-	}
-	re := pdfLine
-	if f.LinePattern != "" {
-		compiled, err := regexp.Compile(f.LinePattern)
-		if err != nil {
-			return nil, contracts.Errorf(contracts.FaultData, fmt.Sprintf("line_pattern không hợp lệ: %v", err))
-		}
-		re = compiled
-	}
-	headerBudget := f.HeaderLines
-	if headerBudget <= 0 {
-		headerBudget = 1
-	}
-	var out []map[string]string
-	nonEmptySeen := 0
-	for i, l := range strings.Split(txt, "\n") {
-		text := strings.TrimSpace(l)
-		if text == "" {
-			continue
-		}
-		nonEmptySeen++
-		if m := re.FindStringSubmatch(l); len(m) >= 3 {
-			out = append(out, map[string]string{"record_id": m[1], "text": m[2]})
-			headerBudget = 0
-		} else if headerBudget > 0 {
-			headerBudget--
-		} else {
-			out = append(out, map[string]string{"record_id": "L" + strconv.Itoa(i+1), "text": text,
-				rowProblem: fmt.Sprintf("dòng %q không theo mẫu \"<n>. <chữ>\" của báo cáo ngày", text)})
-		}
-	}
-	if nonEmptySeen == 0 {
-		return nil, contracts.Errorf(contracts.FaultData, "PDF không có chữ nào (bản scan chưa có lớp chữ?)")
-	}
-	return out, nil
 }

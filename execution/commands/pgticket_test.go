@@ -65,7 +65,7 @@ func mustWrite(t *testing.T, e *pgEnv, tn contracts.TenantID, u WriteUnit) {
 	}
 }
 
-func TestPGTicketDocLaiDungTungTruong(t *testing.T) {
+func TestPGTicketReplayValidTungField(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("fid")
 	u := richUnit(1, "người-gọi-1", "EX-03")
@@ -101,7 +101,7 @@ func TestPGTicketDocLaiDungTungTruong(t *testing.T) {
 	}
 }
 
-func TestPGTicketDocLaiSoAmVaTruongRong(t *testing.T) {
+func TestPGTicketReplayNumberAmAndFieldEmpty(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("fid2")
 	u := richUnit(2, "p-1", "EX-10")
@@ -123,7 +123,7 @@ func TestPGTicketDocLaiSoAmVaTruongRong(t *testing.T) {
 	}
 }
 
-func TestPGTicketDocLaiChiLayDungKhoa(t *testing.T) {
+func TestPGTicketReplayOnlyGetValidKey(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("rb")
 	u := richUnit(3, "p-1", "EX-03")
@@ -170,7 +170,7 @@ func TestPGTicketDocLaiChiLayDungKhoa(t *testing.T) {
 	}
 }
 
-func TestPGTicketTimSoLenhVaPhieuMo(t *testing.T) {
+func TestPGTicketFindNumberCommandAndTicketOpen(t *testing.T) {
 	e := newPGEnv(t)
 	tn, other := e.tenant("find"), e.tenant("find-o")
 	u := richUnit(4, "p-1", "EX-03")
@@ -213,7 +213,7 @@ func TestPGTicketTimSoLenhVaPhieuMo(t *testing.T) {
 	}
 }
 
-func TestPGTicketPhieuOpenThuHaiBiChan(t *testing.T) {
+func TestPGTicketTicketOpenManualTwoRejected(t *testing.T) {
 	e := newPGEnv(t)
 	tn, other := e.tenant("uq1"), e.tenant("uq1-o")
 	first := richUnit(5, "p-1", "EX-03")
@@ -237,7 +237,7 @@ func TestPGTicketPhieuOpenThuHaiBiChan(t *testing.T) {
 	}
 }
 
-func TestPGTicketKhoaChinhSoLenh(t *testing.T) {
+func TestPGTicketKeyMainNumberCommand(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("uq2")
 	first := richUnit(7, "p-1", "EX-03")
@@ -261,7 +261,7 @@ func TestPGTicketKhoaChinhSoLenh(t *testing.T) {
 	}
 }
 
-func TestPGTicketTuChoiKhiThieuTenant(t *testing.T) {
+func TestPGTicketRejectWhenMissingTenant(t *testing.T) {
 	e := newPGEnv(t)
 	u := richUnit(8, "p-1", "EX-03")
 	bare := context.Background()
@@ -327,7 +327,7 @@ func TestPGTicketWriteAuditGiaoDichRieng(t *testing.T) {
 	}
 }
 
-func TestPGTicketKhongRoKetNoiSauLoi(t *testing.T) {
+func TestPGTicketNoRoKetNoiAfterError(t *testing.T) {
 	e := newPGEnv(t)
 	st, err := pgstore.Open(context.Background(), withPoolMax(e.appDSN, 1))
 	if err != nil {
@@ -368,7 +368,7 @@ func TestPGTicketKhongRoKetNoiSauLoi(t *testing.T) {
 	}
 }
 
-func TestPGTicketNumF2ChiGanTuTest(t *testing.T) {
+func TestPGTicketNumF2OnlyBindFromTest(t *testing.T) {
 	if s := NewPGStore(nil); s.beforeAuditInsert != nil {
 		t.Fatalf("NewPGStore phải để núm F2 là nil")
 	}
@@ -511,7 +511,7 @@ func TestPGTicketRLSCanaryB(t *testing.T) {
 	}
 }
 
-func TestPGTicketQuyenChiThemVaDoc(t *testing.T) {
+func TestPGTicketPermissionOnlyAddAndRead(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("perm")
 	u := richUnit(11, "p-1", "EX-03")
@@ -629,7 +629,7 @@ func TestPGAuditLyDoThatChiGhi(t *testing.T) {
 	}
 }
 
-func TestPGBaBangKhongNhanTenantRong(t *testing.T) {
+func TestPGThreeTableRejectsTenantEmpty(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("rong")
 	u := richUnit(14, "p-1", "EX-03")
@@ -682,7 +682,7 @@ func TestPGBaBangKhongNhanTenantRong(t *testing.T) {
 	}
 }
 
-func TestPGTicketSoLenhMoCoiVaKhoaNgoai(t *testing.T) {
+func TestPGTicketNumberCommandOpenCoiAndKeyOutOf(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("fk")
 	u := richUnit(12, "p-1", "EX-03")
@@ -762,7 +762,7 @@ func TestPGTicketSoLenhMoCoiVaKhoaNgoai(t *testing.T) {
 	}
 }
 
-func TestPGTicketLuocDoKieuVaRangBuoc(t *testing.T) {
+func TestPGTicketSchemaTypeAndRangStep(t *testing.T) {
 	e := newPGEnv(t)
 	tn := e.tenant("schema")
 	ctx := context.Background()

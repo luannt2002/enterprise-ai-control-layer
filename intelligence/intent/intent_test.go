@@ -127,7 +127,7 @@ func raws(sp []contracts.Span) []string {
 	return out
 }
 
-func TestKheMotGiaTriDienNhuCu(t *testing.T) {
+func TestSlotSingleValuePowerNhuLegacy(t *testing.T) {
 	ex, rl, prj := ent("EX-03", "equipment"), ent("RL-02", "equipment"), ent("PRJ-A", "project")
 	dz := ent("DZ-03", "equipment")
 	for _, c := range []struct {
@@ -169,7 +169,7 @@ func TestKheMotGiaTriDienNhuCu(t *testing.T) {
 	}
 }
 
-func TestKheNhieuGiaTriKhacNhauKhongDuocDien(t *testing.T) {
+func TestSlotMultipleValuesDistinctNotAllowedPower(t *testing.T) {
 	ex, rl, dz := ent("EX-03", "equipment"), ent("RL-02", "equipment"), ent("DZ-03", "equipment")
 	e7, rl7 := ent("EX-07", "equipment"), ent("RL-07", "equipment")
 	pa, pb := ent("PRJ-A", "project"), ent("PRJ-B", "project")
@@ -225,7 +225,7 @@ func TestKheNhieuGiaTriKhacNhauKhongDuocDien(t *testing.T) {
 	}
 }
 
-func TestUngVienHoiLaiChiLaUngVienCuaBiDanhMoHo(t *testing.T) {
+func TestCandidateClarifyOnlyIsCandidateOfIsDanhAmbiguous(t *testing.T) {
 	ex, rl, dz := ent("EX-03", "equipment"), ent("RL-02", "equipment"), ent("DZ-03", "equipment")
 	e7, rl7, pa := ent("EX-07", "equipment"), ent("RL-07", "equipment"), ent("PRJ-A", "project")
 	m3, m7 := alias("máy 03", "equipment", ex, dz), alias("máy 07", "equipment", e7, rl7)
@@ -253,7 +253,7 @@ func TestUngVienHoiLaiChiLaUngVienCuaBiDanhMoHo(t *testing.T) {
 	}
 }
 
-func TestNgayHongThiKheThoiGianKhongRoiVeMacDinh(t *testing.T) {
+func TestInvalidDateThenSlotTimeNoRoiSideDefault(t *testing.T) {
 	ex := ent("EX-03", "equipment")
 	for _, c := range []struct {
 		name  string
@@ -281,7 +281,7 @@ func TestNgayHongThiKheThoiGianKhongRoiVeMacDinh(t *testing.T) {
 	}
 }
 
-func TestYDinhChungKhongCoThiHoiLaiKhongSap(t *testing.T) {
+func TestIntentSharedWithoutThenClarifyNoSort(t *testing.T) {
 	yes := func(string) bool { return true }
 	s, err := Compile([]Def{{
 		Name: "q", Route: "SQL_QUERY", Keywords: []string{"cấp"}, Terms: []string{"fuel"}, Capability: "metrics.read",
@@ -300,7 +300,7 @@ func TestYDinhChungKhongCoThiHoiLaiKhongSap(t *testing.T) {
 	}
 }
 
-func TestYDinhChungKhongChiSoThiHoiLai(t *testing.T) {
+func TestIntentSharedNoMetricThenClarify(t *testing.T) {
 	yes := func(string) bool { return true }
 	slots := []SlotDef{{Name: "subject", From: "entity", Types: []string{"equipment"}, Required: true}, {Name: "period", From: "period", Default: "today"}}
 	s, err := Compile([]Def{
@@ -321,7 +321,7 @@ func TestYDinhChungKhongChiSoThiHoiLai(t *testing.T) {
 	}
 }
 
-func TestHoaYDinhVaThieuThuatNguGiuUngVienCuaBiDanh(t *testing.T) {
+func TestHoaIntentAndMissingTermKeepsCandidateOfIsDanh(t *testing.T) {
 	yes := func(string) bool { return true }
 	slots := []SlotDef{{Name: "subject", From: "entity", Types: []string{"equipment"}, Required: true}, {Name: "period", From: "period", Default: "today"}}
 	s, err := Compile([]Def{
@@ -358,7 +358,7 @@ func TestHoaYDinhVaThieuThuatNguGiuUngVienCuaBiDanh(t *testing.T) {
 	}
 }
 
-func TestMenhDeNguCanhKhongQuyetDinhYDinh(t *testing.T) {
+func TestClauseNguCanhNoDecisionIntent(t *testing.T) {
 	yes := func(string) bool { return true }
 	slots := []SlotDef{{Name: "subject", From: "entity", Types: []string{"equipment"}, Required: true}, {Name: "period", From: "period", Default: "today"}}
 	def := func(name string, weak bool, kw ...string) Def {
@@ -410,7 +410,7 @@ func TestMenhDeNguCanhKhongQuyetDinhYDinh(t *testing.T) {
 	}
 }
 
-func TestSoSanhDungCapNguoiHoiNeu(t *testing.T) {
+func TestCompareValidLevelUserIf(t *testing.T) {
 	yes := func(string) bool { return true }
 	slots := []SlotDef{{Name: "subject", From: "entity", Types: []string{"equipment"}, Required: true}, {Name: "period", From: "period", Default: "today"}}
 	metricDef := func(name, metric string, kw ...string) Def {
@@ -451,7 +451,7 @@ func TestSoSanhDungCapNguoiHoiNeu(t *testing.T) {
 	}
 }
 
-func TestNghiaChuaHoTro(t *testing.T) {
+func TestMeaningUnsupported(t *testing.T) {
 	yes := func(string) bool { return true }
 	slots := []SlotDef{{Name: "subject", From: "entity", Types: []string{"equipment"}, Required: true}, {Name: "period", From: "period", Default: "today"}}
 	s, err := Compile([]Def{
@@ -510,7 +510,7 @@ func TestNghiaChuaHoTro(t *testing.T) {
 	}
 }
 
-func TestAliasCandidatesKhuTrung(t *testing.T) {
+func TestAliasCandidatesDedup(t *testing.T) {
 	dz, ex, rl := ent("DZ-03", "equipment"), ent("EX-03", "equipment"), ent("RL-02", "equipment")
 	res := contracts.Resolution{Ambiguous: []contracts.AmbiguousMention{
 		alias("may 3", "equipment", dz, ex), alias("máy 03", "equipment", ex, dz, rl),

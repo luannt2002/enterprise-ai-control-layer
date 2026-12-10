@@ -131,7 +131,7 @@ func TestKhoK(t *testing.T) {
 	}
 }
 
-func TestCauHinhSuaTier(t *testing.T) {
+func TestConfigFixTier(t *testing.T) {
 	base := map[string]string{"KEY": "k", "CALLBACK_HOSTS": "127.0.0.1:1", "LLM_BASE_URL": "http://127.0.0.1:2/v1", "LLM_MODEL": "m", "LLM_SYSTEM_PROMPT": "ngắn gọn"}
 	load := func(extra map[string]string) (config, error) {
 		env := map[string]string{}
@@ -177,7 +177,7 @@ func TestCauHinhSuaTier(t *testing.T) {
 	}
 }
 
-func TestLoiDanChuyenGiaVaEffort(t *testing.T) {
+func TestErrorDanConvertPriceAndEffort(t *testing.T) {
 	doc := docxTep(t)
 	for _, tc := range []struct {
 		name, expert, effort, wantSys string
@@ -204,7 +204,7 @@ func TestLoiDanChuyenGiaVaEffort(t *testing.T) {
 	}
 }
 
-func TestMaTuAnh(t *testing.T) {
+func TestCodeFromAnh(t *testing.T) {
 	doc := docxAnh(t, pngAnh(4, 3), pngAnh(5, 2))
 	for _, tc := range []struct {
 		name     string
@@ -321,7 +321,7 @@ func TestRefersBack(t *testing.T) {
 	}
 }
 
-func TestDuongHoiThoai(t *testing.T) {
+func TestDuongConversation(t *testing.T) {
 	now := time.Now().UTC()
 	tep := func(id, name string, ago time.Duration) attachment {
 		return attachment{MessageID: id, Kind: "file", Relation: "recent", URL: "https://f.example.com/tep-" + id, FileName: name, SentAt: now.Add(-ago).Format(time.RFC3339)}
@@ -499,7 +499,7 @@ func TestTraTungCauNhieuDong(t *testing.T) {
 	}
 }
 
-func TestSoChuaDoiChieu(t *testing.T) {
+func TestNumberNotYetChangeChieu(t *testing.T) {
 	for _, tc := range []struct {
 		ans, hay string
 		want     []string
@@ -519,7 +519,7 @@ func TestSoChuaDoiChieu(t *testing.T) {
 	}
 }
 
-func TestSoChuaDoiChieuDuongTep(t *testing.T) {
+func TestNumberNotYetChangeChieuDuongFile(t *testing.T) {
 	doc := docxCau(t, "Độ nhớt mẫu bóng 53 KU")
 	for _, tc := range []struct {
 		ans  string
@@ -664,7 +664,7 @@ func TestNhatKyLuotLo(t *testing.T) {
 	})
 }
 
-func TestDuongHoiThoaiTepLoi(t *testing.T) {
+func TestDuongConversationFileError(t *testing.T) {
 	now := time.Now().UTC().Format(time.RFC3339)
 	s := newAnhSrv(t, func(_ int, w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/tep-1" {
@@ -693,7 +693,7 @@ func TestDuongHoiThoaiTepLoi(t *testing.T) {
 	}
 }
 
-func TestDuongHoiThoaiTraKho(t *testing.T) {
+func TestDuongConversationReturnCorpus(t *testing.T) {
 	now := time.Now().UTC().Format(time.RFC3339)
 	for _, tc := range []struct {
 		room string
@@ -856,7 +856,7 @@ func TestNhatKyLanThuKho(t *testing.T) {
 	}
 }
 
-func TestTraTungCauKhuTrungMa(t *testing.T) {
+func TestReturnTungQueryDedupCode(t *testing.T) {
 	doc := docxCau(t, "Câu 1: Vì sao dùng W6169?", "Câu 2: Vì sao dùng MT245?", "Câu 3: pH bao nhiêu?")
 	var e *tenv
 	model := modelTheo(&e, func(string) (int, string) { return http.StatusOK, "Câu 1. đáp." })

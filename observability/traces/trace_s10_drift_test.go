@@ -7,7 +7,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-func TestVetS10CauGiaoKhongChuaBanNhapThiLech(t *testing.T) {
+func TestTraceS10QueryGiaoExcludesDraftThenLech(t *testing.T) {
 	const q = "Quy trình xử lý chênh lệch nhiên liệu là gì?"
 	healthy := traces.NewRecord(realTurn(t, realAsk(t), person("director", ""), q))
 	if s10 := stepOf(t, healthy.Steps, "S10"); s10.Status != traces.StatusOK || !strings.Contains(traces.FormatTable(healthy), "Không có bước lệch.") {

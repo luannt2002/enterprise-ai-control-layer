@@ -15,7 +15,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/models"
 )
 
-func TestHopDongG7TuMoiTruong(t *testing.T) {
+func TestContractG7FromEachField(t *testing.T) {
 	clearModelEnv(t)
 	for _, k := range []string{"EAIS_G7_MODEL", "EAIS_G7_ENDPOINT", "EAIS_G7_PRICES"} {
 		t.Setenv(k, "")
@@ -74,7 +74,7 @@ func TestHopDongG7TuMoiTruong(t *testing.T) {
 	}
 }
 
-func TestMocHopDongKhongDoiBangCauHinh(t *testing.T) {
+func TestAnchorContractNoChangeTableConfig(t *testing.T) {
 	if textSHA256(modelHopDong) != contractModelSHA256 || textSHA256(endpointChinhThuc) != officialEndpointSHA256 {
 		t.Fatal("model / endpoint đọc từ docs/g7/HOP-DONG-G7.md không khớp băm ghim trong mã: tài liệu đổi mốc mà mã chưa đổi, hoặc không đọc được tài liệu")
 	}
@@ -122,7 +122,7 @@ func TestMocHopDongKhongDoiBangCauHinh(t *testing.T) {
 	}
 }
 
-func TestGiaoThucNgoaiHopDongBiTuChoiTruocLoiGoiModel(t *testing.T) {
+func TestProtocolOutOfContractIsRejectBeforeErrorGoiModel(t *testing.T) {
 	var calls atomic.Int64
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)

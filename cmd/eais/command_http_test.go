@@ -226,7 +226,7 @@ func stageList(rec traces.Record) []string {
 
 var nineStages = []string{"C0", "C1", "C2", "C3", "C4", "C4b", "C5", "C6", "C7"}
 
-func TestLenhHTTPChuaXacThuc(t *testing.T) {
+func TestCommandHTTPNotYetXacThuc(t *testing.T) {
 	e, cs := newCmdEnv(t)
 	var first []byte
 	for i, tok := range []string{"", "t-khong-co", "dev-khong-co"} {
@@ -249,7 +249,7 @@ func TestLenhHTTPChuaXacThuc(t *testing.T) {
 	}
 }
 
-func TestLenhHTTPDinhTuyen(t *testing.T) {
+func TestCommandHTTPTopTuyen(t *testing.T) {
 	e, cs := newCmdEnv(t)
 	for _, tok := range []string{"", tokDirector} {
 		for _, c := range []struct {
@@ -280,7 +280,7 @@ func TestLenhHTTPDinhTuyen(t *testing.T) {
 	}
 }
 
-func TestLenhHTTPKhongKhoPhieuThiKhongCoRoute(t *testing.T) {
+func TestCommandHTTPNoCorpusTicketThenWithoutRoute(t *testing.T) {
 	e := newEnv(t, newMemStore())
 	if r := e.cmd(tokDirector, cmdReq(1, "EX-03", dayAgo)); r.status != http.StatusNotFound {
 		t.Fatalf("muốn 404, được %d: %s", r.status, r.body)
@@ -290,7 +290,7 @@ func TestLenhHTTPKhongKhoPhieuThiKhongCoRoute(t *testing.T) {
 	}
 }
 
-func TestLenhHTTPThanSai(t *testing.T) {
+func TestCommandHTTPBodyInvalid(t *testing.T) {
 	const u = "6f1c0d52-0000-4000-8000-000000000001"
 	good := `{"command_id":"` + u + `","subject_key":"EX-03","metric":"issue_vs_measured","day":"2026-10-19"}`
 	cases := []struct {
@@ -337,7 +337,7 @@ func TestLenhHTTPThanSai(t *testing.T) {
 	}
 }
 
-func TestLenhHTTPTenTruongLaDuocCat(t *testing.T) {
+func TestCommandHTTPNameFieldIsAllowedTrim(t *testing.T) {
 	e, _ := newCmdEnv(t)
 	body := `{"` + strings.Repeat("x", 3000) + `":1}`
 	r := e.do(http.MethodPost, cmdPath, tokDirector, "application/json", []byte(body))
@@ -347,7 +347,7 @@ func TestLenhHTTPTenTruongLaDuocCat(t *testing.T) {
 	}
 }
 
-func TestLenhHTTPKetCuc(t *testing.T) {
+func TestCommandHTTPKetCuc(t *testing.T) {
 	e, cs := newCmdEnv(t)
 
 	r := e.cmd(tokDirector, cmdReq(1, "EX-03", dayAgo))
@@ -403,7 +403,7 @@ func TestLenhHTTPKetCuc(t *testing.T) {
 
 }
 
-func TestLenhHTTPKetCucHaTang(t *testing.T) {
+func TestCommandHTTPKetCucInfra(t *testing.T) {
 	e, cs := newCmdEnv(t)
 
 	cs.ticketMem.writeErr = fmt.Errorf("F1: kho từ chối")
@@ -428,7 +428,7 @@ func TestLenhHTTPKetCucHaTang(t *testing.T) {
 	}
 }
 
-func TestLenhHTTPTenantKhac(t *testing.T) {
+func TestCommandHTTPTenantDifferent(t *testing.T) {
 	e, cs := newCmdEnv(t)
 	res := wantResult(t, e.cmd(tokDirectorB, cmdReq(1, "EX-03", dayAgo)), 403, commands.StatusFailed, commands.ReasonPermissionDenied, "policy", commands.RetryNone)
 	open, led, aud := cs.counts(e.tenantA)
@@ -448,7 +448,7 @@ func TestLenhHTTPTenantKhac(t *testing.T) {
 	}
 }
 
-func TestLenhHTTPVet(t *testing.T) {
+func TestCommandHTTPTrace(t *testing.T) {
 	e, _ := newCmdEnv(t)
 	done := wantResult(t, e.cmd(tokAccountant, cmdReq(1, "EX-03", dayAgo)), 200, commands.StatusDone, "", "", commands.RetryNone)
 	denied := wantResult(t, e.cmd(tokDriver, cmdReq(2, "EX-03", dayAgo)), 403, commands.StatusFailed, commands.ReasonPermissionDenied, "policy", commands.RetryNone)
@@ -502,7 +502,7 @@ func TestLenhHTTPVet(t *testing.T) {
 	}
 }
 
-func TestLenhHTTPMatVetKhongDoiKetQua(t *testing.T) {
+func TestCommandHTTPLostTraceNoChangeResult(t *testing.T) {
 	e, cs := newCmdEnv(t)
 	cs.memStore.saveDecisionErrs = []error{infraErr(), infraErr(), infraErr()}
 	r := e.cmd(tokDirector, cmdReq(1, "EX-03", dayAgo))
@@ -549,7 +549,7 @@ func dropTicketRows(t *testing.T, admin string, tenants ...string) {
 	})
 }
 
-func TestLenhPGDauCuoi(t *testing.T) {
+func TestCommandPGStartEnd(t *testing.T) {
 	st, admin := openPG(t)
 	e := newEnv(t, st)
 	dropTicketRows(t, admin, e.tenantA, e.tenantB)
@@ -597,7 +597,7 @@ func TestLenhPGDauCuoi(t *testing.T) {
 	}
 }
 
-func TestLenhPersistTraceKhiClientHuy(t *testing.T) {
+func TestCommandPersistTraceWhenClientCancel(t *testing.T) {
 	e, cs := newCmdEnv(t)
 	pr := e.principal(tokDirector)
 	out := e.app.cmds["open_discrepancy_ticket"].Malformed()
@@ -612,7 +612,7 @@ func TestLenhPersistTraceKhiClientHuy(t *testing.T) {
 	}
 }
 
-func TestLenhNgayHomNayTheoDongHoApp(t *testing.T) {
+func TestCommandDateHomNayByLineHoApp(t *testing.T) {
 	e, _ := newCmdEnv(t)
 	res := wantResult(t, e.cmd(tokDirector, cmdReq(60, "EX-03", "2026-10-20")), 400, commands.StatusFailed, commands.ReasonInvalidRequest, "input", commands.RetryFixRequest)
 	if !slices.Equal(res.InvalidFields, []string{"day"}) {
@@ -620,7 +620,7 @@ func TestLenhNgayHomNayTheoDongHoApp(t *testing.T) {
 	}
 }
 
-func TestLenhHTTPProjectManagerTheoPhamVi(t *testing.T) {
+func TestCommandHTTPProjectManagerByScope(t *testing.T) {
 	e, _ := newCmdEnv(t)
 	wantResult(t, e.cmd(tokPM, cmdReq(61, "EX-03", dayAgo)), 200, commands.StatusDone, "", "", commands.RetryNone)
 	var details []string
@@ -651,7 +651,7 @@ func (s *ctxSpyStore) WriteTicket(ctx context.Context, u commands.WriteUnit) err
 	return s.cmdStore.WriteTicket(ctx, u)
 }
 
-func TestLenhHandlerChayDuoiNguCanhBenGoiCoHan(t *testing.T) {
+func TestCommandHandlerRunFooterNguCanhBenGoiWithHan(t *testing.T) {
 	spy := &ctxSpyStore{cmdStore: &cmdStore{memStore: newMemStore(), ticketMem: newTicketMem()}}
 	e := newEnv(t, spy)
 	wantResult(t, e.cmd(tokPM, cmdReq(71, "EX-03", dayAgo)), 200, commands.StatusDone, "", "", commands.RetryNone)

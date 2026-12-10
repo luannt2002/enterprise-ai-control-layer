@@ -67,7 +67,7 @@ func cutAnswer(n int) func(*contracts.AskResponse) {
 	}
 }
 
-func TestVetS10CauGiaoBiCatTruocDecisionThiS10LaBuocLechDauTien(t *testing.T) {
+func TestTraceS10QueryGiaoIsTrimBeforeDecisionThenS10IsStepLechStartMoney(t *testing.T) {
 	for _, c := range []struct {
 		name, q string
 		cut     int
@@ -113,7 +113,7 @@ func TestVetS10CauGiaoBiCatTruocDecisionThiS10LaBuocLechDauTien(t *testing.T) {
 	}
 }
 
-func TestVetS10CauGhiTrongBanGhiBiCatThiS10Lech(t *testing.T) {
+func TestTraceS10QueryWriteInRecordIsTrimThenS10Lech(t *testing.T) {
 	const q = "Quy trình xử lý chênh lệch nhiên liệu là gì?"
 	a := vetAsk(t)
 	a.afterDecision = func(d *traces.Decision) {

@@ -59,7 +59,7 @@ func TestLoopbackHost(t *testing.T) {
 	}
 }
 
-func TestDevPrincipalsTuWorld(t *testing.T) {
+func TestDevPrincipalsFromWorld(t *testing.T) {
 	w, err := loadWorld(repoPath("tenants/construction/win/world.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -195,7 +195,7 @@ func TestTenantSlug(t *testing.T) {
 	}
 }
 
-func TestKhongCoDuongGoiModelThat(t *testing.T) {
+func TestWithoutDuongGoiModelThat(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("không đọc được mã của cmd/eais: %v", err)
@@ -283,7 +283,7 @@ func TestKhongCoDuongGoiModelThat(t *testing.T) {
 	}
 }
 
-func TestKhongCoDuongGoiModelThatCauChat(t *testing.T) {
+func TestWithoutDuongGoiModelThatQueryChat(t *testing.T) {
 	var files []string
 	err := filepath.WalkDir("../chatbridge", func(p string, d os.DirEntry, err error) error {
 		if err == nil && !d.IsDir() && strings.HasSuffix(p, ".go") {

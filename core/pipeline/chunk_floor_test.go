@@ -22,7 +22,7 @@ func (g *ghiAnswer) Retrieve(ctx context.Context, pr contracts.Principal, q stri
 	return g.inner.Retrieve(ctx, pr, q, k)
 }
 
-func TestCoAnswerChiChoLuotTraLoi(t *testing.T) {
+func TestWithAnswerOnlyForAnswerTurn(t *testing.T) {
 	a, _ := soTayAsk(t)
 	g := &ghiAnswer{inner: a.Deps.Knowledge}
 	a.Deps.Knowledge = g
@@ -41,7 +41,7 @@ func TestCoAnswerChiChoLuotTraLoi(t *testing.T) {
 	}
 }
 
-func TestVetS6KeDoanBiSanLoai(t *testing.T) {
+func TestTraceS6AdjacentChunkFilteredByFloor(t *testing.T) {
 	const dong = "sàn từng đoạn loại 1 đoạn khỏi ngữ cảnh (sàn 0.250, tụt dưới 0.00 × điểm đoạn đầu 0.900): E@v1#0 0.200"
 	var why traces.Why
 	noteExecute(&why, "", contracts.RetrievalReport{Path: "lai, xếp lại", Floored: dong}, nil, 5)

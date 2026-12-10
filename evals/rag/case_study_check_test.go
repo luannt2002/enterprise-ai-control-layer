@@ -10,7 +10,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/pipeline"
 )
 
-func TestAnhXaBoCau(t *testing.T) {
+func TestMapDropQuery(t *testing.T) {
 	dir := t.TempDir()
 	js := `{"meta": {"v": 1}, "data": {"questions": [
 	  {"qid": "Q1", "question": "Điều 1 quy định gì?", "exp": "phạm vi", "bot": "a", "bay": "false"},

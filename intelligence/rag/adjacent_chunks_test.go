@@ -36,7 +36,7 @@ func layVoi(t *testing.T, ix *MemoryIndex, q string, k int, kq contracts.Knowled
 	return ev, rep
 }
 
-func TestExtendDoanKe(t *testing.T) {
+func TestExtendAdjacentChunks(t *testing.T) {
 	ix := NewMemoryIndex("a", []Document{{ID: "C2", Tenant: "a", Title: "Thực nghiệm", ACL: []string{"r"}, Body: quyTrinhBody}})
 	q := "chất thấm ướt chất chỉnh pH khuấy 1000 vòng"
 	ev, _ := layVoi(t, ix, q, 1, contracts.KnowledgeQuery{})
@@ -60,7 +60,7 @@ func TestExtendDoanKe(t *testing.T) {
 	}
 }
 
-func TestExtendDoanKeGiuHang(t *testing.T) {
+func TestExtendAdjacentChunksPreservesRank(t *testing.T) {
 	docs := []Document{
 		{ID: "C2", Tenant: "a", Title: "Thực nghiệm", ACL: []string{"r"}, Body: quyTrinhBody},
 		{ID: "C3", Tenant: "a", Title: "Ghi chú", ACL: []string{"r"}, Body: "Chất thấm ướt bảo quản nơi khô.\nDòng khác."},
@@ -104,7 +104,7 @@ func TestExtendDoanKeGiuHang(t *testing.T) {
 	}
 }
 
-func TestExtendThemBang(t *testing.T) {
+func TestExtendAppendsMatchingTables(t *testing.T) {
 	docs := []Document{
 		{ID: "C1", Tenant: "a", Title: "Tổng quan", ACL: []string{"r"},
 			Body: "Kết quả đo độ nhớt của các mẫu sơn cho thấy chênh lệch lớn, ưu điểm và nhược điểm của độ nhớt thấp là dễ dàn trải.\nDòng khác."},
@@ -155,7 +155,7 @@ func TestLabelAsked(t *testing.T) {
 	}
 }
 
-func TestExtendThemBangTheoQuyen(t *testing.T) {
+func TestExtendAddTableByPermission(t *testing.T) {
 	bang := func(v string) string {
 		return "| Tiêu chí | Mẫu |\n|---|---|\n| Độ nhớt tại 25℃ (KU) | " + v + " |"
 	}
@@ -189,7 +189,7 @@ func TestExtendThemBangTheoQuyen(t *testing.T) {
 	}
 }
 
-func TestExtendThemBangTheoQuyenDuongLai(t *testing.T) {
+func TestExtendAddTableByPermissionDuongAgain(t *testing.T) {
 	bang := func(v string) string {
 		return "| Tiêu chí | Mẫu |\n|---|---|\n| Độ nhớt tại 25℃ (KU) | " + v + " |"
 	}

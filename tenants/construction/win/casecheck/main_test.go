@@ -43,7 +43,7 @@ cases:
 	}
 }
 
-func TestKiemCaBaoLoiKhongInNoiDung(t *testing.T) {
+func TestCheckCaseBaoErrorNoPrintNoiValid(t *testing.T) {
 	bad := `suite: win
 tenant: abc-infra
 reference_date: 2026-10-20

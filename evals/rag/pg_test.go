@@ -15,7 +15,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/pgstore"
 )
 
-func TestCaTriThucQuaPG(t *testing.T) {
+func TestCaseKnowledgeViaPG(t *testing.T) {
 	admin, app := pgstore.EnvDSN()
 	if admin == "" || app == "" {
 		t.Skip("chưa có EAIS_PG_ADMIN_DSN / EAIS_PG_DSN — xem deploy/docker-compose.yml")
@@ -77,7 +77,7 @@ func TestCaTriThucQuaPG(t *testing.T) {
 	}
 }
 
-func TestPhamViQuaPG(t *testing.T) {
+func TestScopeViaPG(t *testing.T) {
 	admin, app := pgstore.EnvDSN()
 	if admin == "" || app == "" {
 		t.Skip("chưa có EAIS_PG_ADMIN_DSN / EAIS_PG_DSN — xem deploy/docker-compose.yml")

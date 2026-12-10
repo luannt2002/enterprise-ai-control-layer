@@ -49,6 +49,30 @@ func (p *Policy) Compile() {
 	}
 }
 
+func (p *Policy) SetRole(name string, def RoleDef) {
+	if p == nil {
+		return
+	}
+	if p.Roles == nil {
+		p.Roles = make(map[string]RoleDef)
+	}
+	p.Roles[name] = def
+	if p.capIndex != nil {
+		caps := make(map[string]struct{}, len(def.Capabilities))
+		for _, c := range def.Capabilities {
+			caps[c] = struct{}{}
+		}
+		p.capIndex[name] = caps
+	}
+	if p.allRoles != nil {
+		if ScopeKind(def.Scope) == ScopeAll {
+			p.allRoles[name] = struct{}{}
+		} else {
+			delete(p.allRoles, name)
+		}
+	}
+}
+
 func (p Policy) Validate() error {
 	var errs []string
 	if len(p.Roles) == 0 {
@@ -124,8 +148,8 @@ func (p Policy) InScope(pr contracts.Principal, lineage []string) bool {
 			return true
 		}
 	}
-	rawScope := pr.Attributes["entity_scope"]
-	if rawScope == "" || len(lineage) == 0 {
+	rest := pr.Attributes["entity_scope"]
+	if rest == "" || len(lineage) == 0 {
 		return false
 	}
 	var lineageSet map[string]struct{}
@@ -135,7 +159,9 @@ func (p Policy) InScope(pr contracts.Principal, lineage []string) bool {
 			lineageSet[k] = struct{}{}
 		}
 	}
-	for _, raw := range strings.Split(rawScope, ",") {
+	for rest != "" {
+		var raw string
+		raw, rest, _ = strings.Cut(rest, ",")
 		scopeKey := strings.TrimSpace(raw)
 		if scopeKey == "" {
 			continue

@@ -52,7 +52,7 @@ func testNamesByLC(t *testing.T) map[string][]string {
 	return out
 }
 
-func TestLCMap_MoiLopCaCuaDonViCoItNhatMotTest(t *testing.T) {
+func TestLCMap_EachLayerCaseOfUnitWithItNhatSingleTest(t *testing.T) {
 	byLC := testNamesByLC(t)
 	for _, lc := range lcOfUnit {
 		if len(byLC[lc]) == 0 {

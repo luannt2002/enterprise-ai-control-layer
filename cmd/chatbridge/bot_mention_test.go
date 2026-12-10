@@ -19,7 +19,7 @@ func eaisText(t *testing.T, ea *recorder, i int) string {
 	return sent.Text
 }
 
-func TestGoiBotBoTruocKhiHoiEAIS(t *testing.T) {
+func TestGoiBotDropBeforeWhenHoiEAIS(t *testing.T) {
 	for q, want := range map[string]string{
 		"@bot tại sao bề mặt bị rỗ?":               "tại sao bề mặt bị rỗ?",
 		"Cho hỏi @bot giá bao nhiêu":               "Cho hỏi giá bao nhiêu",
@@ -48,7 +48,7 @@ func TestGoiBotBoTruocKhiHoiEAIS(t *testing.T) {
 	}
 }
 
-func TestGoiBotChiLoiGoiKhongHoiAi(t *testing.T) {
+func TestGoiBotOnlyErrorGoiNoHoiAi(t *testing.T) {
 	for _, room := range []string{"2", "5"} {
 		for _, q := range []string{"@bot", "@bot ơi", "@bot alo", "@bot a lô!", "@bot Ê", "@bot nè 🙏", "@bot ???", "  @bot  ", "@bot\n@bot ơi",
 			"@bot alooo", "@bot aloo", "@bot ơi ơi", "@bot@bot"} {
@@ -80,7 +80,7 @@ func TestGoiBotChiLoiGoiKhongHoiAi(t *testing.T) {
 	}
 }
 
-func TestGoiBotBoTruocKhiHoiModel(t *testing.T) {
+func TestGoiBotDropBeforeWhenHoiModel(t *testing.T) {
 	for _, room := range []string{"5", "2"} {
 		e, ea := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK("đáp chung"), map[string]string{"EAIS_FALLBACK_LLM": "1"})
 		e.hoi(room, "r-1", "@bot tại sao bề mặt bị rỗ?")
@@ -108,7 +108,7 @@ func TestGoiBotBoTruocKhiHoiModel(t *testing.T) {
 	}
 }
 
-func TestGoiBotCheDoEAIS(t *testing.T) {
+func TestGoiBotModeEAIS(t *testing.T) {
 	ea := newRecorder(t, eaisWith("đáp kho", "RESOLVED", "RAG", true))
 	e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"MODE": "eais", "EAIS_URL": ea.srv.URL})
 	e.hoi("9", "r-1", "@bot tại sao bề mặt bị rỗ?")
@@ -120,7 +120,7 @@ func TestGoiBotCheDoEAIS(t *testing.T) {
 	}
 }
 
-func TestGoiBotTroToiAnhKhongHoiAi(t *testing.T) {
+func TestGoiBotTroToiAnhNoHoiAi(t *testing.T) {
 	that := "@bot tôi có công thức như hình trên, sau khi thử nghiệm thì lại có hiện tượng như hình trên. Bạn có thể giúp tôi tìm hiểu nguyên nhân được ko"
 	for _, room := range []string{"2", "5"} {
 		for _, q := range []string{that, "trong ảnh có gì", "Ảnh này bị gì", "hình trên bị gì vậy", "như hình em gửi", "xem ảnh giúp em",
@@ -154,7 +154,7 @@ func TestGoiBotTroToiAnhKhongHoiAi(t *testing.T) {
 	}
 }
 
-func TestCauHoiLaiAnhKhongXinSoLieuNoiBo(t *testing.T) {
+func TestQuestionAgainAnhNoXinMetricsNoiDrop(t *testing.T) {
 	for _, cam := range []string{"tỉ lệ", "tỷ lệ", "công thức", "%", "thành phần"} {
 		if strings.Contains(strings.ToLower(defaultImageRefReply), cam) {
 			t.Errorf("câu hỏi lại về ảnh xin %q: %q", cam, defaultImageRefReply)

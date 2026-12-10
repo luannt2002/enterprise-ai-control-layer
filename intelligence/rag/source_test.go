@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestNguonTriThuc(t *testing.T) {
+func TestKnowledgeSourcesLoad(t *testing.T) {
 	dir := t.TempDir()
 	viet := func(rel, body string) {
 		t.Helper()

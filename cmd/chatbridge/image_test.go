@@ -410,7 +410,7 @@ func TestAnhTai(t *testing.T) {
 	}
 }
 
-func TestAnhChanIPSauPhanGiai(t *testing.T) {
+func TestAnhBlocksIPAfterPhanGiai(t *testing.T) {
 	f := newImageFetcher([]string{"localhost"}, 1<<20)
 	_, _, err := f.fetch(context.Background(), []string{"https://localhost/a.png"})
 	if !errors.Is(err, errBlockedIP) {
@@ -471,7 +471,7 @@ func TestAnhModelNhanAnh(t *testing.T) {
 	}
 }
 
-func TestAnhPhongKhongBat(t *testing.T) {
+func TestAnhDeptNoOn(t *testing.T) {
 	e, s, _ := anhEnv(t, traAnh(pngAnh(8, 6)), chatOK("đáp chung"), nil)
 	att := anhKem("https://anh.example.com/a.png")
 	if cbs := e.hoiAnh("7", "r-1", "@bot trong ảnh có gì", att); e.up.hits() != 0 || len(cbs) != 1 || cbs[0].text() != defaultImageRefReply {
@@ -486,7 +486,7 @@ func TestAnhPhongKhongBat(t *testing.T) {
 	}
 }
 
-func TestAnhTatMacDinh(t *testing.T) {
+func TestAnhOffDefault(t *testing.T) {
 	for _, room := range []string{"5", "2"} {
 		for _, q := range []string{"@bot nguyên nhân là gì", "@bot trong ảnh có gì", "@bot"} {
 			var bodies [2][]byte
@@ -510,7 +510,7 @@ func TestAnhTatMacDinh(t *testing.T) {
 	}
 }
 
-func TestAnhLoiTraCauCoDinh(t *testing.T) {
+func TestAnhErrorReturnQueryWithTop(t *testing.T) {
 	ok := traAnh(pngAnh(8, 6))
 	for _, room := range []string{"5", "2"} {
 		for _, c := range []struct {
@@ -565,7 +565,7 @@ func TestAnhCauBiMat(t *testing.T) {
 	}
 }
 
-func TestAnhUuTienHonCauCoDinh(t *testing.T) {
+func TestAnhUuMoneyThanQueryWithTop(t *testing.T) {
 	img := anhKem("https://anh.example.com/a.png")
 	file := anhKem("https://anh.example.com/a.pdf")
 	file[0]["kind"] = "file"
@@ -646,7 +646,7 @@ func TestAnhTranSongSong(t *testing.T) {
 	}
 }
 
-func TestAnhPhanTuSaiBiBo(t *testing.T) {
+func TestAnhPhanFromInvalidIsDrop(t *testing.T) {
 	e, s, _ := anhEnv(t, traAnh(pngAnh(8, 6)), chatOK("đáp ảnh"), nil)
 	if cbs := e.hoiAnh("5", "r-1", "@bot trong ảnh có gì", anhKem("https://İmg.example.com/duong-bi-mat/a.png")); s.hits.Load() != 0 || e.up.hits() != 0 ||
 		len(cbs) != 1 || cbs[0].text() != defaultImageRefReply {
@@ -737,7 +737,7 @@ func TestAnhRecentTheoGio(t *testing.T) {
 	}
 }
 
-func TestAnhThuTuThoiGian(t *testing.T) {
+func TestAnhOrderTime(t *testing.T) {
 	anh := map[string][]byte{"/a.png": pngAnh(1, 1), "/b.png": pngAnh(2, 1), "/c.png": pngAnh(3, 1), "/d.png": pngAnh(4, 1)}
 	e, _, _ := anhEnv(t, func(_ int, w http.ResponseWriter, r *http.Request) { _, _ = w.Write(anh[r.URL.Path]) }, chatOK("đáp"), nil)
 	att := anhKem("https://anh.example.com/c.png", "https://anh.example.com/d.png", "https://anh.example.com/b.png", "https://anh.example.com/a.png")
@@ -762,7 +762,7 @@ func TestAnhThuTuThoiGian(t *testing.T) {
 	}
 }
 
-func TestAnhMangLonKhongCapPhatTuyenTinh(t *testing.T) {
+func TestAnhArrayLargeNoLevelPhatTuyenCompute(t *testing.T) {
 	js, _ := json.Marshal(map[string]any{"attachments": anhKem("https://a.example.com/1", "https://a.example.com/2", "https://a.example.com/3",
 		"https://a.example.com/4")})
 	body := func(extra int) []byte {
@@ -789,7 +789,7 @@ func TestAnhMangLonKhongCapPhatTuyenTinh(t *testing.T) {
 	}
 }
 
-func TestAnhLichSuKhongCoAnh(t *testing.T) {
+func TestAnhHistoryWithoutAnh(t *testing.T) {
 	for _, room := range []string{"5", "2"} {
 		e, _, _ := anhEnv(t, traAnh(pngAnh(8, 6)), chatOK("Mẫu bị rỗ.\n\nDo bọt khí."), map[string]string{"EAIS_FALLBACK_LLM": "1"})
 		cbs := e.hoiAnh(room, "r-1", "@bot nguyên nhân là gì", anhKem("https://anh.example.com/duong-bi-mat/a.png"))
@@ -815,7 +815,7 @@ func TestAnhLichSuKhongCoAnh(t *testing.T) {
 	}
 }
 
-func TestAnhLogKhongNoiDung(t *testing.T) {
+func TestAnhLogNoNoiValid(t *testing.T) {
 	p := pngAnh(8, 6)
 	e, _, _ := anhEnv(t, traAnh(p), chatOK("câu trả lời riêng tư"), nil)
 	e.hoiAnh("5", "r-1", testQuestion, anhKem("https://anh.example.com/duong-bi-mat/a.png", "https://anh2.example.com/duong-bi-mat/b.png"))

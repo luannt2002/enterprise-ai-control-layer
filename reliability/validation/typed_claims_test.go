@@ -187,7 +187,7 @@ func TestTypedClaimsKyHieuThuatNguPack(t *testing.T) {
 	}
 }
 
-func TestTypedClaimsKienThucNgheKhongSo(t *testing.T) {
+func TestTypedClaimsExpertKnowledgeNoNumber(t *testing.T) {
 	c := yCoKieuCa{doan: "Mẫu đạt độ bám.", y: []contracts.Claim{yBC("Mẫu đạt độ bám."), yNghe("Rỗ thường do bọt khí chưa thoát kịp."),
 		yNghe("Nên khuấy chậm và để yên trước khi phủ.")}}
 	if v := c.chay(t); len(v) != 0 {
@@ -199,7 +199,7 @@ func TestTypedClaimsKienThucNgheKhongSo(t *testing.T) {
 	}
 }
 
-func TestBoundYCoKieu(t *testing.T) {
+func TestBoundYTyped(t *testing.T) {
 	ev := []contracts.Evidence{{ID: "doc:1", Text: "Mẫu đạt."}}
 	if v := Bound(contracts.Draft{Claims: []contracts.Claim{yNghe("Do ẩm."), yNghe("Nên khuấy chậm.")}}, nil); len(v) != 0 {
 		t.Errorf("ý kiến thức nghề không cần id đoạn: %+v", v)

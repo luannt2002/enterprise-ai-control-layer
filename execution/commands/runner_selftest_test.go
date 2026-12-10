@@ -53,7 +53,7 @@ func goodCase() evals.Case {
 	return c
 }
 
-func TestBoChayCaHopLeKhongCoLoiHinhDang(t *testing.T) {
+func TestRunnerValidCasesHaveNoShapeErrors(t *testing.T) {
 	pc := parseChayCase(goodCase())
 	if len(pc.Errs) != 0 || len(pc.Calls) != 1 {
 		t.Fatalf("ca hợp lệ phải không có lỗi hình dạng: %v (số lời gọi %d)", pc.Errs, len(pc.Calls))
@@ -63,7 +63,7 @@ func TestBoChayCaHopLeKhongCoLoiHinhDang(t *testing.T) {
 	}
 }
 
-func TestBoChayCaSaiHinhDangLaDo(t *testing.T) {
+func TestDropRunCaseInvalidHinhInProgressIsDo(t *testing.T) {
 	multi := func(items ...any) any { return items }
 	item := func(id string, extra map[string]any) map[string]any {
 		m := map[string]any{"id": id, "principal": map[string]any{"id": "p-1", "role": "director"},
@@ -138,7 +138,7 @@ func TestBoChayCaSaiHinhDangLaDo(t *testing.T) {
 	}
 }
 
-func TestBoChayRepeatMoTheoThuTuKhai(t *testing.T) {
+func TestDropRunRepeatOpenByOrderKhai(t *testing.T) {
 	c := goodCase()
 	c["permissions"] = nil
 	mk := func(id, key string, rep int) map[string]any {
@@ -160,7 +160,7 @@ func TestBoChayRepeatMoTheoThuTuKhai(t *testing.T) {
 	}
 }
 
-func TestBoChayCaDoKhiKyVongSai(t *testing.T) {
+func TestDropRunCaseDoWhenPeriodRoundInvalid(t *testing.T) {
 	wd := loadDevWorld(t)
 	c := goodCase()
 	c["expected_state"] = map[string]any{"tickets_open": 5, "ledger_rows": 1, "write_unit_calls": 1}
@@ -181,7 +181,7 @@ func TestBoChayCaDoKhiKyVongSai(t *testing.T) {
 	}
 }
 
-func TestBoChayF4BoKetQuaVaDungPipelineMoi(t *testing.T) {
+func TestDropRunF4DropResultAndValidPipelineEach(t *testing.T) {
 	wd := loadDevWorld(t)
 	c := goodCase()
 	c["permissions"] = nil
@@ -211,7 +211,7 @@ func TestBoChayF4BoKetQuaVaDungPipelineMoi(t *testing.T) {
 	}
 }
 
-func TestBoChayF8MatTraceIDKhongDoiKetQua(t *testing.T) {
+func TestDropRunF8LostTraceIDNoChangeResult(t *testing.T) {
 	wd := loadDevWorld(t)
 	c := goodCase()
 	c["permissions"] = nil
@@ -239,7 +239,7 @@ func TestBoChayF8MatTraceIDKhongDoiKetQua(t *testing.T) {
 	}
 }
 
-func TestBoChayTuChoiKhiBamLech(t *testing.T) {
+func TestDropRunRejectWhenBamLech(t *testing.T) {
 	cfg := devCfg()
 	cfg.WantCasesSHA = strings.Repeat("0", 64)
 	if _, err := buildWorlds(cfg, t.TempDir()); err == nil || !strings.Contains(err.Error(), "từ chối chạy") {
@@ -261,7 +261,7 @@ func TestBoChayTuChoiKhiBamLech(t *testing.T) {
 	}
 }
 
-func TestBoChayTheGioiPhatTrienDungSoLieu(t *testing.T) {
+func TestDropRunTokenGioiPhatTrienValidMetrics(t *testing.T) {
 	wd := loadDevWorld(t)
 	for _, tn := range []string{"abc-infra", "def-build"} {
 		if wd.tenants[tn] == nil || len(wd.tenants[tn].dir) == 0 {
@@ -277,8 +277,8 @@ func TestBoChayTheGioiPhatTrienDungSoLieu(t *testing.T) {
 	}
 }
 
-func TestBoChayKhongReNhanhTheoMaCa(t *testing.T) {
-	for _, file := range []string{"runner_test.go", "chenloi_test.go"} {
+func TestDropRunNoReFastByCodeCase(t *testing.T) {
+	for _, file := range []string{"runner_test.go", "fault_injection_test.go"} {
 		fset := token.NewFileSet()
 		f, err := parser.ParseFile(fset, file, nil, 0)
 		if err != nil {
@@ -305,7 +305,7 @@ func TestBoChayKhongReNhanhTheoMaCa(t *testing.T) {
 	}
 }
 
-func TestBoChayF2PGTriggerBanDungChoDungMotLan(t *testing.T) {
+func TestDropRunF2PGTriggerVersionValidForValidSingleLane(t *testing.T) {
 	e := newScratchEnv(t, "f2trig")
 	tn := e.tenant("f2")
 	ctl, err := newFaultCtl(fpInTxAuditInsert, 0, raoWait)
@@ -356,7 +356,7 @@ func TestBoChayF2PGTriggerBanDungChoDungMotLan(t *testing.T) {
 	rows(1)
 }
 
-func TestBoChayCaKhongKhangDinhLaDo(t *testing.T) {
+func TestDropRunCaseNoKhangTopIsDo(t *testing.T) {
 	wd := loadDevWorld(t)
 	for name, mutate := range map[string]func(c evals.Case){
 		"null và null": func(c evals.Case) { c["expected_state"], c["expected_output_properties"] = nil, nil },
@@ -377,7 +377,7 @@ func TestBoChayCaKhongKhangDinhLaDo(t *testing.T) {
 	}
 }
 
-func TestBoChayLoiValidateLamDoDungCa(t *testing.T) {
+func TestDropRunErrorValidateLamDoValidCase(t *testing.T) {
 	good := goodCase()
 	bad := goodCase()
 	bad["id"] = "CON-T-901"

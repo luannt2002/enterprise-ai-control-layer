@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"io"
 	"net"
 	"net/http"
@@ -17,6 +16,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
 func backoffFor(base time.Duration, attempt int) time.Duration {
@@ -85,7 +86,6 @@ func (m *Messages) send(ctx context.Context, client *http.Client, body []byte, a
 	case resp.StatusCode >= 500:
 		return raw, true, contracts.Errorf(contracts.ThirdParty(m.Provider, contracts.KindUnavailable), fmt.Sprintf("model: lỗi máy chủ %d", resp.StatusCode))
 	case resp.StatusCode != http.StatusOK:
-
 		return raw, false, rejected(m.Provider, resp.StatusCode, fmt.Sprintf("model: yêu cầu bị từ chối %d", resp.StatusCode))
 	}
 	return raw, false, nil
@@ -119,17 +119,16 @@ func (m *Messages) Reset() {
 }
 
 type Config struct {
-	Provider    string
-	BaseURL     string
-	APIKey      string
-	Model       string
-	MaxTokens   int
-	Temperature string
-	Thinking    string
-	Effort      string
-	MaxRetries  int
-	Headers     string
-
+	Provider        string
+	BaseURL         string
+	APIKey          string
+	Model           string
+	MaxTokens       int
+	Temperature     string
+	Thinking        string
+	Effort          string
+	MaxRetries      int
+	Headers         string
 	GatewayProvider string
 }
 
@@ -209,79 +208,86 @@ func modelEnv(name string) string {
 	return os.Getenv(legacyModelEnvPrefix + name)
 }
 
+type gatewayFactory func(Config) (Gateway, error)
+
+var gatewayFactories = map[string]gatewayFactory{
+	"":               func(Config) (Gateway, error) { return &Extractive{}, nil },
+	"extractive":     func(Config) (Gateway, error) { return &Extractive{}, nil },
+	ProtocolMessages: newMessagesGateway,
+	ProtocolChat:     newChatGateway,
+}
+
 func New(c Config) (Gateway, error) {
-	switch c.Provider {
-	case "", "extractive":
-		return &Extractive{}, nil
-	case ProtocolMessages:
-
-		if c.Model == "" || c.APIKey == "" || c.BaseURL == "" {
-			return nil, contracts.Errorf(contracts.FaultCode, "provider "+ProtocolMessages+" cần EAIS_MODEL, EAIS_MODEL_API_KEY và EAIS_MODEL_BASE_URL")
-		}
-		headers, err := parseHeaders(c.Headers)
-		if err != nil {
-			return nil, err
-		}
-		m := &Messages{Provider: c.Provider, BaseURL: c.BaseURL, APIKey: c.APIKey, Model: c.Model, MaxTokens: c.MaxTokens,
-			Thinking: c.Thinking, Effort: c.Effort, MaxRetries: c.MaxRetries, Headers: headers}
-		if !secureEndpoint(m.BaseURL) {
-			return nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("EAIS_MODEL_BASE_URL %q: khoá chỉ được gửi qua https, hoặc http tới loopback (máy chủ giả khi chạy khô), không kèm thông tin xác thực trong URL", EndpointForLog(m.BaseURL)))
-		}
-		if c.MaxTokens < 0 {
-			return nil, contracts.Errorf(contracts.FaultCode, "EAIS_MODEL_MAX_TOKENS phải là số nguyên dương")
-		}
-		if m.MaxTokens == 0 {
-			m.MaxTokens = 1024
-		}
-		if c.Temperature != "" {
-			t, err := strconv.ParseFloat(c.Temperature, 64)
-			if err != nil {
-				return nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("EAIS_MODEL_TEMPERATURE %q không phải số", c.Temperature))
-			}
-			m.Temperature = &t
-		}
-		if c.Thinking != "" && !slices.Contains(ThinkingTypes, c.Thinking) {
-			return nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("EAIS_MODEL_THINKING %q không thuộc %v", c.Thinking, ThinkingTypes))
-		}
-		if c.Effort != "" && !slices.Contains(EffortLevels, c.Effort) {
-			return nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("EAIS_MODEL_EFFORT %q không thuộc %v", c.Effort, EffortLevels))
-		}
-		if c.MaxRetries < 0 || c.MaxRetries > MaxRetriesLimit {
-			return nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("EAIS_MODEL_MAX_RETRIES phải là số trong [0, %d]", MaxRetriesLimit))
-		}
-		return m, nil
-	case ProtocolChat:
-
-		if c.Model == "" || c.APIKey == "" || c.BaseURL == "" {
-			return nil, contracts.Errorf(contracts.FaultCode, "provider "+ProtocolChat+" cần EAIS_MODEL, EAIS_MODEL_API_KEY và EAIS_MODEL_BASE_URL")
-		}
-		if c.Thinking != "" || c.Effort != "" || c.Headers != "" {
-			return nil, contracts.Errorf(contracts.FaultCode, "EAIS_MODEL_THINKING / EAIS_MODEL_EFFORT / EAIS_MODEL_HEADERS chỉ dùng cho giao thức Messages")
-		}
-		if !secureEndpoint(c.BaseURL) {
-			return nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("EAIS_MODEL_BASE_URL %q: khoá chỉ được gửi qua https, hoặc http tới loopback, không kèm thông tin xác thực trong URL", EndpointForLog(c.BaseURL)))
-		}
-		if c.MaxTokens < 0 {
-			return nil, contracts.Errorf(contracts.FaultCode, "EAIS_MODEL_MAX_TOKENS phải là số nguyên dương")
-		}
-		if c.MaxRetries < 0 || c.MaxRetries > MaxRetriesLimit {
-			return nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("EAIS_MODEL_MAX_RETRIES phải là số trong [0, %d]", MaxRetriesLimit))
-		}
-		m := &Chat{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries}, BaseURL: c.BaseURL, APIKey: c.APIKey, Model: c.Model, MaxTokens: c.MaxTokens,
-			GatewayProvider: c.GatewayProvider}
-		if m.MaxTokens == 0 {
-			m.MaxTokens = 1024
-		}
-		if c.Temperature != "" {
-			t, err := strconv.ParseFloat(c.Temperature, 64)
-			if err != nil {
-				return nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("EAIS_MODEL_TEMPERATURE %q không phải số", c.Temperature))
-			}
-			m.Temperature = &t
-		}
-		return m, nil
+	factory, ok := gatewayFactories[c.Provider]
+	if !ok {
+		return nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("provider model %q chưa được hỗ trợ", c.Provider))
 	}
-	return nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("provider model %q chưa được hỗ trợ", c.Provider))
+	return factory(c)
+}
+
+func validateCommonConfig(c Config) (int, *float64, error) {
+	if c.Model == "" || c.APIKey == "" || c.BaseURL == "" {
+		return 0, nil, contracts.Errorf(contracts.FaultCode, "provider "+c.Provider+" cần EAIS_MODEL, EAIS_MODEL_API_KEY và EAIS_MODEL_BASE_URL")
+	}
+	if !secureEndpoint(c.BaseURL) {
+		return 0, nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("EAIS_MODEL_BASE_URL %q: khoá chỉ được gửi qua https, hoặc http tới loopback, không kèm thông tin xác thực trong URL", EndpointForLog(c.BaseURL)))
+	}
+	if c.MaxTokens < 0 {
+		return 0, nil, contracts.Errorf(contracts.FaultCode, "EAIS_MODEL_MAX_TOKENS phải là số nguyên dương")
+	}
+	if c.MaxRetries < 0 || c.MaxRetries > MaxRetriesLimit {
+		return 0, nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("EAIS_MODEL_MAX_RETRIES phải là số trong [0, %d]", MaxRetriesLimit))
+	}
+	maxTokens := c.MaxTokens
+	if maxTokens == 0 {
+		maxTokens = 1024
+	}
+	var temp *float64
+	if c.Temperature != "" {
+		t, err := strconv.ParseFloat(c.Temperature, 64)
+		if err != nil {
+			return 0, nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("EAIS_MODEL_TEMPERATURE %q không phải số", c.Temperature))
+		}
+		temp = &t
+	}
+	return maxTokens, temp, nil
+}
+
+func newMessagesGateway(c Config) (Gateway, error) {
+	headers, err := parseHeaders(c.Headers)
+	if err != nil {
+		return nil, err
+	}
+	maxTokens, temp, err := validateCommonConfig(c)
+	if err != nil {
+		return nil, err
+	}
+	if c.Thinking != "" && !slices.Contains(ThinkingTypes, c.Thinking) {
+		return nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("EAIS_MODEL_THINKING %q không thuộc %v", c.Thinking, ThinkingTypes))
+	}
+	if c.Effort != "" && !slices.Contains(EffortLevels, c.Effort) {
+		return nil, contracts.Errorf(contracts.FaultCode, fmt.Sprintf("EAIS_MODEL_EFFORT %q không thuộc %v", c.Effort, EffortLevels))
+	}
+	return &Messages{
+		Provider: c.Provider, BaseURL: c.BaseURL, APIKey: c.APIKey, Model: c.Model,
+		MaxTokens: maxTokens, Temperature: temp, Thinking: c.Thinking, Effort: c.Effort,
+		MaxRetries: c.MaxRetries, Headers: headers,
+	}, nil
+}
+
+func newChatGateway(c Config) (Gateway, error) {
+	if c.Thinking != "" || c.Effort != "" || c.Headers != "" {
+		return nil, contracts.Errorf(contracts.FaultCode, "EAIS_MODEL_THINKING / EAIS_MODEL_EFFORT / EAIS_MODEL_HEADERS chỉ dùng cho giao thức Messages")
+	}
+	maxTokens, temp, err := validateCommonConfig(c)
+	if err != nil {
+		return nil, err
+	}
+	return &Chat{
+		caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries},
+		BaseURL: c.BaseURL, APIKey: c.APIKey, Model: c.Model,
+		MaxTokens: maxTokens, Temperature: temp, GatewayProvider: c.GatewayProvider,
+	}, nil
 }
 
 var headerName = regexp.MustCompile(`^[A-Za-z0-9-]+$`)

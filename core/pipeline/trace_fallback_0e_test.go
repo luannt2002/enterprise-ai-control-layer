@@ -19,7 +19,7 @@ func (r imCoLyDo) Retrieve(ctx context.Context, _ contracts.Principal, _ string,
 	return []contracts.Evidence{}, nil
 }
 
-func TestDuPhongS4GhiLyDoMoiNhanh(t *testing.T) {
+func TestFallbackS4WriteLyDoEachFast(t *testing.T) {
 	a, _ := soTayAsk(t)
 	now := a.Deps.Now()
 	norm := func(s string) contracts.NormalizedInput {
@@ -77,7 +77,7 @@ func TestKnowledgeProbeForDoPhuTheoPack(t *testing.T) {
 	}
 }
 
-func TestDuPhongS4KhongGhiVetLuotDaKhop(t *testing.T) {
+func TestFallbackS4NoWriteTraceTurnAlreadyMatch(t *testing.T) {
 	a, _ := soTayAsk(t)
 	now := a.Deps.Now()
 	in := a.RT.Normalizer.Normalize("Quy trình nghỉ phép năm thế nào?", normalization.Options{Now: now})
@@ -125,7 +125,7 @@ func (r loiTruy) Retrieve(context.Context, contracts.Principal, string, int) ([]
 	return nil, r.err
 }
 
-func TestDuPhongS4LoiBenThuBa(t *testing.T) {
+func TestFallbackS4ErrorBenManualThree(t *testing.T) {
 	a, _ := soTayAsk(t)
 	now := a.Deps.Now()
 	in := a.RT.Normalizer.Normalize("Nghỉ ốm đột xuất thì báo cho ai?", normalization.Options{Now: now})

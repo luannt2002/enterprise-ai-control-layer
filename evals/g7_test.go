@@ -763,7 +763,7 @@ func (errAsker) Ask(context.Context, contracts.Principal, string) (contracts.Ask
 	return contracts.AskResponse{}, errors.New("hết thời gian chờ nhà cung cấp")
 }
 
-func TestG7ContentPrincipalThieuKhongPhaiTuChoi(t *testing.T) {
+func TestG7ContentPrincipalMissingNotReject(t *testing.T) {
 	c := WinCase{ID: "E4", FailureClass: "permission", Principal: "u-ma", Question: "Cho tôi số dầu", Expect: WinExpect{Outcome: "PERMISSION_DENIED"}}
 	rep := RunWin(context.Background(), errAsker{}, []WinCase{c}, map[string]contracts.Principal{})
 	if got := G7ContentReport([]WinCase{c}, rep).Results[0]; got.Pass {

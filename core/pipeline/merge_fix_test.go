@@ -39,7 +39,7 @@ func TestProbeGomSoHieuBang(t *testing.T) {
 	}
 }
 
-func TestLenientChiKhiCoVaConChan(t *testing.T) {
+func TestLenientOnlyWhenWithAndChildBlocks(t *testing.T) {
 	const hoi = "Theo quy trình, pha 500 g mẫu thì cân bao nhiêu g chất A?"
 	const vetLenient = "S9 số: không đòi đoạn chứa"
 	for _, c := range []struct {
@@ -67,7 +67,7 @@ func (r truyTheoCauDoan) Retrieve(_ context.Context, _ contracts.Principal, q st
 	return r[q], nil
 }
 
-func TestDoPhuCauVietLaiKhongTinhTenNguon(t *testing.T) {
+func TestCoverageQueryRewriteExcludesSourceName(t *testing.T) {
 	a, _ := soTayAsk(t)
 	const goc = "Lãi suất tiết kiệm kỳ hạn dài hiện nay thế nào?"
 	const q = "Quy định về lãi suất tiết kiệm kỳ hạn dài là gì?"

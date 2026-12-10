@@ -35,7 +35,7 @@ func moiChang(w traces.Why) []traces.Notes {
 	return out
 }
 
-func TestMoiChangPhuDuChangCuaWhy(t *testing.T) {
+func TestEachChangSubFullChangOfWhy(t *testing.T) {
 	if n := len(moiChang(traces.Why{})); n != 9 {
 		t.Errorf("Why có %d chặng, muốn 9", n)
 	}
@@ -134,7 +134,7 @@ func reportFails(t *testing.T, total int, fails []string) {
 	t.Errorf("%d / %d lượt để lọt giá trị bí mật vào giải thích:\n%s", len(fails), total, strings.Join(show, "\n"))
 }
 
-func TestVetDuGiaTriBiMatKhongLotOMoiViTri(t *testing.T) {
+func TestTraceFullValueSecretBlockedCellEachViTri(t *testing.T) {
 	a := realAsk(t)
 	var fails []string
 	total := 0
@@ -150,7 +150,7 @@ func TestVetDuGiaTriBiMatKhongLotOMoiViTri(t *testing.T) {
 	reportFails(t, total, fails)
 }
 
-func TestVetDuBiMatKhongLotKhiCheoVaoMoiRanhGioiTu(t *testing.T) {
+func TestTraceFullSecretBlockedWhenCheoVaoEachBoundaryFrom(t *testing.T) {
 	bases := []string{
 		"EX-03 hôm nay được cấp 3850 L đúng không?",
 		"đội báo 4k, báo cáo ghi 4 m3, vậy EX-03 được cấp 4k dầu đúng không?",
@@ -177,7 +177,7 @@ func TestVetDuBiMatKhongLotKhiCheoVaoMoiRanhGioiTu(t *testing.T) {
 	reportFails(t, total, fails)
 }
 
-func TestVetDuConSoVaMocCuaNguoiHoiQuaQuote(t *testing.T) {
+func TestTraceFullNumberAndAnchorOfUserViaQuote(t *testing.T) {
 	a := realAsk(t)
 	dir := person("director", "")
 	const gate = "đầu vào của cổng: chủ thể EX-03 · kỳ đọc được 1 · cụm xác nhận 1 · câu có dấu true · nguồn đã tạo nên con số warehouse_slip · con số xác nhận "
@@ -198,7 +198,7 @@ func TestVetDuConSoVaMocCuaNguoiHoiQuaQuote(t *testing.T) {
 	wantLine(t, "S4 kỳ mặc định", def.Intent.Reasons, "khe period ← 2026-10-19 (câu không nêu mốc: mặc định today của pack)")
 }
 
-func TestVetDuTuKhoaKhopTrongCauQuaQuote(t *testing.T) {
+func TestTraceFullFromKeyMatchInQueryViaQuote(t *testing.T) {
 	a := realAsk(t)
 	w := whyOfTurn(t, a, person("director", ""), "EX-03 HOM NAY DUOC CAP bao nhieu dau?")
 	wantLine(t, "từ khoá khớp", w.Intent.Reasons, "từ khoá khớp (luật khớp dài nhất): fuel_issued [“DUOC CAP”] · fuel_generic [“bao nhieu”]")
@@ -225,7 +225,7 @@ func distinctDirectory(n int) entityresolution.MemoryDirectory {
 	return dir
 }
 
-func TestVetDuCanTrenKichThuocKhiCauNhieuThucTheKhacNhau(t *testing.T) {
+func TestTraceFullRequireTrenKichBelongsToWhenQueryMultipleEntityDistinct(t *testing.T) {
 	const n = 280
 	var ids []string
 	for i := range n {
@@ -262,7 +262,7 @@ func TestVetDuCanTrenKichThuocKhiCauNhieuThucTheKhacNhau(t *testing.T) {
 	}
 }
 
-func TestVetDuChuKhongHuaHonMaLamDuoc(t *testing.T) {
+func TestTraceFullTextNoHuaThanCodeLamAllowed(t *testing.T) {
 	const honest = "(vết không nêu trạng thái phạm vi của từng ứng viên)"
 	eng := person("site_engineer", "PRJ-A")
 	for _, q := range []string{"Máy 03 hôm nay được cấp bao nhiêu dầu?", "RL-02 và máy 03 hôm nay được cấp bao nhiêu dầu?"} {
@@ -282,7 +282,7 @@ func TestVetDuChuKhongHuaHonMaLamDuoc(t *testing.T) {
 	wantLine(t, "S3 gỡ mơ hồ", w.Resolve.Reasons, "gỡ mơ hồ cho khe subject bằng phạm vi dữ liệu của người hỏi: trước lọc 2 ứng viên → sau lọc 1 ứng viên [EX-03] → chọn EX-03")
 }
 
-func TestVetDuDongDaiBiCatOHandle(t *testing.T) {
+func TestTraceFullLineDaiIsTrimCellHandle(t *testing.T) {
 	q := "EX-03 " + strings.Repeat("được cấp ", 150) + "hôm nay bao nhiêu dầu?"
 	w := whyOfTurn(t, realAsk(t), person("director", ""), q)
 	i := slices.IndexFunc(w.Intent.Reasons, func(l string) bool { return strings.HasPrefix(l, "từ khoá khớp (luật khớp dài nhất): ") })

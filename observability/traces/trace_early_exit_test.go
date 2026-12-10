@@ -14,7 +14,7 @@ const (
 	hybridNoKnowledge = "Chưa có tài liệu bạn được xem trả lời phần quy trình."
 )
 
-func TestVetThoatSomRAGDoiLuongNghiepVu(t *testing.T) {
+func TestTraceThoatSomRAGChangeQuantityNghiepVu(t *testing.T) {
 	turn := realTurn(t, realAsk(t), person("director", ""), "Theo quy trình thì một máy xúc tiêu thụ bao nhiêu lít dầu mỗi giờ?")
 	if turn.Plan.Route != contracts.RouteRAG || turn.Decision.Outcome != "INSUFFICIENT_EVIDENCE" || turn.Response.Answer != noKnowledgeText {
 		t.Fatalf("tiền đề: route %s outcome %s câu %q", turn.Plan.Route, turn.Decision.Outcome, turn.Response.Answer)
@@ -45,7 +45,7 @@ func TestVetThoatSomRAGDoiLuongNghiepVu(t *testing.T) {
 	}
 }
 
-func TestVetThoatSomRAGTruyXuatRong(t *testing.T) {
+func TestTraceThoatSomRAGRetrievalEmpty(t *testing.T) {
 	turn := realTurn(t, realAsk(t), person("site_engineer", "PRJ-A"), "Quy trình xử lý chênh lệch nhiên liệu là gì?")
 	if turn.Plan.Route != contracts.RouteRAG || turn.Decision.Outcome != "INSUFFICIENT_EVIDENCE" {
 		t.Fatalf("tiền đề: route %s outcome %s", turn.Plan.Route, turn.Decision.Outcome)
@@ -60,7 +60,7 @@ func TestVetThoatSomRAGTruyXuatRong(t *testing.T) {
 	}
 }
 
-func TestVetThoatSomHybrid(t *testing.T) {
+func TestTraceThoatSomHybrid(t *testing.T) {
 	const q = "EX-03 hôm nay được cấp bao nhiêu dầu, và theo quy trình thì khi lệch phải làm gì?"
 
 	turn := realTurn(t, realAsk(t), person("site_engineer", "PRJ-A"), q)
@@ -96,7 +96,7 @@ func TestVetThoatSomHybrid(t *testing.T) {
 	}
 }
 
-func TestVetThoatSomKhongNuotLuotCoGoiModel(t *testing.T) {
+func TestTraceThoatSomNoNuotTurnWithGoiModel(t *testing.T) {
 	s8 := stepOf(t, traces.NewRecord(realTurn(t, realAsk(t), person("director", ""), "Quy trình xử lý chênh lệch nhiên liệu là gì?")).Steps, "S8")
 	if s8.Status != traces.StatusOK || s8.Decision != "model diễn đạt" || strings.Contains(s8.Reason, "thoát sớm") || strings.Contains(s8.Reason, "kết cục nhánh") {
 		t.Errorf("lượt có gọi model: %+v", s8)

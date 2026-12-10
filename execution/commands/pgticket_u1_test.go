@@ -238,7 +238,7 @@ func truthOf(n int) string {
 	return fmt.Sprintf("%d phiếu", n)
 }
 
-func TestU1RanhGioiCommit(t *testing.T) {
+func TestU1BoundaryCommit(t *testing.T) {
 	lab := newU1Lab(t)
 	ctx := context.Background()
 	wantClass := func(t *testing.T, id string, got error, want error) {

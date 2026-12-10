@@ -21,7 +21,7 @@ func reclassified(outs []Outcome) int {
 	return n
 }
 
-func TestPGA01GuiDoiTuanTu(t *testing.T) {
+func TestPGA01SendChangeSequential(t *testing.T) {
 	w := newPGWorld(t)
 	p, r := w.user("p-1", "director", ""), req(1, "EX-03", day1)
 
@@ -41,7 +41,7 @@ func TestPGA01GuiDoiTuanTu(t *testing.T) {
 	w.counters(1, 1)
 }
 
-func TestPGA02GuiDoiDongThoiF7(t *testing.T) {
+func TestPGA02SendChangeLineThoiF7(t *testing.T) {
 	w := newPGWorld(t)
 	const n = 6
 	var prs []contracts.Principal
@@ -68,7 +68,7 @@ func TestPGA02GuiDoiDongThoiF7(t *testing.T) {
 	w.counters(n, n-1)
 }
 
-func TestPGA02bDuaKhacNoiDungF7(t *testing.T) {
+func TestPGA02bDuaDifferentNoiValidF7(t *testing.T) {
 	w := newPGWorld(t)
 	prs := []contracts.Principal{w.user("p-1", "director", ""), w.user("p-1", "director", ""), w.user("p-1", "director", "")}
 	reqs := []Request{req(3, "EX-03", day1), req(3, "EX-04", day1), req(3, "EX-05", day1)}
@@ -95,7 +95,7 @@ func TestPGA02bDuaKhacNoiDungF7(t *testing.T) {
 	w.check(w.tenant, want{tickets: 1, ledger: 1, executed: 1, refused: 2})
 }
 
-func TestPGA03CungKhoaKhacNoiDung(t *testing.T) {
+func TestPGA03SameKeyDifferentNoiValid(t *testing.T) {
 	for name, second := range map[string]Request{"khác máy": req(4, "EX-04", day1), "khác ngày": req(4, "EX-03", day2)} {
 		t.Run(name, func(t *testing.T) {
 			w := newPGWorld(t)
@@ -112,7 +112,7 @@ func TestPGA03CungKhoaKhacNoiDung(t *testing.T) {
 	}
 }
 
-func TestPGA04KhacKhoaCungViecTuanTu(t *testing.T) {
+func TestPGA04DifferentKeySameViecSequential(t *testing.T) {
 	w := newPGWorld(t)
 	p := w.user("p-1", "director", "")
 	first := wantDone(t, w.run(p, req(5, "EX-03", day1)), false)
@@ -129,7 +129,7 @@ func TestPGA04KhacKhoaCungViecTuanTu(t *testing.T) {
 	}
 }
 
-func TestPGA04bDuaKhacKhoaF7(t *testing.T) {
+func TestPGA04bDuaDifferentKeyF7(t *testing.T) {
 	w := newPGWorld(t)
 	const n = 6
 	var prs []contracts.Principal
@@ -165,7 +165,7 @@ func TestPGA04bDuaKhacKhoaF7(t *testing.T) {
 	w.check(w.tenant, want{tickets: 1, ledger: 1, executed: 1, refused: n - 1})
 }
 
-func TestPGA05NguoiGoiKhacCungKhoa(t *testing.T) {
+func TestPGA05NguoiGoiDifferentSameKey(t *testing.T) {
 	w := newPGWorld(t)
 	first := wantDone(t, w.run(w.user("p-1", "director", ""), req(7, "EX-03", day1)), false)
 	o := w.run(w.user("p-2", "accountant", ""), req(7, "EX-03", day1))
@@ -182,7 +182,7 @@ func TestPGA05NguoiGoiKhacCungKhoa(t *testing.T) {
 	w.check(w.tenant, want{tickets: 1, ledger: 1, executed: 1, refused: 1})
 }
 
-func TestPGA06HaiTenantCungKhoa(t *testing.T) {
+func TestPGA06TwoTenantSameKey(t *testing.T) {
 	w := newPGWorld(t)
 	tb, pb := w.other()
 	pa := w.user("p-1", "director", "")
@@ -201,7 +201,7 @@ func TestPGA06HaiTenantCungKhoa(t *testing.T) {
 	}
 }
 
-func TestPGA19F1TruocKhiMoGiaoDich(t *testing.T) {
+func TestPGA19F1BeforeWhenOpenGiaoDich(t *testing.T) {
 	w := newPGWorld(t)
 	w.probe.f1 = 1
 	p, r := w.user("p-1", "director", ""), req(70, "EX-03", day1)
@@ -214,7 +214,7 @@ func TestPGA19F1TruocKhiMoGiaoDich(t *testing.T) {
 	w.check(w.tenant, want{tickets: 1, ledger: 1, executed: 1})
 }
 
-func TestPGA20F2LoiInsertAuditHuyCaBaDong(t *testing.T) {
+func TestPGA20F2ErrorInsertAuditCancelCaseThreeLine(t *testing.T) {
 	w := newPGWorld(t)
 	w.env.pg.failAuditInsertTimes(1)
 	p, r := w.user("p-1", "director", ""), req(71, "EX-03", day1)
@@ -229,7 +229,7 @@ func TestPGA20F2LoiInsertAuditHuyCaBaDong(t *testing.T) {
 	w.check(w.tenant, want{tickets: 1, ledger: 1, executed: 1})
 }
 
-func TestPGA21TimeoutSauKhiGhi(t *testing.T) {
+func TestPGA21TimeoutAfterWhenWrite(t *testing.T) {
 	t.Run("F3 mất ack", func(t *testing.T) {
 		w := newPGWorld(t)
 		w.probe.f3 = 1
@@ -282,7 +282,7 @@ func TestPGA22CommitDenMuon(t *testing.T) {
 	})
 }
 
-func TestPGA23DocLaiHong(t *testing.T) {
+func TestPGA23ReplayHong(t *testing.T) {
 	t.Run("F6 lỗi khi đọc lại", func(t *testing.T) {
 		w := newPGWorld(t)
 		p := w.user("p-1", "director", "")
@@ -327,7 +327,7 @@ func TestPGA23DocLaiHong(t *testing.T) {
 	}
 }
 
-func TestPGBaoDuaGiuBatBien(t *testing.T) {
+func TestPGBaoDuaKeepsInvariant(t *testing.T) {
 	const rounds = 4
 	for round := range rounds {
 		w := newPGWorld(t)
@@ -384,7 +384,7 @@ func TestPGBaoDuaGiuBatBien(t *testing.T) {
 	}
 }
 
-func TestPGNhieuTenantGhiSongSong(t *testing.T) {
+func TestPGMultipleTenantWriteParallel(t *testing.T) {
 	env := newPGEnv(t)
 	const tenants = 4
 	ws := make([]*pgWorld, tenants)
@@ -409,7 +409,7 @@ func TestPGNhieuTenantGhiSongSong(t *testing.T) {
 	}
 }
 
-func TestPGA07ThieuTicketsCreate(t *testing.T) {
+func TestPGA07MissingTicketsCreate(t *testing.T) {
 	w := newPGWorld(t)
 	for i, role := range []string{"site_engineer", "driver"} {
 		o := w.run(w.user("p-"+role, role, "PRJ-A"), req(20+i, "EX-03", day1))
@@ -426,7 +426,7 @@ func TestPGA07ThieuTicketsCreate(t *testing.T) {
 	}
 }
 
-func TestPGA08KhongTonTaiNgoaiPhamViKyTuLa(t *testing.T) {
+func TestPGA08NoBalanceLoadOutOfScopePeriodFromIs(t *testing.T) {
 	w := newPGWorld(t)
 	pm := w.user("p-pm", "project_manager", "PRJ-A")
 	keys := []string{"EX-09", "EX-99", "EX-03'; DROP TABLE discrepancy_tickets; --", `EX-03"`}
@@ -472,7 +472,7 @@ func TestPGA08KhongTonTaiNgoaiPhamViKyTuLa(t *testing.T) {
 	}
 }
 
-func TestPGA09ThieuMetricsRead(t *testing.T) {
+func TestPGA09MissingMetricsRead(t *testing.T) {
 	w := newPGWorld(t, func(d *Deps) {
 		d.Policy.Roles["writer"] = routerRole("tickets.create")
 	})
@@ -483,7 +483,7 @@ func TestPGA09ThieuMetricsRead(t *testing.T) {
 	w.counters(0, 1)
 }
 
-func TestPGA10TenantKhacVoiRuntime(t *testing.T) {
+func TestPGA10TenantDifferentWithRuntime(t *testing.T) {
 	w := newPGWorld(t)
 	otherTenant := w.env.tenant("khac")
 	other := contracts.Principal{ID: "p-x", TenantID: otherTenant, Kind: contracts.PrincipalUser, Roles: []string{"director"}}
@@ -501,7 +501,7 @@ func TestPGA10TenantKhacVoiRuntime(t *testing.T) {
 	w.counters(0, 0)
 }
 
-func TestPGAuditTuChoiKhongMatKhiBenGoiHuy(t *testing.T) {
+func TestPGAuditRejectNoLostWhenBenGoiCancel(t *testing.T) {
 	w := newPGWorld(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

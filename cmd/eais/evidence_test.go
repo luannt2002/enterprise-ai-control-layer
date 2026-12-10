@@ -14,11 +14,11 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/policy"
 )
 
-func TestBangChungHTTP(t *testing.T) {
+func TestEvidenceHTTP(t *testing.T) {
 	const tn = "so-tay-bang-chung"
 	rt := loadExamplePack(t, tn)
 
-	rt.Policy.Roles["quan-ly"] = policy.RoleDef{Scope: "all"}
+	rt.Policy.SetRole("quan-ly", policy.RoleDef{Scope: "all"})
 	a := exampleApp(t, newMemStore(), rt, repoPath("examples/01-knowledge-base/docs"))
 	user := func(id, tenant, role string) contracts.Principal {
 		return contracts.Principal{ID: id, TenantID: contracts.TenantID(tenant), Kind: contracts.PrincipalUser, Roles: []string{role}}

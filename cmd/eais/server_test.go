@@ -584,7 +584,7 @@ func TestHealthzKhoHong(t *testing.T) {
 	}
 }
 
-func TestPanicVanCoVet(t *testing.T) {
+func TestPanicStillWithTrace(t *testing.T) {
 	e, ms := memEnv(t)
 	ms.panicEntities = true
 	r := e.ask(tokDirector, qSQL)
@@ -609,7 +609,7 @@ func infraErr() error {
 	return contracts.Label(contracts.Infra("postgres"), errors.New("dial postgres://eais_app:s3cretpw@db:5432/x: connection refused"))
 }
 
-func TestLuuVetThatBaiDongMacDinh(t *testing.T) {
+func TestSaveTraceThatBaiLineDefault(t *testing.T) {
 	e, ms := memEnv(t)
 	ms.saveDecisionErrs = []error{infraErr(), infraErr(), infraErr()}
 	r := e.ask(tokDirector, qSQL)
@@ -643,7 +643,7 @@ func TestLuuVetThatBaiDongMacDinh(t *testing.T) {
 	}
 }
 
-func TestLuotLoiKhongLuuDuocVet(t *testing.T) {
+func TestTurnErrorNoSaveAllowedTrace(t *testing.T) {
 	e, ms := memEnv(t)
 	ms.panicEntities = true
 	ms.saveDecisionErrs = []error{infraErr(), infraErr(), infraErr()}
@@ -666,7 +666,7 @@ func TestLuotLoiKhongLuuDuocVet(t *testing.T) {
 	}
 }
 
-func TestLuuVetThuLaiThanhCong(t *testing.T) {
+func TestSaveTraceRetryThanhGate(t *testing.T) {
 	e, ms := memEnv(t)
 	ms.saveDecisionErrs = []error{infraErr()}
 	r := e.ask(tokDirector, qSQL)
@@ -675,7 +675,7 @@ func TestLuuVetThuLaiThanhCong(t *testing.T) {
 	}
 }
 
-func TestLuuVetLoiKhongThuLai(t *testing.T) {
+func TestSaveTraceErrorNoRetry(t *testing.T) {
 	for _, c := range []struct {
 		fault  string
 		status int
@@ -689,7 +689,7 @@ func TestLuuVetLoiKhongThuLai(t *testing.T) {
 	}
 }
 
-func TestLoiDuLieuPGKhongDoChoClient(t *testing.T) {
+func TestErrorDataPGNoDoForClient(t *testing.T) {
 	pgErr := func(table string) error {
 		return contracts.Label(contracts.FaultData, &pgconn.PgError{Code: "23514", TableName: table, ConstraintName: "chk_bi_mat_noi_bo",
 			Message: `new row for relation "` + table + `" violates check constraint "chk_bi_mat_noi_bo"`})
@@ -707,7 +707,7 @@ func TestLoiDuLieuPGKhongDoChoClient(t *testing.T) {
 	}
 }
 
-func TestLoiPGQuaHTTPThuLaiDungLoai(t *testing.T) {
+func TestErrorPGViaHTTPRetryValidKind(t *testing.T) {
 	for _, c := range []struct {
 		name     string
 		err      error
@@ -726,7 +726,7 @@ func TestLoiPGQuaHTTPThuLaiDungLoai(t *testing.T) {
 	}
 }
 
-func TestVetKhongMatKhiClientNgat(t *testing.T) {
+func TestTraceNoLostWhenClientNgat(t *testing.T) {
 	e, _ := memEnv(t)
 	pr := e.principal(tokDirector)
 	rec := traces.NewErrorRecord(uuid.NewString(), pr, "q", e.app.now(), e.app.versions(e.app.dataVersionNow()), contracts.Errorf(contracts.FaultInput, "x"))
@@ -740,7 +740,7 @@ func TestVetKhongMatKhiClientNgat(t *testing.T) {
 	}
 }
 
-func TestChanXacThucKhongChamKho(t *testing.T) {
+func TestBlocksXacThucUnscoredCorpus(t *testing.T) {
 	e, ms := memEnv(t)
 	before := ms.touched
 	for _, path := range []string{"/v1/ask", "/v1/ingest"} {
@@ -752,7 +752,7 @@ func TestChanXacThucKhongChamKho(t *testing.T) {
 	}
 }
 
-func TestLoiHaTangGiuaLuotCoVet(t *testing.T) {
+func TestErrorInfraMidTurnWithTrace(t *testing.T) {
 	e, _ := memEnv(t)
 	broken := &failingDirectory{store: e.st}
 	e.app.st = broken

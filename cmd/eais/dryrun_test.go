@@ -275,7 +275,7 @@ func freePort(t *testing.T) string {
 	return port
 }
 
-func TestChayThuTuChoiContainerDangChay(t *testing.T) {
+func TestDryRunRejectsRunningContainer(t *testing.T) {
 	r := runChayThu(t, true)
 	if r.code != 2 {
 		t.Errorf("container đang chạy, không EAIS_REUSE_PG: script thoát %d, muốn 2 (từ chối)\n%s", r.code, r.out)
@@ -290,7 +290,7 @@ func TestChayThuTuChoiContainerDangChay(t *testing.T) {
 	}
 }
 
-func TestChayThuTuChoiCongBan(t *testing.T) {
+func TestDryRunRejectsBusyPort(t *testing.T) {
 	port := listenBusyPort(t)
 	r := runChayThu(t, false, "EAIS_PG_PORT="+port)
 	if r.code != 2 || !strings.Contains(r.out, "TỪ CHỐI") || !strings.Contains(r.out, "127.0.0.1:"+port) {
@@ -301,7 +301,7 @@ func TestChayThuTuChoiCongBan(t *testing.T) {
 	}
 }
 
-func TestChayThuTuChoiCungTenContainerChiDoiCong(t *testing.T) {
+func TestDryRunRejectsSameContainerNameDifferentPort(t *testing.T) {
 	cases := []struct {
 		name string
 		env  []string
@@ -350,7 +350,7 @@ func TestChayThuReusePGChiNhanDungMot(t *testing.T) {
 	}
 }
 
-func TestChayThuDungLaiKhiCoY(t *testing.T) {
+func TestRunManualValidAgainWhenWithY(t *testing.T) {
 	cases := map[string]struct {
 		running bool
 		env     []string
@@ -374,7 +374,7 @@ func TestChayThuDungLaiKhiCoY(t *testing.T) {
 	}
 }
 
-func TestChayThuTuChoiCungDuAnKhacTenKhacCong(t *testing.T) {
+func TestDryRunRejectsSameProjectDifferentContainerAndPort(t *testing.T) {
 	cases := []struct {
 		name    string
 		env     []string
@@ -407,7 +407,7 @@ func TestChayThuTuChoiCungDuAnKhacTenKhacCong(t *testing.T) {
 	}
 }
 
-func TestChayThuDuAnKhacHanThiDiTiep(t *testing.T) {
+func TestRunManualProjectDifferentHanThenDiContinue(t *testing.T) {
 	port := freePort(t)
 	others := []fakeContainer{
 		{"0123456789ab", "eais-pg", "eais", "running"},
@@ -425,7 +425,7 @@ func TestChayThuDuAnKhacHanThiDiTiep(t *testing.T) {
 	}
 }
 
-func TestChayThuContainerDungHanCuaDuAnKhongChan(t *testing.T) {
+func TestRunManualContainerValidHanOfProjectNoBlocks(t *testing.T) {
 	stopped := []fakeContainer{{"0123456789ab", "thu-pg-a", "thu-proj", "exited"}}
 	r := runChayThuDocker(t, repoPath("scripts/chay-thu.sh"), stopped, "EAIS_PG_CONTAINER=thu-pg-b", "EAIS_COMPOSE_PROJECT=thu-proj")
 	if r.code == 2 || strings.Contains(r.out, "TỪ CHỐI: ") {
@@ -436,7 +436,7 @@ func TestChayThuContainerDungHanCuaDuAnKhongChan(t *testing.T) {
 	}
 }
 
-func TestChayThuTuChoiContainerTamDungCongTrong(t *testing.T) {
+func TestDryRunRejectsPausedContainerFreePort(t *testing.T) {
 	paused := []fakeContainer{{"0123456789ab", defaultPGContainer, "", "paused"}}
 	r := runChayThuDocker(t, repoPath("scripts/chay-thu.sh"), paused)
 	if r.code != 2 {
@@ -450,7 +450,7 @@ func TestChayThuTuChoiContainerTamDungCongTrong(t *testing.T) {
 	}
 }
 
-func TestChayThuDungLaiCungDuAnKhiCoY(t *testing.T) {
+func TestRunManualValidAgainSameProjectWhenWithY(t *testing.T) {
 	peer := []fakeContainer{{"0123456789ab", "thu-pg-a", "thu-proj", "running"}}
 	r := runChayThuDocker(t, repoPath("scripts/chay-thu.sh"), peer, "EAIS_PG_CONTAINER=thu-pg-b", "EAIS_COMPOSE_PROJECT=thu-proj", "EAIS_REUSE_PG=1", "EAIS_PG_DOWN=1")
 	if !r.called("go [build]") {
@@ -464,7 +464,7 @@ func TestChayThuDungLaiCungDuAnKhiCoY(t *testing.T) {
 	}
 }
 
-func TestChayThuChoTrongThiTuDung(t *testing.T) {
+func TestRunManualForInThenFromValid(t *testing.T) {
 	port := freePort(t)
 	r := runChayThu(t, false, "EAIS_PG_CONTAINER=thu-pg", "EAIS_PG_PORT="+port, "EAIS_COMPOSE_PROJECT=thu-proj", "EAIS_PG_DOWN=1")
 	up := "docker compose -p thu-proj -f deploy/docker-compose.yml up -d --wait [EAIS_PG_CONTAINER=thu-pg EAIS_PG_PORT=" + port + "]"
@@ -478,7 +478,7 @@ func TestChayThuChoTrongThiTuDung(t *testing.T) {
 	}
 }
 
-func TestChayThuDSNCoSanKhongChamDocker(t *testing.T) {
+func TestRunManualDSNWithFloorUnscoredDocker(t *testing.T) {
 	r := runChayThu(t, true, "EAIS_PG_ADMIN_DSN=postgres://postgres@127.0.0.1:1/x?sslmode=disable", "EAIS_PG_DSN=postgres://eais_app@127.0.0.1:1/x?sslmode=disable")
 	if r.called("docker") || !r.called("go [build]") {
 		t.Errorf("đã có DSN: script phải không gọi docker và đi tiếp tới bước dịch; lời gọi %q\n%s", r.calls, r.out)
@@ -532,7 +532,7 @@ func scriptTrongKho(t *testing.T, dir string) string {
 	return path
 }
 
-func TestChayThuNhungPhienBanMa(t *testing.T) {
+func TestRunManualEmbedVersionCode(t *testing.T) {
 	dsn := []string{"EAIS_PG_ADMIN_DSN=postgres://postgres@127.0.0.1:1/x?sslmode=disable", "EAIS_PG_DSN=postgres://eais_app@127.0.0.1:1/x?sslmode=disable"}
 	gitEnv := []string{"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null"}
 	mkRepo := func(t *testing.T) (script, dir, head string) {
@@ -702,7 +702,7 @@ func processAlive(pid int) bool {
 	return err == nil && p.Signal(syscall.Signal(0)) == nil
 }
 
-func TestChayThuKhoaTheoDuAn(t *testing.T) {
+func TestRunManualKeyByProject(t *testing.T) {
 	requireFlock(t)
 	script := repoPath("scripts/chay-thu.sh")
 	shared := t.TempDir()
@@ -759,7 +759,7 @@ func TestChayThuKhoaTheoDuAn(t *testing.T) {
 	}
 }
 
-func TestChayThuKhoaKhongKetKhiScriptBiSigkill(t *testing.T) {
+func TestRunManualKeyNoKetWhenScriptIsSigkill(t *testing.T) {
 	requireFlock(t)
 	script := repoPath("scripts/chay-thu.sh")
 	lockDir := t.TempDir()
@@ -811,7 +811,7 @@ func TestChayThuKhoaKhongKetKhiScriptBiSigkill(t *testing.T) {
 	}
 }
 
-func TestChayThuKhoaMacDinhKhongPhuThuocTMPDIR(t *testing.T) {
+func TestRunManualKeyDefaultNoSubBelongsToTMPDIR(t *testing.T) {
 	requireFlock(t)
 	script := repoPath("scripts/chay-thu.sh")
 	project := fmt.Sprintf("thu-tmpdir-%d-%d", os.Getpid(), time.Now().UnixNano())
@@ -835,7 +835,7 @@ func TestChayThuKhoaMacDinhKhongPhuThuocTMPDIR(t *testing.T) {
 	}
 }
 
-func TestChayThuKhoaBaoCaBuocGo(t *testing.T) {
+func TestRunManualKeyBaoCaseStepGo(t *testing.T) {
 	requireFlock(t)
 	script := repoPath("scripts/chay-thu.sh")
 	lockDir := t.TempDir()
@@ -867,7 +867,7 @@ func TestChayThuKhoaBaoCaBuocGo(t *testing.T) {
 	}
 }
 
-func TestChayThuReusePGVanKhoa(t *testing.T) {
+func TestRunManualReusePGStillKey(t *testing.T) {
 	requireFlock(t)
 	script := repoPath("scripts/chay-thu.sh")
 	lockDir := t.TempDir()
@@ -920,7 +920,7 @@ func pathFlockGia(t *testing.T, rc int) string {
 	return dir + ":" + os.Getenv("PATH")
 }
 
-func TestChayThuKhongKhoaDuocThiCanhBaoRoiDiTiep(t *testing.T) {
+func TestRunManualNoKeyAllowedThenWarningRoiDiContinue(t *testing.T) {
 	script := repoPath("scripts/chay-thu.sh")
 	cases := []struct {
 		name string

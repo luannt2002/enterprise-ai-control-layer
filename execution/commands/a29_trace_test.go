@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestA29CVetPermissionDeniedKhongTachKhongTonTaiVaNgoaiPhamVi(t *testing.T) {
+func TestA29CTracePermissionDeniedNoSplitNoBalanceLoadAndOutOfScope(t *testing.T) {
 	w := newWorld(t)
 	pm := user("p-3", "project_manager", "PRJ-A")
 	notFound := w.run(pm, req(1, "EX-99", day1))

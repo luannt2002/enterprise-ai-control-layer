@@ -17,7 +17,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/simulations/fixtures"
 )
 
-func TestVetKhongLoThucTheNgoaiPhamVi(t *testing.T) {
+func TestTraceNoLeakEntityOutOfScope(t *testing.T) {
 	a, _ := newAskTriThuc(t)
 	dir, err := fixtures.LoadDirectory("seed/entities.yaml")
 	if err != nil {
@@ -171,7 +171,7 @@ func publishedQuestions(t *testing.T) []string {
 	return qs
 }
 
-func TestVetGiuKhoaNguoiHoiTuGoNhungCheTen(t *testing.T) {
+func TestTraceKeepsKeyUserFromGoEmbedMaskName(t *testing.T) {
 	a := newAsk(t)
 	record := func(pr contracts.Principal) string {
 		out := ask(t, a, pr, "DZ-03 hôm nay được cấp bao nhiêu dầu?")

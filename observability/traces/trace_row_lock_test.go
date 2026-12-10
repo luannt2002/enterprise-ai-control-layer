@@ -7,7 +7,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-func TestVetDuKhoaDongCongPhanQuyetTungChieu(t *testing.T) {
+func TestTraceFullKeyLineGatePhanQuyetTungChieu(t *testing.T) {
 	{
 		w := whyOfTurn(t, realAsk(t), person("director", ""), "EX-03 hom nay duoc cap 3850 L dung khong?")
 		wantList(t, "S9 lý do (accent)", w.Validate.Reasons,
@@ -80,7 +80,7 @@ func TestVetDuKhoaDongCongPhanQuyetTungChieu(t *testing.T) {
 	}
 }
 
-func TestVetDuKhoaDongLuongHoiGhiDeRoute(t *testing.T) {
+func TestTraceFullKeyLineQuantityHoiWriteDeRoute(t *testing.T) {
 	w := whyOfTurn(t, realAsk(t), person("director", ""), "EX-03 hôm nay được cấp 3850 L hay 4000 L đúng không?")
 	wantList(t, "S5 lý do (ghi đè)", w.Route.Reasons,
 		"ý định fuel_issued khớp luật",
@@ -103,7 +103,7 @@ func TestVetDuKhoaDongLuongHoiGhiDeRoute(t *testing.T) {
 		"SQL_QUERY (route của router): bị ghi đè — câu xác nhận nêu nhiều con số khác nhau")
 }
 
-func TestVetDuKhoaDongBacPhamViCauHoiNghiaSoLieu(t *testing.T) {
+func TestTraceFullKeyLineBacScopeQuestionMeaningMetrics(t *testing.T) {
 	no := whyOfTurn(t, realAsk(t), person("site_engineer", "PRJ-A"), "DZ-03 dầu?")
 	wantList(t, "S5 lý do (ngoài phạm vi)", no.Route.Reasons,
 		"thực thể DZ-03 ngoài phạm vi dữ liệu của người hỏi",
@@ -127,7 +127,7 @@ func TestVetDuKhoaDongBacPhamViCauHoiNghiaSoLieu(t *testing.T) {
 		"REJECT (phạm vi dữ liệu (câu hỏi nghĩa số liệu)): không áp dụng — EX-03: trong phạm vi")
 }
 
-func TestVetDuKhoaDongHybrid(t *testing.T) {
+func TestTraceFullKeyLineHybrid(t *testing.T) {
 	w := whyOfTurn(t, realAsk(t), person("director", ""), "EX-03 hôm nay được cấp bao nhiêu dầu, và theo quy trình thì khi lệch phải làm gì?")
 	wantList(t, "S4 lý do (HYBRID)", w.Intent.Reasons,
 		"từ khoá khớp (luật khớp dài nhất): fuel_issued [“được cấp”] · fuel_generic [“bao nhiêu”] · sop_question [“quy trình”, “phải làm gì”, “khi lệch”]",
@@ -168,7 +168,7 @@ func TestVetDuKhoaDongHybrid(t *testing.T) {
 		"SQL_QUERY (route khai của ý định fuel_issued): không đi — ý định fuel_issued khớp luật + tri thức sop_question")
 }
 
-func TestVetDuKhoaDongCauSoSanh(t *testing.T) {
+func TestTraceFullKeyLineQueryCompare(t *testing.T) {
 	w := whyOfTurn(t, realAsk(t), person("director", ""), "EX-03 hôm nay đội báo nhiều hơn kho xuất bao nhiêu?")
 	wantList(t, "S4 lý do (so sánh)", w.Intent.Reasons,
 		"từ khoá khớp (luật khớp dài nhất): fuel_issued [“kho xuất”] · fuel_reported [“đội báo”] · fuel_generic [“bao nhiêu”]",
@@ -215,7 +215,7 @@ func TestVetDuKhoaDongCauSoSanh(t *testing.T) {
 	}
 }
 
-func TestVetDuKhoaDongBiMatToanChieuRong(t *testing.T) {
+func TestTraceFullKeyLineSecretToanChieuEmpty(t *testing.T) {
 	w := whyOfTurn(t, realAsk(t), person("director", ""), "EX-03 hôm nay được cấp ｐａｓｓｗｏｒｄ＝zq7771secret 3850 L đúng không?")
 	wantList(t, "S2 lý do (toàn chiều rộng)", w.Normalize.Reasons,
 		"code “đã che” ← code:equipment",
@@ -232,7 +232,7 @@ func TestVetDuKhoaDongBiMatToanChieuRong(t *testing.T) {
 	}
 }
 
-func TestVetDuKhoaDongCumMoHoOS4(t *testing.T) {
+func TestTraceFullKeyLineCumAmbiguousOS4(t *testing.T) {
 	dir := person("director", "")
 	a := whyOfTurn(t, realAsk(t), dir, "Máy 03 hôm nay được cấp bao nhiêu dầu?")
 	wantLine(t, "S4 khe thiếu kèm cụm mơ hồ", a.Intent.Reasons,
@@ -255,7 +255,7 @@ func TestVetDuKhoaDongCumMoHoOS4(t *testing.T) {
 	}
 }
 
-func TestVetDuKhoaDongDongGiaiThichConLai(t *testing.T) {
+func TestTraceFullKeyLineLineExplainChildAgain(t *testing.T) {
 	a := realAsk(t)
 	eng, dir := person("site_engineer", "PRJ-A"), person("director", "")
 

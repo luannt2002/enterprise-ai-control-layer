@@ -12,7 +12,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/intent"
 )
 
-func TestKnowledgeSoTinhRa(t *testing.T) {
+func TestKnowledgeDerivedNumber(t *testing.T) {
 	a, _ := soTayAsk(t)
 	a.RT.Meta.NumberKinds = true
 	a.Deps.Knowledge = khoDoan{doanBang("BANG-2-5", "Bảng 2.5. Công thức ban đầu", "| Nhựa PA-4855 (%) | 87 |\n| Số mẻ thử | 2 |")}
@@ -54,7 +54,7 @@ func TestKnowledgeSoTinhRa(t *testing.T) {
 	}
 }
 
-func TestKnowledgeSoTinhRaChiPhanTram(t *testing.T) {
+func TestKnowledgeDerivedNumberOnlyPercent(t *testing.T) {
 	a, _ := soTayAsk(t)
 	a.RT.Meta.NumberKinds = true
 	a.Deps.Knowledge = khoDoan{doanBang("BANG-3-1", "Bảng 3.1. Tính chất mẫu", "| Độ nhớt (KU) | 95 |\n| Hàm rắn (%) | 12 |")}
@@ -89,7 +89,7 @@ func TestKnowledgeSoTinhRaChiPhanTram(t *testing.T) {
 	}
 }
 
-func TestLenientSoNguoiHoiKhongLaKetQua(t *testing.T) {
+func TestLenientNumberUserIsNotResult(t *testing.T) {
 	a, _ := soTayAsk(t)
 	n := func(s string) contracts.NormalizedInput {
 		return a.RT.Normalizer.Normalize(s, normalization.Options{Now: time.Now()})
@@ -140,7 +140,7 @@ func TestAskedAmounts(t *testing.T) {
 	}
 }
 
-func TestKnowledgeSoTinhRaSoDinhDonVi(t *testing.T) {
+func TestKnowledgeDerivedNumberNumberTopUnit(t *testing.T) {
 	a, _ := soTayAsk(t)
 	a.RT.Meta.NumberKinds = true
 	a.Deps.Knowledge = khoDoan{doanBang("BANG-2-5", "Bảng 2.5. Công thức ban đầu", "| Nhựa PA-4855 (%) | 87 |\n| Phá bọt (%) | 0,6 |")}
@@ -150,7 +150,7 @@ func TestKnowledgeSoTinhRaSoDinhDonVi(t *testing.T) {
 	}
 }
 
-func TestKnowledgeSoTinhRaCanSoTaiLieu(t *testing.T) {
+func TestKnowledgeDerivedNumberRequireNumberDocument(t *testing.T) {
 	a, _ := soTayAsk(t)
 	a.RT.Meta.NumberKinds = true
 	a.Deps.Knowledge = khoDoan{doanBang("BANG-2-5", "Bảng 2.5. Công thức ban đầu", "| Nhựa PA-4855 (%) | 87 |")}
@@ -199,7 +199,7 @@ func TestCanonCodes(t *testing.T) {
 	}
 }
 
-func TestProbePhuTheoTenNguon(t *testing.T) {
+func TestProbeSubBySourceName(t *testing.T) {
 	p := KnowledgeProbe{MinCover: ProbeMinCover}
 	ev := []contracts.Evidence{doanBang("B34", "Bảng 3.4. Công thức sơn phủ bóng điều chỉnh lần 3", "| Nhựa | 85 |\n| Nước | 2 |")}
 	words := []string{"bảng", "sơn", "bóng", "lần", "tổng", "dòng"}
@@ -247,7 +247,7 @@ func TestProbePhuTheoTenNguon(t *testing.T) {
 	}
 }
 
-func TestProbeVetQuaLuatNao(t *testing.T) {
+func TestProbeTraceViaRuleNao(t *testing.T) {
 	r := truyDoan{"Tổ chức phải có kế hoạch bảo đảm hoạt động liên tục hệ thống thông tin."}
 	in := contracts.NormalizedInput{Raw: "Tổ chức bảo đảm hoạt động liên tục hệ thống thông tin thế nào?"}
 	ok, _, why, _ := KnowledgeProbe{Knowledge: r, Name: "sop_question", MinCover: ProbeMinCover}.Fallback(context.Background(), contracts.Principal{}, in, intent.Result{})

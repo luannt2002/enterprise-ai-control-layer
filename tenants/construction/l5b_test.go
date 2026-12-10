@@ -7,7 +7,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-func TestL5bSoDemCuaPackKhongPhaiNgay(t *testing.T) {
+func TestL5bCountNumberPackDeclaredNotDate(t *testing.T) {
 	q := "EX-03 hôm nay được cấp 3850 L cho 10-12 xe đúng không?"
 	r := ask(t, newAsk(t), user("director", ""), q).Response
 	if r.Route != contracts.RouteSQLQuery || r.Outcome != contracts.OutcomeResolved || r.Intent != "fuel_issued" || r.Clarification != nil ||

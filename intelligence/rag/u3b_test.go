@@ -36,7 +36,7 @@ func chiMucQuyDinh(t *testing.T, body string) *MemoryIndex {
 	return ix
 }
 
-func TestDuongDanMucVaGomDanhSach(t *testing.T) {
+func TestPathSectionAndGroupList(t *testing.T) {
 	ix := chiMucQuyDinh(t, thanQuyDinh)
 	by := map[int]string{}
 	for _, c := range ix.chunks {
@@ -75,7 +75,7 @@ func TestDuongDanMucVaGomDanhSach(t *testing.T) {
 	}
 }
 
-func TestGomDanhSachTachTheoTran(t *testing.T) {
+func TestGroupListSplitsAtCharLimit(t *testing.T) {
 	var b strings.Builder
 	b.WriteString("#### Điều 6. Nội dung quy chế\nQuy chế gồm các nội dung sau:\n")
 	for i := 0; i < 20; i++ {
@@ -97,7 +97,7 @@ func TestGomDanhSachTachTheoTran(t *testing.T) {
 	}
 }
 
-func TestLuatTieuDeCuaNguon(t *testing.T) {
+func TestSourceHeadingRules(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "qc.txt"), []byte("Quy chế an toàn\nChương I\nĐiều 1. Phạm vi\n1. Quy chế áp dụng cho mọi đơn vị.\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -121,7 +121,7 @@ func TestLuatTieuDeCuaNguon(t *testing.T) {
 	}
 }
 
-func TestTieuDeTrongVanLaDoan(t *testing.T) {
+func TestInlineHeadingBecomesChunk(t *testing.T) {
 	body := "## Chương I\n#### Điều 9. Phạm vi\n1. Nội dung.\n#### Điều 10. (Đã bãi bỏ)\n#### Điều 11. Hiệu lực\n1. Có hiệu lực.\n" +
 		"## Chương II\n#### Điều 12. (Đã bãi bỏ)"
 	ix := chiMucQuyDinh(t, body)
@@ -141,7 +141,7 @@ func TestTieuDeTrongVanLaDoan(t *testing.T) {
 	}
 }
 
-func TestGomDanhSachLongVaTieuDeTrenBang(t *testing.T) {
+func TestNestedListAndTableHeadingGrouping(t *testing.T) {
 	texts := func(body string) []string {
 		var out []string
 		for _, c := range chiMucQuyDinh(t, body).chunks {

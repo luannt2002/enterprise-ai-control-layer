@@ -188,7 +188,7 @@ func chatReq(t *testing.T, b []byte) (keys []string, msgs []chatMessage) {
 	return slices.Sorted(maps.Keys(m)), msgs
 }
 
-func TestLLMTraLoiVaNhoLichSu(t *testing.T) {
+func TestLLMAnswerAndSmallHistory(t *testing.T) {
 	e := newEnv(t, func(n int, w http.ResponseWriter, r *http.Request) { chatOK(fmt.Sprintf("đáp %d", n))(n, w, r) }, statuses(), nil)
 	if c := e.post(e.body(map[string]any{"question": "Tên tôi là An, nhớ giúp nhé.", "sender_contact_id": "7"})); c != http.StatusAccepted {
 		t.Fatalf("lượt 1: %d", c)
@@ -229,7 +229,7 @@ func TestLLMTraLoiVaNhoLichSu(t *testing.T) {
 	}
 }
 
-func TestLLMMaxTokensTuyChon(t *testing.T) {
+func TestLLMMaxTokensOption(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), map[string]string{"LLM_MAX_TOKENS": "128", "LLM_API_KEY": ""})
 	e.post(e.body(nil))
 	e.b.wg.Wait()
@@ -286,7 +286,7 @@ func TestLLMRetryAfterQuaDaiThiBaoBan(t *testing.T) {
 	}
 }
 
-func TestLLMLoiThiGuiCauBan(t *testing.T) {
+func TestLLMErrorThenSendQueryVersion(t *testing.T) {
 	for _, tc := range []struct {
 		code, hits int
 	}{{http.StatusServiceUnavailable, maxModelAttempts}, {http.StatusBadRequest, 1}} {
@@ -305,7 +305,7 @@ func TestLLMLoiThiGuiCauBan(t *testing.T) {
 	}
 }
 
-func TestTraLoiRongKhongGuiCallback(t *testing.T) {
+func TestAnswerEmptyNoSendCallback(t *testing.T) {
 	for _, content := range []string{"", "  \n"} {
 		e := newEnv(t, chatOK(content), statuses(), nil)
 		e.post(e.body(nil))
@@ -354,7 +354,7 @@ func TestEAIS(t *testing.T) {
 	}
 }
 
-func TestKhoaVao(t *testing.T) {
+func TestKeyVao(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), nil)
 	for _, auth := range []string{"", "Bearer", "Bearer ", "Bearer sai", "Bearer " + testKey + "x", "Basic " + testKey, testKey} {
 		if c, _ := e.postRaw(e.body(nil), auth, "application/json"); c != http.StatusUnauthorized {
@@ -404,7 +404,7 @@ func TestCallbackSSRF(t *testing.T) {
 	}
 }
 
-func TestCallbackKhongTheoChuyenHuong(t *testing.T) {
+func TestCallbackNoByConvertHuong(t *testing.T) {
 	other := newRecorder(t, statuses())
 	e := newEnv(t, chatOK("x"), func(_ int, w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, other.srv.URL+"/trom", http.StatusTemporaryRedirect)
@@ -456,7 +456,7 @@ func TestHetHan(t *testing.T) {
 	}
 }
 
-func TestTrungRequestID(t *testing.T) {
+func TestDuplicateRequestID(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), nil)
 	body := e.body(nil)
 	if a, b := e.post(body), e.post(body); a != http.StatusAccepted || b != http.StatusAccepted {
@@ -527,7 +527,7 @@ func TestGiaiMaChat(t *testing.T) {
 	e.b.wg.Wait()
 }
 
-func TestKhongLogNoiDung(t *testing.T) {
+func TestNoLogNoiValid(t *testing.T) {
 	const answer = "câu trả lời riêng tư số 9"
 	for _, mode := range []string{"llm", "eais"} {
 		reply := func(_ int, w http.ResponseWriter, _ *http.Request) {
@@ -599,7 +599,7 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-func TestCallbackNhipLuiCoTran(t *testing.T) {
+func TestCallbackNhipLuiWithCap(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(503, 503, 503, 503, 503, 503, 503, 503), nil)
 	e.b.retryMax = 20 * time.Millisecond
 	e.post(e.body(map[string]any{"expires_at": time.Now().Add(700 * time.Millisecond).Format(time.RFC3339Nano)}))
@@ -609,7 +609,7 @@ func TestCallbackNhipLuiCoTran(t *testing.T) {
 	}
 }
 
-func TestHookTra202NgayKhiBoTraLoiChan(t *testing.T) {
+func TestHookReturn202DateWhenDropAnswerBlocks(t *testing.T) {
 	release := make(chan struct{})
 	time.AfterFunc(1100*time.Millisecond, func() { close(release) })
 	e := newEnv(t, func(n int, w http.ResponseWriter, r *http.Request) { <-release; chatOK("x")(n, w, r) }, statuses(), nil)
@@ -622,7 +622,7 @@ func TestHookTra202NgayKhiBoTraLoiChan(t *testing.T) {
 	}
 }
 
-func TestCatCauTraLoiTheoTran(t *testing.T) {
+func TestTrimQueryAnswerByCap(t *testing.T) {
 	long := strings.Repeat("ệ", 20000)
 	for _, mode := range []string{"llm", "eais"} {
 		e := newEnv(t, func(_ int, w http.ResponseWriter, _ *http.Request) {
@@ -652,7 +652,7 @@ func TestCatCauTraLoiTheoTran(t *testing.T) {
 	}
 }
 
-func TestNhaChoKhiDangGuiLaiCallback(t *testing.T) {
+func TestNhaForWhenInProgressSendAgainCallback(t *testing.T) {
 	var up atomic.Bool
 	e := newEnv(t, chatOK("x"), func(_ int, w http.ResponseWriter, _ *http.Request) {
 		if !up.Load() {
@@ -677,7 +677,7 @@ func TestNhaChoKhiDangGuiLaiCallback(t *testing.T) {
 	e.b.wg.Wait()
 }
 
-func TestTatCauHuyGuiLaiVaDem(t *testing.T) {
+func TestOffQueryCancelSendAgainAndCount(t *testing.T) {
 	e := newEnv(t, chatOK("x"), func(_ int, w http.ResponseWriter, _ *http.Request) { w.WriteHeader(503) }, nil)
 	e.b.retryBase, e.b.retryMax = 5*time.Second, 5*time.Second
 	e.post(e.body(map[string]any{"expires_at": time.Now().Add(time.Hour).Format(time.RFC3339Nano)}))
@@ -737,7 +737,7 @@ func TestTranDongThoi(t *testing.T) {
 	}
 }
 
-func TestLichSuTranVaTTL(t *testing.T) {
+func TestHistoryCapAndTTL(t *testing.T) {
 	t0 := time.Now()
 	h := newHistory(2, 2, time.Hour)
 	for i := 1; i <= 3; i++ {
@@ -859,7 +859,7 @@ func TestChiaTin(t *testing.T) {
 	}
 }
 
-func TestCallbackGuiNhieuTin(t *testing.T) {
+func TestCallbackSendMultipleMsg(t *testing.T) {
 	e := newEnv(t, chatOK("Ý một.\n\nÝ hai **đậm**."), statuses(), nil)
 	e.post(e.body(nil))
 	e.b.wg.Wait()
@@ -874,7 +874,7 @@ func TestCallbackGuiNhieuTin(t *testing.T) {
 	}
 }
 
-func TestCallback429ChoRetryAfter(t *testing.T) {
+func TestCallback429ForRetryAfter(t *testing.T) {
 	e := newEnv(t, chatOK("x"), func(n int, w http.ResponseWriter, _ *http.Request) {
 		if n == 1 {
 			w.Header().Set("Retry-After", "1")
@@ -894,7 +894,7 @@ func TestCallback429ChoRetryAfter(t *testing.T) {
 	}
 }
 
-func TestHangDoiBoViecQuaHan(t *testing.T) {
+func TestQueueDropViecViaHan(t *testing.T) {
 	release := make(chan struct{})
 	e := newEnv(t, func(n int, w http.ResponseWriter, r *http.Request) {
 		if n == 1 {
@@ -939,7 +939,7 @@ func TestNhanGiaBiVoHieu(t *testing.T) {
 	}
 }
 
-func TestCauHoiDai(t *testing.T) {
+func TestQuestionDai(t *testing.T) {
 	q := strings.Repeat("ệ", maxQuestionBytes/3) + strings.Repeat("a", maxQuestionBytes%3)
 	e := newEnv(t, chatOK("x"), statuses(), nil)
 	if c := e.post(e.body(map[string]any{"question": q})); c != http.StatusAccepted {
@@ -966,7 +966,7 @@ func TestCauHoiDai(t *testing.T) {
 	}
 }
 
-func TestTranChongTrung(t *testing.T) {
+func TestCapDedup(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), nil)
 	e.b.seenMax = 2
 	e.post(e.body(map[string]any{"request_id": "a", "expires_at": time.Now().Add(300 * time.Millisecond).Format(time.RFC3339Nano)}))
@@ -986,7 +986,7 @@ func TestTranChongTrung(t *testing.T) {
 	}
 }
 
-func TestMessageIDChiLogSauKiem(t *testing.T) {
+func TestMessageIDOnlyLogAfterCheck(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), nil)
 	if c := e.post(e.body(map[string]any{"message_id": "id-gia\nlevel=ERROR msg=gia"})); c != http.StatusBadRequest {
 		t.Fatalf("message_id sai → %d, muốn 400", c)
@@ -1009,7 +1009,7 @@ func TestLichSuTranByte(t *testing.T) {
 	}
 }
 
-func TestJSONKhongThoatHTML(t *testing.T) {
+func TestJSONNoThoatHTML(t *testing.T) {
 	const s = "a < b && c > d"
 	for _, mode := range []string{"llm", "eais"} {
 		e := newEnv(t, func(_ int, w http.ResponseWriter, _ *http.Request) {
@@ -1023,7 +1023,7 @@ func TestJSONKhongThoatHTML(t *testing.T) {
 	}
 }
 
-func TestTatEmChoShutdown(t *testing.T) {
+func TestOffEmForShutdown(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), nil)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -1054,7 +1054,7 @@ func TestTatEmChoShutdown(t *testing.T) {
 	}
 }
 
-func TestLoiMangThuLai(t *testing.T) {
+func TestErrorArrayRetry(t *testing.T) {
 	cut := func(w http.ResponseWriter) {
 		if c, _, err := w.(http.Hijacker).Hijack(); err == nil {
 			c.Close()
@@ -1078,7 +1078,7 @@ func TestLoiMangThuLai(t *testing.T) {
 	}
 }
 
-func TestKhongLuuLichSuKhiCallbackHong(t *testing.T) {
+func TestNoSaveHistoryWhenCallbackHong(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(400), nil)
 	e.post(e.body(nil))
 	e.b.wg.Wait()
@@ -1087,7 +1087,7 @@ func TestKhongLuuLichSuKhiCallbackHong(t *testing.T) {
 	}
 }
 
-func TestReserveChuaChoCallback(t *testing.T) {
+func TestReserveNotYetForCallback(t *testing.T) {
 	e := newEnv(t, func(_ int, _ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }, statuses(), nil)
 	e.b.reserve = 300 * time.Millisecond
 	e.post(e.body(map[string]any{"expires_at": time.Now().Add(700 * time.Millisecond).Format(time.RFC3339Nano)}))
@@ -1181,7 +1181,7 @@ func TestCallback429LienTiepNghiLui(t *testing.T) {
 	}
 }
 
-func TestCallback429RetryAfterCoTran(t *testing.T) {
+func TestCallback429RetryAfterWithCap(t *testing.T) {
 	e := newEnv(t, chatOK("x"), func(n int, w http.ResponseWriter, _ *http.Request) {
 		if n == 1 {
 			w.Header().Set("Retry-After", "3000")
@@ -1196,7 +1196,7 @@ func TestCallback429RetryAfterCoTran(t *testing.T) {
 	}
 }
 
-func TestCallbackTreoBiHuyKhiHetHan(t *testing.T) {
+func TestCallbackTreoIsCancelWhenExhaustedHan(t *testing.T) {
 	e := newEnv(t, chatOK("x"), func(_ int, _ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }, nil)
 	start := time.Now()
 	e.post(e.body(map[string]any{"expires_at": time.Now().Add(500 * time.Millisecond).Format(time.RFC3339Nano)}))
@@ -1220,7 +1220,7 @@ func TestRetryAfter(t *testing.T) {
 	}
 }
 
-func TestTatKhiConViecTrongHangDoi(t *testing.T) {
+func TestOffWhenChildViecInQueue(t *testing.T) {
 	e := newEnv(t, func(_ int, _ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }, statuses(), map[string]string{"MAX_INFLIGHT": "1"})
 	e.post(e.body(map[string]any{"request_id": "a"}))
 	waitFor(t, "worker lấy việc 1", func() bool { return e.up.hits() == 1 })
@@ -1241,7 +1241,7 @@ func TestTatKhiConViecTrongHangDoi(t *testing.T) {
 	}
 }
 
-func TestTranGuiCallback(t *testing.T) {
+func TestCapSendCallback(t *testing.T) {
 	var up atomic.Bool
 	e := newEnv(t, chatOK("x"), func(_ int, w http.ResponseWriter, _ *http.Request) {
 		if !up.Load() {
@@ -1266,7 +1266,7 @@ func TestTranGuiCallback(t *testing.T) {
 	}
 }
 
-func TestSauDrainKhongNhanViec(t *testing.T) {
+func TestAfterDrainRejectsViec(t *testing.T) {
 	release := make(chan struct{})
 	e := newEnv(t, func(n int, w http.ResponseWriter, r *http.Request) { <-release; chatOK("x")(n, w, r) }, statuses(), nil)
 	e.post(e.body(map[string]any{"request_id": "a"}))
@@ -1283,7 +1283,7 @@ func TestSauDrainKhongNhanViec(t *testing.T) {
 	}
 }
 
-func TestCallbackThuLanCuoiTruocHan(t *testing.T) {
+func TestCallbackManualLaneEndBeforeHan(t *testing.T) {
 	for _, first := range []func(http.ResponseWriter){
 		func(w http.ResponseWriter) { w.WriteHeader(503) },
 		func(w http.ResponseWriter) { w.Header().Set("Retry-After", "30"); w.WriteHeader(429) },
@@ -1358,7 +1358,7 @@ func TestDinhTuyenTheoPhong(t *testing.T) {
 	}
 }
 
-func TestPhongEAISLoiKhongRoiVeModel(t *testing.T) {
+func TestDeptEAISErrorNoRoiSideModel(t *testing.T) {
 	for name, reply := range map[string]func(int, http.ResponseWriter, *http.Request){
 		"500":                 statuses(500),
 		"401":                 statuses(401),
@@ -1386,7 +1386,7 @@ func TestPhongEAISLoiKhongRoiVeModel(t *testing.T) {
 	}
 }
 
-func TestPhongEAISSoKhongDauVanDiEAIS(t *testing.T) {
+func TestDeptEAISNumberUnaccentedStillDiEAIS(t *testing.T) {
 	for _, room := range []string{"02", "002"} {
 		ea := newRecorder(t, eaisOK("đáp kho"))
 		e := newEnv(t, chatOK("đáp model"), statuses(), map[string]string{"EAIS_ROOMS": "2", "EAIS_URL": ea.srv.URL})
@@ -1446,7 +1446,7 @@ func TestCauHinhPhongEAIS(t *testing.T) {
 	}
 }
 
-func TestLLMProviderTuyChon(t *testing.T) {
+func TestLLMProviderOption(t *testing.T) {
 	e := newEnv(t, chatOK("x"), statuses(), map[string]string{"LLM_PROVIDER": "acc_a"})
 	e.post(e.body(nil))
 	e.b.wg.Wait()

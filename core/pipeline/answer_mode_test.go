@@ -69,7 +69,7 @@ func vetCua(out Outcome) string {
 
 const doanNghiPhep = "Nghỉ phép: xin phép 5 ngày làm việc trước khi nghỉ."
 
-func TestCheDoMacDinhYNhuCu(t *testing.T) {
+func TestModeDefaultYNhuLegacy(t *testing.T) {
 	a, req, calls := cheDoAsk(t, false, []contracts.Claim{{Text: "Xin phép trước 5 ngày làm việc."}}, doanNghiPhep)
 	out := hoiSoTay(t, a, "nhan-vien", "c1", "Theo quy trình, nghỉ phép báo trước bao lâu?")
 	if r := out.Response; r.Outcome != contracts.OutcomeResolved || r.Answer != "Theo Tài liệu mẫu: Xin phép trước 5 ngày làm việc." || req.Expert || req.Role != "" {
@@ -84,7 +84,7 @@ func TestCheDoMacDinhYNhuCu(t *testing.T) {
 	}
 }
 
-func TestCheDoMoiYCoKieu(t *testing.T) {
+func TestModePerClaimTyped(t *testing.T) {
 	nghe := yNghe("Khuấy đều giúp các chất phân tán đồng nhất trước khi tạo màng.")
 	nghe.EvidenceIDs = []string{"DOAN-B#1"}
 	y := []contracts.Claim{yBC("Chất nền chiếm 20 % theo bảng thành phần."), nghe}
@@ -108,7 +108,7 @@ func TestCheDoMoiYCoKieu(t *testing.T) {
 	}
 }
 
-func TestCheDoMoiKienThucNgheCoSoChanCaCau(t *testing.T) {
+func TestModeEachExpertKnowledgeWithNumberBlocksWholeSentence(t *testing.T) {
 	for _, nghe := range []string{"Nên báo trước 10 ngày cho chắc.", "Nên báo trước hai tuần cho chắc.", "Nên báo trước nửa tháng cho chắc."} {
 		y := []contracts.Claim{yBC("Xin phép trước 5 ngày làm việc."), yNghe(nghe)}
 		a, _, _ := cheDoAsk(t, true, y, doanNghiPhep)
@@ -128,7 +128,7 @@ func codesOf(v []contracts.Violation) string {
 	return strings.Join(out, " ")
 }
 
-func TestCheDoMoiKhongBangChung(t *testing.T) {
+func TestModeEachNoEvidence(t *testing.T) {
 	const hoi = "Theo quy trình, vì sao mẫu bị rỗ bề mặt?"
 	a, req, _ := cheDoAsk(t, true, []contracts.Claim{yNghe("Rỗ thường do bọt khí chưa thoát kịp trước khi màng khô.")})
 	out := hoiSoTay(t, a, "nhan-vien", "c1", hoi)
@@ -172,7 +172,7 @@ func TestCheDoMoiKhongBangChung(t *testing.T) {
 	}
 }
 
-func TestCheDoMoiCauHoiMangSo(t *testing.T) {
+func TestModeEachQuestionArrayNumber(t *testing.T) {
 	const hoiNguong = "Theo quy trình, phòng mình tầm 30 độ thì ngưỡng tối thiểu là bao nhiêu?"
 	const doanNguong = "Ngưỡng tối thiểu của mẫu là 47 độ. Hệ số an toàn 2."
 	for _, c := range []struct {
@@ -254,7 +254,7 @@ func TestCheDoMoiCauHoiMangSo(t *testing.T) {
 	}
 }
 
-func TestCheDoMoiLichSuMangSo(t *testing.T) {
+func TestModeEachHistoryArrayNumber(t *testing.T) {
 	const noi = "Theo quy trình, mức đó có đúng không?"
 	a, req, calls := cheDoAsk(t, true, []contracts.Claim{yNghe("Đúng vậy, mức đó là chuẩn.")})
 	a.Deps.History = NewMemoryHistory(5)
@@ -298,7 +298,7 @@ func (lichSuLoi) Recent(context.Context, contracts.TenantID, string, string, int
 }
 func (lichSuLoi) Append(context.Context, contracts.TenantID, string, string, Turn) error { return nil }
 
-func TestCheDoMoiCaAmQuaLuong(t *testing.T) {
+func TestModeEachNegativeViaQuantity(t *testing.T) {
 	const hoiNguong = "Theo quy trình, ngưỡng tối thiểu của mẫu là bao nhiêu?"
 	const bang = "| STT | Thành phần | % |\n|---|---|---|\n| 1 | Chất nền | 87 |\n| 2 | Chất phụ | 0.6 |"
 	for _, c := range []struct {
@@ -327,7 +327,7 @@ func TestCheDoMoiCaAmQuaLuong(t *testing.T) {
 	}
 }
 
-func TestLoiDanPackVaoVet(t *testing.T) {
+func TestErrorDanPackVaoTrace(t *testing.T) {
 	a, req, _ := cheDoAsk(t, false, []contracts.Claim{{Text: "Xin phép trước 5 ngày làm việc."}}, doanNghiPhep)
 	a.RT.Meta.AnswerPrompt = "loi_dan_s8.yaml"
 	a.RT.Meta.Prompt = &meta.AnswerPrompt{Version: "v-thu-2", EffectiveFrom: "2026-11-04", Role: "Bạn là đồng nghiệp giỏi nghề."}

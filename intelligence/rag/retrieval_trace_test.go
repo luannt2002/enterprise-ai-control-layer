@@ -10,7 +10,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-func TestVetTruyXuat(t *testing.T) {
+func TestRetrievalTraceReport(t *testing.T) {
 	hoi := func(ix *MemoryIndex, pr contracts.Principal, q string) ([]contracts.Evidence, contracts.RetrievalReport) {
 		t.Helper()
 		var rep contracts.RetrievalReport

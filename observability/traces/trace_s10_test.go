@@ -17,7 +17,7 @@ func deliveredLine(answer string) string {
 
 var hashIn = regexp.MustCompile(`băm ([0-9a-f]{12})`)
 
-func TestVetS10XuatDauVanTayCauGiaoRouteSoLieu(t *testing.T) {
+func TestTraceS10ExportStartStillTayQueryGiaoRouteMetrics(t *testing.T) {
 	turn := realTurn(t, realAsk(t), person("director", ""), "EX-03 hôm nay được cấp bao nhiêu lít dầu?")
 	ans := turn.Response.Answer
 	steps := traces.NewRecord(turn).Steps
@@ -38,7 +38,7 @@ func TestVetS10XuatDauVanTayCauGiaoRouteSoLieu(t *testing.T) {
 	}
 }
 
-func TestVetS10XuatDauVanTayCauGiaoRouteTriThuc(t *testing.T) {
+func TestTraceS10ExportStartStillTayQueryGiaoRouteKnowledge(t *testing.T) {
 	turn := realTurn(t, realAsk(t), person("director", ""), "Quy trình xử lý chênh lệch nhiên liệu là gì?")
 	ans := turn.Response.Answer
 	steps := traces.NewRecord(turn).Steps
@@ -52,7 +52,7 @@ func TestVetS10XuatDauVanTayCauGiaoRouteTriThuc(t *testing.T) {
 	}
 }
 
-func TestVetS10XuatDauVanTayCauGiaoMauCauVaHybrid(t *testing.T) {
+func TestTraceS10ExportStartStillTayQueryGiaoTemplateAndHybrid(t *testing.T) {
 	a := realAsk(t)
 
 	for _, c := range []struct {
@@ -89,7 +89,7 @@ func TestVetS10XuatDauVanTayCauGiaoMauCauVaHybrid(t *testing.T) {
 	}
 }
 
-func TestVetS10BanNhapBiLoaiThiCauGiaoLaMauThayThe(t *testing.T) {
+func TestTraceS10DraftDroppedThenQueryGiaoIsPatternThayToken(t *testing.T) {
 	a := realAsk(t)
 	a.Deps.Model = unboundModel{}
 	turn := realTurn(t, a, person("director", ""), "Quy trình xử lý chênh lệch nhiên liệu là gì?")

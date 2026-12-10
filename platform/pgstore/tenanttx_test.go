@@ -49,7 +49,7 @@ func gucOf(t *testing.T, s *Store) string {
 	return *v
 }
 
-func TestBeginTenantTxDatGUCVaKhongRoSangGiaoDichSau(t *testing.T) {
+func TestBeginTenantTxDatGUCAndNoRoSangGiaoDichAfter(t *testing.T) {
 	s := openForTx(t, 1)
 	a, b := contracts.TenantID("k2-guc-a"), contracts.TenantID("k2-guc-b")
 	for i, c := range []struct {
@@ -84,7 +84,7 @@ func TestBeginTenantTxDatGUCVaKhongRoSangGiaoDichSau(t *testing.T) {
 	}
 }
 
-func TestBeginTenantTxTuChoiKhiThieuTenant(t *testing.T) {
+func TestBeginTenantTxRejectWhenMissingTenant(t *testing.T) {
 	s := openForTx(t, 1)
 	for name, ctx := range map[string]context.Context{
 		"không tenant":         context.Background(),
@@ -111,7 +111,7 @@ func TestBeginTenantTxTuChoiKhiThieuTenant(t *testing.T) {
 	}
 }
 
-func TestBeginTenantTxLoiCommitKhongBiGomVaoInfra(t *testing.T) {
+func TestBeginTenantTxErrorCommitNoIsGroupVaoInfra(t *testing.T) {
 	s := openForTx(t, 1)
 	ctx := contracts.WithTenant(context.Background(), "k2-guc-a")
 	tx, err := s.BeginTenantTx(ctx)
@@ -137,7 +137,7 @@ func TestBeginTenantTxLoiCommitKhongBiGomVaoInfra(t *testing.T) {
 	}
 }
 
-func TestBeginTenantTxLoiMoGiaoDichCoNhanHaTang(t *testing.T) {
+func TestBeginTenantTxErrorOpenGiaoDichWithLabelInfra(t *testing.T) {
 	s := openForTx(t, 1)
 	s.Close()
 	ctx := contracts.WithTenant(context.Background(), "k2-guc-a")

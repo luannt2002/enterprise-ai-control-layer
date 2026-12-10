@@ -28,7 +28,7 @@ func (r *xepGhi) Rerank(_ context.Context, _ string, docs []string) ([]float64, 
 	return out, nil
 }
 
-func TestNhungKhongGuiBanNhap(t *testing.T) {
+func TestEmbedTextsExcludesDrafts(t *testing.T) {
 	const canary = "CANARY-7F3"
 	ks := []string{"ks"}
 	docs := []Document{

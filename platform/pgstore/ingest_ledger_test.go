@@ -38,7 +38,7 @@ func liveValue(t *testing.T, s *pgstore.Store, tenant contracts.TenantID) string
 	return fs[0].Value.Number
 }
 
-func TestLoadRecordsGhiVaDocLai(t *testing.T) {
+func TestLoadRecordsWriteAndReplay(t *testing.T) {
 	s, _, _ := open(t)
 	a := uniq("ta")
 	ctx := contracts.WithTenant(context.Background(), a)
@@ -63,7 +63,7 @@ func TestLoadRecordsGhiVaDocLai(t *testing.T) {
 	}
 }
 
-func TestLoadRecordsChuaNapVaNapKhongPhienBan(t *testing.T) {
+func TestLoadRecordsNotYetIngestAndIngestNoVersion(t *testing.T) {
 	s, _, _ := open(t)
 	a := uniq("ta")
 	ctx := contracts.WithTenant(context.Background(), a)
@@ -83,7 +83,7 @@ func TestLoadRecordsChuaNapVaNapKhongPhienBan(t *testing.T) {
 	}
 }
 
-func TestLoadWithVersionTuChoiPhienBanSai(t *testing.T) {
+func TestLoadWithVersionRejectVersionInvalid(t *testing.T) {
 	s := &pgstore.Store{}
 	ctx := contracts.WithTenant(context.Background(), uniq("ta"))
 	for name, info := range map[string]pgstore.LoadInfo{
@@ -99,7 +99,7 @@ func TestLoadWithVersionTuChoiPhienBanSai(t *testing.T) {
 	}
 }
 
-func TestLoadRecordsCungGiaoDichVoiDuLieu(t *testing.T) {
+func TestLoadRecordsSameGiaoDichWithData(t *testing.T) {
 	s, admin, _ := open(t)
 	a := uniq("ta")
 	ctx := contracts.WithTenant(context.Background(), a)
@@ -147,7 +147,7 @@ func TestLoadRecordsCungGiaoDichVoiDuLieu(t *testing.T) {
 	intact("hỏng ở dòng sổ")
 }
 
-func TestLoadRecordsNapChongNhauKhopDuLieu(t *testing.T) {
+func TestLoadRecordsOverlappingIngestMatchesData(t *testing.T) {
 	s, admin, _ := open(t)
 	a := uniq("ta")
 	const writers = 8
@@ -188,7 +188,7 @@ func TestLoadRecordsNapChongNhauKhopDuLieu(t *testing.T) {
 	}
 }
 
-func TestLoadRecordsMoiNhatTheoThuTuCommit(t *testing.T) {
+func TestLoadRecordsEachNhatByOrderCommit(t *testing.T) {
 	s, admin, app := open(t)
 	a := uniq("ta")
 	ctx := context.Background()
@@ -251,7 +251,7 @@ func TestLoadRecordsMoiNhatTheoThuTuCommit(t *testing.T) {
 	}
 }
 
-func TestLoadRecordsTenantChoPhepVaTuChoi(t *testing.T) {
+func TestLoadRecordsTenantForPhepAndReject(t *testing.T) {
 	s, admin, app := open(t)
 	a, b := uniq("ta"), uniq("tb")
 	if err := loadV(s, a, 11); err != nil {
@@ -316,7 +316,7 @@ func TestLoadRecordsTenantChoPhepVaTuChoi(t *testing.T) {
 	}
 }
 
-func TestLoadRecordsRangBuocDB(t *testing.T) {
+func TestLoadRecordsRangStepDB(t *testing.T) {
 	_, admin, _ := open(t)
 	ctx := context.Background()
 	conn := connect(t, admin)
@@ -391,7 +391,7 @@ func TestLoadRecordsMigration0006(t *testing.T) {
 	}
 }
 
-func TestReadySoNap(t *testing.T) {
+func TestReadyNumberIngest(t *testing.T) {
 	_, admin, app := open(t)
 	fa, fp := freshDB(t, admin, app)
 	ctx := context.Background()

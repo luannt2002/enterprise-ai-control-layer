@@ -80,7 +80,7 @@ func dongPDF(t *testing.T, text string, rules []HeadingRule) []string {
 	return out
 }
 
-func TestChuPDFNoiDongGay(t *testing.T) {
+func TestPDFTextJoinsBrokenLines(t *testing.T) {
 	luat := []HeadingRule{{Mau: "^Chương", Cap: 1}, {Mau: "^Mục", Cap: 2}, {Mau: "^Điều", Cap: 3}}
 	got := dongPDF(t, pdfTT26, luat)
 	for _, want := range []string{
@@ -115,7 +115,7 @@ func TestChuPDFNoiDongGay(t *testing.T) {
 	}
 }
 
-func TestChuPDFBangVaDauTrang(t *testing.T) {
+func TestPDFTextPreservesTablesAndHeaders(t *testing.T) {
 	got := dongPDF(t, pdfTHA, nil)
 	for _, want := range []string{
 		"Bảng 1. Các ngưỡng chẩn đoán tăng huyết áp theo từng cách đo",
@@ -141,7 +141,7 @@ func TestChuPDFBangVaDauTrang(t *testing.T) {
 	}
 }
 
-func TestChuPDFChiApChoPDF(t *testing.T) {
+func TestPDFCleanupAppliesOnlyToPDF(t *testing.T) {
 	dir := t.TempDir()
 	for _, f := range []string{"tt26.pdf", "tt26-txt.txt"} {
 		if err := os.WriteFile(filepath.Join(dir, f), []byte("Thông tư 26/2025/TT-BTP\n"+pdfTT26), 0o644); err != nil {
@@ -167,7 +167,7 @@ func TestChuPDFChiApChoPDF(t *testing.T) {
 	}
 }
 
-func TestChuPDFSoTrangPhaiThanhDay(t *testing.T) {
+func TestPDFPageNumbersRequireSequence(t *testing.T) {
 	text := "Bảng 2. Định mức nhiên liệu\nMáy xúc EX-03, định mức lít mỗi ca:\n                         150\n" +
 		"\fGhi chú: định mức trên áp dụng từ quý 3.\nMáy ủi DZ-01, định mức lít mỗi ca:\n                         95\n"
 	out, bo := pdfClean(text, nil)

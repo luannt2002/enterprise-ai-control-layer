@@ -2,6 +2,7 @@ package sourceoftruth
 
 import (
 	"fmt"
+	"math/big"
 	"slices"
 	"sort"
 	"strings"
@@ -28,6 +29,8 @@ type MetricDef struct {
 	Min          string         `yaml:"min"`
 	Max          string         `yaml:"max"`
 	authBySource map[string]int `yaml:"-"`
+	minRat       *big.Rat       `yaml:"-"`
+	maxRat       *big.Rat       `yaml:"-"`
 }
 
 type SourceRank struct {
@@ -71,6 +74,16 @@ func Compile(metrics []MetricDef, derived []DerivedDef, unitKnown func(string) b
 		metricIDs:    make([]string, 0, len(metrics)),
 	}
 
+	compileMetrics(c, metrics, unitKnown, fail)
+	compileDerived(c, derived, fail)
+
+	if len(errs) > 0 {
+		return nil, fmt.Errorf("metrics không hợp lệ:\n  - %s", strings.Join(errs, "\n  - "))
+	}
+	return c, nil
+}
+
+func compileMetrics(c *Catalog, metrics []MetricDef, unitKnown func(string) bool, fail func(string, ...any)) {
 	for _, m := range metrics {
 		if m.ID == "" {
 			fail("chỉ số thiếu id: %+v", m)
@@ -91,37 +104,58 @@ func Compile(metrics []MetricDef, derived []DerivedDef, unitKnown func(string) b
 		if len(m.Sources) == 0 {
 			fail("chỉ số %s không có nguồn nào", m.ID)
 		}
-		m.authBySource = make(map[string]int, len(m.Sources))
-		labels := make(map[string]string, len(m.Sources))
-		for _, s := range m.Sources {
-			if s.Type == "" || s.Authority < 1 {
-				fail("chỉ số %s: nguồn %+v thiếu type hoặc authority < 1", m.ID, s)
-			}
-			if _, dup := m.authBySource[s.Type]; dup {
-				fail("chỉ số %s: nguồn %s khai báo hai lần", m.ID, s.Type)
-			}
-			m.authBySource[s.Type] = s.Authority
-			if s.Label != "" {
-				labels[s.Type] = s.Label
-			}
-		}
-		if m.Tolerance == "" {
-			m.Tolerance = "0"
-		}
-		for _, field := range []struct{ name, val string }{{"tolerance", m.Tolerance}, {"min", m.Min}, {"max", m.Max}} {
-			if field.val == "" {
-				continue
-			}
-			if _, ok := decimal.Parse(field.val); !ok {
-				fail("chỉ số %s: %s %q không phải số", m.ID, field.name, field.val)
-			}
-		}
+		labels := compileMetricSources(&m, fail)
+		parseMetricBounds(&m, fail)
+
 		c.metrics[m.ID] = m
 		c.sourceLabels[m.ID] = labels
 		c.metricIDs = append(c.metricIDs, m.ID)
 	}
 	sort.Strings(c.metricIDs)
+}
 
+func compileMetricSources(m *MetricDef, fail func(string, ...any)) map[string]string {
+	m.authBySource = make(map[string]int, len(m.Sources))
+	labels := make(map[string]string, len(m.Sources))
+	for _, s := range m.Sources {
+		if s.Type == "" || s.Authority < 1 {
+			fail("chỉ số %s: nguồn %+v thiếu type hoặc authority < 1", m.ID, s)
+		}
+		if _, dup := m.authBySource[s.Type]; dup {
+			fail("chỉ số %s: nguồn %s khai báo hai lần", m.ID, s.Type)
+		}
+		m.authBySource[s.Type] = s.Authority
+		if s.Label != "" {
+			labels[s.Type] = s.Label
+		}
+	}
+	return labels
+}
+
+func parseMetricBounds(m *MetricDef, fail func(string, ...any)) {
+	if m.Tolerance == "" {
+		m.Tolerance = "0"
+	}
+	if _, ok := decimal.Parse(m.Tolerance); !ok {
+		fail("chỉ số %s: tolerance %q không phải số", m.ID, m.Tolerance)
+	}
+	if m.Min != "" {
+		r, ok := decimal.Parse(m.Min)
+		if !ok {
+			fail("chỉ số %s: min %q không phải số", m.ID, m.Min)
+		}
+		m.minRat = r
+	}
+	if m.Max != "" {
+		r, ok := decimal.Parse(m.Max)
+		if !ok {
+			fail("chỉ số %s: max %q không phải số", m.ID, m.Max)
+		}
+		m.maxRat = r
+	}
+}
+
+func compileDerived(c *Catalog, derived []DerivedDef, fail func(string, ...any)) {
 	for _, d := range derived {
 		l, okL := c.metrics[d.Left]
 		r, okR := c.metrics[d.Right]
@@ -137,21 +171,31 @@ func Compile(metrics []MetricDef, derived []DerivedDef, unitKnown func(string) b
 		}
 		c.derived[d.ID] = d
 	}
-
-	if len(errs) > 0 {
-		return nil, fmt.Errorf("metrics không hợp lệ:\n  - %s", strings.Join(errs, "\n  - "))
-	}
-	return c, nil
 }
 
 func (d MetricDef) InRange(n string) error {
+	if d.Min == "" && d.Max == "" {
+		return nil
+	}
+	val, ok := decimal.Parse(n)
+	if !ok {
+		return fmt.Errorf("giá trị %q không phải số của %s", n, d.ID)
+	}
 	if d.Min != "" {
-		if c, err := decimal.Cmp(n, d.Min); err != nil || c < 0 {
+		minR := d.minRat
+		if minR == nil {
+			minR, _ = decimal.Parse(d.Min)
+		}
+		if minR == nil || val.Cmp(minR) < 0 {
 			return fmt.Errorf("giá trị %s dưới miền %s của %s", n, d.Min, d.ID)
 		}
 	}
 	if d.Max != "" {
-		if c, err := decimal.Cmp(n, d.Max); err != nil || c > 0 {
+		maxR := d.maxRat
+		if maxR == nil {
+			maxR, _ = decimal.Parse(d.Max)
+		}
+		if maxR == nil || val.Cmp(maxR) > 0 {
 			return fmt.Errorf("giá trị %s vượt miền %s của %s", n, d.Max, d.ID)
 		}
 	}

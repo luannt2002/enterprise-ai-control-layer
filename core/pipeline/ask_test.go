@@ -11,7 +11,7 @@ func askWithTemplates(t map[string]string) *Ask {
 	return &Ask{RT: &tenant.Runtime{Templates: t}}
 }
 
-func TestFragmentGiaTriChuaBienKhongBiThay(t *testing.T) {
+func TestFragmentValueContainsPlaceholderUnchanged(t *testing.T) {
 	a := askWithTemplates(map[string]string{"knowledge_answer": " Trích ({title}): {procedure}"})
 	vars := map[string]string{"title": "SOP-1", "procedure": "Lập biên bản {title} trong vòng 24 giờ."}
 	want := " Trích (SOP-1): Lập biên bản {title} trong vòng 24 giờ."
@@ -24,7 +24,7 @@ func TestFragmentGiaTriChuaBienKhongBiThay(t *testing.T) {
 	}
 }
 
-func TestFragmentKhongGhepSoQuaBienMau(t *testing.T) {
+func TestFragmentDoesNotMergeNumbersViaTemplateBoundary(t *testing.T) {
 	a := askWithTemplates(map[string]string{"knowledge_answer": "{procedure}"})
 	got := a.fragment("knowledge_answer", map[string]string{"procedure": "bước 3{reason}850 lưu biên bản"})
 	if strings.Contains(got, "3850") {

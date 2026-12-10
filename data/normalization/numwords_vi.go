@@ -70,7 +70,7 @@ func lookupNumberWord(word string) (viNumWord, bool) {
 	if v, ok := viNumberWords[w]; ok {
 		return v, true
 	}
-	if !hasDiacritic(w) {
+	if !HasDiacritic(w) {
 		if v, ok := viNumberWords[Fold(w)]; ok {
 			return v, true
 		}
@@ -129,17 +129,17 @@ func runStart(toks []token, i int) int {
 func typedConsistently(toks []token, i, n int) bool {
 	folded := func(t token) bool {
 		_, exact := viNumberBase[strings.ToLower(t.text)]
-		return t.kind == tokWord && !exact && !hasDiacritic(t.text)
+		return t.kind == tokWord && !exact && !HasDiacritic(t.text)
 	}
 	accentedAt := func(k, step int) bool {
 		if k >= 0 && k < len(toks) && toks[k].kind == tokSpace {
 			k += step
 		}
-		return k >= 0 && k < len(toks) && toks[k].kind == tokWord && hasDiacritic(toks[k].text)
+		return k >= 0 && k < len(toks) && toks[k].kind == tokWord && HasDiacritic(toks[k].text)
 	}
 	var accented, plain bool
 	for _, t := range toks[i:n] {
-		accented = accented || (t.kind == tokWord && hasDiacritic(t.text))
+		accented = accented || (t.kind == tokWord && HasDiacritic(t.text))
 		plain = plain || folded(t)
 	}
 	switch {

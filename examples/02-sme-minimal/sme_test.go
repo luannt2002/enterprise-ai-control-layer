@@ -46,7 +46,7 @@ func nguoi(vai, phamVi string) contracts.Principal {
 	return pr
 }
 
-func TestNapDuLieuSME(t *testing.T) {
+func TestIngestDataSME(t *testing.T) {
 	_, res := napVaHoi(t)
 	if len(res.Observations) != 8 || len(res.Quarantined) != 1 {
 		t.Fatalf("quan sát %d, cách ly %d; muốn 8 và 1", len(res.Observations), len(res.Quarantined))

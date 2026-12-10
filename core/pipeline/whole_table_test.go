@@ -9,7 +9,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-func TestKnowledgeCaBangS9ThaySoCuaHangKhongCham(t *testing.T) {
+func TestKnowledgeWholeTableS9ThayNumberOfRowUnscored(t *testing.T) {
 	a, _ := soTayAsk(t)
 	a.RT.Meta.WholeTables = true
 	a.Deps.Knowledge = rag.NewMemoryIndex(a.RT.Meta.Tenant, []rag.Document{{ID: "QD-PHU-CAP", Tenant: a.RT.Meta.Tenant, Version: 1,
@@ -26,7 +26,7 @@ func TestKnowledgeCaBangS9ThaySoCuaHangKhongCham(t *testing.T) {
 	}
 }
 
-func TestKnowledgeKhongCaBangKhiPackTat(t *testing.T) {
+func TestKnowledgeNoWholeTableWhenPackDisabled(t *testing.T) {
 	a, _ := soTayAsk(t)
 	a.Deps.Knowledge = rag.NewMemoryIndex(a.RT.Meta.Tenant, []rag.Document{{ID: "QD-PHU-CAP", Tenant: a.RT.Meta.Tenant, Version: 1,
 		Status: rag.StatusApproved, Title: "Quy định phụ cấp công tác", ACL: []string{"nhan-vien"},

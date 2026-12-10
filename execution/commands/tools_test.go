@@ -45,7 +45,7 @@ func packWith(t *testing.T, toolsYAML string) string {
 	return dir
 }
 
-func TestLoadToolsPackGiaHopLe(t *testing.T) {
+func TestLoadToolsValidMockPack(t *testing.T) {
 	pol, cat := loadFakePack(t)
 	tools, err := LoadTools(filepath.Join("testdata", "pack"), pol, cat)
 	if err != nil {
@@ -67,7 +67,7 @@ func TestLoadToolsPackGiaHopLe(t *testing.T) {
 	}
 }
 
-func TestLoadToolsLuatNap(t *testing.T) {
+func TestLoadToolsRuleIngest(t *testing.T) {
 	const head = "tools:\n  - name: open_discrepancy_ticket\n"
 	writerOnly := policy.Policy{Roles: map[string]policy.RoleDef{
 		"creator": {Capabilities: []string{"tickets.create", "metrics.read"}, Scope: "all"},
@@ -115,7 +115,7 @@ func TestLoadToolsLuatNap(t *testing.T) {
 	}
 }
 
-func TestLoadToolsThieuTep(t *testing.T) {
+func TestLoadToolsMissingFile(t *testing.T) {
 	pol, cat := loadFakePack(t)
 	tools, err := LoadTools(t.TempDir(), pol, cat)
 	if err != nil || tools == nil || len(tools.Names()) != 0 {
@@ -126,7 +126,7 @@ func TestLoadToolsThieuTep(t *testing.T) {
 	}
 }
 
-func TestLoadToolsMacDinh(t *testing.T) {
+func TestLoadToolsDefault(t *testing.T) {
 	pol, cat := loadFakePack(t)
 	tools, err := LoadTools(packWith(t, "tools:\n  - name: open_discrepancy_ticket\n    capability: tickets.create\n    metrics: [issue_vs_measured]\n"), pol, cat)
 	if err != nil {

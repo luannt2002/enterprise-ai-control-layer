@@ -7,7 +7,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-func TestS4CS02CumBaoNghiaKhongBiMienTruOan(t *testing.T) {
+func TestS4CS02CumBaoMeaningNoIsMienTruOan(t *testing.T) {
 	for q, note := range map[string]string{
 
 		"Nếu mưa to thì EX-03 dự báo dùng bao nhiêu dầu?": notForecast,
@@ -62,7 +62,7 @@ func hoiLaiKhongNhan(t *testing.T, q string) {
 	}
 }
 
-func TestS4CS02Vong2VeDieuKienDongOThi(t *testing.T) {
+func TestS4CS02Round2SideConditionLineCellThen(t *testing.T) {
 	for q, note := range map[string]string{
 		"Nếu được thì ghi nhận giúp em EX-03 hôm qua dùng 3782 L dầu nhé?": notWrite,
 		"Nếu tiện thì cập nhật EX-03 hôm qua dùng 3782 L dầu giúp em nhé?": notWrite,
@@ -82,7 +82,7 @@ func TestS4CS02Vong2VeDieuKienDongOThi(t *testing.T) {
 	answersIntent(t, "EX-03 hôm nay dùng bao nhiêu dầu, nếu dự báo mưa?", "fuel_consumed", "3.782")
 }
 
-func TestS4CS02Vong2PhuDinhLienTruoc(t *testing.T) {
+func TestS4CS02Round2SubTopLienBefore(t *testing.T) {
 	for _, q := range []string{
 		"Không biết dự báo EX-03 hôm qua dùng bao nhiêu dầu?",
 		"Em không rõ dự báo dầu EX-03 hôm qua là bao nhiêu?",
@@ -92,7 +92,7 @@ func TestS4CS02Vong2PhuDinhLienTruoc(t *testing.T) {
 	}
 }
 
-func TestS4CS02Vong2ChuNguTruocCumGhi(t *testing.T) {
+func TestS4CS02Round2TextNguBeforeCumWrite(t *testing.T) {
 	answersIntent(t, "Đồng hồ ghi nhận 3782 L dầu cho EX-03 hôm qua thì kho xuất bao nhiêu?", "fuel_issued", "Dầu kho xuất")
 	for _, q := range []string{
 		"Đồng hồ ghi nhận 3782 L dầu cho EX-03 hôm nay thì kho xuất bao nhiêu?",
@@ -104,7 +104,7 @@ func TestS4CS02Vong2ChuNguTruocCumGhi(t *testing.T) {
 	hoiLaiKhongNhan(t, "Đoàn kiểm tra kết luận EX-03 hôm nay dùng 3782 L dầu thì kho xuất bao nhiêu?")
 }
 
-func TestS4CS02Vong3LoiNhoVaMenhDeLichSu(t *testing.T) {
+func TestS4CS02Round3ErrorSmallAndClauseHistory(t *testing.T) {
 	for q, note := range map[string]string{
 		"Nhờ anh nhận xét định mức tiêu thụ 3782 L dầu hôm qua của EX-03.":  notEval,
 		"Giúp em nhận xét định mức tiêu thụ 3782 L dầu hôm qua của EX-03.":  notEval,
@@ -131,7 +131,7 @@ func TestS4CS02Vong3LoiNhoVaMenhDeLichSu(t *testing.T) {
 	}
 }
 
-func TestS4CS02KhoaLaHeTuCuaVeHoi(t *testing.T) {
+func TestS4CS02KeyIsHeFromOfSideHoi(t *testing.T) {
 	for _, q := range []string{
 		"Nếu mưa to dự báo dầu EX-03 hôm qua là bao nhiêu?",
 		"Nếu mưa to dự báo dầu EX-03 hôm nay là bao nhiêu?",
@@ -142,7 +142,7 @@ func TestS4CS02KhoaLaHeTuCuaVeHoi(t *testing.T) {
 	}
 }
 
-func TestS4CS02NoN8LaDongVeDieuKien(t *testing.T) {
+func TestS4CS02NoN8IsLineSideCondition(t *testing.T) {
 	t.Skip("nợ S4CS-02-N8 (LỌT): \"là\" không đóng vế điều kiện sau khi rút khỏi condition_close_markers lúc khoá S4CS-02 — xem ADR-0010")
 	for _, q := range []string{
 		"Hễ EX-03 dùng hết dầu là nhắc tôi, EX-03 hôm nay dùng bao nhiêu dầu?",

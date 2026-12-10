@@ -50,7 +50,7 @@ func TestBangMaLyDo(t *testing.T) {
 	}
 }
 
-func TestDoneVaLopLoi(t *testing.T) {
+func TestDoneAndLayerError(t *testing.T) {
 	if got := (Result{Status: StatusDone}).HTTPStatus(); got != http.StatusOK {
 		t.Errorf("DONE phải 200, được %d", got)
 	}
@@ -61,7 +61,7 @@ func TestDoneVaLopLoi(t *testing.T) {
 	}
 }
 
-func TestDetailKhongLoChiTietNoiBo(t *testing.T) {
+func TestDetailNoLeakOnlyTietNoiDrop(t *testing.T) {
 	banned := []string{"postgres", "pgx", "sql", "infra", "driver", "panic", "/home", ".go", "tenant_id"}
 	for code := range reasons {
 		for _, r := range []Result{resultFor(code), internalResult(StatusUnknown)} {
@@ -75,7 +75,7 @@ func TestDetailKhongLoChiTietNoiBo(t *testing.T) {
 	}
 }
 
-func TestRequestChiCoBonTruong(t *testing.T) {
+func TestRequestOnlyWithFourField(t *testing.T) {
 	rt := reflect.TypeOf(Request{})
 	var tags []string
 	for i := range rt.NumField() {

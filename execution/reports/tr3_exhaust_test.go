@@ -111,7 +111,7 @@ func exEvents(rs []Record) []exEvent {
 	return out
 }
 
-func TestR601_DuyetHetKhongGianBaBan(t *testing.T) {
+func TestR601_DuyetExhaustedNoGianThreeVersion(t *testing.T) {
 	if testing.Short() {
 		t.Skip("duyệt hết không gian trạng thái bỏ qua ở -short")
 	}

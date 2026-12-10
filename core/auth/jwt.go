@@ -78,27 +78,14 @@ func (s *HS256Signer) Sign(claims TokenClaims) (string, error) {
 }
 
 func (s *HS256Signer) Verify(token string) (TokenClaims, error) {
-	parts := strings.Split(token, ".")
-	if len(parts) != 3 {
+	headerPart, payloadPart, sigPart, ok := splitJWT(token)
+	if !ok {
 		return TokenClaims{}, fmt.Errorf("%w: định dạng jwt không hợp lệ", ErrUnauthenticated)
 	}
-	enc := base64.RawURLEncoding
-	hdrBytes, err := enc.DecodeString(parts[0])
-	if err != nil {
-		return TokenClaims{}, fmt.Errorf("%w: header jwt hỏng", ErrUnauthenticated)
+	if err := s.verifyHeaderAndSignature(headerPart, payloadPart, sigPart); err != nil {
+		return TokenClaims{}, err
 	}
-	var hdr jwtHeader
-	if err := json.Unmarshal(hdrBytes, &hdr); err != nil || hdr.Alg != jwtAlgHS256 {
-		return TokenClaims{}, fmt.Errorf("%w: thuật toán jwt không được chấp nhận", ErrUnauthenticated)
-	}
-	sigBytes, err := enc.DecodeString(parts[2])
-	if err != nil {
-		return TokenClaims{}, fmt.Errorf("%w: chữ ký jwt hỏng", ErrUnauthenticated)
-	}
-	if !hmac.Equal(sigBytes, s.mac(parts[0]+"."+parts[1])) {
-		return TokenClaims{}, fmt.Errorf("%w: chữ ký jwt không khớp", ErrUnauthenticated)
-	}
-	payBytes, err := enc.DecodeString(parts[1])
+	payBytes, err := base64.RawURLEncoding.DecodeString(payloadPart)
 	if err != nil {
 		return TokenClaims{}, fmt.Errorf("%w: payload jwt hỏng", ErrUnauthenticated)
 	}
@@ -106,19 +93,58 @@ func (s *HS256Signer) Verify(token string) (TokenClaims, error) {
 	if err := json.Unmarshal(payBytes, &claims); err != nil {
 		return TokenClaims{}, fmt.Errorf("%w: giải mã claims thất bại", ErrUnauthenticated)
 	}
-	if strings.TrimSpace(claims.SessionID) == "" {
-		return TokenClaims{}, fmt.Errorf("%w: token thiếu sid", ErrUnauthenticated)
-	}
-	if claims.ExpiresAt <= 0 {
-		return TokenClaims{}, fmt.Errorf("%w: token thiếu exp", ErrUnauthenticated)
-	}
-	if s.now().Unix() >= claims.ExpiresAt {
-		return TokenClaims{}, fmt.Errorf("%w: token đã hết hạn", ErrUnauthenticated)
-	}
-	if s.issuer != "" && claims.Issuer != s.issuer {
-		return TokenClaims{}, fmt.Errorf("%w: issuer không khớp", ErrUnauthenticated)
+	if err := s.validateClaims(claims); err != nil {
+		return TokenClaims{}, err
 	}
 	return claims, nil
+}
+
+func splitJWT(token string) (header, payload, sig string, ok bool) {
+	header, rest, ok := strings.Cut(token, ".")
+	if !ok {
+		return "", "", "", false
+	}
+	payload, sig, ok = strings.Cut(rest, ".")
+	if !ok || strings.Contains(sig, ".") {
+		return "", "", "", false
+	}
+	return header, payload, sig, true
+}
+
+func (s *HS256Signer) verifyHeaderAndSignature(headerPart, payloadPart, sigPart string) error {
+	enc := base64.RawURLEncoding
+	hdrBytes, err := enc.DecodeString(headerPart)
+	if err != nil {
+		return fmt.Errorf("%w: header jwt hỏng", ErrUnauthenticated)
+	}
+	var hdr jwtHeader
+	if err := json.Unmarshal(hdrBytes, &hdr); err != nil || hdr.Alg != jwtAlgHS256 {
+		return fmt.Errorf("%w: thuật toán jwt không được chấp nhận", ErrUnauthenticated)
+	}
+	sigBytes, err := enc.DecodeString(sigPart)
+	if err != nil {
+		return fmt.Errorf("%w: chữ ký jwt hỏng", ErrUnauthenticated)
+	}
+	if !hmac.Equal(sigBytes, s.mac(headerPart+"."+payloadPart)) {
+		return fmt.Errorf("%w: chữ ký jwt không khớp", ErrUnauthenticated)
+	}
+	return nil
+}
+
+func (s *HS256Signer) validateClaims(claims TokenClaims) error {
+	if strings.TrimSpace(claims.SessionID) == "" {
+		return fmt.Errorf("%w: token thiếu sid", ErrUnauthenticated)
+	}
+	if claims.ExpiresAt <= 0 {
+		return fmt.Errorf("%w: token thiếu exp", ErrUnauthenticated)
+	}
+	if s.now().Unix() >= claims.ExpiresAt {
+		return fmt.Errorf("%w: token đã hết hạn", ErrUnauthenticated)
+	}
+	if s.issuer != "" && claims.Issuer != s.issuer {
+		return fmt.Errorf("%w: issuer không khớp", ErrUnauthenticated)
+	}
+	return nil
 }
 
 func (s *HS256Signer) mac(signingInput string) []byte {

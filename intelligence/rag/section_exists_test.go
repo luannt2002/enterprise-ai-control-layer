@@ -9,7 +9,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-func TestMucKhongTonTai(t *testing.T) {
+func TestMissingSectionSilencesRetrieval(t *testing.T) {
 	docs := []Document{
 		{ID: "QC", Tenant: "t", Title: "Quy chế an toàn", ACL: []string{"ks"}, Body: thanQuyDinh + "\nTheo Điều 25 Luật An ninh mạng.\n## Lưu ý\nHồ sơ.\n## Lưu ý\nKhác."},
 		{ID: "MAT", Tenant: "t", Title: "Quy chế mật", ACL: []string{"giam-doc"}, Body: "## Chương IX\n#### Điều 99. Hồ sơ mật\n1. Lưu két sắt."},
@@ -85,7 +85,7 @@ func TestMucKhongTonTai(t *testing.T) {
 	}
 }
 
-func TestMucConKhongTonTai(t *testing.T) {
+func TestMissingSubsectionSilencesRetrieval(t *testing.T) {
 	than := "#### Điều 4. Phân loại thông tin\n" +
 		"Thông tin xử lý, lưu trữ thông qua hệ thống thông tin được phân loại theo thuộc tính bí mật như sau:\n" +
 		"1. Thông tin công cộng là thông tin được công khai cho tất cả các đối tượng mà không cần xác định danh tính, địa chỉ cụ thể của các đối tượng đó;\n" +

@@ -97,7 +97,7 @@ func evidenceIDs(s traces.Step) []string {
 	return ids
 }
 
-func TestNewRecordMoiKetCuc(t *testing.T) {
+func TestNewRecordEachKetCuc(t *testing.T) {
 	dir, eng := user("u-dir", "director", ""), user("u-eng", "site_engineer", "PRJ-A")
 	other := user("u-other", "director", "")
 	other.TenantID = tenantB
@@ -209,7 +209,7 @@ func TestNewRecordMoiKetCuc(t *testing.T) {
 	}
 }
 
-func TestNewRecordKhongLoPhanBietMayVaGiaTri(t *testing.T) {
+func TestNewRecordNoLeakPhanBietMachineAndValue(t *testing.T) {
 	pm := user("u-pm", "project_manager", "PRJ-A")
 	render := func(key string, n int) (string, traces.Record) {
 		w := newWorld(t)
@@ -239,7 +239,7 @@ func TestNewRecordKhongLoPhanBietMayVaGiaTri(t *testing.T) {
 	}
 }
 
-func TestNewRecordLoiHaTangCoNhanVaThongDiepDaLamSach(t *testing.T) {
+func TestNewRecordErrorInfraWithLabelAndThongDiepAlreadyLamSach(t *testing.T) {
 	w := newWorld(t)
 	pr := user("u-dir", "director", "")
 	w.probe.f1 = 1

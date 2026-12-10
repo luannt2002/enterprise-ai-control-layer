@@ -38,7 +38,7 @@ func rawBodies(t *testing.T, reply func(body map[string]any) (int, string)) (*ht
 	return srv, &got
 }
 
-func TestMessagesMacDinhKhongGuiSampling(t *testing.T) {
+func TestMessagesDefaultNoSendSampling(t *testing.T) {
 	srv, got := rawBodies(t, func(map[string]any) (int, string) { return http.StatusOK, okReply })
 	m := &Messages{Provider: ProtocolMessages, BaseURL: srv.URL, APIKey: "k", Model: "m", MaxTokens: 64}
 	if _, err := m.Generate(context.Background(), paramsReq); err != nil {
@@ -51,7 +51,7 @@ func TestMessagesMacDinhKhongGuiSampling(t *testing.T) {
 	}
 }
 
-func TestMessagesProviderTuChoiTemperature(t *testing.T) {
+func TestMessagesProviderRejectTemperature(t *testing.T) {
 	srv, _ := rawBodies(t, func(b map[string]any) (int, string) {
 		if _, ok := b["temperature"]; ok {
 			return http.StatusBadRequest, `{"type":"error","error":{"type":"invalid_request_error","message":"temperature is not supported for this model"}}`
@@ -65,7 +65,7 @@ func TestMessagesProviderTuChoiTemperature(t *testing.T) {
 	}
 }
 
-func TestMessagesGuiThamSoDaCauHinh(t *testing.T) {
+func TestMessagesSendParamAlreadyConfig(t *testing.T) {
 	srv, got := rawBodies(t, func(map[string]any) (int, string) { return http.StatusOK, okReply })
 	zero := 0.0
 	m := &Messages{Provider: ProtocolMessages, BaseURL: srv.URL, APIKey: "k", Model: "m", MaxTokens: 64,
@@ -216,7 +216,7 @@ func TestNewChiNhanHTTPSHoacLoopback(t *testing.T) {
 	}
 }
 
-func TestLoiEndpointKhongInMatKhau(t *testing.T) {
+func TestErrorEndpointNoPrintPassword(t *testing.T) {
 	_, err := New(Config{Provider: ProtocolMessages, Model: "m", APIKey: "k", BaseURL: "http://nguoidung:matkhau-bi-mat@127.0.0.1:25490"})
 	if err == nil {
 		t.Fatal("URL có thông tin xác thực phải bị từ chối")
@@ -226,7 +226,7 @@ func TestLoiEndpointKhongInMatKhau(t *testing.T) {
 	}
 }
 
-func TestKhongTheoChuyenHuong(t *testing.T) {
+func TestNoByConvertHuong(t *testing.T) {
 	var keyAtTarget atomic.Int64
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("x-api-key") != "" {
@@ -252,7 +252,7 @@ func TestKhongTheoChuyenHuong(t *testing.T) {
 	}
 }
 
-func TestMaxTokensHongLaLoi(t *testing.T) {
+func TestMaxTokensHongIsError(t *testing.T) {
 	for _, v := range []string{"abc", "-5", "0"} {
 		t.Setenv("EAIS_MODEL_PROVIDER", ProtocolMessages)
 		t.Setenv("EAIS_MODEL", "m")
@@ -265,7 +265,7 @@ func TestMaxTokensHongLaLoi(t *testing.T) {
 	}
 }
 
-func TestLoiEndpointChiInSchemeVaHost(t *testing.T) {
+func TestErrorEndpointOnlyPrintSchemeAndHost(t *testing.T) {
 	for _, u := range []string{"http://gateway.example.com/v1?api_key=BIMAT123", "http://gateway.example.com/BIMAT123/", "http://gateway.example.com/v1#BIMAT123"} {
 		_, err := New(Config{Provider: ProtocolMessages, Model: "m", APIKey: "k", BaseURL: u})
 		if err == nil {
@@ -277,7 +277,7 @@ func TestLoiEndpointChiInSchemeVaHost(t *testing.T) {
 	}
 }
 
-func TestLoiTruyenTaiKhongInBiMatTrongURL(t *testing.T) {
+func TestErrorTruyenLoadNoPrintSecretInURL(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	host := srv.URL
 	srv.Close()

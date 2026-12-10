@@ -116,7 +116,7 @@ func TestCauLaiBangChanTri(t *testing.T) {
 	}
 }
 
-func TestCauLaiEAISLoiKhongGoiModel(t *testing.T) {
+func TestQueryAgainEAISErrorNoGoiModel(t *testing.T) {
 	for name, reply := range map[string]func(int, http.ResponseWriter, *http.Request){
 		"500":                 statuses(500),
 		"401":                 statuses(401),
@@ -154,7 +154,7 @@ func TestCauLaiEAISLoiKhongGoiModel(t *testing.T) {
 	}
 }
 
-func TestCauLaiModelLoiGuiCauEAIS(t *testing.T) {
+func TestQueryAgainModelErrorSendQueryEAIS(t *testing.T) {
 	for name, tc := range map[string]struct {
 		model func(int, http.ResponseWriter, *http.Request)
 		log   string
@@ -251,7 +251,7 @@ func TestCauLaiLichSuChiLuotDuPhong(t *testing.T) {
 	}
 }
 
-func TestCauLaiPhongKhacKhongDoi(t *testing.T) {
+func TestQueryAgainDeptDifferentNoChange(t *testing.T) {
 	e, ea := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK("đáp model"), map[string]string{"EAIS_FALLBACK_LLM": "1"})
 	cbs := e.hoi("5", "r-5", "hỏi phòng 5")
 	if ea.hits() != 0 || e.up.hits() != 1 || len(cbs) != 1 || !slices.Equal(cbs[0].Answers, []string{"đáp model"}) {
@@ -300,7 +300,7 @@ func TestCauHinhCauLai(t *testing.T) {
 	}
 }
 
-func TestCauLaiCauCoBiMatKhongRaModel(t *testing.T) {
+func TestQueryAgainQueryWithSecretNoToModel(t *testing.T) {
 	const thuong = "cái key này để gọi model đúng ko e"
 	gap := func(s string) bool {
 		for _, f := range []string{norm.NFKC.String(s), normalization.Raw(s)} {
@@ -353,7 +353,7 @@ func TestCauLaiCauCoBiMatKhongRaModel(t *testing.T) {
 	}
 }
 
-func TestCauLaiLichSuLaChuDaGiao(t *testing.T) {
+func TestQueryAgainHistoryIsTextAlreadyGiao(t *testing.T) {
 	raw := "**Ý một** ngắn.\n\n" + strings.Repeat("ạ", maxAnswerBytes)
 	e, _ := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK(raw), map[string]string{"EAIS_FALLBACK_LLM": "1"})
 	cbs := e.hoi("2", "r-1", "hỏi một")
@@ -367,7 +367,7 @@ func TestCauLaiLichSuLaChuDaGiao(t *testing.T) {
 	}
 }
 
-func TestCauLaiCauHoiDaiKhongGoiModel(t *testing.T) {
+func TestQueryAgainQuestionDaiNoGoiModel(t *testing.T) {
 	e, ea := cauLai(t, eaisWith(khongCo, "INSUFFICIENT_EVIDENCE", "RAG", true), chatOK("đáp chung"), map[string]string{"EAIS_FALLBACK_LLM": "1"})
 	cbs := e.hoi("2", "r-1", strings.Repeat("a", eaisMaxQuestion+1))
 	if ea.hits() != 0 || e.up.hits() != 0 || len(cbs) != 1 || cbs[0].text() != tooLongAnswer {

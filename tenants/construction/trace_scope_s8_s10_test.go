@@ -27,7 +27,7 @@ func stepOfRecord(t *testing.T, rec traces.Record, stage string) traces.Step {
 	return traces.Step{}
 }
 
-func TestVetQuetPhamViThayDongS8VaS10(t *testing.T) {
+func TestTraceQuetScopeThayLineS8AndS10(t *testing.T) {
 	a, _ := newAskTriThuc(t)
 	eng := user("site_engineer", "PRJ-A")
 	for _, c := range []struct{ name, q, s8 string }{
@@ -48,7 +48,7 @@ func TestVetQuetPhamViThayDongS8VaS10(t *testing.T) {
 	}
 }
 
-func TestVetS8CheKhoaNgoaiPhamVi(t *testing.T) {
+func TestTraceS8MaskKeyOutOfScope(t *testing.T) {
 	a := newAsk(t)
 	a.Deps.Knowledge = rag.NewMemoryIndex("abc-infra", []rag.Document{{ID: "SOP-FUEL-03", Tenant: "abc-infra", Title: "Quy trình xử lý chênh lệch nhiên liệu của máy 03",
 		ACL: []string{"director", "site_engineer"}, Body: "Máy ủi DZ-03 lập biên bản đối soát nhiên liệu trong vòng 24 giờ."}})

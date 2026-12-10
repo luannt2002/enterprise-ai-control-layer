@@ -229,7 +229,7 @@ func runCIScript(t *testing.T, dir, script, path string) (int, string) {
 	return code, string(out)
 }
 
-func TestCIBuocGoTestDoKhiGoTestHong(t *testing.T) {
+func TestCIStepGoTestDoWhenGoTestHong(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Fatalf("cần bash để chạy bước CI: %v", err)
 	}
@@ -256,7 +256,7 @@ func TestCIBuocGoTestDoKhiGoTestHong(t *testing.T) {
 	}
 }
 
-func TestCIMoiBuocCongDoKhiCongHong(t *testing.T) {
+func TestCIEachStepGateDoWhenGateHong(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Fatalf("cần bash để chạy bước CI: %v", err)
 	}
@@ -279,7 +279,7 @@ func TestCIMoiBuocCongDoKhiCongHong(t *testing.T) {
 	}
 }
 
-func TestCIBuocGofmtDoKhiCoTepChuaFormat(t *testing.T) {
+func TestCIStepGofmtDoWhenWithFileNotYetFormat(t *testing.T) {
 	for _, tool := range []string{"bash", "git", "xargs", "gofmt"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Fatalf("cần %s để chạy bước gofmt của CI: %v", tool, err)

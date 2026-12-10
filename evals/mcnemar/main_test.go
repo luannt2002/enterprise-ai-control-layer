@@ -11,7 +11,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/evals"
 )
 
-func TestMcNemarExactSoTinhTay(t *testing.T) {
+func TestMcNemarExactDerivedNumberTay(t *testing.T) {
 	for _, c := range []struct {
 		b, c int
 		p    float64
@@ -40,7 +40,7 @@ func viet(t *testing.T, dir, ten, body string) string {
 	return p
 }
 
-func TestMcNemarGhepHaiTep(t *testing.T) {
+func TestMcNemarCompoundTwoFile(t *testing.T) {
 	dir := t.TempDir()
 	a := viet(t, dir, "a.jsonl", `{"Bo":"x","Ma":"1","Dat":true}
 {"Bo":"x","Ma":"2","Dat":true}

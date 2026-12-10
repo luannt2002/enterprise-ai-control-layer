@@ -12,7 +12,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/tenants/construction/win/gen"
 )
 
-func TestCheckVariantsBatDuocLech(t *testing.T) {
+func TestCheckVariantsOnAllowedLech(t *testing.T) {
 	dir := t.TempDir()
 	if err := gen.Generate("../world.yaml", dir, "functional", 42); err != nil {
 		t.Fatal(err)

@@ -34,7 +34,7 @@ func TestFactPreservesInferenceNote(t *testing.T) {
 	}
 }
 
-func TestFactPreservesInferenceNoteQuaPG(t *testing.T) {
+func TestFactPreservesInferenceNoteViaPG(t *testing.T) {
 	admin, app := pgstore.EnvDSN()
 	if admin == "" || app == "" {
 		t.Skip("chưa có EAIS_PG_ADMIN_DSN / EAIS_PG_DSN — xem deploy/docker-compose.yml")

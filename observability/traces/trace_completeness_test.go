@@ -27,7 +27,7 @@ func wantAll(t *testing.T, label, got string, frags ...string) {
 	}
 }
 
-func TestVetDuKhongConODeTrongOCacBuocDaXuat(t *testing.T) {
+func TestTraceFullNoLongerCellDeInCellAllStepAlreadyExport(t *testing.T) {
 	director := person("director", "")
 	for _, c := range []struct {
 		name string
@@ -65,7 +65,7 @@ func TestVetDuKhongConODeTrongOCacBuocDaXuat(t *testing.T) {
 	}
 }
 
-func TestVetDuS2LuatSinhDoanVaChoMoHo(t *testing.T) {
+func TestTraceFullS2RuleSinhChunkAndForAmbiguous(t *testing.T) {
 	director := person("director", "")
 	s2 := stepOf(t, steps(t, director, "EX-03 hôm nay được cấp 4k dầu đúng không?"), "S2")
 	wantAll(t, "S2 luật sinh đoạn", s2.Reason, "quantity “4k”", "unit_from_term", "date “hôm nay”", "date:relative")
@@ -77,7 +77,7 @@ func TestVetDuS2LuatSinhDoanVaChoMoHo(t *testing.T) {
 	wantAll(t, "S2 ngày hỏng", strings.Join(bad.Rejected, "\n"), "31/02", "không đọc được")
 }
 
-func TestVetDuS3UngVienTruocSauLocPhamVi(t *testing.T) {
+func TestTraceFullS3CandidateBeforeAfterFilterScope(t *testing.T) {
 
 	eng := stepOf(t, steps(t, person("site_engineer", "PRJ-A"), "Máy 03 hôm nay được cấp bao nhiêu dầu?"), "S3")
 	wantAll(t, "S3 gỡ bằng phạm vi", eng.Reason, "may 3", "khớp 2 thực thể", "EX-03", "phạm vi dữ liệu của người hỏi", "chọn EX-03")
@@ -93,7 +93,7 @@ func TestVetDuS3UngVienTruocSauLocPhamVi(t *testing.T) {
 	wantAll(t, "S3 thực thể rõ", clear.Reason, `“EX-03”`, "ex 3", "Máy xúc EX-03")
 }
 
-func TestVetDuS4YDinhDaXet(t *testing.T) {
+func TestTraceFullS4IntentAlreadyXet(t *testing.T) {
 	director := person("director", "")
 
 	ok := stepOf(t, steps(t, director, "EX-03 hôm nay được cấp bao nhiêu dầu?"), "S4")
@@ -123,7 +123,7 @@ func TestVetDuS4YDinhDaXet(t *testing.T) {
 	wantAll(t, "S4 mọi ứng viên từ S3", only.Reason, "DZ-03", "EX-03", "S3")
 }
 
-func TestVetDuS5CacBacDaXet(t *testing.T) {
+func TestTraceFullS5AllBacAlreadyXet(t *testing.T) {
 	ok := stepOf(t, steps(t, person("director", ""), "EX-03 hôm nay được cấp bao nhiêu dầu?"), "S5")
 	wantAll(t, "S5 đã kiểm", ok.Reason, "đã kiểm theo thứ tự", "capability của ý định: qua", "phạm vi dữ liệu: qua", "thiếu khe bắt buộc: qua", "route khai của ý định — fuel_issued → SQL_QUERY → chọn SQL_QUERY")
 	wantAll(t, "S5 route đã loại", strings.Join(ok.Rejected, "\n"), "REJECT (capability của ý định): không áp dụng — metrics.read: có", "REJECT (phạm vi dữ liệu): không áp dụng — EX-03", "CLARIFICATION", "HYBRID_RETRIEVAL")
@@ -139,7 +139,7 @@ func TestVetDuS5CacBacDaXet(t *testing.T) {
 	wantAll(t, "S3 không kể ứng viên", s3.Reason, "không kể ứng viên thực thể trong câu hỏi lại")
 }
 
-func TestVetDuS7BangChungDungVaBiLoai(t *testing.T) {
+func TestTraceFullS7EvidenceValidAndDropped(t *testing.T) {
 	s7 := stepOf(t, steps(t, person("director", ""), "EX-03 hôm nay được cấp bao nhiêu lít dầu?"), "S7")
 	wantAll(t, "S7 dùng", s7.Reason, "nguồn warehouse_slip (thẩm quyền 1): 1 bằng chứng — tạo nên con số chính",
 		"nguồn erp (thẩm quyền 2): 1 bằng chứng — không tạo nên con số chính", "phép tính của con số chính (sum(fact:", "quyền: phạm vi dữ liệu đã kiểm ở S5")
@@ -152,7 +152,7 @@ func TestVetDuS7BangChungDungVaBiLoai(t *testing.T) {
 	wantAll(t, "S7 câu xác nhận", cf.Reason, "question", "người hỏi", "chỉ số khác")
 }
 
-func TestVetDuS9CongPhanQuyet(t *testing.T) {
+func TestTraceFullS9GatePhanQuyet(t *testing.T) {
 	director := person("director", "")
 	yes := stepOf(t, steps(t, director, "EX-03 hôm nay được cấp 3850 L đúng không?"), "S9")
 	wantAll(t, "S9 Đúng", yes.Reason, "cổng phán quyết", "được phán quyết", "→ \"Đúng.\" (confirm_yes)")

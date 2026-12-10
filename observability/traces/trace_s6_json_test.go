@@ -10,7 +10,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-func TestVetS6ChuCuaLuotKhongTruyVanNguon(t *testing.T) {
+func TestTraceS6TextOfTurnNoTruyStillSource(t *testing.T) {
 	a := realAsk(t)
 	for _, c := range []struct {
 		name  string
@@ -35,7 +35,7 @@ func TestVetS6ChuCuaLuotKhongTruyVanNguon(t *testing.T) {
 	}
 }
 
-func TestVetWhyVongJSONGiuS8VaS10(t *testing.T) {
+func TestTraceWhyRoundJSONKeepsS8AndS10(t *testing.T) {
 	turn := realTurn(t, realAsk(t), person("director", ""), "Quy trình xử lý chênh lệch nhiên liệu là gì?")
 	w := turn.Decision.Why
 	if len(w.Generate.Reasons) == 0 || len(w.Respond.Reasons) == 0 {

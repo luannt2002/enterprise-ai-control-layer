@@ -14,7 +14,7 @@ const bangDinhMuc = "Áp dụng cho mọi công trình.\n" +
 	"| Máy ủi bánh xích | 21 | +15% |\n" +
 	"Bảng rà soát mỗi năm."
 
-func TestCatBangLapHeader(t *testing.T) {
+func TestTableSplitRepeatsHeader(t *testing.T) {
 	ix := NewMemoryIndex("a", []Document{{ID: "SOP-DM", Tenant: "a", Title: "Định mức nhiên liệu", ACL: []string{"r"}, Body: bangDinhMuc}})
 	ev, err := ix.Retrieve(context.Background(), principal("a", "r"), "định mức máy xúc bánh xích 1,2 m³", 3)
 	if err != nil || len(ev) == 0 {
@@ -36,7 +36,7 @@ func TestCatBangLapHeader(t *testing.T) {
 	}
 }
 
-func TestCatBangPhuHetVanBan(t *testing.T) {
+func TestTableSplitCoversFullDocument(t *testing.T) {
 	for _, body := range []string{bangDinhMuc, "Mở đầu.\n| A | B |\n|---|---|\nKết.", "| A | B |"} {
 		ix := NewMemoryIndex("a", []Document{{ID: "D", Tenant: "a", Title: "T", ACL: []string{"r"}, Body: body}})
 		for _, line := range strings.Split(body, "\n") {
@@ -55,7 +55,7 @@ func TestCatBangPhuHetVanBan(t *testing.T) {
 	}
 }
 
-func TestCatBangDanhSachDoanChinhXac(t *testing.T) {
+func TestTableSplitExactChunkList(t *testing.T) {
 	ix := NewMemoryIndex("a", []Document{{ID: "D", Tenant: "a", Title: "T", ACL: []string{"r"}, Body: bangDinhMuc}})
 	want := []string{
 		"0:Áp dụng cho mọi công trình.",
@@ -72,7 +72,7 @@ func TestCatBangDanhSachDoanChinhXac(t *testing.T) {
 	}
 }
 
-func TestCatBangCacDangLa(t *testing.T) {
+func TestTableSplitUnusualForms(t *testing.T) {
 	for name, tc := range map[string]struct{ body, want string }{
 		"không phân cách": {"| ghi chú 1\n| ghi chú 2", "0:| ghi chú 1|1:| ghi chú 2"},
 		"phân cách lẻ":    {"Mở đầu.\n|---|---|", "0:Mở đầu."},
@@ -92,7 +92,7 @@ func TestCatBangCacDangLa(t *testing.T) {
 	}
 }
 
-func TestCatBangHeaderKhongDayDiemMoiHang(t *testing.T) {
+func TestTableHeaderDoesNotInflateRowScore(t *testing.T) {
 	ix := NewMemoryIndex("a", []Document{{ID: "D", Tenant: "a", Title: "Định mức nhiên liệu thiết bị", ACL: []string{"r"},
 		Body: "| Loại máy | Định mức (L/giờ máy) | Dung sai |\n|---|---|---|\n| Máy xúc bánh xích 1,2 m³ | 17 | +15% |\n| Máy ủi bánh xích | 21 | +15% |\n| Xe lu rung | 12 | +10% |"}})
 	ev, _ := ix.Retrieve(context.Background(), principal("a", "r"), "Máy xúc EX-01 hôm nay tiêu thụ dầu có vượt định mức không?", 3)
@@ -103,7 +103,7 @@ func TestCatBangHeaderKhongDayDiemMoiHang(t *testing.T) {
 	}
 }
 
-func TestCauDanTruocBangMangTheoHang(t *testing.T) {
+func TestTableLeadInCarriesRows(t *testing.T) {
 	body := "1. Người đề nghị lập phiếu.\n2. Mức xử lý theo số ngày nộp trễ:\n\n| Số ngày trễ | Mức xử lý |\n|---|---|\n| Từ 1 đến 3 ngày | Nhắc nhở |\n| Trên 3 ngày | Cảnh cáo |\n3. Lưu hồ sơ."
 	ix := NewMemoryIndex("a", []Document{{ID: "D", Tenant: "a", Version: 1, Status: StatusApproved, Title: "Quy định nộp hồ sơ", ACL: []string{"r"}, Body: body}})
 	var got []string

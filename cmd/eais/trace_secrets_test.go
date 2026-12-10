@@ -13,7 +13,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-func TestServerVetKhongLoBiMatTrongCauNhieuMenhDe(t *testing.T) {
+func TestServerTraceNoLeakSecretInQueryMultipleClause(t *testing.T) {
 	t.Run("bo-nho", func(t *testing.T) { vetKhongLoBiMat(t, newEnv(t, newMemStore())) })
 	t.Run("pg", func(t *testing.T) {
 		st, _ := openPG(t)
@@ -56,7 +56,7 @@ func vetKhongLoBiMat(t *testing.T, e *env) {
 	}
 }
 
-func TestServerVetKhongLoGiaTriBiMatDangSo(t *testing.T) {
+func TestServerTraceNoLeakValueSecretInProgressNumber(t *testing.T) {
 	t.Run("bo-nho", func(t *testing.T) { vetKhongLoGiaTriBiMat(t, newEnv(t, newMemStore())) })
 	t.Run("pg", func(t *testing.T) {
 		st, _ := openPG(t)
@@ -158,7 +158,7 @@ func vetKhongLoGiaTriBiMat(t *testing.T, e *env) {
 	}
 }
 
-func TestServerVetKhongLoBiMatNeoSauKyTuGap(t *testing.T) {
+func TestServerTraceNoLeakSecretNeoAfterPeriodFromGap(t *testing.T) {
 	t.Run("bo-nho", func(t *testing.T) { vetKhongLoBiMatNeo(t, newEnv(t, newMemStore())) })
 	t.Run("pg", func(t *testing.T) {
 		st, _ := openPG(t)

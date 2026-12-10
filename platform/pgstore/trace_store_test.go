@@ -108,7 +108,7 @@ func vetSeed(t *testing.T, s *pgstore.Store, tenant contracts.TenantID) (trace, 
 	return trace, load
 }
 
-func TestVetChoPhep(t *testing.T) {
+func TestTraceForPhep(t *testing.T) {
 	s, _, _ := open(t)
 	a := uniq("ta")
 	ctx := contracts.WithTenant(context.Background(), a)
@@ -153,7 +153,7 @@ func TestVetChoPhep(t *testing.T) {
 	}
 }
 
-func TestVetTuChoiTenantKhac(t *testing.T) {
+func TestTraceRejectTenantDifferent(t *testing.T) {
 	s, admin, app := open(t)
 	a, b := uniq("ta"), uniq("tb")
 	traceA, loadA := vetSeed(t, s, a)
@@ -228,7 +228,7 @@ func TestVetTuChoiTenantKhac(t *testing.T) {
 	}
 }
 
-func TestVetDoiChungVaiVuotRLSThayDuLieuChe(t *testing.T) {
+func TestTraceChangeSharedRoleExceedRLSThayDataMask(t *testing.T) {
 	s, admin, _ := open(t)
 	a := uniq("ta")
 	traceA, loadA := vetSeed(t, s, a)
@@ -268,7 +268,7 @@ func TestVetDoiChungVaiVuotRLSThayDuLieuChe(t *testing.T) {
 	}
 }
 
-func TestVetKhoiDongLai(t *testing.T) {
+func TestTraceKhoiLineAgain(t *testing.T) {
 	s, _, app := open(t)
 	a := uniq("ta")
 	trace, load := vetSeed(t, s, a)
@@ -301,7 +301,7 @@ func TestVetKhoiDongLai(t *testing.T) {
 	}
 }
 
-func TestVetGhiDoi(t *testing.T) {
+func TestTraceWriteChange(t *testing.T) {
 	s, admin, _ := open(t)
 	a := uniq("ta")
 	ctx := contracts.WithTenant(context.Background(), a)
@@ -398,7 +398,7 @@ func TestVetGhiDoi(t *testing.T) {
 	}
 }
 
-func TestVetTuChoiDauVaoSai(t *testing.T) {
+func TestTraceRejectInputInvalid(t *testing.T) {
 	s, admin, _ := open(t)
 	a := uniq("ta")
 	ctx := contracts.WithTenant(context.Background(), a)
@@ -463,7 +463,7 @@ func TestVetTuChoiDauVaoSai(t *testing.T) {
 	}
 }
 
-func TestVetBiMatKhongNamTrongDB(t *testing.T) {
+func TestTraceSecretNoYearInDB(t *testing.T) {
 	s, admin, _ := open(t)
 	a := uniq("ta")
 	ctx := contracts.WithTenant(context.Background(), a)
@@ -502,7 +502,7 @@ func TestVetBiMatKhongNamTrongDB(t *testing.T) {
 	}
 }
 
-func TestVetRangBuocDB(t *testing.T) {
+func TestTraceRangStepDB(t *testing.T) {
 	_, admin, _ := open(t)
 	ctx := context.Background()
 	conn := connect(t, admin)
@@ -625,7 +625,7 @@ func checkVetSchema(t *testing.T, conn *pgx.Conn) {
 	}
 }
 
-func TestVetQuyenVaRLS(t *testing.T) {
+func TestTracePermissionAndRLS(t *testing.T) {
 	_, admin, _ := open(t)
 	checkVetSchema(t, connect(t, admin))
 }
@@ -652,7 +652,7 @@ func freshDB(t *testing.T, admin, app string) (string, string) {
 	return au.String(), pu.String()
 }
 
-func TestVetMigration0003TrenDBTrong(t *testing.T) {
+func TestTraceMigration0003TrenDBIn(t *testing.T) {
 	_, admin, app := open(t)
 	fa, fp := freshDB(t, admin, app)
 	ctx := context.Background()
@@ -703,7 +703,7 @@ func TestVetMigration0003TrenDBTrong(t *testing.T) {
 	}
 }
 
-func TestVetCungKhoaHaiTenantLaHaiBanGhi(t *testing.T) {
+func TestTraceSameKeyTwoTenantIsTwoRecord(t *testing.T) {
 	s, admin, _ := open(t)
 	a, b := uniq("ta"), uniq("tb")
 	ctxA, ctxB := contracts.WithTenant(context.Background(), a), contracts.WithTenant(context.Background(), b)
@@ -745,7 +745,7 @@ func TestVetCungKhoaHaiTenantLaHaiBanGhi(t *testing.T) {
 	}
 }
 
-func TestVetMigration0003HoiTuVeTrangThaiDich(t *testing.T) {
+func TestTraceMigration0003HoiFromSideStatusDich(t *testing.T) {
 	_, admin, app := open(t)
 	fa, _ := freshDB(t, admin, app)
 	ctx := context.Background()
@@ -786,7 +786,7 @@ func TestVetMigration0003HoiTuVeTrangThaiDich(t *testing.T) {
 	}
 }
 
-func TestVetMaTraCuuBiLamSachDoiThiTuChoi(t *testing.T) {
+func TestTraceCodeReturnRescueIsLamSachChangeThenReject(t *testing.T) {
 	s := &pgstore.Store{}
 	a := uniq("ta")
 	ctx := contracts.WithTenant(context.Background(), a)
@@ -819,7 +819,7 @@ func TestVetMaTraCuuBiLamSachDoiThiTuChoi(t *testing.T) {
 	}
 }
 
-func TestVetLuotKhongTenantKhongCoDongVet(t *testing.T) {
+func TestTraceTurnNoTenantWithoutLineTrace(t *testing.T) {
 	s := &pgstore.Store{}
 	defer func() {
 		if r := recover(); r != nil {

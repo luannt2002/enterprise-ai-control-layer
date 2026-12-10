@@ -64,7 +64,7 @@ const bangSTT = "| STT | Thành phần | Mã | % |\n|---|---|---|---|\n| 1 | Ch�
 
 const bangPhanTram = "| Thành phần | % |\n|---|---|\n| Thành phần A | 70 |\n| Thành phần B | 20 |\n| Thành phần C | 10 |"
 
-func TestLoaiSoCaDuong(t *testing.T) {
+func TestNumberKindsPositive(t *testing.T) {
 	for _, c := range []struct {
 		loaiSoCa
 		kinds string
@@ -120,7 +120,7 @@ func TestLoaiSoCaDuong(t *testing.T) {
 	}
 }
 
-func TestLoaiSoCaAm(t *testing.T) {
+func TestNumberKindsNegative(t *testing.T) {
 	const hoiPhong = "Ngưỡng tận 47 độ mà phòng mình tầm 30 độ sao vẫn đạt được vậy?"
 	const hoiMe = "mẻ 2 kg mẫu B ban đầu thì chất C cân bao nhiêu gam"
 	const nghiPhep = "Gửi đơn trước 5 ngày làm việc."

@@ -12,8 +12,10 @@ const (
 	maxQuoteRunes = 120
 )
 
+var quoteReplacer = strings.NewReplacer(QuoteOpen, `"`, QuoteClose, `"`)
+
 func Quote(s string) string {
-	s = strings.NewReplacer(QuoteOpen, `"`, QuoteClose, `"`).Replace(s)
+	s = quoteReplacer.Replace(s)
 	s = strings.Join(strings.Fields(s), " ")
 	if r := []rune(s); len(r) > maxQuoteRunes {
 		s = string(r[:maxQuoteRunes]) + "…"

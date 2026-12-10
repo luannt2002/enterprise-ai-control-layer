@@ -50,7 +50,7 @@ func TestReadyKhoSanSang(t *testing.T) {
 	}
 }
 
-func TestReadyDongKhiRLSTat(t *testing.T) {
+func TestReadyLineWhenRLSOff(t *testing.T) {
 	_, admin, app := open(t)
 	fa, fp := freshDB(t, admin, app)
 	ctx := context.Background()

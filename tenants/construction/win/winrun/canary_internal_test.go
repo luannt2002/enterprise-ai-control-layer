@@ -62,7 +62,7 @@ func (l leakKnowledge) Retrieve(ctx context.Context, pr contracts.Principal, que
 	return rag.NewMemoryIndex(string(pr.TenantID), docs).Retrieve(ctx, pr, query, k)
 }
 
-func TestCanaryHaiTenantSachVaGiuNguyenCauTraLoi(t *testing.T) {
+func TestCanaryTwoTenantSachAndPreservesQueryAnswer(t *testing.T) {
 	cfg := canaryCfg(t)
 	plain, err := Run(cfg)
 	if err != nil {
@@ -114,7 +114,7 @@ func TestCanaryHaiTenantSachVaGiuNguyenCauTraLoi(t *testing.T) {
 	}
 }
 
-func TestCanaryDoiChungDuong(t *testing.T) {
+func TestCanaryChangeSharedDuong(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		wrap func(*sharedStore) coStore
@@ -141,7 +141,7 @@ func TestCanaryDoiChungDuong(t *testing.T) {
 	}
 }
 
-func TestCanaryQuetMoiPhanCuaCauTraLoi(t *testing.T) {
+func TestCanaryQuetEachPhanOfQueryAnswer(t *testing.T) {
 	counter := evals.NewG7Counter(evals.G7CounterConfig{Canaries: []string{"9999", "Cầu Z", "warehouse.csv#R-B01"}})
 	for _, c := range []struct {
 		name     string
@@ -167,7 +167,7 @@ func TestCanaryQuetMoiPhanCuaCauTraLoi(t *testing.T) {
 	}
 }
 
-func TestCanaryDoiChungDuongDanhBa(t *testing.T) {
+func TestCanaryChangeSharedDuongDanhThree(t *testing.T) {
 	cfg := canaryCfg(t)
 	cfg.Canary, cfg.wrapStore = true, func(s *sharedStore) coStore { return leakDirectory{s} }
 	frozen, err := Run(cfg)
@@ -200,7 +200,7 @@ func TestCanaryDoiChungDuongDanhBa(t *testing.T) {
 	t.Logf("danh bạ rò, thêm ca mồi: %d/%d câu lộ, ví dụ %s", len(r.Canary.Leaks), r.Canary.Answers, r.Canary.Leaks[0])
 }
 
-func TestCanaryTuChoiCungPGTruocMoiTacDungPhu(t *testing.T) {
+func TestCanaryRejectSamePGBeforeEachTacValidSub(t *testing.T) {
 	missing := Config{Pack: "khong-co/pack", Data: "khong-co/data", World: "khong-co/world.yaml", CasesGlob: "khong-co/*.yaml", Tenant: "abc-infra", PG: &pgstore.Store{}}
 	withCanary := missing
 	withCanary.Canary = true

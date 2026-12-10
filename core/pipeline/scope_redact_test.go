@@ -50,7 +50,7 @@ func TestScopeRedactorDungRieng(t *testing.T) {
 	}
 }
 
-func TestNewScopeRedactorKhoaVaTen(t *testing.T) {
+func TestNewScopeRedactorKeyAndName(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
 		t.Fatalf("nạp pack: %v", err)
@@ -90,7 +90,7 @@ func (d *countingDir) Entities(ctx context.Context, types ...string) ([]entityre
 	return d.MemoryDirectory.Entities(ctx, types...)
 }
 
-func TestNewScopeRedactorKhoaMaTenRieng(t *testing.T) {
+func TestNewScopeRedactorKeyCodeNameSeparate(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
 		t.Fatalf("nạp pack: %v", err)
@@ -137,7 +137,7 @@ func TestNewScopeRedactorKhoaMaTenRieng(t *testing.T) {
 	}
 }
 
-func TestFinalWhyCheTruocKhiCat(t *testing.T) {
+func TestFinalWhyMaskBeforeWhenTrim(t *testing.T) {
 	line := strings.Repeat("x", maxWhyLineRunes-4) + " DZ-03 tiếp"
 	w := finalWhy(traces.Why{Resolve: traces.Notes{Reasons: []string{line}}}, scopeRedactor{tokens: []string{"DZ-03"}})
 	if got := w.Resolve.Reasons[0]; strings.Contains(got, "DZ") || !strings.Contains(got, "cắt") {
@@ -145,7 +145,7 @@ func TestFinalWhyCheTruocKhiCat(t *testing.T) {
 	}
 }
 
-func TestFinalWhyPhuS8VaS10(t *testing.T) {
+func TestFinalWhySubS8AndS10(t *testing.T) {
 	long := strings.Repeat("x", maxWhyLineRunes-4) + " DZ-03 tiếp"
 	w := finalWhy(traces.Why{
 		Generate: traces.Notes{Reasons: []string{"bản nháp: Máy ủi DZ-03 cần đối soát", long}, Rejected: []string{"loại: DZ-03"}},

@@ -92,7 +92,7 @@ func (k kiem) dat(ev []contracts.Evidence, n *rag.VersionNotice) (bool, string) 
 	}
 }
 
-func TestCaTriThuc(t *testing.T) {
+func TestCaseKnowledge(t *testing.T) {
 	cases, err := evals.Load(casesYAML)
 	if err != nil {
 		t.Fatal(err)

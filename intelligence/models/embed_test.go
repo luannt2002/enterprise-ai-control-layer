@@ -185,7 +185,7 @@ func TestEmbedderRerankerKieuHep(t *testing.T) {
 	}
 }
 
-func TestDoiTenTruongGuiDi(t *testing.T) {
+func TestChangeNameFieldSendDi(t *testing.T) {
 	var got map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got = map[string]any{}
@@ -243,7 +243,7 @@ func TestDoiTenTruongGuiDi(t *testing.T) {
 	}
 }
 
-func TestNhieuKhoaLuanPhien(t *testing.T) {
+func TestMultipleKeyLuanSession(t *testing.T) {
 	var auth []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth = append(auth, strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))

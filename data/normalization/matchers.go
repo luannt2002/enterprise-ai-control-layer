@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
+	"github.com/luannt2002/enterprise-ai-control-layer/core/decimal"
 )
 
 func (e *Engine) quantityFollows(s string, sp contracts.Span) bool {
@@ -92,7 +93,7 @@ func (e *Engine) matchQuantity(s string, toks []token, i int, layout bool) (cont
 		if !ok {
 			return contracts.Span{}, i, false
 		}
-		val, _ = parseDecimal(v)
+		val, _ = decimal.Parse(v)
 		if ambiguousSep {
 			rule = "number:digits:vi_thousands"
 		}
@@ -105,15 +106,13 @@ func (e *Engine) matchQuantity(s string, toks []token, i int, layout bool) (cont
 		needUnit, unitOnly = !hasScale, u
 	}
 
-	if mEnd, factor, frac, ok := e.matchMultiplier(s, end); ok {
-		f, _ := parseDecimal(factor)
+	if mEnd, f, frac, ok := e.matchMultiplier(s, end); ok {
 		val = new(big.Rat).Mul(new(big.Rat).Add(val, frac), f)
 		end = mEnd
 		rule += "+multiplier"
 		needUnit = false
 		for {
-			mEnd, factor, frac, ok := e.matchMultiplier(s, end)
-			g, _ := parseDecimal(factor)
+			mEnd, g, frac, ok := e.matchMultiplier(s, end)
 			if !ok || frac.Sign() != 0 || g.Cmp(f) <= 0 {
 				break
 			}
@@ -137,7 +136,7 @@ func (e *Engine) matchQuantity(s string, toks []token, i int, layout bool) (cont
 		return contracts.Span{}, i, false
 	}
 
-	value := contracts.Value{Kind: contracts.ValueNumber, Number: formatDecimal(val)}
+	value := contracts.Value{Kind: contracts.ValueNumber, Number: decimal.Format(val)}
 	kind := contracts.ValueNumber
 	if unit != nil {
 		kind = contracts.ValueKind(unit.Kind)
@@ -206,7 +205,7 @@ func (e *Engine) spaceGroups(s string, toks []token, i int, layout bool) int {
 	return last
 }
 
-func (e *Engine) matchMultiplier(s string, pos int) (end int, factor string, frac *big.Rat, ok bool) {
+func (e *Engine) matchMultiplier(s string, pos int) (end int, factor *big.Rat, frac *big.Rat, ok bool) {
 	starts := []int{pos}
 	if p := skipGap(s, pos); p > pos {
 		starts = append(starts, p)
@@ -229,16 +228,16 @@ func (e *Engine) matchMultiplier(s string, pos int) (end int, factor string, fra
 					digits := s[mEnd:d]
 					num, _ := new(big.Int).SetString(digits, 10)
 					den := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(len(digits))), nil)
-					return d, m.factor, new(big.Rat).SetFrac(num, den), true
+					return d, m.factorRat, new(big.Rat).SetFrac(num, den), true
 				}
 				continue
 			}
 			if isBoundaryAfter(s, mEnd) {
-				return mEnd, m.factor, new(big.Rat), true
+				return mEnd, m.factorRat, new(big.Rat), true
 			}
 		}
 	}
-	return 0, "", nil, false
+	return 0, nil, nil, false
 }
 
 func (e *Engine) matchUnit(s string, pos int, layout, enclosed bool) (end int, def UnitDef, extra *big.Rat, ok bool) {
@@ -285,20 +284,7 @@ func (e *Engine) matchUnitFirst(s string, toks []token, i int) (contracts.Span, 
 		if !ok {
 			continue
 		}
-		p := uEnd
-		if p < len(s) && s[p] == '/' {
-			q := p + 1
-			for q < len(s) {
-				r, w := utf8.DecodeRuneInString(s[q:])
-				if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
-					break
-				}
-				q += w
-			}
-			if q > p+1 {
-				p = q
-			}
-		}
+		p := skipSlashDenominator(s, uEnd)
 		sepStart := p
 		for p < len(s) {
 			r, w := utf8.DecodeRuneInString(s[p:])
@@ -325,6 +311,24 @@ func (e *Engine) matchUnitFirst(s string, toks []token, i int) (contracts.Span, 
 		return num, next, true
 	}
 	return contracts.Span{}, i, false
+}
+
+func skipSlashDenominator(s string, p int) int {
+	if p >= len(s) || s[p] != '/' {
+		return p
+	}
+	q := p + 1
+	for q < len(s) {
+		r, w := utf8.DecodeRuneInString(s[q:])
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			break
+		}
+		q += w
+	}
+	if q > p+1 {
+		return q
+	}
+	return p
 }
 
 func isFormat(r rune) bool { return unicode.Is(unicode.Cf, r) }

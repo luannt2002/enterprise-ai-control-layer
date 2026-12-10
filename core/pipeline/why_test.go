@@ -43,7 +43,7 @@ func TestGapMeaningDuMaChieu(t *testing.T) {
 	}
 }
 
-func TestExplainNormalizeGiuMoiThu(t *testing.T) {
+func TestExplainNormalizeKeepsEachManual(t *testing.T) {
 	approx := contracts.Span{Kind: contracts.ValueQuantity, Raw: "4k", Rule: "number:digits+multiplier+unit_from_term:diesel_fuel", Confidence: 0.8, Value: contracts.Value{Kind: contracts.ValueQuantity, Number: "4000", Unit: "L"}}
 	sure := contracts.Span{Kind: contracts.ValueDate, Raw: "hôm nay", Rule: "date:relative", Confidence: 1}
 	n := explainNormalize(contracts.NormalizedInput{
@@ -71,7 +71,7 @@ func TestExplainNormalizeGiuMoiThu(t *testing.T) {
 	}
 }
 
-func TestExplainResolveKhongKeTrangThaiPhamViTungUngVien(t *testing.T) {
+func TestExplainResolveNoAdjacentStatusScopeTungCandidate(t *testing.T) {
 	dz := contracts.EntityRef{ID: "DZ-03", Key: "DZ-03", Type: "equipment", Name: "Máy ủi DZ-03"}
 	ex := contracts.EntityRef{ID: "EX-03", Key: "EX-03", Type: "equipment", Name: "Máy xúc EX-03", Mention: "ex 3", Start: 0, End: 5}
 	in := contracts.NormalizedInput{Raw: "EX-03 hay máy 03?"}
@@ -135,7 +135,7 @@ func TestExplainResolveKhongKeTrangThaiPhamViTungUngVien(t *testing.T) {
 	}
 }
 
-func TestExplainIntentCatNguonUngVien(t *testing.T) {
+func TestExplainIntentTrimSourceCandidate(t *testing.T) {
 	var shown []contracts.EntityRef
 	var origins []intent.Origin
 	for i := range 10 {
@@ -150,7 +150,7 @@ func TestExplainIntentCatNguonUngVien(t *testing.T) {
 	}
 }
 
-func TestExplainRouteGopBacKiemGiongNhau(t *testing.T) {
+func TestExplainRouteMergeBacCheckSameNhau(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
 		t.Fatal(err)
@@ -174,7 +174,7 @@ func (failingDir) Entities(context.Context, ...string) ([]entityresolution.Entit
 	return nil, errors.New("directory down")
 }
 
-func TestVisibleCandidatesGhiLyDoBiLoai(t *testing.T) {
+func TestVisibleCandidatesWriteLyDoDropped(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
 		t.Fatal(err)
@@ -204,7 +204,7 @@ func TestVisibleCandidatesGhiLyDoBiLoai(t *testing.T) {
 	}
 }
 
-func TestExplainRouteGhiDeVaRouteKhaiBiChan(t *testing.T) {
+func TestExplainRouteWriteDeAndRouteKhaiRejected(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
 		t.Fatal(err)
@@ -240,7 +240,7 @@ func TestExplainRouteGhiDeVaRouteKhaiBiChan(t *testing.T) {
 	}
 }
 
-func TestExplainRouteGopBacQuaLienTiepKhacDuKien(t *testing.T) {
+func TestExplainRouteMergeBacViaLienContinueDifferentFullKien(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
 		t.Fatal(err)
@@ -282,7 +282,7 @@ func TestExplainRouteGopBacQuaLienTiepKhacDuKien(t *testing.T) {
 	}
 }
 
-func TestSoCuaNguoiHoiQuaQuoteOCaBaDong(t *testing.T) {
+func TestNumberOfUserViaQuoteCellCaseThreeLine(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
 		t.Fatal(err)
@@ -335,7 +335,7 @@ func TestGapMeaningNguyenChu(t *testing.T) {
 	}
 }
 
-func TestNoteMetricContextBangChungDiKemThemSauTruyVan(t *testing.T) {
+func TestNoteMetricContextEvidenceDiKemAddAfterTruyStill(t *testing.T) {
 	rt, err := tenant.Load("../../tenants/construction/pack")
 	if err != nil {
 		t.Fatal(err)

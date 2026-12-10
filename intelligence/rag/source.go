@@ -272,6 +272,8 @@ func filesSource(pdfText func(string) (string, error)) SourceFactory {
 	}
 }
 
+var csvCellReplacer = strings.NewReplacer("|", "\\|", "\n", " ", "\r", " ")
+
 func csvAsTable(p string) (string, error) {
 	f, err := os.Open(p)
 	if err != nil {
@@ -290,7 +292,6 @@ func csvAsTable(p string) (string, error) {
 	for _, row := range rows {
 		width = max(width, len(row))
 	}
-	cell := strings.NewReplacer("|", "\\|", "\n", " ", "\r", " ")
 	if len(rows) > 0 && len(rows[0]) > 0 {
 		rows[0][0] = strings.TrimPrefix(rows[0][0], "\ufeff")
 	}
@@ -301,7 +302,7 @@ func csvAsTable(p string) (string, error) {
 		cells := make([]string, width)
 		for j := range cells {
 			if j < len(row) {
-				cells[j] = strings.TrimSpace(cell.Replace(row[j]))
+				cells[j] = strings.TrimSpace(csvCellReplacer.Replace(row[j]))
 			}
 		}
 		b.WriteString("| " + strings.Join(cells, " | ") + " |\n")

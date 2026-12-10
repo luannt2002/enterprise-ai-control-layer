@@ -16,7 +16,7 @@ type pdfGia map[string]string
 
 func (p pdfGia) PDFText(path string) (string, error) { return p[filepath.Base(path)], nil }
 
-func TestNguonKhaiMaThieuTepThiDung(t *testing.T) {
+func TestDeclaredSourceMissingFileStopsIngest(t *testing.T) {
 	dir, sm, rt := napLuocDo(t, luocDoKhac)
 	if err := os.Remove(filepath.Join(dir, "xuat.csv")); err != nil {
 		t.Fatal(err)
@@ -112,7 +112,7 @@ func xlsx(t *testing.T, dir, name, sheet string, header ...any) {
 	}
 }
 
-func TestHangThuaOVaoCachLy(t *testing.T) {
+func TestRowWithExtraCellsQuarantined(t *testing.T) {
 	dir, sm, rt := napLuocDo(t, luocDoKhac)
 	write(t, dir, "xuat.csv", "record_id,ma,ngay,luong\nR-1,SO-1,2026-10-19,4,1\nR-2,SO-1,2026-10-19,5,,\n")
 	res, err := ingestion.Ingest(context.Background(), dir, rt, sm, nil)
@@ -128,7 +128,7 @@ func TestHangThuaOVaoCachLy(t *testing.T) {
 	}
 }
 
-func TestDongPDFSaiMauVaoCachLy(t *testing.T) {
+func TestMalformedPDFLineQuarantined(t *testing.T) {
 	dir, sm, rt := napLuocDo(t, `entities_file: danh-muc.json
 entity_lists: [{list: orders, type: order}]
 free_text_entity: {type: order, label: đơn hàng}

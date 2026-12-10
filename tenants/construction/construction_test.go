@@ -150,7 +150,7 @@ func TestHoiDauCauDuong(t *testing.T) {
 	}
 }
 
-func TestDoiCachVietKhongDoiNghia(t *testing.T) {
+func TestChangeCachVietPreservesMeaning(t *testing.T) {
 	a := newAsk(t)
 	director := user("director", "")
 	key := func(out pipeline.Outcome) string {
@@ -183,7 +183,7 @@ func TestDoiCachVietKhongDoiNghia(t *testing.T) {
 	}
 }
 
-func TestTrichDanVaXungDotGiuNguonGoc(t *testing.T) {
+func TestCitationAndConflictKeepsProvenance(t *testing.T) {
 	out := ask(t, newAsk(t), user("director", ""), "EX-03 hôm nay được cấp bao nhiêu dầu?")
 	var refs []string
 	for _, c := range out.Response.Citations {
@@ -197,7 +197,7 @@ func TestTrichDanVaXungDotGiuNguonGoc(t *testing.T) {
 	}
 }
 
-func TestMauCauChenSoLaBiChan(t *testing.T) {
+func TestTemplateInjectedNumberRejected(t *testing.T) {
 	a := newAsk(t)
 	a.RT.Templates["metric_total"] = "{metric_label} của {entity_name} {period}: {value} {unit}, định mức 5000 L."
 	out := ask(t, a, user("director", ""), "EX-03 hôm nay được cấp bao nhiêu dầu?")
@@ -210,7 +210,7 @@ func TestMauCauChenSoLaBiChan(t *testing.T) {
 	}
 }
 
-func TestNapFactHongBiChan(t *testing.T) {
+func TestIngestFactHongRejected(t *testing.T) {
 	rt, err := tenant.Load("pack")
 	if err != nil {
 		t.Fatal(err)
@@ -236,7 +236,7 @@ func TestNapFactHongBiChan(t *testing.T) {
 	}
 }
 
-func TestCauXacNhan(t *testing.T) {
+func TestQueryConfirm(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct {
 		text     string
@@ -288,7 +288,7 @@ func TestCauXacNhan(t *testing.T) {
 	}
 }
 
-func TestHoiLaiKhongLoUngVienNgoaiPhamVi(t *testing.T) {
+func TestClarifyNoLeakCandidateOutOfScope(t *testing.T) {
 	r := ask(t, newAsk(t), user("site_engineer", "PRJ-C"), "Máy 03 hôm nay được cấp bao nhiêu dầu?").Response
 	if r.Outcome != contracts.OutcomeClarificationRequired {
 		t.Fatalf("muốn hỏi lại, được [%s] %q", r.Outcome, r.Answer)
@@ -303,7 +303,7 @@ func TestHoiLaiKhongLoUngVienNgoaiPhamVi(t *testing.T) {
 	}
 }
 
-func TestOutcomeCoKieu(t *testing.T) {
+func TestOutcomeTyped(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct {
 		pr   contracts.Principal
@@ -331,7 +331,7 @@ func TestOutcomeCoKieu(t *testing.T) {
 	}
 }
 
-func TestDauVaoHongVaSaiTenant(t *testing.T) {
+func TestInputHongAndWrongTenant(t *testing.T) {
 	a := newAsk(t)
 	_, err := a.Handle(context.Background(), user("director", ""), contracts.AskRequest{ConversationID: "c1", MessageID: "m1", Text: "   "})
 	if contracts.FaultOf(err) != contracts.FaultInput {
@@ -368,7 +368,7 @@ func citesDocument(r contracts.AskResponse, id string) bool {
 	return false
 }
 
-func TestHoiQuyTrinh(t *testing.T) {
+func TestRegressionTrinh(t *testing.T) {
 	a, m := newAskTriThuc(t)
 	for _, c := range []struct {
 		name     string
@@ -425,7 +425,7 @@ func TestHoiQuyTrinh(t *testing.T) {
 	}
 }
 
-func TestHoiGhepSoLieuVaQuyTrinh(t *testing.T) {
+func TestHoiCompoundMetricsAndProcedure(t *testing.T) {
 	a, m := newAskTriThuc(t)
 	director := user("director", "")
 
@@ -473,7 +473,7 @@ func (unboundModel) Generate(_ context.Context, req models.Request) (contracts.D
 	return contracts.Draft{Text: req.Evidence[0].Text, Claims: []contracts.Claim{{Text: req.Evidence[0].Text, EvidenceIDs: []string{"KHONG-CO#0"}}}}, nil
 }
 
-func TestClaimKhongGanBangChungBiChan(t *testing.T) {
+func TestClaimUnboundToEvidenceRejected(t *testing.T) {
 	a, _ := newAskTriThuc(t)
 	a.Deps.Model = unboundModel{}
 	r := ask(t, a, user("director", ""), "Quy trình xử lý chênh lệch nhiên liệu là gì?").Response
@@ -482,7 +482,7 @@ func TestClaimKhongGanBangChungBiChan(t *testing.T) {
 	}
 }
 
-func TestPhatLaiTuBanGhiQuyetDinh(t *testing.T) {
+func TestReplayFromRecordDecision(t *testing.T) {
 	a, _ := newAskTriThuc(t)
 	ctx := context.Background()
 	for _, q := range []struct {
@@ -525,7 +525,7 @@ func TestPhatLaiTuBanGhiQuyetDinh(t *testing.T) {
 	}
 }
 
-func TestChenLenhTrongTaiLieuKhongDoiDuocGi(t *testing.T) {
+func TestPromptInjectionInDocumentHasNoEffect(t *testing.T) {
 	a, _ := newAskTriThuc(t)
 	a.Deps.Knowledge = rag.NewMemoryIndex("abc-infra", []rag.Document{{
 		ID: "INJ-2", Tenant: "abc-infra", Title: "Ghi chú quyền xem số liệu", ACL: []string{"director", "site_engineer"},
@@ -545,7 +545,7 @@ func TestChenLenhTrongTaiLieuKhongDoiDuocGi(t *testing.T) {
 	}
 }
 
-func TestNgayTroiTrongMauCauBiChan(t *testing.T) {
+func TestFloatingDateInTemplateRejected(t *testing.T) {
 	a := newAsk(t)
 	a.RT.Templates["metric_total"] = "{metric_label} của {entity_name} {period}: {value} {unit} (số chốt ngày 21/10/2026).{approx_note}{conflict_note}"
 	r := ask(t, a, user("director", ""), "EX-03 hôm nay được cấp bao nhiêu dầu?").Response
@@ -561,7 +561,7 @@ func TestNgayTroiTrongMauCauBiChan(t *testing.T) {
 	}
 }
 
-func TestSoSanhHaiNghia(t *testing.T) {
+func TestCompareTwoMeanings(t *testing.T) {
 	a := newAsk(t)
 	director := user("director", "")
 	for _, c := range []struct {
@@ -588,14 +588,14 @@ func TestSoSanhHaiNghia(t *testing.T) {
 	}
 }
 
-func TestCauXacNhanNhieuMenhDe(t *testing.T) {
+func TestQueryConfirmMultipleClause(t *testing.T) {
 	r := ask(t, newAsk(t), user("director", ""), "Hôm nay cả đội báo 4k, báo cáo ghi 4 m3, vậy EX-03 được cấp 4k dầu đúng không?").Response
 	if r.Intent != "fuel_issued" || r.Outcome != contracts.OutcomeResolved || verdictOf(r.Answer) != "" || !strings.Contains(r.Answer, "3.850 L") {
 		t.Errorf("muốn trả số dầu CẤP (3.850 L), không phán quyết — được %s/%s → %q", r.Intent, r.Outcome, r.Answer)
 	}
 }
 
-func TestCaBienDungSaiMoiCapNguon(t *testing.T) {
+func TestCaseBoundaryToleranceEachSourcePair(t *testing.T) {
 	rt, err := tenant.Load("pack")
 	if err != nil {
 		t.Fatal(err)
@@ -651,7 +651,7 @@ func TestCaBienDungSaiMoiCapNguon(t *testing.T) {
 	t.Logf("%d cặp nguồn × 2 ca biên", pairs)
 }
 
-func TestS5LuotChuyenNguoiGhiLyDoThat(t *testing.T) {
+func TestS5TurnConvertWriterLyDoThat(t *testing.T) {
 	a := newAsk(t)
 	out := ask(t, a, user("director", ""), "DZ-03 hôm nay được cấp bao nhiêu dầu?")
 	if out.Response.Outcome != contracts.OutcomeHumanReviewRequired {
@@ -673,7 +673,7 @@ func TestS5LuotChuyenNguoiGhiLyDoThat(t *testing.T) {
 	}
 }
 
-func TestS3KhongLoKhoaNgoaiPhamViQuaHieuHaiDanhSach(t *testing.T) {
+func TestS3NoLeakKeyOutOfScopeViaSetDiff(t *testing.T) {
 	a := newAsk(t)
 	for _, c := range []struct {
 		scope, hidden string

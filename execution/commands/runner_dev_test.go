@@ -21,7 +21,7 @@ func reportPath(label string) string {
 	return ""
 }
 
-func TestCaPhatTrienBoNho(t *testing.T) {
+func TestCasePhatTrienDropSmall(t *testing.T) {
 	cs, wd := loadDev(t)
 	rp := runCaseSet(t, cs, wd, newMemBackend(wd))
 	t.Log("\n" + rp.render())

@@ -148,12 +148,12 @@ func wantGates(t *testing.T, label, out string, rc int, g2, g5, g6 string) {
 	}
 }
 
-func TestBangCongDuMoiCong(t *testing.T) {
+func TestTableGateFullEachGate(t *testing.T) {
 	out, rc := newFixture(13).run(t, "")
 	wantGates(t, "104 ca đạt cả hai đường", out, rc, "ĐẠT", "ĐẠT", "ĐẠT")
 }
 
-func TestBangCongCaHaiDuong(t *testing.T) {
+func TestTableGateCaseTwoDuong(t *testing.T) {
 	f := newFixture(13)
 	f.pgOK[f.ids[13*5]] = false
 	out, rc := f.run(t, "")
@@ -191,7 +191,7 @@ func TestBangCongCanary(t *testing.T) {
 	}
 }
 
-func TestBangCongPhatLai(t *testing.T) {
+func TestTableGateReplay(t *testing.T) {
 	for _, r := range []struct {
 		path string
 		v    [2]int
@@ -218,7 +218,7 @@ func TestBangCongG6(t *testing.T) {
 	wantGates(t, "lớp routing 4 ca", out, rc, "ĐẠT", "ĐẠT", "KHÔNG ĐẠT")
 }
 
-func TestBangCongDauVaoHong(t *testing.T) {
+func TestTableGateInputHong(t *testing.T) {
 	blocked := func(label, out string, rc int) {
 		t.Helper()
 		if rc != 2 || !strings.Contains(out, "BLOCKED") || gate(out, "G5'") != "?" {
@@ -331,7 +331,7 @@ func TestDongBang(t *testing.T) {
 	}
 }
 
-func TestDongBangTuChoiDauVao(t *testing.T) {
+func TestLineTableRejectInput(t *testing.T) {
 	for name, edit := range map[string]func(d string){
 		"CRLF": func(d string) {
 			p := filepath.Join(d, "kho.yaml")
@@ -402,7 +402,7 @@ func TestCamKet(t *testing.T) {
 	}
 }
 
-func TestCamKetTuChoiDauVao(t *testing.T) {
+func TestCommitRejectInput(t *testing.T) {
 	for name, body := range map[string]string{
 		"không phải bộ WIN": "suite: khac\ncases:\n  - id: WIN-I-601\n",
 		"không có ca":       "suite: win\ncases: []\n",

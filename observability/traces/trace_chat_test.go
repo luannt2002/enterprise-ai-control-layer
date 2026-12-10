@@ -43,7 +43,7 @@ func wantLine(t testing.TB, label string, got []string, want string) {
 	}
 }
 
-func TestVetDuChatCauNhieuMenhDe(t *testing.T) {
+func TestTraceFullChatQueryMultipleClause(t *testing.T) {
 	w := whyOfTurn(t, realAsk(t), person("director", ""), "đội báo 4k, báo cáo ghi 4 m3, vậy EX-03 được cấp 4k dầu đúng không?")
 	wantList(t, "S2", w.Normalize.Reasons,
 		"number “4k” ← number:digits+multiplier",
@@ -77,7 +77,7 @@ func TestVetDuChatCauNhieuMenhDe(t *testing.T) {
 		`phán quyết "Không." (confirm_no): bị loại — chiều "period" chưa giải`)
 }
 
-func TestVetDuChatXacNhanKhong(t *testing.T) {
+func TestTraceFullChatConfirmNo(t *testing.T) {
 	w := whyOfTurn(t, realAsk(t), person("director", ""), "EX-03 hôm nay được cấp 4000 L đúng không?")
 	wantList(t, "S9 lý do", w.Validate.Reasons,
 		"cổng phán quyết: được phán quyết — mọi chiều của claim (chủ thể, chỉ số, kỳ, giá trị và đơn vị, nguồn) đã giải bằng bằng chứng dương trong câu và mọi chữ của câu được giải thích",
@@ -100,7 +100,7 @@ func TestVetDuChatXacNhanKhong(t *testing.T) {
 		"nguồn erp = 3900 L không được chọn làm con số chính (xung đột issued_fuel|EX-03|2026-10-19, chính sách authority): thẩm quyền thấp hơn nguồn được chọn fact:f03")
 }
 
-func TestVetDuChatXacNhanDungTrenDuAn(t *testing.T) {
+func TestTraceFullChatConfirmValidTrenProject(t *testing.T) {
 	w := whyOfTurn(t, realAsk(t), person("director", ""), "Dự án A hôm nay được cấp 5050 L đúng không?")
 	wantLine(t, "S9", w.Validate.Reasons, `so sánh bằng tuyệt đối số người hỏi “5.050” với số có thẩm quyền 5.050 → "Đúng." (confirm_yes)`)
 	wantLine(t, "S9 đầu vào", w.Validate.Reasons, "đầu vào của cổng: chủ thể PRJ-A · kỳ đọc được 1 · cụm xác nhận 1 · câu có dấu true · nguồn đã tạo nên con số warehouse_slip · con số xác nhận “5.050” L")
@@ -110,7 +110,7 @@ func TestVetDuChatXacNhanDungTrenDuAn(t *testing.T) {
 	wantLine(t, "S3", w.Resolve.Reasons, "cụm “Dự án A” (khoá so khớp “du an a”) khớp PRJ-A (Cầu A, loại project)")
 }
 
-func TestVetDuChatTriThucHaiDoan(t *testing.T) {
+func TestTraceFullChatKnowledgeTwoChunk(t *testing.T) {
 	a := askDocs(t,
 		sopDoc("SOP-FUEL-01", "Quy trình xử lý chênh lệch nhiên liệu", "1. Khi lượng xuất kho và lượng tiêu thụ đo được lệch quá dung sai, tổ trưởng kho lập biên bản đối soát trong vòng 24 giờ."),
 		sopDoc("SOP-FUEL-02", "Quy trình xử lý chênh lệch nhiên liệu (phụ lục)", "Phụ lục: khi xử lý chênh lệch nhiên liệu, lưu biên bản tại kho và gửi phòng kế toán."))
@@ -122,7 +122,7 @@ func TestVetDuChatTriThucHaiDoan(t *testing.T) {
 	wantList(t, "S7 loại", w.Context.Rejected, "SOP-FUEL-02#0: đã truy xuất nhưng không được claim nào dẫn nên không trích dẫn")
 }
 
-func TestVetDuChatBanNhapBiLoaiVaTienToHybrid(t *testing.T) {
+func TestTraceFullChatDraftDroppedAndMoneyTeamHybrid(t *testing.T) {
 	bad := sopDoc("SOP-FUEL-09", "Quy trình xử lý chênh lệch nhiên liệu", "Khi chênh lệch nhiên liệu quá 4000 lít thì tổ trưởng kho lập biên bản.")
 	w := whyOfTurn(t, askDocs(t, bad), person("director", ""), "Quy trình xử lý chênh lệch nhiên liệu là gì?")
 	wantList(t, "S7 lý do", w.Context.Reasons,
@@ -151,7 +151,7 @@ func TestVetDuChatBanNhapBiLoaiVaTienToHybrid(t *testing.T) {
 	wantLine(t, "HYBRID S4", ok.Intent.Reasons, "ý định tri thức sop_question khớp cùng ý định số liệu — router ghép HYBRID nếu đủ khe")
 }
 
-func TestVetDuChatYDinhHieuNgamVaBiBo(t *testing.T) {
+func TestTraceFullChatIntentDiffNgamAndIsDrop(t *testing.T) {
 	director := person("director", "")
 	imp := whyOfTurn(t, realAsk(t), director, "EX-03 hôm nay được cấp bao nhiêu?")
 	wantLine(t, "hiểu ngầm", imp.Intent.Reasons, "thuật ngữ hiểu ngầm diesel_fuel (câu nhắc thực thể mà không nói vật tư và không có đại lượng đo được nào khác — chính sách của pack)")
@@ -183,7 +183,7 @@ func TestVetDuChatYDinhHieuNgamVaBiBo(t *testing.T) {
 	wantLine(t, "hai mốc", two.Intent.Reasons, "khe period thiếu: câu nêu 2 mốc thời gian khác nhau và 0 ngày hỏng — không lấy mốc nhắc đầu, không rơi về ngày mặc định")
 }
 
-func TestVetDuChatCauHoiLaiCuaKySu(t *testing.T) {
+func TestTraceFullChatQuestionAgainOfPeriodSu(t *testing.T) {
 	w := whyOfTurn(t, realAsk(t), person("site_engineer", "PRJ-A"), "RL-02 và máy 03 hôm nay được cấp bao nhiêu dầu?")
 	wantList(t, "S3 lý do", w.Resolve.Reasons,
 		"cụm “RL-02” (khoá so khớp “rl 2”) khớp RL-02",
@@ -197,7 +197,7 @@ func TestVetDuChatCauHoiLaiCuaKySu(t *testing.T) {
 	wantLine(t, "nguồn EX-03", w.Intent.Reasons, "ứng viên hỏi lại EX-03 ← S3: ứng viên của cụm mơ hồ “may 3”, S4 giữ trong danh sách vì khe subject chỉ nhận một thực thể mà câu nêu 3")
 }
 
-func TestVetDuCongPhanQuyetDauVaoKhopDieuKien(t *testing.T) {
+func TestTraceFullGatePhanQuyetInputMatchCondition(t *testing.T) {
 	inputs := regexp.MustCompile(`kỳ đọc được (\d+) · cụm xác nhận (\d+) · câu có dấu (true|false)`)
 	gap := regexp.MustCompile(`chiều "([a-z]+)" chưa giải được`)
 	seen := map[string]int{}

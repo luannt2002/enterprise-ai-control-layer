@@ -9,7 +9,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-func TestVetDuS6TriThuc(t *testing.T) {
+func TestTraceFullS6Knowledge(t *testing.T) {
 	director := person("director", "")
 	trung := stepOf(t, steps(t, director, "Quy trình xử lý chênh lệch nhiên liệu là gì?"), "S6")
 	wantAll(t, "S6 trúng", text(trung), "đường truy xuất: từ khoá", "bản tài liệu / ", "đoạn người hỏi thấy", "SOP-FUEL-01", "hạng 1, điểm ")
@@ -30,7 +30,7 @@ func TestVetDuS6TriThuc(t *testing.T) {
 	}
 }
 
-func TestCheChuMoiChangCuaWhy(t *testing.T) {
+func TestMaskTextEachChangOfWhy(t *testing.T) {
 	var w traces.Why
 	v := reflect.ValueOf(&w).Elem()
 	for i := range v.NumField() {

@@ -53,7 +53,7 @@ func askDocsOnly(t *testing.T, a *app) {
 	}
 }
 
-func TestPackChiTaiLieu(t *testing.T) {
+func TestPackOnlyDocument(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	packDir, dataRoot := docsOnlyFixture(t, "so-tay-mau")
 	a, err := newApp(config{Pack: packDir, Data: dataRoot, Now: clockForTest}, newMemStore(), log)
@@ -76,7 +76,7 @@ func TestPackChiTaiLieu(t *testing.T) {
 	}
 }
 
-func TestPackChiTaiLieuSourcesHong(t *testing.T) {
+func TestPackOnlyDocumentSourcesHong(t *testing.T) {
 	for name, body := range map[string]string{
 		"yaml hỏng":           "entities_file: [\n",
 		"trường lạ":           "entities_file: e.json\nentity_lists: [{list: a, type: b}]\nkhong_co: 1\n",
@@ -93,7 +93,7 @@ func TestPackChiTaiLieuSourcesHong(t *testing.T) {
 	}
 }
 
-func TestPackChiTaiLieuKhongTaiLieuThiKhongNap(t *testing.T) {
+func TestPackOnlyDocumentNoDocumentThenNoIngest(t *testing.T) {
 	packDir, dataRoot := docsOnlyFixture(t, "so-tay-mau")
 	a, err := newApp(config{Pack: packDir, Data: dataRoot, Now: clockForTest}, newMemStore(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -114,7 +114,7 @@ func TestPackChiTaiLieuKhongTaiLieuThiKhongNap(t *testing.T) {
 	askDocsOnly(t, a)
 }
 
-func TestPackChiTaiLieuQuaPG(t *testing.T) {
+func TestPackOnlyDocumentViaPG(t *testing.T) {
 	st, _ := openPG(t)
 	tn := uniqTenant("chi-tai-lieu")
 	packDir, dataRoot := docsOnlyFixture(t, tn)

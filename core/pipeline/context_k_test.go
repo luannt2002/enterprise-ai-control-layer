@@ -30,7 +30,7 @@ func (g *ghiK) Retrieve(ctx context.Context, pr contracts.Principal, q string, k
 	return g.inner.Retrieve(ctx, pr, q, k)
 }
 
-func TestContextKChiChoLuotTraLoi(t *testing.T) {
+func TestContextKOnlyForAnswerTurn(t *testing.T) {
 	a, _ := soTayAsk(t)
 	a.RT.Meta.KnowledgeK, a.RT.Meta.WholeTables = 6, true
 	g := &ghiK{inner: a.Deps.Knowledge}

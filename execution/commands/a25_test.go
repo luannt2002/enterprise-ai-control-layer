@@ -12,7 +12,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 )
 
-func TestA25CauLenhVaoLuongHoiKhongNoiDaTaoPhieu(t *testing.T) {
+func TestA25QueryCommandVaoQuantityHoiNoNoiAlreadyCreateTicket(t *testing.T) {
 	wd := loadDevWorld(t)
 	td := wd.tenants["abc-infra"]
 	ask := &pipeline.Ask{RT: wd.rt, Deps: pipeline.Deps{

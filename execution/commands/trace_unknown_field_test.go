@@ -9,7 +9,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
 
-func TestVetC0KhongGhiTenTruongLa(t *testing.T) {
+func TestTraceC0NoWriteNameFieldIs(t *testing.T) {
 	w := newWorld(t)
 	pr := user("u-dir", "director", "")
 	c0 := func(o Outcome) []string { return o.Steps[0].Output }

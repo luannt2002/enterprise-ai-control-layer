@@ -74,7 +74,7 @@ func init() {
 	validCases["đếm chỗ lệch"] = c
 }
 
-func TestBindClaimsKhongChanOan(t *testing.T) {
+func TestBindClaimsNoBlocksOan(t *testing.T) {
 	if len(validCases) < 10 {
 		t.Fatalf("cần ≥ 10 ca hợp lệ, có %d", len(validCases))
 	}
@@ -85,7 +85,7 @@ func TestBindClaimsKhongChanOan(t *testing.T) {
 	}
 }
 
-func TestBindClaimsSaiDungMotChieu(t *testing.T) {
+func TestBindClaimsInvalidValidSingleChieu(t *testing.T) {
 	mod := func(c contracts.Claim, f func(*contracts.Claim)) []contracts.Claim {
 		v := *c.Value
 		c.Value = &v
@@ -142,7 +142,7 @@ func TestBindClaimsSaiDungMotChieu(t *testing.T) {
 	}
 }
 
-func TestBindClaimsSoVaNgayTroi(t *testing.T) {
+func TestBindClaimsNumberAndFloatingDate(t *testing.T) {
 	for name, text := range map[string]string{
 		"số không thuộc claim":   "Dầu kho xuất của EX-03 ngày 19/10/2026: 3.850 L, định mức 5.000 L.",
 		"ngày không thuộc claim": "Dầu kho xuất của EX-03 ngày 19/10/2026: 3.850 L (cập nhật 21/10/2026).",

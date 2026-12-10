@@ -21,7 +21,7 @@ func (e *nhungGhiPG) Embed(ctx context.Context, texts []string, q bool) ([][]flo
 	return e.nhungDem.Embed(ctx, texts, q)
 }
 
-func TestNhungKhongGuiBanNhapPG(t *testing.T) {
+func TestEmbedNoSendDraftPG(t *testing.T) {
 	admin, app := EnvDSN()
 	if admin == "" || app == "" {
 		t.Skip("chưa có EAIS_PG_ADMIN_DSN / EAIS_PG_DSN — xem deploy/docker-compose.yml")

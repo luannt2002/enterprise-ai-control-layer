@@ -116,7 +116,7 @@ type matrixVariant struct {
 	control         bool
 }
 
-func TestVetDuBiMatNeoRanhGioiKhongLotSauKyTuGap(t *testing.T) {
+func TestTraceFullSecretNeoBoundaryBlockedAfterPeriodFromGap(t *testing.T) {
 	a := realAsk(t)
 	classes := foldedWordRunes(a)
 
@@ -179,7 +179,7 @@ func TestVetDuBiMatNeoRanhGioiKhongLotSauKyTuGap(t *testing.T) {
 	}
 }
 
-func TestVetDuMenhDeHoiBiCheKhiBiMatNamSauKyTuGap(t *testing.T) {
+func TestTraceFullClauseHoiIsMaskWhenSecretYearAfterPeriodFromGap(t *testing.T) {
 	const want = "từ khoá lấy trong mệnh đề hỏi “đã che” (mệnh đề chứa cụm xác nhận quyết định ý định, các mệnh đề trước là ngữ cảnh)"
 	a := realAsk(t)
 	for _, c := range []rune{0, 0xFF58, 0x2113, 0xFF3F, 0x212A} {
@@ -192,7 +192,7 @@ func TestVetDuMenhDeHoiBiCheKhiBiMatNamSauKyTuGap(t *testing.T) {
 	}
 }
 
-func TestVetDuKyTuGapKhongKemBiMatKhongBiCheOan(t *testing.T) {
+func TestTraceFullPeriodFromGapNoKemSecretNoIsMaskOan(t *testing.T) {
 	a := realAsk(t)
 	for _, c := range []rune{0xFF58, 0x2113, 0xFF3F, 0x212A} {
 		q := "đội báo 4k, vậy EX-03 được cấp 3850 L đúng không " + string(c) + fakeAWS[:10]

@@ -9,7 +9,7 @@ import (
 
 var usedTemplateInReason = regexp.MustCompile(`bản nháp dựng bằng mẫu câu (.+?) \(không gọi model\)`)
 
-func TestVetS8OQuyetDinhKhopMauThat(t *testing.T) {
+func TestTraceS8CellDecisionMatchPatternThat(t *testing.T) {
 	a := realAsk(t)
 	director := person("director", "")
 	for _, c := range []struct{ name, q, want string }{

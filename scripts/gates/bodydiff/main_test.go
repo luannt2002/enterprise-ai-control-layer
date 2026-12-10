@@ -49,10 +49,10 @@ func TestDao(t *testing.T) {
 
 func BenchmarkB(b *testing.B) {}
 
-func TestMotDong(t *testing.T) { t.Log("x") }
+func TestSingleLine_2(t *testing.T) { t.Log("x") }
 `
 
-func TestBaoDoiThanKhiGiuTen(t *testing.T) {
+func TestBaoChangeBodyWhenKeepsName(t *testing.T) {
 
 	moi := `package p
 
@@ -68,7 +68,7 @@ func TestDao(t *testing.T) {
 
 func BenchmarkB(b *testing.B) {}
 
-func TestMotDong(t *testing.T) {
+func TestSingleLine_2(t *testing.T) {
 	t.Log("x")
 }
 
@@ -87,7 +87,7 @@ func TestGiu(t *testing.T) {
 	if code != 1 || !strings.Contains(out, "ĐỔI THÂN (test): x TestDao") || !strings.Contains(out, "ĐỔI (khai báo khác): x ky") {
 		t.Fatalf("đảo kỳ vọng giữ tên: thoát %d, muốn 1 và nêu x TestDao, x ky\n%s", code, out)
 	}
-	for _, khong := range []string{"x TestGiu", "x TestMotDong", "x BenchmarkB", "x lo"} {
+	for _, khong := range []string{"x TestGiu", "x TestSingleLine_2", "x BenchmarkB", "x lo"} {
 		if strings.Contains(out, khong) {
 			t.Errorf("%s không đổi thân (chỉ comment / định dạng / chỗ, hoặc không phải tệp _test.go) mà bị báo:\n%s", khong, out)
 		}

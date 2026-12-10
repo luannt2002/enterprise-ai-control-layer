@@ -109,7 +109,7 @@ func TestNewTheoCauHinh(t *testing.T) {
 	}
 }
 
-func TestMessagesDuaTenNguon(t *testing.T) {
+func TestMessagesDuaSourceName(t *testing.T) {
 	var got messagesRequest
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)

@@ -9,7 +9,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-func TestRetrieveChuDeNgoaiKho(t *testing.T) {
+func TestRetrieveOutOfCorpusTopicSilenced(t *testing.T) {
 	d := Document{ID: "BP", Tenant: "a", Title: "Biện pháp thi công trụ cầu", ACL: []string{"r"},
 		Body: "1. Bê tông trụ đổ liên tục theo từng lớp dày không quá 50 cm.\n2. Bảo dưỡng ẩm ít nhất 7 ngày."}
 	ix := NewMemoryIndex("a", []Document{d})
@@ -29,7 +29,7 @@ func TestRetrieveChuDeNgoaiKho(t *testing.T) {
 	}
 }
 
-func TestRetrieveChuDeNuaNgoaiKho(t *testing.T) {
+func TestRetrieveHalfOutOfCorpusTopicSilenced(t *testing.T) {
 	d := Document{ID: "BP", Tenant: "a", Title: "Biện pháp thi công trụ cầu", ACL: []string{"r"},
 		Body: "1. Bê tông trụ đổ liên tục theo từng lớp dày không quá 50 cm.\n2. Bảo dưỡng ẩm ít nhất 7 ngày."}
 	ix := NewMemoryIndex("a", []Document{d})
@@ -49,7 +49,7 @@ func TestRetrieveChuDeNuaNgoaiKho(t *testing.T) {
 	}
 }
 
-func TestRetrieveChuDeTuChungKhongLaBangChung(t *testing.T) {
+func TestRetrieveCommonWordsNotEvidence(t *testing.T) {
 	d := func(id, title, body string) Document {
 		return Document{ID: id, Tenant: "a", Title: title, ACL: []string{"r"}, Body: body}
 	}
@@ -76,7 +76,7 @@ func TestRetrieveChuDeTuChungKhongLaBangChung(t *testing.T) {
 	}
 }
 
-func TestRetrieveChuDeTuChungPhaiCoOMoiTaiLieu(t *testing.T) {
+func TestRetrieveCommonWordsRequireAllDocs(t *testing.T) {
 	d := func(id, title, body string) Document {
 		return Document{ID: id, Tenant: "a", Title: title, ACL: []string{"r"}, Body: body}
 	}
@@ -93,7 +93,7 @@ func TestRetrieveChuDeTuChungPhaiCoOMoiTaiLieu(t *testing.T) {
 	}
 }
 
-func TestRetrieveChuDeHaiTaiLieuKhongCoTuChung(t *testing.T) {
+func TestRetrieveTwoDocsHaveNoCommonWords(t *testing.T) {
 	d := func(id, title, body string) Document {
 		return Document{ID: id, Tenant: "a", Title: title, ACL: []string{"r"}, Body: body}
 	}

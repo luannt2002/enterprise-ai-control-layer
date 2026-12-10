@@ -10,7 +10,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-func TestTenTaiLieuKhaiONguon(t *testing.T) {
+func TestDocumentTitleDeclaredInSource(t *testing.T) {
 	dir := t.TempDir()
 	viet := func(rel, body string) {
 		t.Helper()

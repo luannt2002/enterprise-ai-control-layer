@@ -46,25 +46,26 @@ func (c *opctx) refuse(r *Record, d Decision, actor, why string, err error) erro
 	return contracts.Label(contracts.FaultInput, auditedErr{err})
 }
 
+var heldAllowedDecisions = map[Reason]map[Decision]bool{
+	ReasonAmbiguousEntity:        {DecChoose: true, DecReject: true},
+	ReasonNumberReadingUncertain: {DecCorrect: true, DecReject: true},
+	ReasonDateConflict:           {DecCorrect: true, DecReject: true},
+	ReasonAmbiguousKind:          {DecCorrect: true, DecReject: true},
+	ReasonIDConflict:             {DecCorrect: true, DecReject: true},
+	ReasonCorrectionUnconfirmed:  {DecApply: true, DecReject: true},
+	ReasonPossibleDuplicate:      {DecKeepBoth: true, DecMarkDuplicate: true},
+	ReasonSenderNotAuthorized:    {DecAuthorize: true, DecReject: true},
+}
+
 func decisionAllowed(r *Record, d Decision) bool {
 	switch r.Disposition {
 	case DispQuarantined:
 		return d == DecCorrect
 	case DispHeld:
-		switch r.Reason {
-		case ReasonAmbiguousEntity:
-			return d == DecChoose || d == DecReject
-		case ReasonNumberReadingUncertain, ReasonDateConflict, ReasonAmbiguousKind, ReasonIDConflict:
-			return d == DecCorrect || d == DecReject
-		case ReasonCorrectionUnconfirmed:
-			return d == DecApply || d == DecReject
-		case ReasonPossibleDuplicate:
-			return d == DecKeepBoth || d == DecMarkDuplicate
-		case ReasonSenderNotAuthorized:
-			return d == DecAuthorize || d == DecReject
-		}
+		return heldAllowedDecisions[r.Reason][d]
+	default:
+		return false
 	}
-	return false
 }
 
 func (c *opctx) stamp(r *Record, d Decision, actor string) {

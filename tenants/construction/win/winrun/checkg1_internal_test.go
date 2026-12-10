@@ -11,7 +11,7 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/data/ingestion"
 )
 
-func TestCheckG1BatDuocLech(t *testing.T) {
+func TestCheckG1OnAllowedLech(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "manifest.json")
 	if err := os.WriteFile(path, []byte(`{"records":[
  {"tenant":"a","key":"k1","expect":"observation","entity":"EX-03","semantic":"issued_fuel","source":"warehouse_slip","on":"2026-10-19","value_l":"3850"},
@@ -69,7 +69,7 @@ func TestCheckG1BatDuocLech(t *testing.T) {
 	}
 }
 
-func TestCheckG1SoCoUocLuong(t *testing.T) {
+func TestCheckG1NumberWithUocQuantity(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "manifest.json")
 	if err := os.WriteFile(path, []byte(`{"records":[
  {"tenant":"a","key":"ka","expect":"observation","entity":"EX-03","semantic":"reported_fuel","source":"chat_message","on":"2026-10-19","value_l":"2000","approx":true},

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestBoCaTenantDungHopDong(t *testing.T) {
+func TestDropCaseTenantValidContract(t *testing.T) {
 	for path, tenant := range map[string]string{
 		"../tenants/construction/evals/cases.yaml": "abc-infra",
 		"../tenants/sports/evals/cases.yaml":       "xyz-sports",

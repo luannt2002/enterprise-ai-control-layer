@@ -18,7 +18,7 @@ func passage(e *normalization.Engine, text string) contracts.ContextPackage {
 	return contracts.ContextPackage{Evidence: []contracts.Evidence{{ID: "doc:1", Kind: contracts.EvidencePassage, Text: text, Values: vals}}}
 }
 
-func TestFidelityCumSoKhongNoiS9(t *testing.T) {
+func TestFidelityCumNumberNoNoiS9(t *testing.T) {
 	e := testEngine(t)
 	for _, c := range []struct{ evidence, answer string }{
 		{"Doanh thu quý 3 đạt 100 nghìn đồng; chi phí 1,2 nghìn đồng; lãi 50 ngàn đồng.", "Doanh thu quý 3 đạt 100 nghìn tỷ đồng."},

@@ -275,13 +275,13 @@ func napBoS7(t *testing.T, nhanItCau bool) (s7Bo, []rag.Document, *tenant.Runtim
 	return bo, docs, rt
 }
 
-func TestS7BoPhatTrien(t *testing.T) {
+func TestS7DropPhatTrien(t *testing.T) {
 	bo, docs, rt := napS7(t)
 	ix := rag.NewMemoryIndex("abc-infra", docs)
 	kiemKetQua(t, "bộ nhớ", bo, doS7(t, bo, docs, "abc-infra", rt, ix.Retrieve))
 }
 
-func TestS7BoPhatTrienQuaPG(t *testing.T) {
+func TestS7DropPhatTrienViaPG(t *testing.T) {
 	admin, app := pgstore.EnvDSN()
 	if admin == "" || app == "" {
 		t.Skip("chưa có EAIS_PG_ADMIN_DSN / EAIS_PG_DSN — xem deploy/docker-compose.yml")

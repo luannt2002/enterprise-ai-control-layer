@@ -36,7 +36,7 @@ func chatGia(t *testing.T, content string) (*Chat, *string) {
 
 var yeuCauMau = Request{Question: "Vì sao mẫu bị rỗ?", Evidence: []contracts.Evidence{{ID: "D#1", Text: "Độ nhớt 30 giây.", Source: contracts.SourceRef{Name: "Tài liệu mẫu"}}}}
 
-func TestLoiDanMacDinhYNhuCu(t *testing.T) {
+func TestErrorDanDefaultYNhuLegacy(t *testing.T) {
 	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(messagesSystem))); got != bamMessagesCu {
 		t.Errorf("messagesSystem đổi so với trước bước 10: băm %s", got)
 	}
@@ -59,7 +59,7 @@ func TestLoiDanMacDinhYNhuCu(t *testing.T) {
 	}
 }
 
-func TestLoiDanTheoPack(t *testing.T) {
+func TestErrorDanByPack(t *testing.T) {
 	const vai = "Bạn là đồng nghiệp giỏi nghề, trả lời ngắn gọn."
 	m, system := chatGia(t, `{"answer": "", "evidence_ids": []}`)
 	if _, err := m.Generate(context.Background(), Request{Question: "x", Role: vai}); err != nil {
@@ -88,7 +88,7 @@ func TestLoiDanTheoPack(t *testing.T) {
 	}
 }
 
-func TestYCoKieuPhanTich(t *testing.T) {
+func TestYTypedPhanProduct(t *testing.T) {
 	m, _ := chatGia(t, "```json\n"+`{"claims": [
 	  {"kind": "bang_chung", "text": "Độ nhớt 30 giây.", "evidence_ids": ["D#1"], "numbers": [{"value": "30 giây", "kind": "bang_chung", "evidence_id": "D#1"}]},
 	  {"kind": "kien_thuc_nghe", "text": "  Rỗ thường do bọt khí chưa thoát kịp.  ", "evidence_ids": []},

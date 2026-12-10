@@ -41,7 +41,7 @@ func fakeOfficial(t *testing.T) *atomic.Int64 {
 	return &n
 }
 
-func TestLuotThatTuChoiTruocLoiGoiModel(t *testing.T) {
+func TestTurnThatRejectBeforeErrorGoiModel(t *testing.T) {
 	data := genData(t)
 	file := filepath.Join(t.TempDir(), "la-tep")
 	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
@@ -85,7 +85,7 @@ func TestLuotThatTuChoiTruocLoiGoiModel(t *testing.T) {
 	})
 }
 
-func TestEndpointTonTienVietKhacVanBiKiemTruoc(t *testing.T) {
+func TestEndpointBalanceMoneyVietDifferentStillIsCheckBefore(t *testing.T) {
 	data := genData(t)
 
 	ep, host := endpointChinhThuc, strings.TrimPrefix(endpointChinhThuc, "https://")
@@ -133,7 +133,7 @@ func TestEndpointTonTienVietKhacVanBiKiemTruoc(t *testing.T) {
 	})
 }
 
-func TestThuKhoiTonTienKiemTruoc(t *testing.T) {
+func TestManualKhoiBalanceMoneyCheckBefore(t *testing.T) {
 	data := genData(t)
 	ro := t.TempDir()
 	if err := os.Chmod(ro, 0o555); err != nil {
@@ -158,7 +158,7 @@ func TestThuKhoiTonTienKiemTruoc(t *testing.T) {
 	}
 }
 
-func TestLuotChinhThieuHeCongBiTuChoi(t *testing.T) {
+func TestTurnMainMissingHeGateIsReject(t *testing.T) {
 	fakeOfficial(t)
 	gw, err := models.New(models.ConfigFromEnv())
 	if err != nil {
@@ -187,7 +187,7 @@ func TestLuotChinhThieuHeCongBiTuChoi(t *testing.T) {
 	}
 }
 
-func TestBangChungKhongGhiBiMatTrongURL(t *testing.T) {
+func TestEvidenceNoWriteSecretInURL(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"content":[{"type":"text","text":"{\"answer\": \"x\", \"evidence_ids\": []}"}],"usage":{"input_tokens":10,"output_tokens":5}}`)
 	}))
@@ -218,7 +218,7 @@ func TestBangChungKhongGhiBiMatTrongURL(t *testing.T) {
 	}
 }
 
-func TestLuotChinhBoChamChuaDongBangLaLyDoRieng(t *testing.T) {
+func TestTurnMainDropSlowNotYetLineTableIsLyDoSeparate(t *testing.T) {
 	fakeOfficial(t)
 	gw, err := models.New(models.ConfigFromEnv())
 	if err != nil {

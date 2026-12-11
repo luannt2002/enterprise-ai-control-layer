@@ -33,26 +33,26 @@ type counters struct {
 }
 
 type server struct {
-	app            *app
-	st             store
-	log            *slog.Logger
-	principals     map[string]contracts.Principal
-	authenticator  auth.Authenticator
-	sso            auth.SSOProvider
+	app              *app
+	st               store
+	log              *slog.Logger
+	principals       map[string]contracts.Principal
+	authenticator    auth.Authenticator
+	sso              auth.SSOProvider
 	askTimeout       time.Duration
 	hostGuard        bool
 	inspectorEnabled bool
 	cnt              counters
-	metrics        *traces.TenantMetricsRegistry
-	jobs           *ingestion.JobRegistry
-	askLimiter     *slidingRateLimiter
-	loginLimiter   *slidingRateLimiter
-	trustedProxies []*net.IPNet
-	flowLog        traces.FlowLogger
-	enterpriseCfg  EnterpriseRAGConfig
-	failures       *traces.FailureRecorder
-	tenantLockMu   sync.Mutex
-	tenantIngestMu map[contracts.TenantID]*sync.Mutex
+	metrics          *traces.TenantMetricsRegistry
+	jobs             *ingestion.JobRegistry
+	askLimiter       *slidingRateLimiter
+	loginLimiter     *slidingRateLimiter
+	trustedProxies   []*net.IPNet
+	flowLog          traces.FlowLogger
+	enterpriseCfg    EnterpriseRAGConfig
+	failures         *traces.FailureRecorder
+	tenantLockMu     sync.Mutex
+	tenantIngestMu   map[contracts.TenantID]*sync.Mutex
 }
 
 func (s *server) tenantIngestMutex(tenant contracts.TenantID) *sync.Mutex {

@@ -30,6 +30,7 @@ const usageText = `eais — ứng dụng EAIS (Enterprise AI Integration Referen
   eais quarantine -tenant T <mã lần nạp>       báo cáo bản ghi cách ly của một lần nạp
   eais gaps -tenant T                          báo cáo lỗ hổng kho (INSUFFICIENT_EVIDENCE / OUT_OF_SCOPE / SOURCE_CONFLICT, bản bị cổng nạp giữ)
   eais eval-report -input P -out R.html        chạy X-Ray 5 chặng trên thư mục/tệp tài liệu và xuất báo cáo HTML trực quan
+  eais verify-release -input P -probes Q.json  chạy cổng phát hành 5 chặng, xuất HTML/JSON và chứng chỉ SHA-256
 
 Cờ đứng trước đối số. DSN: EAIS_PG_ADMIN_DSN (vai quản trị, chỉ cho migrate), EAIS_PG_DSN (vai ứng dụng eais_app, cho mọi lệnh khác).
 `
@@ -63,6 +64,8 @@ func runCtx(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return cmdGaps(ctx, args[1:], stdout, stderr)
 	case "eval-report":
 		return cmdEvalReport(ctx, args[1:], stdout, stderr)
+	case "verify-release":
+		return cmdVerifyRelease(ctx, args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usageText)
 		return 0

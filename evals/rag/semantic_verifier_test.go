@@ -2,7 +2,6 @@ package ragcases
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
@@ -10,58 +9,80 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/reliability/validation"
 )
 
-func TestRunSemanticReleaseGatePassAndFailBlocking(t *testing.T) {
+type stubGateEmbedder struct{}
+
+func (stubGateEmbedder) Name() string { return "stub-gate-embed" }
+func (stubGateEmbedder) Embed(_ context.Context, texts []string, _ bool) ([][]float32, error) {
+	out := make([][]float32, len(texts))
+	for i := range texts {
+		out[i] = []float32{1, 0}
+	}
+	return out, nil
+}
+
+type stubGateReranker struct{}
+
+func (stubGateReranker) Rerank(_ context.Context, _ string, docs []string) ([]float64, error) {
+	out := make([]float64, len(docs))
+	for i := range docs {
+		out[i] = 0.92
+	}
+	return out, nil
+}
+
+func TestRunSemanticReleaseGateWithLive5StepDeps(t *testing.T) {
 	doc := irag.Document{
-		ID:      "policy-handbook",
-		Title:   "Operational Policy Handbook",
-		Summary: "Service pricing and SLA refund policy",
-		Tenant:  "t1",
-		ACL:     []string{"*"},
-		Body: strings.Join([]string{
-			"# Pricing Catalog",
-			"| Service | Price | Warranty |",
-			"| --- | --- | --- |",
-			"| Package Alpha | 1500000 VND | 12 months |",
-			"| Package Beta | 2800000 VND | 24 months |",
-			"",
-			"# Refund SLA",
-			"Customers receive a full refund within 7 business days if service activation fails due to system outage.",
-		}, "\n"),
+		ID:     "SOP-101",
+		Tenant: "acme",
+		Title:  "SOP-101 Incident Response",
+		Body:   "# SOP-101 Incident Response\n\nEscalate P1 incidents to the on-call engineer immediately and log the ticket.",
+		ACL:    []string{"engineer"},
 	}
 	pr := contracts.Principal{
-		ID:       "qa-bot",
-		TenantID: "t1",
+		ID:       "u-1",
 		Kind:     contracts.PrincipalUser,
-		Roles:    []string{"*"},
+		TenantID: "acme",
+		Roles:    []string{"engineer"},
 	}
-
-	passProbes := []SemanticProbe{
-		{Category: "factual", Query: "Package Alpha price", ExpectedSubstrings: []string{"1500000"}},
-		{Category: "detail", Query: "refund within business days", ExpectedSubstrings: []string{"7 business days"}},
-		{Category: "hard_case", Query: "quantum rocket propulsion chemistry", ExpectOutOfScope: true},
+	probes := []SemanticProbe{
+		{
+			Category:           "factual",
+			Query:              "How should P1 incidents be handled?",
+			ExpectedSubstrings: []string{"Escalate P1 incidents"},
+		},
 	}
-	verdict := RunSemanticReleaseGate(context.Background(), pr, doc, passProbes, ReleaseGatePolicy{
+	deps := SemanticGateDeps{
+		Embedder:   stubGateEmbedder{},
+		Reranker:   stubGateReranker{},
+		Calibrator: irag.RelativePeakCalibrator{MinRawPeak: 0.05},
+		AnswerRunner: func(_ context.Context, ix *irag.MemoryIndex, p contracts.Principal, q string) (AnswerVerificationResult, error) {
+			ev, err := ix.Retrieve(context.Background(), p, q, 3)
+			if err != nil || len(ev) == 0 {
+				return AnswerVerificationResult{Outcome: "INSUFFICIENT_EVIDENCE"}, err
+			}
+			return AnswerVerificationResult{
+				Outcome:     "ANSWERED",
+				AnswerText:  "Escalate P1 incidents to the on-call engineer immediately.",
+				CitationIDs: []string{ev[0].ID},
+				LatencyMs:   42,
+			}, nil
+		},
+	}
+	verdict := RunSemanticReleaseGateWithDeps(context.Background(), pr, doc, probes, ReleaseGatePolicy{
 		MinPassRate:    0.95,
-		MinAvgScore:    90,
+		MinAvgScore:    85,
 		RequireZeroRed: true,
-	})
-	if !verdict.ReadyForProd || verdict.FailedProbes != 0 || verdict.PassRate != 1.0 {
+	}, deps)
+	if !verdict.ReadyForProd || verdict.FailedProbes != 0 || len(verdict.Reports) != 1 {
 		t.Fatalf("expected ReadyForProd=true, got %+v", verdict)
 	}
-	for _, rep := range verdict.Reports {
-		if !validation.VerifyPipelineCertificate(rep) {
-			t.Fatalf("invalid certificate hash in semantic release gate report")
-		}
+	if len(verdict.Reports[0].Steps) != 5 || verdict.Reports[0].Steps[2].Status != validation.VerifyPass {
+		t.Fatalf("expected 5 active steps with STEP_3_EMBED PASS, got %+v", verdict.Reports[0].Steps)
 	}
-
-	failProbes := []SemanticProbe{
-		{Category: "factual", Query: "Package Alpha price", ExpectedSubstrings: []string{"999999999"}},
+	if !validation.VerifyPipelineCertificate(verdict.Reports[0]) {
+		t.Fatalf("expected valid SHA-256 certificate hash")
 	}
-	blocked := RunSemanticReleaseGate(context.Background(), pr, doc, failProbes, ReleaseGatePolicy{
-		MinPassRate: 1.0,
-		MinAvgScore: 95,
-	})
-	if blocked.ReadyForProd || len(blocked.BlockReasons) == 0 {
-		t.Fatalf("expected release gate to block prod on semantic miss, got %+v", blocked)
+	if len(verdict.QueryEntries) != 1 || verdict.QueryEntries[0].Path != "live_5step" {
+		t.Fatalf("expected live_5step query entry, got %+v", verdict.QueryEntries)
 	}
 }

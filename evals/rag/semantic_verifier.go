@@ -35,7 +35,27 @@ type ReleaseGateVerdict struct {
 	QueryEntries []QueryEvalEntry                        `json:"query_entries"`
 }
 
+type AnswerVerificationResult struct {
+	Outcome           string
+	AnswerText        string
+	CitationIDs       []string
+	S9Violations      []string
+	DLPRedactionCount int
+	LatencyMs         int64
+}
+
+type SemanticGateDeps struct {
+	Embedder     irag.Embedder
+	Reranker     irag.Reranker
+	Calibrator   irag.ScoreCalibrator
+	AnswerRunner func(ctx context.Context, ix *irag.MemoryIndex, pr contracts.Principal, query string) (AnswerVerificationResult, error)
+}
+
 func RunSemanticReleaseGate(ctx context.Context, pr contracts.Principal, doc irag.Document, probes []SemanticProbe, policy ReleaseGatePolicy) ReleaseGateVerdict {
+	return RunSemanticReleaseGateWithDeps(ctx, pr, doc, probes, policy, SemanticGateDeps{})
+}
+
+func RunSemanticReleaseGateWithDeps(ctx context.Context, pr contracts.Principal, doc irag.Document, probes []SemanticProbe, policy ReleaseGatePolicy, deps SemanticGateDeps) ReleaseGateVerdict {
 	if policy.MinPassRate <= 0 {
 		policy.MinPassRate = 0.95
 	}
@@ -44,6 +64,39 @@ func RunSemanticReleaseGate(ctx context.Context, pr contracts.Principal, doc ira
 	}
 	ins := irag.InspectDocument(doc, 200)
 	ix := irag.NewMemoryIndex(doc.Tenant, []irag.Document{doc})
+
+	var embedInput *validation.EmbedVerifyInput
+	pathLabel := "memory_lexical"
+	if deps.Embedder != nil {
+		texts := ix.EmbedTexts()
+		t0 := time.Now()
+		vecs, err := deps.Embedder.Embed(ctx, texts, false)
+		embedMs := time.Since(t0).Milliseconds()
+		dim := 0
+		if len(vecs) > 0 {
+			dim = len(vecs[0])
+		}
+		embedInput = &validation.EmbedVerifyInput{
+			ExpectedCount: len(texts),
+			ExpectedDim:   dim,
+			Vectors:       vecs,
+			DurationMs:    embedMs,
+		}
+		if err == nil && len(vecs) == len(texts) {
+			vecMap := make(map[string][]float32, len(texts))
+			for i, txt := range texts {
+				vecMap[irag.EmbedKey(txt)] = vecs[i]
+			}
+			ix.Semantic = &irag.Semantic{
+				Embedder:   deps.Embedder,
+				Vectors:    vecMap,
+				Reranker:   deps.Reranker,
+				MinScore:   0.15,
+				Calibrator: deps.Calibrator,
+			}
+			pathLabel = "hybrid_semantic"
+		}
+	}
 
 	var brokenTbl, ghost, oversized, dup int
 	for _, d := range ins.Audit.Defects {
@@ -115,6 +168,31 @@ func RunSemanticReleaseGate(ctx context.Context, pr contracts.Principal, doc ira
 		if len(ids) > 0 && !probe.ExpectOutOfScope {
 			citeIDs = []string{ids[0]}
 		}
+		var answerText string
+		var s9Violations []string
+		var dlpCount int
+		maxLatencyMs := int64(3000)
+		actualLatencyMs := elapsed
+		if deps.AnswerRunner != nil {
+			pathLabel = "live_5step"
+			maxLatencyMs = 30000
+			ans, ansErr := deps.AnswerRunner(ctx, ix, pr, probe.Query)
+			if ansErr != nil {
+				outcome = "SYSTEM_FAILURE"
+				s9Violations = append(s9Violations, ansErr.Error())
+			} else {
+				outcome = ans.Outcome
+				answerText = ans.AnswerText
+				if len(ans.CitationIDs) > 0 {
+					citeIDs = ans.CitationIDs
+				}
+				s9Violations = ans.S9Violations
+				dlpCount = ans.DLPRedactionCount
+				if ans.LatencyMs > 0 {
+					actualLatencyMs = ans.LatencyMs
+				}
+			}
+		}
 
 		rep := validation.VerifyPipeline(validation.PipelineVerifyInput{
 			DocumentID: doc.ID,
@@ -135,6 +213,7 @@ func RunSemanticReleaseGate(ctx context.Context, pr contracts.Principal, doc ira
 				OversizedChunks:    oversized,
 				DuplicateChunks:    dup,
 			},
+			Embed: embedInput,
 			Retrieval: &validation.RetrievalVerifyInput{
 				Query:            probe.Query,
 				ExpectOutOfScope: probe.ExpectOutOfScope,
@@ -145,14 +224,21 @@ func RunSemanticReleaseGate(ctx context.Context, pr contracts.Principal, doc ira
 				DurationMs:       elapsed,
 			},
 			AnswerS9: &validation.AnswerS9VerifyInput{
-				Outcome:         outcome,
-				ExpectedOutcome: expectedOutcome,
-				CitationIDs:     citeIDs,
-				RetrievedIDs:    ids,
-				MaxLatencyMs:    3000,
-				ActualLatencyMs: elapsed,
+				Outcome:           outcome,
+				ExpectedOutcome:   expectedOutcome,
+				AnswerText:        answerText,
+				CitationIDs:       citeIDs,
+				RetrievedIDs:      ids,
+				S9Violations:      s9Violations,
+				DLPRedactionCount: dlpCount,
+				MaxLatencyMs:      maxLatencyMs,
+				ActualLatencyMs:   actualLatencyMs,
 			},
 		})
+		if !validation.VerifyPipelineCertificate(rep) {
+			out.ReadyForProd = false
+			out.BlockReasons = append(out.BlockReasons, "certificate hash verification failed")
+		}
 
 		out.Reports = append(out.Reports, rep)
 		scoreSum += rep.OverallScore
@@ -181,7 +267,7 @@ func RunSemanticReleaseGate(ctx context.Context, pr contracts.Principal, doc ira
 		out.QueryEntries = append(out.QueryEntries, QueryEvalEntry{
 			Category:  probe.Category,
 			Query:     probe.Query,
-			Path:      "memory_lexical",
+			Path:      pathLabel,
 			TopScore:  topScore,
 			MinScore:  minScore,
 			HitAt4:    hit4,
@@ -190,7 +276,7 @@ func RunSemanticReleaseGate(ctx context.Context, pr contracts.Principal, doc ira
 			NDCG:      ndcg,
 			Outcome:   outcome,
 			S9Passed:  rep.OverallStatus != validation.VerifyFail,
-			TotalMs:   elapsed,
+			TotalMs:   actualLatencyMs,
 		})
 	}
 

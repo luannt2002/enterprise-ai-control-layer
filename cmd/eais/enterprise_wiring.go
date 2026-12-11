@@ -20,14 +20,15 @@ import (
 )
 
 type EnterpriseRAGConfig struct {
-	LayoutParserURL    string
-	LayoutParserKey    string
-	RetrievalStrategy  rag.RetrievalStrategy
-	FullContextMaxRune int
-	CRAGEnabled        bool
-	CRAGConfidentHigh  float64
-	EgressSSRFGuard    bool
-	ExcludeSheets      []string
+	LayoutParserURL     string
+	LayoutParserKey     string
+	RetrievalStrategy   rag.RetrievalStrategy
+	FullContextMaxRune  int
+	CRAGEnabled         bool
+	CRAGConfidentHigh   float64
+	EgressSSRFGuard     bool
+	ExcludeSheets       []string
+	LayoutMaxBatchBytes int
 }
 
 func LoadEnterpriseRAGConfig(getenv func(string) string) (EnterpriseRAGConfig, error) {
@@ -71,6 +72,13 @@ func LoadEnterpriseRAGConfig(getenv func(string) string) (EnterpriseRAGConfig, e
 			}
 		}
 	}
+	if raw := strings.TrimSpace(getenv("EAIS_LAYOUT_MAX_BATCH_BYTES")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n <= 0 {
+			return cfg, fmt.Errorf("EAIS_LAYOUT_MAX_BATCH_BYTES must be a positive integer, got %q", raw)
+		}
+		cfg.LayoutMaxBatchBytes = n
+	}
 	return cfg, nil
 }
 
@@ -81,10 +89,13 @@ func BuildTieredParser(cfg EnterpriseRAGConfig, localPDF func(string) (string, e
 		if cfg.EgressSSRFGuard {
 			client = safenet.NewClient(safenet.Options{Timeout: 30 * time.Second})
 		}
-		sidecar = &rag.HTTPLayoutParser{
-			Endpoint: cfg.LayoutParserURL,
-			APIKey:   cfg.LayoutParserKey,
-			Client:   client,
+		sidecar = &rag.BatchLayoutParser{
+			Inner: &rag.HTTPLayoutParser{
+				Endpoint: cfg.LayoutParserURL,
+				APIKey:   cfg.LayoutParserKey,
+				Client:   client,
+			},
+			MaxBatchBytes: cfg.LayoutMaxBatchBytes,
 		}
 	}
 	return &rag.TieredParser{LocalPDF: localPDF, Sidecar: sidecar, ExcludeSheets: cfg.ExcludeSheets}

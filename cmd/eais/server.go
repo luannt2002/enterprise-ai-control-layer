@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/auth"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
+	"github.com/luannt2002/enterprise-ai-control-layer/data/ingestion"
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 	"log/slog"
 	"net/http"
@@ -39,6 +40,7 @@ type server struct {
 	hostGuard     bool
 	cnt           counters
 	metrics       *traces.TenantMetricsRegistry
+	jobs          *ingestion.JobRegistry
 	askLimiter    *slidingRateLimiter
 	loginLimiter  *slidingRateLimiter
 	ingestMu      sync.Mutex
@@ -53,6 +55,7 @@ func newServer(a *app, principals map[string]contracts.Principal, log *slog.Logg
 		authenticator: auth.NewStaticAuthenticator(principals),
 		askTimeout:    660 * time.Second,
 		metrics:       traces.NewTenantMetricsRegistry(2048),
+		jobs:          ingestion.NewJobRegistry(1024),
 		askLimiter:    newSlidingRateLimiter(envRPM("EAIS_ASK_RPM", 120), time.Minute, 4096),
 		loginLimiter:  newSlidingRateLimiter(envRPM("EAIS_LOGIN_RPM", 20), time.Minute, 4096),
 	}
@@ -100,6 +103,8 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("POST /v1/evidence", s.authed(s.limitPrincipal(s.askLimiter, s.evidence)))
 	mux.HandleFunc("POST /v1/mcp", s.authed(s.limitPrincipal(s.askLimiter, s.mcpPost)))
 	mux.HandleFunc("POST /v1/ingest", s.authed(s.ingest))
+	mux.HandleFunc("POST /v1/ingest/upload", s.authed(s.uploadDocument))
+	mux.HandleFunc("GET /v1/jobs/{id}", s.authed(s.jobGet))
 	mux.HandleFunc("GET /v1/trace/{id}", s.authed(s.traceGet))
 	mux.HandleFunc("GET /v1/metrics", s.authed(s.metricsGet))
 

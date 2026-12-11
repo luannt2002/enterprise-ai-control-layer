@@ -205,7 +205,13 @@ func markdownSource(spec SourceSpec, baseDir string) (Source, error) {
 func filesSource(pdfText func(string) (string, error)) SourceFactory {
 	readText := func(p string) (string, error) {
 		b, err := os.ReadFile(p)
-		return string(b), err
+		if err != nil {
+			return "", err
+		}
+		if err := RejectBinaryText(b, strings.ToLower(filepath.Ext(p))); err != nil {
+			return "", err
+		}
+		return string(b), nil
 	}
 	readers := map[string]func(string) (string, error){
 		".md":   readText,

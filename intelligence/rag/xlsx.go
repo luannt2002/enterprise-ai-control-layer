@@ -80,18 +80,30 @@ func fillXLSXVerticalMerges(f *excelize.File, sheet string, rows [][]string) {
 	}
 }
 
+const (
+	xlsxPipeMaxCols      = 8
+	xlsxPipeMaxCellWords = 80
+)
+
 func renderXLSXSheet(sheet string, rows [][]string) string {
 	var clean [][]string
 	width := 0
+	maxCellWords := 0
 	for _, row := range rows {
 		if !slices.ContainsFunc(row, func(c string) bool { return strings.TrimSpace(c) != "" }) {
 			continue
 		}
 		clean = append(clean, row)
 		width = max(width, len(row))
+		for _, cell := range row {
+			maxCellWords = max(maxCellWords, len(strings.Fields(cell)))
+		}
 	}
 	if len(clean) == 0 || width == 0 {
 		return ""
+	}
+	if width > xlsxPipeMaxCols || maxCellWords > xlsxPipeMaxCellWords {
+		return renderXLSXRowCards(sheet, clean, width)
 	}
 	var b strings.Builder
 	b.WriteString("## " + strings.TrimSpace(sheet) + "\n")
@@ -105,6 +117,33 @@ func renderXLSXSheet(sheet string, rows [][]string) string {
 		b.WriteString("| " + strings.Join(cells, " | ") + " |\n")
 		if i == 0 {
 			b.WriteString(strings.Repeat("|---", width) + "|\n")
+		}
+	}
+	return b.String()
+}
+
+func renderXLSXRowCards(sheet string, clean [][]string, width int) string {
+	headers := make([]string, width)
+	for j := range headers {
+		if j < len(clean[0]) && strings.TrimSpace(clean[0][j]) != "" {
+			headers[j] = strings.TrimSpace(clean[0][j])
+		} else {
+			headers[j] = fmt.Sprintf("Col%d", j+1)
+		}
+	}
+	var b strings.Builder
+	b.WriteString("## " + strings.TrimSpace(sheet) + "\n")
+	for rIdx, row := range clean[1:] {
+		fmt.Fprintf(&b, "\n### Row %d\n", rIdx+1)
+		for j := range width {
+			if j >= len(row) {
+				continue
+			}
+			val := strings.TrimSpace(row[j])
+			if val == "" {
+				continue
+			}
+			fmt.Fprintf(&b, "- %s: %s\n", headers[j], val)
 		}
 	}
 	return b.String()

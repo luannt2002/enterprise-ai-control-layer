@@ -87,11 +87,70 @@ func (l *slidingRateLimiter) Allow(key string) (bool, time.Duration) {
 }
 
 func clientIPKey(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil || host == "" {
+	remote := remoteIPOnly(r.RemoteAddr)
+	if remote == "" {
 		return r.RemoteAddr
 	}
+	trusted := parseTrustedProxies(os.Getenv("EAIS_TRUSTED_PROXIES"))
+	if len(trusted) > 0 && isTrustedProxy(remote, trusted) {
+		if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
+			parts := strings.Split(xff, ",")
+			for i := len(parts) - 1; i >= 0; i-- {
+				cand := strings.TrimSpace(parts[i])
+				if net.ParseIP(cand) != nil && !isTrustedProxy(cand, trusted) {
+					return cand
+				}
+			}
+		}
+	}
+	return remote
+}
+
+func remoteIPOnly(addr string) string {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil || host == "" {
+		return strings.TrimSpace(addr)
+	}
 	return host
+}
+
+func parseTrustedProxies(raw string) []*net.IPNet {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var nets []*net.IPNet
+	for _, entry := range strings.Split(raw, ",") {
+		s := strings.TrimSpace(entry)
+		if s == "" {
+			continue
+		}
+		if _, cidr, err := net.ParseCIDR(s); err == nil {
+			nets = append(nets, cidr)
+			continue
+		}
+		if ip := net.ParseIP(s); ip != nil {
+			bits := 128
+			if v4 := ip.To4(); v4 != nil {
+				ip = v4
+				bits = 32
+			}
+			nets = append(nets, &net.IPNet{IP: ip, Mask: net.CIDRMask(bits, bits)})
+		}
+	}
+	return nets
+}
+
+func isTrustedProxy(ipStr string, trusted []*net.IPNet) bool {
+	ip := net.ParseIP(ipStr)
+	if ip == nil {
+		return false
+	}
+	for _, n := range trusted {
+		if n.Contains(ip) {
+			return true
+		}
+	}
+	return false
 }
 
 func envRPM(key string, fallback int) int {

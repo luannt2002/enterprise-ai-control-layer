@@ -57,3 +57,21 @@ func TestSlidingRateLimiterIsolatesPrincipalsAndReturns429(t *testing.T) {
 		t.Fatalf("noisy neighbor bug: tok-b was rate-limited by tok-a")
 	}
 }
+
+func TestClientIPKeyRespectsTrustedProxiesOnly(t *testing.T) {
+	req, _ := http.NewRequest(http.MethodPost, "/v1/auth/sso/login", nil)
+	req.RemoteAddr = "203.0.113.5:12345"
+	req.Header.Set("X-Forwarded-For", "198.51.100.9")
+
+	t.Setenv("EAIS_TRUSTED_PROXIES", "")
+	if got := clientIPKey(req); got != "203.0.113.5" {
+		t.Fatalf("untrusted XFF must be ignored, got %q", got)
+	}
+
+	req.RemoteAddr = "10.0.0.5:443"
+	req.Header.Set("X-Forwarded-For", "198.51.100.9, 10.0.0.2")
+	t.Setenv("EAIS_TRUSTED_PROXIES", "10.0.0.0/8, 127.0.0.1")
+	if got := clientIPKey(req); got != "198.51.100.9" {
+		t.Fatalf("expected real client IP behind trusted proxy, got %q", got)
+	}
+}

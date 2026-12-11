@@ -244,6 +244,9 @@ func (a *app) configureKnowledge() error {
 	if !ok {
 		return nil
 	}
+	if err := configureVectorBackend(ps); err != nil {
+		return err
+	}
 	if a.rt.Meta.LexicalScoring == meta.LexicalBM25 {
 		ps.LexicalScorer = rag.DefaultBM25Scorer()
 	}
@@ -279,6 +282,23 @@ func buildCalibrator(th meta.RerankThresholds) rag.ScoreCalibrator {
 		return rag.SigmoidLogitCalibrator{Scale: th.SigmoidScale, Bias: th.SigmoidBias}
 	default:
 		return nil
+	}
+}
+
+func configureVectorBackend(ps *pgstore.Store) error {
+	switch kind := strings.ToLower(strings.TrimSpace(os.Getenv("EAIS_VECTOR_BACKEND"))); kind {
+	case "", "array":
+		ps.VectorBackend = pgstore.ArrayVectorBackend{}
+		return nil
+	case "pgvector":
+		b := pgstore.PgVectorBackend{Table: strings.TrimSpace(os.Getenv("EAIS_PGVECTOR_TABLE"))}
+		if _, err := b.SchemaSQL(); err != nil {
+			return err
+		}
+		ps.VectorBackend = b
+		return nil
+	default:
+		return fmt.Errorf("EAIS_VECTOR_BACKEND %q không thuộc array | pgvector", kind)
 	}
 }
 

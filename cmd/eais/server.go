@@ -98,6 +98,7 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("POST /v1/ask", s.authed(s.limitPrincipal(s.askLimiter, s.ask)))
 	mux.HandleFunc("POST /v1/ask/stream", s.authed(s.limitPrincipal(s.askLimiter, s.askStream)))
 	mux.HandleFunc("POST /v1/evidence", s.authed(s.limitPrincipal(s.askLimiter, s.evidence)))
+	mux.HandleFunc("POST /v1/mcp", s.authed(s.limitPrincipal(s.askLimiter, s.mcpPost)))
 	mux.HandleFunc("POST /v1/ingest", s.authed(s.ingest))
 	mux.HandleFunc("GET /v1/trace/{id}", s.authed(s.traceGet))
 	mux.HandleFunc("GET /v1/metrics", s.authed(s.metricsGet))

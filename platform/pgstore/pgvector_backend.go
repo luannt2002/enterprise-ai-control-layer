@@ -3,12 +3,16 @@ package pgstore
 import (
 	"context"
 	"fmt"
+	"math"
+	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
+
+var validPGIdent = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]{0,62}$`)
 
 type VectorHit struct {
 	TextHash string
@@ -19,11 +23,50 @@ type PgVectorBackend struct {
 	Table string
 }
 
-func (b PgVectorBackend) tableName() string {
-	if strings.TrimSpace(b.Table) != "" {
-		return b.Table
+func (b PgVectorBackend) validatedTable() (string, error) {
+	name := strings.TrimSpace(b.Table)
+	if name == "" {
+		return "document_vectors_pgv", nil
 	}
-	return "document_vectors_pgv"
+	if !validPGIdent.MatchString(name) {
+		return "", fmt.Errorf("pgvector: invalid table identifier %q", b.Table)
+	}
+	return name, nil
+}
+
+func (b PgVectorBackend) SchemaSQL() (string, error) {
+	tbl, err := b.validatedTable()
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf(`CREATE EXTENSION IF NOT EXISTS vector;
+CREATE TABLE IF NOT EXISTS %s (
+  tenant_id text   NOT NULL CHECK (tenant_id <> ''),
+  space     text   NOT NULL CHECK (space <> ''),
+  text_hash text   NOT NULL CHECK (text_hash ~ '^[0-9a-f]{64}$'),
+  vec       vector NOT NULL,
+  PRIMARY KEY (tenant_id, space, text_hash)
+);
+ALTER TABLE %s ENABLE ROW LEVEL SECURITY;
+ALTER TABLE %s FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON %s;
+CREATE POLICY tenant_isolation ON %s
+  USING (tenant_id = current_setting('eais.tenant_id', true))
+  WITH CHECK (tenant_id = current_setting('eais.tenant_id', true));
+GRANT SELECT, INSERT, DELETE ON %s TO eais_app;`, tbl, tbl, tbl, tbl, tbl, tbl), nil
+}
+
+func FormatVectorLiteralChecked(vec []float32) (string, error) {
+	if len(vec) == 0 {
+		return "", fmt.Errorf("pgvector: empty vector")
+	}
+	for i, v := range vec {
+		f := float64(v)
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return "", fmt.Errorf("pgvector: non-finite element at index %d", i)
+		}
+	}
+	return FormatVectorLiteral(vec), nil
 }
 
 func FormatVectorLiteral(vec []float32) string {
@@ -65,7 +108,11 @@ func ParseVectorLiteral(raw string) ([]float32, error) {
 }
 
 func (b PgVectorBackend) Load(ctx context.Context, tx pgx.Tx, space string) (map[string][]float32, []string, error) {
-	q := fmt.Sprintf("SELECT text_hash, vec::text, xmin::text FROM %s WHERE space = $1", b.tableName())
+	tbl, err := b.validatedTable()
+	if err != nil {
+		return nil, nil, err
+	}
+	q := fmt.Sprintf("SELECT text_hash, vec::text, xmin::text FROM %s WHERE space = $1", tbl)
 	rows, err := tx.Query(ctx, q, space)
 	if err != nil {
 		return nil, nil, err
@@ -89,32 +136,56 @@ func (b PgVectorBackend) Load(ctx context.Context, tx pgx.Tx, space string) (map
 }
 
 func (b PgVectorBackend) Upsert(ctx context.Context, tx pgx.Tx, tenant contracts.TenantID, space string, records []VectorRecord) error {
-	q := fmt.Sprintf("INSERT INTO %s (tenant_id, space, text_hash, vec) VALUES ($1, $2, $3, $4::vector) ON CONFLICT DO NOTHING", b.tableName())
+	tbl, err := b.validatedTable()
+	if err != nil {
+		return err
+	}
+	q := fmt.Sprintf("INSERT INTO %s (tenant_id, space, text_hash, vec) VALUES ($1, $2, $3, $4::vector) ON CONFLICT DO NOTHING", tbl)
 	batch := &pgx.Batch{}
 	for _, r := range records {
-		batch.Queue(q, string(tenant), space, r.TextHash, FormatVectorLiteral(r.Vector))
+		lit, err := FormatVectorLiteralChecked(r.Vector)
+		if err != nil {
+			return err
+		}
+		batch.Queue(q, string(tenant), space, r.TextHash, lit)
 	}
 	return tx.SendBatch(ctx, batch).Close()
 }
 
 func (b PgVectorBackend) PruneUnused(ctx context.Context, tx pgx.Tx, tenant contracts.TenantID, space string, keepHashes []string) (int, error) {
-	q := fmt.Sprintf("DELETE FROM %s WHERE space = $1 AND NOT (text_hash = ANY($2)) AND tenant_id = $3", b.tableName())
+	tbl, err := b.validatedTable()
+	if err != nil {
+		return 0, err
+	}
+	q := fmt.Sprintf("DELETE FROM %s WHERE space = $1 AND NOT (text_hash = ANY($2)) AND tenant_id = $3", tbl)
 	tag, err := tx.Exec(ctx, q, space, keepHashes, string(tenant))
 	return int(tag.RowsAffected()), err
 }
 
 func (b PgVectorBackend) PruneOtherSpaces(ctx context.Context, tx pgx.Tx, tenant contracts.TenantID, keepSpace string) (int, error) {
-	q := fmt.Sprintf("DELETE FROM %s WHERE tenant_id = $1 AND space <> $2", b.tableName())
+	tbl, err := b.validatedTable()
+	if err != nil {
+		return 0, err
+	}
+	q := fmt.Sprintf("DELETE FROM %s WHERE tenant_id = $1 AND space <> $2", tbl)
 	tag, err := tx.Exec(ctx, q, string(tenant), keepSpace)
 	return int(tag.RowsAffected()), err
 }
 
 func (b PgVectorBackend) SearchTopK(ctx context.Context, tx pgx.Tx, space string, queryVec []float32, limit int) ([]VectorHit, error) {
+	tbl, err := b.validatedTable()
+	if err != nil {
+		return nil, err
+	}
+	lit, err := FormatVectorLiteralChecked(queryVec)
+	if err != nil {
+		return nil, err
+	}
 	if limit <= 0 {
 		limit = 10
 	}
-	q := fmt.Sprintf("SELECT text_hash, 1 - (vec <=> $2::vector) AS score FROM %s WHERE space = $1 ORDER BY vec <=> $2::vector LIMIT $3", b.tableName())
-	rows, err := tx.Query(ctx, q, space, FormatVectorLiteral(queryVec), limit)
+	q := fmt.Sprintf("SELECT text_hash, 1 - (vec <=> $2::vector) AS score FROM %s WHERE space = $1 ORDER BY vec <=> $2::vector LIMIT $3", tbl)
+	rows, err := tx.Query(ctx, q, space, lit, limit)
 	if err != nil {
 		return nil, err
 	}

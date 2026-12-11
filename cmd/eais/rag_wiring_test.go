@@ -59,3 +59,33 @@ func TestBuildCalibratorSelectsConfiguredStrategy(t *testing.T) {
 		t.Fatalf("expected SigmoidLogitCalibrator{0.8, -0.2}, got %#v", c2)
 	}
 }
+
+func TestConfigureVectorBackendFromEnv(t *testing.T) {
+	ps := &pgstore.Store{}
+	t.Setenv("EAIS_VECTOR_BACKEND", "")
+	if err := configureVectorBackend(ps); err != nil {
+		t.Fatalf("default backend failed: %v", err)
+	}
+	if _, ok := ps.VectorBackend.(pgstore.ArrayVectorBackend); !ok {
+		t.Fatalf("expected ArrayVectorBackend, got %T", ps.VectorBackend)
+	}
+
+	t.Setenv("EAIS_VECTOR_BACKEND", "pgvector")
+	t.Setenv("EAIS_PGVECTOR_TABLE", "custom_vec_tbl")
+	if err := configureVectorBackend(ps); err != nil {
+		t.Fatalf("pgvector backend failed: %v", err)
+	}
+	if b, ok := ps.VectorBackend.(pgstore.PgVectorBackend); !ok || b.Table != "custom_vec_tbl" {
+		t.Fatalf("expected PgVectorBackend{custom_vec_tbl}, got %#v", ps.VectorBackend)
+	}
+
+	t.Setenv("EAIS_PGVECTOR_TABLE", "bad;drop")
+	if err := configureVectorBackend(ps); err == nil {
+		t.Fatal("expected error for invalid pgvector table name")
+	}
+
+	t.Setenv("EAIS_VECTOR_BACKEND", "unknown")
+	if err := configureVectorBackend(ps); err == nil {
+		t.Fatal("expected error for unknown vector backend")
+	}
+}

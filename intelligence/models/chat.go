@@ -24,6 +24,14 @@ type Chat struct {
 
 	GatewayProvider string
 	ReasoningEffort string
+	keys            *keyRing
+}
+
+func (m *Chat) key() string {
+	if m.keys == nil {
+		return m.APIKey
+	}
+	return m.keys.next()
 }
 
 func NewAnswerer(c ServiceConfig) (*Answerer, error) {
@@ -31,7 +39,11 @@ func NewAnswerer(c ServiceConfig) (*Answerer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Answerer{chat: &Chat{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries}, BaseURL: base, APIKey: c.APIKey, Model: c.Model, MaxTokens: 4096, GatewayProvider: c.GatewayProvider, ReasoningEffort: c.ReasoningEffort}}, nil
+	keys, err := c.ring("ANSWER")
+	if err != nil {
+		return nil, err
+	}
+	return &Answerer{chat: &Chat{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries}, BaseURL: base, APIKey: c.APIKey, Model: c.Model, MaxTokens: 4096, GatewayProvider: c.GatewayProvider, ReasoningEffort: c.ReasoningEffort, keys: keys}}, nil
 }
 
 type Answerer struct{ chat *Chat }
@@ -118,7 +130,7 @@ func (m *Chat) complete(ctx context.Context, system, user string) (string, contr
 			CompletionTokens int `json:"completion_tokens"`
 		} `json:"usage"`
 	}
-	h := http.Header{"Authorization": {"Bearer " + m.APIKey}}
+	h := http.Header{"Authorization": {"Bearer " + m.key()}}
 	if err := m.post(ctx, strings.TrimRight(m.BaseURL, "/")+"/chat/completions", h, in, &out); err != nil {
 		return "", contracts.Usage{}, err
 	}

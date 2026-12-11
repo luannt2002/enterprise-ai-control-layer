@@ -237,3 +237,30 @@ func TestChatGatewayProviderField(t *testing.T) {
 		t.Errorf("ServiceFromEnv không đọc EAIS_ANSWER_GATEWAY_PROVIDER: %q", c.GatewayProvider)
 	}
 }
+
+func TestChatRotatesAPIKeys(t *testing.T) {
+	var seen []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.Header.Get("Authorization"))
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"{\"answer\":\"ok\",\"evidence_ids\":[\"E1\"]}"},"finish_reason":"stop"}]}`)
+	}))
+	defer srv.Close()
+
+	a, err := NewAnswerer(ServiceConfig{Provider: ProtocolChat, BaseURL: srv.URL + "/v1", Model: "m", APIKey: "k1, k2, k3"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := Request{Question: "q", Evidence: []contracts.Evidence{{ID: "E1", Text: "x"}}}
+	for range 3 {
+		if _, err := a.Generate(context.Background(), req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []string{"Bearer k1", "Bearer k2", "Bearer k3"}
+	for i, w := range want {
+		if seen[i] != w {
+			t.Fatalf("call %d auth = %q, want %q (all=%v)", i, seen[i], w, seen)
+		}
+	}
+}

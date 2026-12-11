@@ -67,11 +67,17 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 	asOf, mark := askedMark(in, now, askedText(ctx), hybrid)
 	var rep contracts.RetrievalReport
 	qin := a.expandAbbr(query, now)
+	retrieveQuery := qin.Raw
+	if a.Deps.DLP != nil {
+		if scrubbed, changed := a.Deps.DLP.Scrub(retrieveQuery); changed {
+			retrieveQuery = scrubbed
+		}
+	}
 	ev, err := traces.Measure(tr, "retrieve", func() ([]contracts.Evidence, error) {
 
 		kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: asOf, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(qin), Report: &rep, WholeTables: a.RT.Meta.WholeTables,
 			TableSlots: a.RT.Meta.TableSlots, AdjacentChunks: a.RT.Meta.AdjacentChunks, Answer: true})
-		ev, err := a.Deps.Knowledge.Retrieve(kctx, pr, qin.Raw, a.contextK())
+		ev, err := a.Deps.Knowledge.Retrieve(kctx, pr, retrieveQuery, a.contextK())
 		return a.labelReferences(ev), err
 	})
 	prefix := part
@@ -158,8 +164,17 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 				p.Version, p.EffectiveFrom)
 		}
 	}
+	genQuestion := in.Raw
+	if a.Deps.DLP != nil {
+		if scrubbed, changed := a.Deps.DLP.Scrub(genQuestion); changed {
+			genQuestion = scrubbed
+			if !a.noWhy {
+				why.Generate.Reason("%sche PII đầu vào trước khi gọi model sinh câu", prefix)
+			}
+		}
+	}
 	draft, err := traces.Measure(tr, "generate", func() (contracts.Draft, error) {
-		return a.Deps.Model.Generate(ctx, models.Request{Question: in.Raw, Evidence: ev, Hybrid: hybrid, Secret: secret, Expert: expert, Role: role})
+		return a.Deps.Model.Generate(ctx, models.Request{Question: genQuestion, Evidence: ev, Hybrid: hybrid, Secret: secret, Expert: expert, Role: role})
 	})
 	if err != nil {
 		if hybrid {

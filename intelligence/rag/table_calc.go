@@ -92,15 +92,30 @@ func extractMarkdownTables(markdown string) []markdownTable {
 	var out []markdownTable
 	for i := 0; i+1 < len(lines); i++ {
 		h := strings.TrimSpace(lines[i])
-		sep := strings.TrimSpace(lines[i+1])
-		if !strings.HasPrefix(h, "|") || !isTableSeparator(sep) {
+		next := strings.TrimSpace(lines[i+1])
+		if !strings.HasPrefix(h, "|") || isTableSeparator(h) {
 			continue
 		}
 		headers := cells(h)
-		i += 2
+		if len(headers) == 0 {
+			continue
+		}
+		switch {
+		case isTableSeparator(next):
+			i += 2
+		case strings.HasPrefix(next, "|") && len(cells(next)) == len(headers):
+			i++
+		default:
+			continue
+		}
 		var rows [][]string
 		for i < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[i]), "|") {
-			row := cells(strings.TrimSpace(lines[i]))
+			line := strings.TrimSpace(lines[i])
+			if isTableSeparator(line) {
+				i++
+				continue
+			}
+			row := cells(line)
 			for len(row) < len(headers) {
 				row = append(row, "")
 			}

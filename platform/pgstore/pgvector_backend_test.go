@@ -2,6 +2,7 @@ package pgstore
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -27,4 +28,27 @@ func TestPgVectorLiteralRoundTripAndValidation(t *testing.T) {
 		t.Fatal("expected error for non-numeric element")
 	}
 	var _ VectorBackend = PgVectorBackend{}
+}
+
+func TestPgVectorBackendValidatesTableAndNonFiniteVectors(t *testing.T) {
+	sql, err := (PgVectorBackend{}).SchemaSQL()
+	if err != nil || !strings.Contains(sql, "document_vectors_pgv") || !strings.Contains(sql, "FORCE ROW LEVEL SECURITY") {
+		t.Fatalf("unexpected default schema SQL: err=%v sql=%q", err, sql)
+	}
+	if _, err := (PgVectorBackend{Table: "bad; DROP TABLE users"}).SchemaSQL(); err == nil {
+		t.Fatal("expected error for SQL injection table name")
+	}
+	if _, err := FormatVectorLiteralChecked(nil); err == nil {
+		t.Fatal("expected error for empty vector")
+	}
+	if _, err := FormatVectorLiteralChecked([]float32{0.1, float32(math.NaN())}); err == nil {
+		t.Fatal("expected error for NaN vector element")
+	}
+	if _, err := FormatVectorLiteralChecked([]float32{0.1, float32(math.Inf(1))}); err == nil {
+		t.Fatal("expected error for Inf vector element")
+	}
+	lit, err := FormatVectorLiteralChecked([]float32{0.25, -0.5})
+	if err != nil || lit != "[0.25,-0.5]" {
+		t.Fatalf("unexpected checked literal: lit=%q err=%v", lit, err)
+	}
 }

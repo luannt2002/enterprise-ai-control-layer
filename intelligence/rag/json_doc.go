@@ -35,7 +35,9 @@ func ParseJSON(data []byte) (string, error) {
 		return "", err
 	}
 	var root any
-	if err := json.Unmarshal(data, &root); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	if err := dec.Decode(&root); err != nil {
 		return "", fmt.Errorf("json: invalid syntax: %w", err)
 	}
 	if obj, ok := root.(map[string]any); ok {

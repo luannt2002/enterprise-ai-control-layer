@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
+	"github.com/luannt2002/enterprise-ai-control-layer/platform/safenet"
 )
 
 type caller struct {
@@ -40,7 +42,11 @@ func (c *caller) post(ctx context.Context, url string, header http.Header, in, o
 	}
 	client := c.Client
 	if client == nil {
-		client = &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		if os.Getenv("EAIS_EGRESS_SSRF_GUARD") == "1" {
+			client = safenet.NewClient(safenet.Options{Timeout: 60 * time.Second, MaxRedirects: 0})
+		} else {
+			client = &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		}
 	}
 	for attempt := 1; ; attempt++ {
 		raw, hint, retry, err := c.once(ctx, client, url, header, body)

@@ -43,6 +43,8 @@ type KnowledgeQuery struct {
 	TableSlots     int
 	AdjacentChunks int
 	Answer         bool
+	EpochSignature string
+	ForceFresh     bool
 }
 
 type RetrievalReport struct {

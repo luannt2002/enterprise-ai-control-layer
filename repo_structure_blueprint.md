@@ -1,17 +1,28 @@
 # Bản Đồ Cấu Trúc & Kiến Trúc Toàn Bộ Dự Án EAIS (`repo_structure_blueprint.md`)
 
-> Cập nhật sau **Clean-Room Architectural Rewrite & Đợt Nâng Cấp Production Toàn Diện** (0 tệp `.go` prod > 350 dòng, max `337` dòng; chuẩn hóa **100% tên tệp & hàm `Test*` tiếng Anh**, khóa cứng `slop_gate_test.go` trên 100% kho mã nguồn — **37/37 gói `go vet` & `go test -count=1 ./...` PASS**, **6/6 luồng Live E2E OpenRouter `:free` PASS**).
+> Cập nhật sau **Clean-Room Rewrite + Rút 100% Value (`C-1` + `workgpt_master_ragbot`) + Multi-Replica Scale & Ops** (`0` tệp `.go` prod > 350 dòng, max `347` dòng; `268` tệp `.go` prod, `373` tệp `*_test.go`, `13` SQL migrations; chuẩn hóa **100% tên tệp & hàm `Test*` tiếng Anh**, khóa cứng `slop_gate_test.go`, `architecture_test.go`, `identity_gate_test.go`, `vendor_gate_test.go` — **44/44 packages PASS**, **50/50 Production Case Studies PASS**).
 
 ## 1. Bảng So Sánh Trước Đại Phẫu vs Hiện Tại (Sau Đại Phẫu & Nâng Cấp Production)
 
 | Chỉ số đo thực tế từ Repo | Trước Đại Phẫu | Hiện Tại | Ghi chú kiểm chứng |
 | :--- | :---: | :---: | :--- |
-| **Tổng số thư mục (Folders)** | 107 | **98** | 7 lớp kiến trúc chuẩn tiếng Anh, đã gỡ dump & `scripts/dot-bien/` |
-| — Tệp mã nguồn chính (`.go` prod) | 171 | **237** | Tách SRP sạch toàn bộ God Files thành module `<= 337` dòng |
-| — Tệp kiểm thử (`*_test.go`) | 320 | **348** | 100% tên tệp & tên hàm `Test*` chuẩn tiếng Anh |
-| **Tệp `.go` production > 350 dòng** | 26 | **0** | **Đạt chuẩn bắt buộc = `0`** (lớn nhất: `337` dòng) |
+| — Tệp mã nguồn chính (`.go` prod) | 171 | **268** | Tách SRP sạch + rút trọn bộ value RAG, Security, LLM, SQLGuard, Workflow, Quota, Multi-Replica Ops (`<= 347` dòng) |
+| — Tệp kiểm thử (`*_test.go`) | 320 | **373** | 100% tên tệp & tên hàm `Test*` chuẩn tiếng Anh + 50 Production Case Studies E2E |
+| — SQL Migrations (`db/migrations/*.sql`) | 11 | **13** | Bổ sung `0012_auth_sso_sessions.sql` & `0013_multi_replica_ops.sql` (`FORCE ROW LEVEL SECURITY`) |
+| **Tệp `.go` production > 350 dòng** | 26 | **0** | **Đạt chuẩn bắt buộc = `0`** (lớn nhất: `347` dòng) |
 | **Tệp `.go` hoặc hàm `Test*` còn tiếng Việt không dấu** | >950 | **0** | **Đạt chuẩn bắt buộc = `0`**, khóa cứng bởi `slop_gate_test.go` |
 | **Comment slop (trừ chỉ thị `//go:`)** | Rất nhiều | **0** | Khóa cứng bởi `TestNoCommentSlopAndEnglishFilenames` |
+
+### Các Gói & Hạ Tầng Mới Bổ Sung (Post-Rewrite)
+- `reliability/validation`: `dlp.go`, `reasoning_strip.go`, `prompt_leak.go`, `prompt_leak_values.go`, `moderation.go`
+- `platform/safenet`: `ipguard.go`, `transport.go`, `ipallowlist.go`, `ratelimit.go`
+- `platform/keyvault`: `envelope.go` (AES-256-GCM multi-KEK + AAD + HMAC fingerprint)
+- `platform/pgstore`: `pgvector_backend.go`, `ops_store.go` (multi-replica ingest jobs, atomic quota/wallet, optimistic config versioning, `SearchVectorsTopK`)
+- `execution/mcp`, `execution/sqlguard`, `execution/workflow`, `execution/quota`: JSON-RPC MCP, 4-layer Read-Only SQL Guard, DAG Validator/Runner + JSON Repair, Message Coalescer + Atomic Quota
+- `intelligence/models`: `prompt_cache.go`, `failover.go` (`ProviderCircuitBreaker`, `BYOKStrict`)
+- `intelligence/rag`: `bm25.go`, `calibrator.go`, `boost.go`, `cache.go`, `cache_epoch.go`, `docx.go`, `xlsx.go`, `json_doc.go`, `convert.go`, `table_calc.go`, `google_url.go`
+- `core/auth`: `pkce.go`; `core/tenant/overlay`: `overlay.go`; `observability/traces`: `redact.go`, `hints.go`
+- `deploy` & Root: `Dockerfile` (multi-stage non-root), `deploy/docker-compose.prod.yml` (`pgvector/pgvector:pg17`), `db/migrations/0013_multi_replica_ops.sql`
 
 ## 2. Tóm Tắt Kiến Trúc & Nâng Cấp Thực Chất Theo Từng Phase (Before → After)
 

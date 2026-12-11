@@ -76,7 +76,7 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 	ev, err := traces.Measure(tr, "retrieve", func() ([]contracts.Evidence, error) {
 
 		kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: asOf, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(qin), Report: &rep, WholeTables: a.RT.Meta.WholeTables,
-			TableSlots: a.RT.Meta.TableSlots, AdjacentChunks: a.RT.Meta.AdjacentChunks, Answer: true})
+			TableSlots: a.RT.Meta.TableSlots, AdjacentChunks: a.RT.Meta.AdjacentChunks, Answer: true, EpochSignature: a.RT.PackVersion})
 		ev, err := a.Deps.Knowledge.Retrieve(kctx, pr, retrieveQuery, a.contextK())
 		return a.labelReferences(ev), err
 	})
@@ -184,6 +184,7 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 		}
 		return err
 	}
+	applyDraftGuards(&draft)
 
 	if draft.Refused {
 		why.Generate.Reason("%s%s (model %s) — không có bản nháp", prefix, traces.ModelRefused, draft.Model)

@@ -17,33 +17,35 @@ func ConvertBytesToMarkdownWithPDF(filename string, data []byte, pdfText func(pa
 	}
 	ext := strings.ToLower(filepath.Ext(strings.TrimSpace(filename)))
 	title := strings.TrimSuffix(filepath.Base(filename), filepath.Ext(filename))
+	var out string
+	var err error
 	switch ext {
 	case ".md", ".markdown", ".txt":
-		if err := RejectBinaryText(data, ext); err != nil {
+		if err = RejectBinaryText(data, ext); err != nil {
 			return "", err
 		}
-		return string(data), nil
+		out = string(data)
 	case ".csv":
-		if err := RejectBinaryText(data, ext); err != nil {
+		if err = RejectBinaryText(data, ext); err != nil {
 			return "", err
 		}
-		return CSVToMarkdown(string(data), title, 0, 0), nil
+		out = CSVToMarkdown(string(data), title, 0, 0)
 	case ".docx":
-		return ParseDOCX(data)
+		out, err = ParseDOCX(data)
 	case ".json":
-		return ParseJSON(data)
+		out, err = ParseJSON(data)
 	case ".xlsx":
-		return convertTempFile(data, "*.xlsx", func(p string) (string, error) {
+		out, err = convertTempFile(data, "*.xlsx", func(p string) (string, error) {
 			return ParseXLSXFile(p, nil)
 		})
 	case ".pdf":
 		if pdfText == nil {
 			return "", fmt.Errorf("upload: .pdf requires PDF text extractor")
 		}
-		return convertTempFile(data, "*.pdf", func(p string) (string, error) {
-			raw, err := pdfText(p)
-			if err != nil {
-				return "", err
+		out, err = convertTempFile(data, "*.pdf", func(p string) (string, error) {
+			raw, pErr := pdfText(p)
+			if pErr != nil {
+				return "", pErr
 			}
 			cleaned, _ := pdfClean(raw, nil)
 			return cleaned, nil
@@ -51,6 +53,11 @@ func ConvertBytesToMarkdownWithPDF(filename string, data []byte, pdfText func(pa
 	default:
 		return "", fmt.Errorf("upload: unsupported extension %q (supported: .md, .txt, .csv, .docx, .xlsx, .json, .pdf)", ext)
 	}
+	if err != nil {
+		return "", err
+	}
+	sanitized, _ := SanitizeIngestText(out)
+	return sanitized, nil
 }
 
 func convertTempFile(data []byte, pattern string, fn func(path string) (string, error)) (string, error) {

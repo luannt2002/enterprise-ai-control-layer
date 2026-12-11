@@ -57,7 +57,7 @@ func TestLiveProviderFullE2ERAGPipeline(t *testing.T) {
 		t.Skip("set EAIS_LIVE_E2E=1 to run live provider E2E test")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Second)
 	defer cancel()
 
 	rt, err := tenant.Load("pack")

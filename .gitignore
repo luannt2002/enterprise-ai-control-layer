@@ -38,3 +38,5 @@ __pycache__/
 
 *.dump
 *.sql.gz
+
+.env.live

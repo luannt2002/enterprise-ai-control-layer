@@ -70,14 +70,28 @@ func CacheScope(ctx context.Context, pr contracts.Principal, k int) string {
 	if !kq.AsOf.IsZero() {
 		asOf = kq.AsOf.UTC().Format(time.DateOnly)
 	}
-	raw := fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s|%t|%d|%d|%t|%d",
+	epochSig := kq.EpochSignature
+	if ep, ok := CacheEpochFrom(ctx); ok {
+		if epochSig != "" {
+			epochSig += "|" + ep.Signature()
+		} else {
+			epochSig = ep.Signature()
+		}
+	}
+	raw := fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s|%t|%d|%d|%t|%d|%s",
 		pr.TenantID, pr.WorkspaceID, strings.Join(roles, ","), strings.Join(scopes, ","), entityScope,
-		asOf, kq.Topic, kq.WholeTables, kq.TableSlots, kq.AdjacentChunks, kq.Answer, k)
+		asOf, kq.Topic, kq.WholeTables, kq.TableSlots, kq.AdjacentChunks, kq.Answer, k, epochSig)
 	sum := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(sum[:])
 }
 
 func CacheKey(ctx context.Context, pr contracts.Principal, query string, k int) string {
+	if kq, ok := contracts.KnowledgeQueryFrom(ctx); ok && kq.ForceFresh {
+		return ""
+	}
+	if ep, ok := CacheEpochFrom(ctx); ok && ep.ForceFresh {
+		return ""
+	}
 	scope := CacheScope(ctx, pr, k)
 	normQ := strings.Join(strings.Fields(strings.ToLower(strings.TrimSpace(query))), " ")
 	sum := sha256.Sum256([]byte(scope + "|" + normQ))

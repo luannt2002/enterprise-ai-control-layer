@@ -1,0 +1,37 @@
+name: eais-prod
+services:
+  pg:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${EAIS_PG_DB:-eais}
+      POSTGRES_USER: ${EAIS_PG_USER:-postgres}
+      POSTGRES_PASSWORD: ${EAIS_PG_PASSWORD:?set EAIS_PG_PASSWORD}
+    volumes:
+      - eais_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${EAIS_PG_USER:-postgres}", "-d", "${EAIS_PG_DB:-eais}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  eais:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      pg:
+        condition: service_healthy
+    environment:
+      EAIS_LISTEN: ":8080"
+      EAIS_VECTOR_BACKEND: ${EAIS_VECTOR_BACKEND:-pgvector}
+      EAIS_PG_ADMIN_DSN: ${EAIS_PG_ADMIN_DSN:?set EAIS_PG_ADMIN_DSN}
+      EAIS_PG_DSN: ${EAIS_PG_DSN:?set EAIS_PG_DSN}
+      EAIS_SSO_SIGNING_KEY: ${EAIS_SSO_SIGNING_KEY:?set EAIS_SSO_SIGNING_KEY}
+      EAIS_TRUSTED_PROXIES: ${EAIS_TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+    ports:
+      - "${EAIS_HTTP_PORT:-8080}:8080"
+
+volumes:
+  eais_pg_data:

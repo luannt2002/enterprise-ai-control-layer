@@ -102,6 +102,9 @@ func renderXLSXSheet(sheet string, rows [][]string) string {
 	if len(clean) == 0 || width == 0 {
 		return ""
 	}
+	if hdrIdx := pickXLSXHeaderRow(clean); hdrIdx > 0 {
+		clean = clean[hdrIdx:]
+	}
 	if width > xlsxPipeMaxCols || maxCellWords > xlsxPipeMaxCellWords {
 		return renderXLSXRowCards(sheet, clean, width)
 	}
@@ -147,4 +150,46 @@ func renderXLSXRowCards(sheet string, clean [][]string, width int) string {
 		}
 	}
 	return b.String()
+}
+
+func pickXLSXHeaderRow(rows [][]string) int {
+	limit := min(len(rows), 10)
+	if limit < 2 {
+		return 0
+	}
+	distinct := make([]int, limit)
+	maxDistinct := 0
+	for i := 0; i < limit; i++ {
+		seen := make(map[string]struct{}, len(rows[i]))
+		for _, c := range rows[i] {
+			if v := strings.TrimSpace(c); v != "" {
+				seen[v] = struct{}{}
+			}
+		}
+		distinct[i] = len(seen)
+		maxDistinct = max(maxDistinct, distinct[i])
+	}
+	if maxDistinct < 2 || (distinct[0] > 1 && distinct[0]*2 >= maxDistinct) {
+		return 0
+	}
+	for i := 1; i < limit; i++ {
+		if distinct[i] >= 2 && nonNumericCellCount(rows[i]) >= 2 {
+			return i
+		}
+	}
+	return 0
+}
+
+func nonNumericCellCount(row []string) int {
+	count := 0
+	for _, c := range row {
+		v := strings.TrimSpace(c)
+		if v == "" {
+			continue
+		}
+		if strings.Trim(v, "0123456789.,-+% ") != "" {
+			count++
+		}
+	}
+	return count
 }

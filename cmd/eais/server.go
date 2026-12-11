@@ -53,7 +53,19 @@ type server struct {
 }
 
 func newServer(a *app, principals map[string]contracts.Principal, log *slog.Logger) *server {
-	ecfg, _ := LoadEnterpriseRAGConfig(os.Getenv)
+	ecfg, err := LoadEnterpriseRAGConfig(os.Getenv)
+	if err != nil && log != nil {
+		log.Warn("invalid enterprise RAG config, using defaults", "err", err.Error())
+	}
+	var failures *traces.FailureRecorder
+	if fwPath := os.Getenv("EAIS_FAILURE_FLYWHEEL_PATH"); fwPath != "" {
+		rec, _, fErr := OpenFailureRecorderFromEnv(fwPath, a.dlp)
+		if fErr != nil && log != nil {
+			log.Warn("failed to initialize failure flywheel recorder", "err", fErr.Error())
+		} else {
+			failures = rec
+		}
+	}
 	return &server{
 		app:            a,
 		st:             a.st,
@@ -67,6 +79,7 @@ func newServer(a *app, principals map[string]contracts.Principal, log *slog.Logg
 		loginLimiter:   newSlidingRateLimiter(envRPM("EAIS_LOGIN_RPM", 20), time.Minute, 4096),
 		trustedProxies: parseTrustedProxies(os.Getenv("EAIS_TRUSTED_PROXIES")),
 		enterpriseCfg:  ecfg,
+		failures:       failures,
 		flowLog:        traces.NoopFlowLogger{},
 	}
 }

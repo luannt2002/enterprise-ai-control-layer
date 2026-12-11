@@ -3,7 +3,10 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -11,7 +14,9 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/pipeline"
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
+	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/safenet"
+	"github.com/luannt2002/enterprise-ai-control-layer/reliability/validation"
 )
 
 type EnterpriseRAGConfig struct {
@@ -126,6 +131,25 @@ func WrapKnowledgeWithGlossary(base pipeline.KnowledgeRetriever, tenantID contra
 		base:     base,
 		glossary: rag.NewWorkspaceGlossary(tenantID, "", epoch, terms),
 	}
+}
+
+func OpenFailureRecorderFromEnv(path string, dlp *validation.DLPGuard) (*traces.FailureRecorder, io.Closer, error) {
+	p := strings.TrimSpace(path)
+	if p == "" {
+		return nil, nil, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+		return nil, nil, fmt.Errorf("failure flywheel mkdir: %w", err)
+	}
+	f, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failure flywheel open: %w", err)
+	}
+	var scrub func(string) (string, bool)
+	if dlp != nil {
+		scrub = dlp.Scrub
+	}
+	return traces.NewFailureRecorder(f, scrub), f, nil
 }
 
 func parseBoolEnv(v string) bool {

@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
@@ -60,5 +63,24 @@ func TestLoadEnterpriseRAGConfigValidationAndWiring(t *testing.T) {
 		if _, err := LoadEnterpriseRAGConfig(func(k string) string { return bc[k] }); err == nil {
 			t.Fatalf("expected validation error for bad env %v", bc)
 		}
+	}
+}
+
+func TestOpenFailureRecorderFromEnvCreatesJSONLFile(t *testing.T) {
+	outPath := filepath.Join(t.TempDir(), "flywheel", "failures.jsonl")
+	rec, closer, err := OpenFailureRecorderFromEnv(outPath, nil)
+	if err != nil || rec == nil || closer == nil {
+		t.Fatalf("OpenFailureRecorderFromEnv failed: rec=%v err=%v", rec, err)
+	}
+	defer closer.Close()
+
+	pr := contracts.Principal{ID: "u1", TenantID: "t1", Kind: contracts.PrincipalUser}
+	resp := contracts.AskResponse{Route: contracts.RouteRAG, Outcome: contracts.OutcomeInsufficientEvidence}
+	if !rec.RecordFromResponse("tr-1", pr, "v1", "missing topic", resp) {
+		t.Fatalf("expected failure record written")
+	}
+	raw, err := os.ReadFile(outPath)
+	if err != nil || !strings.Contains(string(raw), `"trace_id":"tr-1"`) {
+		t.Fatalf("expected JSONL file written, got %q err=%v", string(raw), err)
 	}
 }

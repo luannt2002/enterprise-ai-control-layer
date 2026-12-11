@@ -35,6 +35,9 @@ func ParseXLSXFile(path string, excludeSheets []string) (string, error) {
 		if _, skip := excluded[strings.ToLower(strings.TrimSpace(sheet))]; skip {
 			continue
 		}
+		if visible, vErr := f.GetSheetVisible(sheet); vErr == nil && !visible {
+			continue
+		}
 		rows, err := f.GetRows(sheet)
 		if err != nil {
 			return "", fmt.Errorf("xlsx: sheet %q: %w", sheet, err)
@@ -42,7 +45,7 @@ func ParseXLSXFile(path string, excludeSheets []string) (string, error) {
 		if len(rows) == 0 {
 			continue
 		}
-		fillXLSXVerticalMerges(f, sheet, rows)
+		fillXLSXMerges(f, sheet, rows)
 		section := renderXLSXSheet(sheet, rows)
 		if section == "" {
 			continue
@@ -57,7 +60,7 @@ func ParseXLSXFile(path string, excludeSheets []string) (string, error) {
 	return b.String(), nil
 }
 
-func fillXLSXVerticalMerges(f *excelize.File, sheet string, rows [][]string) {
+func fillXLSXMerges(f *excelize.File, sheet string, rows [][]string) {
 	merges, err := f.GetMergeCells(sheet)
 	if err != nil || len(merges) == 0 {
 		return
@@ -69,7 +72,7 @@ func fillXLSXVerticalMerges(f *excelize.File, sheet string, rows [][]string) {
 		}
 		sc, sr, err1 := excelize.CellNameToCoordinates(mc.GetStartAxis())
 		ec, er, err2 := excelize.CellNameToCoordinates(mc.GetEndAxis())
-		if err1 != nil || err2 != nil || er <= sr {
+		if err1 != nil || err2 != nil || (er <= sr && ec <= sc) {
 			continue
 		}
 		for rIdx := sr - 1; rIdx <= er-1 && rIdx < len(rows); rIdx++ {
@@ -112,6 +115,10 @@ func renderXLSXSheet(sheet string, rows [][]string) string {
 	if hdrIdx := pickXLSXHeaderRow(clean); hdrIdx > 0 {
 		clean = clean[hdrIdx:]
 	}
+	clean, width = pruneEmptyXLSXColumns(clean, width)
+	if len(clean) == 0 || width == 0 {
+		return ""
+	}
 	if width > xlsxPipeMaxCols || maxCellWords > xlsxPipeMaxCellWords {
 		return renderXLSXRowCards(sheet, clean, width)
 	}
@@ -122,6 +129,9 @@ func renderXLSXSheet(sheet string, rows [][]string) string {
 		for j := range cells {
 			if j < len(row) {
 				cells[j] = strings.TrimSpace(xlsxCellReplacer.Replace(row[j]))
+			}
+			if i == 0 && cells[j] == "" {
+				cells[j] = fmt.Sprintf("Col%d", j+1)
 			}
 		}
 		b.WriteString("| " + strings.Join(cells, " | ") + " |\n")
@@ -185,6 +195,32 @@ func pickXLSXHeaderRow(rows [][]string) int {
 		}
 	}
 	return 0
+}
+
+func pruneEmptyXLSXColumns(rows [][]string, width int) ([][]string, int) {
+	keep := make([]int, 0, width)
+	for c := 0; c < width; c++ {
+		for _, row := range rows {
+			if c < len(row) && strings.TrimSpace(row[c]) != "" {
+				keep = append(keep, c)
+				break
+			}
+		}
+	}
+	if len(keep) == width {
+		return rows, width
+	}
+	out := make([][]string, len(rows))
+	for i, row := range rows {
+		compacted := make([]string, len(keep))
+		for j, c := range keep {
+			if c < len(row) {
+				compacted[j] = row[c]
+			}
+		}
+		out[i] = compacted
+	}
+	return out, len(keep)
 }
 
 func nonNumericCellCount(row []string) int {

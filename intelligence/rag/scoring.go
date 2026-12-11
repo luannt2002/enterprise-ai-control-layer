@@ -35,8 +35,10 @@ func (ix *MemoryIndex) Retrieve(ctx context.Context, pr contracts.Principal, que
 func (ix *MemoryIndex) retrieveUncached(ctx context.Context, pr contracts.Principal, query string, k int) ([]contracts.Evidence, error) {
 
 	topic := ""
+	epoch := ""
 	if kq, ok := contracts.KnowledgeQueryFrom(ctx); ok {
 		topic = kq.Topic
+		epoch = kq.EpochSignature
 		c := *ix
 		if !kq.AsOf.IsZero() {
 			c.Now = func() time.Time { return kq.AsOf }
@@ -45,6 +47,11 @@ func (ix *MemoryIndex) retrieveUncached(ctx context.Context, pr contracts.Princi
 			c.InScope = kq.InScope
 		}
 		ix = &c
+	}
+	if ix.Glossary != nil {
+		if expanded, ok := ix.Glossary.Expand(pr, epoch, query); ok {
+			query = expanded
+		}
 	}
 	today := ix.today()
 	serving := map[string]int{}

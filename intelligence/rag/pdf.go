@@ -132,7 +132,7 @@ const pdfPageSeq = 2
 const pdfRepeatPages = 3
 
 var (
-	pageNumber = regexp.MustCompile(`^(?i:trang\s*)?[-–—]?\s*(\d{1,4})\s*(?:/\s*\d{1,4})?\s*[-–—]?$`)
+	pageNumber = regexp.MustCompile(`^(?i:(?:trang|page|p\.?)\s*)?[-–—]?\s*(\d{1,4})\s*(?:(?:/|of|trên)\s*\d{1,4})?\s*[-–—]?$`)
 	layoutGap  = regexp.MustCompile(`\S {3,}\S`)
 	numberedHd = regexp.MustCompile(`^\d{1,3}(?:\.\d{1,3})+\.?\s`)
 	pdfBullet  = regexp.MustCompile(`^[o◦▪▫■□●○·]\s`)

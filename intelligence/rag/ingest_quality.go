@@ -128,7 +128,7 @@ func ScoreChunkQuality(text string, minScore float64) ChunkQuality {
 		LengthScore:  lenScore,
 		DensityScore: density,
 		CleanScore:   clean,
-		Passed:       score >= minScore,
+		Passed:       score >= minScore && clean >= 0.4,
 	}
 }
 

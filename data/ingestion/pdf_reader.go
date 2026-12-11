@@ -69,7 +69,73 @@ func (p PdfToText) PDFText(path string) (string, error) {
 	return p.PDFTextContext(context.Background(), path)
 }
 
-var pdfLine = regexp.MustCompile(`^\s*(\d+)\.\s+(.+?)\s*$`)
+var (
+	pdfLine         = regexp.MustCompile(`^\s*(\d+)\.\s+(.+?)\s*$`)
+	pdfPageNumberRe = regexp.MustCompile(`(?i)^(?:(?:trang|page|p\.?)\s*\d+(?:\s*(?:/|of|trên)\s*\d+)?|[-–—]?\s*\d+\s*[-–—]?)$`)
+)
+
+func StripRepeatingPDFNoise(text string) string {
+	pages := strings.Split(text, "\f")
+	if len(pages) < 3 {
+		return text
+	}
+	type pageLines struct {
+		lines []string
+		edges map[string]struct{}
+	}
+	parsed := make([]pageLines, len(pages))
+	freq := make(map[string]int)
+	nonEmptyPages := 0
+	for i, p := range pages {
+		raw := strings.Split(p, "\n")
+		var nonEmpty []int
+		for idx, l := range raw {
+			if strings.TrimSpace(l) != "" {
+				nonEmpty = append(nonEmpty, idx)
+			}
+		}
+		edges := make(map[string]struct{})
+		if len(nonEmpty) > 0 {
+			nonEmptyPages++
+			edgeCount := min(2, len(nonEmpty))
+			for k := 0; k < edgeCount; k++ {
+				edges[normalizePDFEdgeLine(raw[nonEmpty[k]])] = struct{}{}
+				edges[normalizePDFEdgeLine(raw[nonEmpty[len(nonEmpty)-1-k]])] = struct{}{}
+			}
+			for key := range edges {
+				freq[key]++
+			}
+		}
+		parsed[i] = pageLines{lines: raw, edges: edges}
+	}
+	if nonEmptyPages < 3 {
+		return text
+	}
+	threshold := (nonEmptyPages*3 + 4) / 5
+	cleanedPages := make([]string, 0, len(pages))
+	for _, pl := range parsed {
+		var kept []string
+		for _, l := range pl.lines {
+			t := strings.TrimSpace(l)
+			if t == "" || pdfPageNumberRe.MatchString(t) {
+				continue
+			}
+			norm := normalizePDFEdgeLine(t)
+			if _, isEdge := pl.edges[norm]; isEdge && freq[norm] >= threshold {
+				continue
+			}
+			kept = append(kept, l)
+		}
+		if len(kept) > 0 {
+			cleanedPages = append(cleanedPages, strings.Join(kept, "\n"))
+		}
+	}
+	return strings.Join(cleanedPages, "\f")
+}
+
+func normalizePDFEdgeLine(line string) string {
+	return strings.ToLower(strings.Join(strings.Fields(line), " "))
+}
 
 func readPDFLines(ctx context.Context, path string, f FileSpec, x TextExtractor) ([]map[string]string, error) {
 	if x == nil {

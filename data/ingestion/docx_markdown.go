@@ -162,6 +162,12 @@ func renderDOCXParagraph(raw []byte) string {
 
 func headingLevelOf(style string) int {
 	s := strings.ToLower(strings.TrimSpace(style))
+	switch s {
+	case "title":
+		return 1
+	case "subtitle":
+		return 2
+	}
 	if !strings.HasPrefix(s, "heading") {
 		return 0
 	}
@@ -204,6 +210,49 @@ func extractDOCXText(raw []byte) string {
 	return strings.TrimSpace(b.String())
 }
 
+func parseDOCXCellMerge(raw []byte) (gridSpan int, vMerge string, hasVMerge bool) {
+	gridSpan = 1
+	dec := xml.NewDecoder(bytes.NewReader(raw))
+	inTcPr := false
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			break
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			switch t.Name.Local {
+			case "tcPr":
+				inTcPr = true
+			case "gridSpan":
+				if inTcPr {
+					for _, a := range t.Attr {
+						if a.Name.Local == "val" {
+							if n, err := strconv.Atoi(strings.TrimSpace(a.Value)); err == nil && n > 1 {
+								gridSpan = n
+							}
+						}
+					}
+				}
+			case "vMerge":
+				if inTcPr {
+					hasVMerge = true
+					for _, a := range t.Attr {
+						if a.Name.Local == "val" {
+							vMerge = strings.ToLower(strings.TrimSpace(a.Value))
+						}
+					}
+				}
+			}
+		case xml.EndElement:
+			if t.Name.Local == "tcPr" {
+				return gridSpan, vMerge, hasVMerge
+			}
+		}
+	}
+	return gridSpan, vMerge, hasVMerge
+}
+
 func renderDOCXTable(raw []byte) string {
 	var tbl docxTable
 	wrapped := append(append([]byte("<tbl>"), raw...), []byte("</tbl>")...)
@@ -213,17 +262,38 @@ func renderDOCXTable(raw []byte) string {
 	maxCols := 0
 	rows := make([][]string, 0, len(tbl.Rows))
 	for _, tr := range tbl.Rows {
-		row := make([]string, len(tr.Cells))
-		for i, tc := range tr.Cells {
-			row[i] = sanitizeDOCXCell(extractDOCXText(tc.Raw))
+		var row []string
+		for _, tc := range tr.Cells {
+			span, vMerge, hasVMerge := parseDOCXCellMerge(tc.Raw)
+			val := sanitizeDOCXCell(extractDOCXText(tc.Raw))
+			for s := 0; s < span; s++ {
+				colIdx := len(row)
+				cellVal := val
+				if hasVMerge && vMerge != "restart" && cellVal == "" && len(rows) > 0 && colIdx < len(rows[len(rows)-1]) {
+					cellVal = rows[len(rows)-1][colIdx]
+				}
+				row = append(row, cellVal)
+			}
+		}
+		if !slices.ContainsFunc(row, func(c string) bool { return strings.TrimSpace(c) != "" }) {
+			continue
 		}
 		if len(row) > maxCols {
 			maxCols = len(row)
 		}
 		rows = append(rows, row)
 	}
-	if maxCols == 0 {
+	if len(rows) == 0 || maxCols == 0 {
 		return ""
+	}
+	rows, maxCols = pruneEmptyXLSXColumns(rows, maxCols)
+	if len(rows) == 0 || maxCols == 0 {
+		return ""
+	}
+	for j := range rows[0] {
+		if strings.TrimSpace(rows[0][j]) == "" {
+			rows[0][j] = fmt.Sprintf("Col%d", j+1)
+		}
 	}
 	var lines []string
 	for i, row := range rows {

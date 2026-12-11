@@ -16,8 +16,8 @@ const (
 )
 
 type Document struct {
-	ID, Tenant, Title, Body string
-	ACL                     []string
+	ID, Tenant, Title, Summary, Body string
+	ACL                              []string
 
 	Version int
 
@@ -57,6 +57,7 @@ type chunk struct {
 
 	pos         int
 	path, label string
+	table       bool
 }
 
 type wholeTable struct {
@@ -77,6 +78,8 @@ type MemoryIndex struct {
 	MinScore float64
 
 	Now func() time.Time
+
+	Glossary *WorkspaceGlossary
 
 	InScope func(pr contracts.Principal, keys []string) bool
 

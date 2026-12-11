@@ -4,10 +4,75 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/data/ingestion"
 )
+
+var (
+	htmlBoilerplateRe = regexp.MustCompile(`(?is)<(?:script|style|nav|footer|noscript)[^>]*>.*?</(?:script|style|nav|footer|noscript)>`)
+	htmlTableRe       = regexp.MustCompile(`(?is)<table[^>]*>(.*?)</table>`)
+	htmlRowRe         = regexp.MustCompile(`(?is)<tr[^>]*>(.*?)</tr>`)
+	htmlCellRe        = regexp.MustCompile(`(?is)<t[hd][^>]*>(.*?)</t[hd]>`)
+	htmlHeadingRe     = regexp.MustCompile(`(?is)<h([1-6])[^>]*>(.*?)</h[1-6]>`)
+)
+
+func htmlToMarkdown(raw string) string {
+	s := htmlBoilerplateRe.ReplaceAllString(strings.TrimPrefix(raw, "\ufeff"), "\n")
+	s = htmlTableRe.ReplaceAllStringFunc(s, func(tbl string) string {
+		rowMatches := htmlRowRe.FindAllStringSubmatch(tbl, -1)
+		if len(rowMatches) == 0 {
+			return ""
+		}
+		var rows [][]string
+		maxCols := 0
+		for _, rm := range rowMatches {
+			cellMatches := htmlCellRe.FindAllStringSubmatch(rm[1], -1)
+			if len(cellMatches) == 0 {
+				continue
+			}
+			row := make([]string, len(cellMatches))
+			for i, cm := range cellMatches {
+				txt := strings.TrimSpace(htmlTagStripRe.ReplaceAllString(cm[1], " "))
+				row[i] = strings.Join(strings.Fields(csvCellReplacer.Replace(txt)), " ")
+			}
+			if slices.ContainsFunc(row, func(c string) bool { return c != "" }) {
+				rows = append(rows, row)
+				maxCols = max(maxCols, len(row))
+			}
+		}
+		if len(rows) == 0 || maxCols == 0 {
+			return ""
+		}
+		var b strings.Builder
+		b.WriteString("\n")
+		for i, r := range rows {
+			for len(r) < maxCols {
+				r = append(r, "")
+			}
+			b.WriteString("| " + strings.Join(r, " | ") + " |\n")
+			if i == 0 {
+				b.WriteString(strings.Repeat("|---", maxCols) + "|\n")
+			}
+		}
+		return b.String()
+	})
+	s = htmlHeadingRe.ReplaceAllStringFunc(s, func(h string) string {
+		m := htmlHeadingRe.FindStringSubmatch(h)
+		if len(m) != 3 {
+			return h
+		}
+		lvl := int(m[1][0] - '0')
+		txt := strings.TrimSpace(htmlTagStripRe.ReplaceAllString(m[2], " "))
+		if txt == "" {
+			return ""
+		}
+		return "\n" + strings.Repeat("#", lvl) + " " + txt + "\n"
+	})
+	return s
+}
 
 func ConvertBytesToMarkdown(filename string, data []byte) (string, error) {
 	return ConvertBytesToMarkdownWithPDF(filename, data, nil)
@@ -26,15 +91,20 @@ func ConvertBytesToMarkdownWithPDF(filename string, data []byte, pdfText func(pa
 		if err = RejectBinaryText(data, ext); err != nil {
 			return "", err
 		}
-		out = string(data)
-	case ".csv":
+		out = strings.ReplaceAll(strings.TrimPrefix(string(data), "\ufeff"), "\r\n", "\n")
+	case ".html", ".htm":
+		if err = RejectBinaryText(data, ext); err != nil {
+			return "", err
+		}
+		out = htmlToMarkdown(string(data))
+	case ".csv", ".tsv":
 		if err = RejectBinaryText(data, ext); err != nil {
 			return "", err
 		}
 		out = CSVToMarkdown(string(data), title, 0, 0)
 	case ".docx":
 		out, err = ingestion.ParseDOCX(data)
-	case ".json":
+	case ".json", ".jsonl", ".ndjson":
 		out, err = ParseJSON(data)
 	case ".xlsx":
 		out, err = convertTempFile(data, "*.xlsx", func(p string) (string, error) {
@@ -49,11 +119,15 @@ func ConvertBytesToMarkdownWithPDF(filename string, data []byte, pdfText func(pa
 			if pErr != nil {
 				return "", pErr
 			}
-			cleaned, _ := pdfClean(raw, nil)
+			stripped := ingestion.StripRepeatingPDFNoise(raw)
+			cleaned, _ := pdfClean(stripped, nil)
+			if strings.TrimSpace(cleaned) == "" {
+				return "", fmt.Errorf("upload: .pdf has no extractable text")
+			}
 			return cleaned, nil
 		})
 	default:
-		return "", fmt.Errorf("upload: unsupported extension %q (supported: .md, .txt, .csv, .docx, .xlsx, .json, .pdf)", ext)
+		return "", fmt.Errorf("upload: unsupported extension %q (supported: .md, .txt, .html, .csv, .docx, .xlsx, .json, .pdf)", ext)
 	}
 	if err != nil {
 		return "", err

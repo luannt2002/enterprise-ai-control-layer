@@ -1,10 +1,12 @@
 package rag
 
 import (
-	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
 func NewMemoryIndex(tenant string, docs []Document) *MemoryIndex {
@@ -33,11 +35,16 @@ func NewMemoryIndex(tenant string, docs []Document) *MemoryIndex {
 		}
 		ix.aclSet[d] = acl
 
-		add := func(seq int, text, scored string, whole *wholeTable, path, label string) {
-			terms, docLen := indexTerms(d.Title + " " + scored)
+		titlePrefix := d.Title
+		if s := strings.TrimSpace(d.Summary); s != "" {
+			titlePrefix += " " + s
+		}
+		add := func(seq int, text, scored string, whole *wholeTable, path, label string, isTable bool) {
+			terms, docLen := indexTerms(titlePrefix + " " + scored)
 			pos := len(ix.chunks)
-			ix.chunks = append(ix.chunks, chunk{doc: d, seq: seq, text: text, terms: terms, docLen: docLen, key: EmbedKey(d.Title + ": " + text), whole: whole,
-				pos: pos, path: path, label: label})
+			c := chunk{doc: d, seq: seq, text: text, terms: terms, docLen: docLen, whole: whole, pos: pos, path: path, label: label, table: isTable}
+			c.key = EmbedKey(embedText(&c))
+			ix.chunks = append(ix.chunks, c)
 			ix.docChunks[d]++
 			ix.docLens[d] += max(1, docLen)
 			for t := range terms {
@@ -68,6 +75,9 @@ func NewMemoryIndex(tenant string, docs []Document) *MemoryIndex {
 			}
 		}
 		for _, it := range items {
+			if !it.table && it.path == "" && it.tail == "" && len(items) > 1 && strings.EqualFold(strings.TrimSpace(it.text), strings.TrimSpace(d.Title)) {
+				continue
+			}
 
 			pre := pathLine(it.path)
 			switch {
@@ -76,12 +86,12 @@ func NewMemoryIndex(tenant string, docs []Document) *MemoryIndex {
 				if it.tail != "" {
 					whole = tables[it.hseq]
 				}
-				add(it.seq, pre+it.text+it.tail, it.path+" "+it.text, whole, it.path, "")
+				add(it.seq, pre+it.text+it.tail, it.path+" "+it.text, whole, it.path, "", false)
 			case it.text == "":
-				add(it.seq, pre+it.header, it.path+" "+it.header, nil, it.path, "")
+				add(it.seq, pre+it.header, it.path+" "+it.header, nil, it.path, "", true)
 			default:
 
-				add(it.seq, pre+it.header+"\n"+it.text, it.text, tables[it.hseq], it.path, cells(it.text)[0])
+				add(it.seq, pre+it.header+"\n"+it.text, it.text, tables[it.hseq], it.path, cells(it.text)[0], true)
 			}
 		}
 	}

@@ -39,6 +39,7 @@ type Meta struct {
 	NumberKinds              bool              `yaml:"number_kinds"`
 	AnswerMode               string            `yaml:"answer_mode"`
 	AnswerPrompt             string            `yaml:"answer_prompt"`
+	Glossary                 map[string]string `yaml:"glossary"`
 	Prompt                   *AnswerPrompt     `yaml:"-"`
 }
 

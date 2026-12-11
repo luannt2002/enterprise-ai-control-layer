@@ -6,6 +6,8 @@ import (
 	"io"
 	"regexp"
 	"strings"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -37,6 +39,7 @@ func BuildGoogleExportURL(rawURL string) (exportURL, kind string, err error) {
 }
 
 func CSVToMarkdown(csvText, title string, maxRows, maxWords int) string {
+	csvText = strings.TrimPrefix(csvText, "\ufeff")
 	if strings.TrimSpace(title) == "" {
 		title = "Sheet"
 	}
@@ -47,7 +50,9 @@ func CSVToMarkdown(csvText, title string, maxRows, maxWords int) string {
 		maxWords = defaultTableMaxWords
 	}
 	r := csv.NewReader(strings.NewReader(csvText))
+	r.Comma = detectCSVDelimiter(csvText)
 	r.FieldsPerRecord = -1
+	r.LazyQuotes = true
 	var rows [][]string
 	maxCols := 0
 	for {
@@ -60,7 +65,14 @@ func CSVToMarkdown(csvText, title string, maxRows, maxWords int) string {
 		}
 		nonEmpty := false
 		for i, c := range rec {
-			clean := strings.TrimSpace(csvCellReplacer.Replace(c))
+			clean := csvCellReplacer.Replace(c)
+			if zeroWidthStripRe.MatchString(clean) {
+				clean = zeroWidthStripRe.ReplaceAllString(clean, "")
+			}
+			if !norm.NFC.IsNormalString(clean) {
+				clean = norm.NFC.String(clean)
+			}
+			clean = strings.TrimSpace(clean)
 			rec[i] = clean
 			if clean != "" {
 				nonEmpty = true
@@ -80,7 +92,100 @@ func CSVToMarkdown(csvText, title string, maxRows, maxWords int) string {
 			rows[i] = append(rows[i], "")
 		}
 	}
+	rows = pruneEmptyColumns(rows, maxCols)
+	if len(rows) == 0 || len(rows[0]) == 0 {
+		return "# " + title + "\n"
+	}
+	if hdrIdx := pickCSVHeaderRow(rows); hdrIdx > 0 {
+		rows = rows[hdrIdx:]
+	}
+	for i, h := range rows[0] {
+		if strings.TrimSpace(h) == "" {
+			rows[0][i] = fmt.Sprintf("Col%d", i+1)
+		}
+	}
 	return partitionMarkdownTable(title, rows[0], rows[1:], maxRows, maxWords)
+}
+
+func detectCSVDelimiter(csvText string) rune {
+	candidates := []rune{',', ';', '\t'}
+	var sample []string
+	for _, line := range strings.Split(csvText, "\n") {
+		if t := strings.TrimSpace(line); t != "" {
+			sample = append(sample, t)
+			if len(sample) >= 10 {
+				break
+			}
+		}
+	}
+	if len(sample) == 0 {
+		return ','
+	}
+	best := ','
+	bestScore := -1
+	for _, delim := range candidates {
+		total := 0
+		for _, line := range sample {
+			total += strings.Count(line, string(delim))
+		}
+		if total > bestScore {
+			bestScore = total
+			best = delim
+		}
+	}
+	if bestScore <= 0 {
+		return ','
+	}
+	return best
+}
+
+func pickCSVHeaderRow(rows [][]string) int {
+	limit := min(len(rows), 5)
+	if limit < 2 {
+		return 0
+	}
+	nonEmptyCount := func(r []string) int {
+		n := 0
+		for _, c := range r {
+			if strings.TrimSpace(c) != "" {
+				n++
+			}
+		}
+		return n
+	}
+	if nonEmptyCount(rows[0]) > 1 {
+		return 0
+	}
+	for i := 1; i < limit; i++ {
+		if nonEmptyCount(rows[i]) >= 2 {
+			return i
+		}
+	}
+	return 0
+}
+
+func pruneEmptyColumns(rows [][]string, maxCols int) [][]string {
+	keep := make([]int, 0, maxCols)
+	for c := 0; c < maxCols; c++ {
+		for _, row := range rows {
+			if c < len(row) && strings.TrimSpace(row[c]) != "" {
+				keep = append(keep, c)
+				break
+			}
+		}
+	}
+	if len(keep) == maxCols {
+		return rows
+	}
+	out := make([][]string, len(rows))
+	for i, row := range rows {
+		compacted := make([]string, len(keep))
+		for j, c := range keep {
+			compacted[j] = row[c]
+		}
+		out[i] = compacted
+	}
+	return out
 }
 
 func partitionMarkdownTable(title string, header []string, data [][]string, maxRows, maxWords int) string {

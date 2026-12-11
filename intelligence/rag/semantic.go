@@ -39,7 +39,16 @@ func EmbedKey(text string) string {
 	return hex.EncodeToString(h[:])
 }
 
-func embedText(c *chunk) string { return c.doc.Title + ": " + c.text }
+func embedText(c *chunk) string {
+	t := c.text
+	if c.table {
+		t = CleanTabularForEmbedding(t, 120, 6)
+	}
+	if s := strings.TrimSpace(c.doc.Summary); s != "" {
+		return c.doc.Title + " (" + s + "): " + t
+	}
+	return c.doc.Title + ": " + t
+}
 
 func releasable(d *Document) bool { return d.Status == "" || d.Status == StatusApproved }
 
@@ -59,6 +68,9 @@ func (ix *MemoryIndex) EmbedTexts() []string {
 }
 
 func cosine(a, b []float32) float64 {
+	if len(a) == 0 || len(a) != len(b) {
+		return 0
+	}
 	var dot, na, nb float64
 	for i := range a {
 		dot += float64(a[i]) * float64(b[i])
@@ -68,7 +80,11 @@ func cosine(a, b []float32) float64 {
 	if na == 0 || nb == 0 {
 		return 0
 	}
-	return dot / math.Sqrt(na*nb)
+	res := dot / math.Sqrt(na*nb)
+	if math.IsNaN(res) || math.IsInf(res, 0) {
+		return 0
+	}
+	return res
 }
 
 type hybridCand struct {

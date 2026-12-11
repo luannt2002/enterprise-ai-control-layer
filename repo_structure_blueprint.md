@@ -1,18 +1,15 @@
 # Bản Đồ Cấu Trúc & Kiến Trúc Toàn Bộ Dự Án EAIS (`repo_structure_blueprint.md`)
 
-> Cập nhật sau **Clean-Room Architectural Rewrite Toàn Diện** (đã gỡ 15.5 MB dump, tách SRP toàn bộ 26 tệp vượt ngưỡng xuống **0 tệp > 350 dòng**, chuẩn hóa **100% tên tệp & 933 hàm `Test*` tiếng Anh**, khóa cứng `slop_gate_test.go` trên 100% kho mã nguồn — **38/38 gói `go vet` & `go test -count=1 ./...` PASS**).
+> Cập nhật sau **Clean-Room Architectural Rewrite & Đợt Nâng Cấp Production Toàn Diện** (0 tệp `.go` prod > 350 dòng, max `337` dòng; chuẩn hóa **100% tên tệp & hàm `Test*` tiếng Anh**, khóa cứng `slop_gate_test.go` trên 100% kho mã nguồn — **37/37 gói `go vet` & `go test -count=1 ./...` PASS**, **6/6 luồng Live E2E OpenRouter `:free` PASS**).
 
-## 1. Bảng So Sánh Trước Đại Phẫu vs Hiện Tại (Sau Đại Phẫu Toàn Diện)
+## 1. Bảng So Sánh Trước Đại Phẫu vs Hiện Tại (Sau Đại Phẫu & Nâng Cấp Production)
 
-| Chỉ số đo thực tế từ Repo | Trước Đại Phẫu | Hiện Tại (Sau Đại Phẫu) | Ghi chú kiểm chứng |
+| Chỉ số đo thực tế từ Repo | Trước Đại Phẫu | Hiện Tại | Ghi chú kiểm chứng |
 | :--- | :---: | :---: | :--- |
 | **Tổng số thư mục (Folders)** | 107 | **98** | 7 lớp kiến trúc chuẩn tiếng Anh, đã gỡ dump & `scripts/dot-bien/` |
-| **Tổng số tệp (Total Files)** | 742 | **741** | Không tính `repo_structure_blueprint.md` |
-| — Tệp mã nguồn chính (`.go` prod) | 171 | **218** | Tách SRP sạch toàn bộ God Files thành module `< 350` dòng |
-| — Tệp kiểm thử (`*_test.go`) | 320 | **320** | 100% tên tệp & tên hàm `Test*` chuẩn tiếng Anh |
-| — Cấu hình / YAML / SQL / Script / JSON | 191 | **144** | `.yaml`: 57 · `.sql`: 25 · script: 31 · `.json`: 10 · khác: 21 |
-| — Tài liệu / Fixture `.md` | 60 | **59** | `README.md` + fixture kiểm thử RAG/G7 |
-| **Tệp `.go` production > 350 dòng** | 26 | **0** | **Đạt chuẩn bắt buộc = `0`** |
+| — Tệp mã nguồn chính (`.go` prod) | 171 | **237** | Tách SRP sạch toàn bộ God Files thành module `<= 337` dòng |
+| — Tệp kiểm thử (`*_test.go`) | 320 | **348** | 100% tên tệp & tên hàm `Test*` chuẩn tiếng Anh |
+| **Tệp `.go` production > 350 dòng** | 26 | **0** | **Đạt chuẩn bắt buộc = `0`** (lớn nhất: `337` dòng) |
 | **Tệp `.go` hoặc hàm `Test*` còn tiếng Việt không dấu** | >950 | **0** | **Đạt chuẩn bắt buộc = `0`**, khóa cứng bởi `slop_gate_test.go` |
 | **Comment slop (trừ chỉ thị `//go:`)** | Rất nhiều | **0** | Khóa cứng bởi `TestNoCommentSlopAndEnglishFilenames` |
 

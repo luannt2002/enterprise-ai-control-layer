@@ -51,19 +51,19 @@ type allowance struct {
 }
 
 var legacyAllowed = map[string]allowance{
-	"identity_gate_test.go":                       {0, "FALSE_POSITIVE"},
-	"db/migrations/0001_win.sql":                  {7, "HISTORICAL_EVIDENCE"},
-	"db/migrations/0002_dinh_danh_eais.sql":       {4, "COMPATIBILITY_ALIAS"},
-	"intelligence/models/messages_http.go":        {1, "COMPATIBILITY_ALIAS"},
-	"intelligence/models/messages_params_test.go": {7, "COMPATIBILITY_ALIAS"},
-	"platform/pgstore/env.go":                     {1, "COMPATIBILITY_ALIAS"},
-	"platform/pgstore/env_test.go":                {5, "COMPATIBILITY_ALIAS"},
-	"platform/pgstore/pgstore_test.go":            {5, "COMPATIBILITY_ALIAS"},
-	"scripts/chay-giu-lai.sh":                     {3, "COMPATIBILITY_ALIAS"},
-	"scripts/dong-bang-giu-lai.py":                {2, "HISTORICAL_EVIDENCE"},
-	"scripts/du-toan-g7.py":                       {2, "COMPATIBILITY_ALIAS"},
-	"scripts/kiem-ke-doi-ten.py":                  {24, "FALSE_POSITIVE"},
-	"tenants/construction/win/d5probe/probe_cases.go":    {1, "HISTORICAL_EVIDENCE"},
+	"identity_gate_test.go":                           {0, "FALSE_POSITIVE"},
+	"db/migrations/0001_win.sql":                      {7, "HISTORICAL_EVIDENCE"},
+	"db/migrations/0002_dinh_danh_eais.sql":           {4, "COMPATIBILITY_ALIAS"},
+	"intelligence/models/messages_http.go":            {1, "COMPATIBILITY_ALIAS"},
+	"intelligence/models/messages_params_test.go":     {7, "COMPATIBILITY_ALIAS"},
+	"platform/pgstore/env.go":                         {1, "COMPATIBILITY_ALIAS"},
+	"platform/pgstore/env_test.go":                    {5, "COMPATIBILITY_ALIAS"},
+	"platform/pgstore/pgstore_test.go":                {5, "COMPATIBILITY_ALIAS"},
+	"scripts/chay-giu-lai.sh":                         {3, "COMPATIBILITY_ALIAS"},
+	"scripts/dong-bang-giu-lai.py":                    {2, "HISTORICAL_EVIDENCE"},
+	"scripts/du-toan-g7.py":                           {2, "COMPATIBILITY_ALIAS"},
+	"scripts/kiem-ke-doi-ten.py":                      {24, "FALSE_POSITIVE"},
+	"tenants/construction/win/d5probe/probe_cases.go": {1, "HISTORICAL_EVIDENCE"},
 }
 
 func skipped(rel string, d fs.DirEntry) bool {

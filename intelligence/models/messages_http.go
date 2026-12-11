@@ -284,7 +284,7 @@ func newChatGateway(c Config) (Gateway, error) {
 		return nil, err
 	}
 	return &Chat{
-		caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries},
+		caller:  caller{Provider: c.Provider, MaxRetries: c.MaxRetries},
 		BaseURL: c.BaseURL, APIKey: c.APIKey, Model: c.Model,
 		MaxTokens: maxTokens, Temperature: temp, GatewayProvider: c.GatewayProvider,
 	}, nil

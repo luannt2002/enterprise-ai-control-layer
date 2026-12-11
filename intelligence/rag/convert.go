@@ -1,6 +1,7 @@
 package rag
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -113,6 +114,9 @@ func ConvertBytesToMarkdownWithPDF(filename string, data []byte, pdfText func(pa
 			return ingestion.ParseXLSXFile(p, nil)
 		})
 	case ".pdf":
+		if !bytes.HasPrefix(bytes.TrimLeft(data, " \t\r\n"), []byte("%PDF-")) {
+			return "", fmt.Errorf("upload: .pdf invalid file signature (expected %%PDF-)")
+		}
 		if pdfText == nil {
 			return "", fmt.Errorf("upload: .pdf requires PDF text extractor")
 		}

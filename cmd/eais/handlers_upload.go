@@ -13,6 +13,7 @@ import (
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/ingestion"
+	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
@@ -24,7 +25,8 @@ var safeDocStemRe = regexp.MustCompile(`[^a-zA-Z0-9_-]+`)
 func sanitizeDocStem(filename string) string {
 	base := filepath.Base(strings.TrimSpace(filename))
 	stem := strings.TrimSuffix(base, filepath.Ext(base))
-	clean := strings.Trim(safeDocStemRe.ReplaceAllString(stem, "_"), "_")
+	folded := normalization.Fold(stem)
+	clean := strings.Trim(safeDocStemRe.ReplaceAllString(folded, "_"), "_")
 	if clean == "" {
 		return "document"
 	}
@@ -68,11 +70,12 @@ func (s *server) uploadDocument(w http.ResponseWriter, r *http.Request, pr contr
 		writeJSON(w, http.StatusForbidden, errBody{Error: "vai của bạn không được phép tải lên tài liệu", Fault: contracts.FaultPolicy})
 		return
 	}
-	if !s.ingestMu.TryLock() {
+	tmu := s.tenantIngestMutex(pr.TenantID)
+	if !tmu.TryLock() {
 		writeJSON(w, http.StatusConflict, errBody{Error: "đang có một lần nạp hoặc tải lên khác; thử lại sau", Fault: contracts.FaultData})
 		return
 	}
-	defer s.ingestMu.Unlock()
+	defer tmu.Unlock()
 
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes+64*1024)
 	if err := r.ParseMultipartForm(maxUploadBytes); err != nil {

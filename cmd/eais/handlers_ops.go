@@ -119,11 +119,12 @@ func (s *server) ingest(w http.ResponseWriter, r *http.Request, pr contracts.Pri
 		writeJSON(w, http.StatusBadRequest, errBody{Error: "thân yêu cầu phải rỗng hoặc {}: nạp lại dùng thư mục dữ liệu đã cấu hình, không nhận đường dẫn hay tham số", Fault: contracts.FaultInput})
 		return
 	}
-	if !s.ingestMu.TryLock() {
+	tmu := s.tenantIngestMutex(pr.TenantID)
+	if !tmu.TryLock() {
 		writeJSON(w, http.StatusConflict, errBody{Error: "đang có một lần nạp khác; thử lại sau", Fault: contracts.FaultData})
 		return
 	}
-	defer s.ingestMu.Unlock()
+	defer tmu.Unlock()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), ingestTimeout)
 	defer cancel()
 	rep, err := s.app.ingest(ctx)

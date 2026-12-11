@@ -79,7 +79,7 @@ func parseDocText(p, raw, tenant string, allowFM, titleLine bool) (d Document, f
 			d.ID = f.ID
 		}
 		d.Version, _ = strconv.Atoi(f.Version)
-		d.Status, d.EffectiveFrom, d.EffectiveTo, d.Scope, d.RemovedColumns = f.Status, f.EffectiveFrom, f.EffectiveTo, f.Scope, f.RemovedColumns
+		d.Status, d.EffectiveFrom, d.EffectiveTo, d.Scope, d.RemovedColumns, d.Summary = f.Status, f.EffectiveFrom, f.EffectiveTo, f.Scope, f.RemovedColumns, strings.TrimSpace(f.Summary)
 		text, fm = body, true
 	}
 	if !titleLine {
@@ -106,6 +106,7 @@ type frontMatter struct {
 	EffectiveTo    string   `yaml:"effective_to"`
 	Scope          []string `yaml:"scope"`
 	RemovedColumns []string `yaml:"removed_columns"`
+	Summary        string   `yaml:"summary"`
 }
 
 func parseFrontMatter(head string) (frontMatter, error) {

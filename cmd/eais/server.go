@@ -49,7 +49,22 @@ type server struct {
 	flowLog        traces.FlowLogger
 	enterpriseCfg  EnterpriseRAGConfig
 	failures       *traces.FailureRecorder
-	ingestMu       sync.Mutex
+	tenantLockMu   sync.Mutex
+	tenantIngestMu map[contracts.TenantID]*sync.Mutex
+}
+
+func (s *server) tenantIngestMutex(tenant contracts.TenantID) *sync.Mutex {
+	s.tenantLockMu.Lock()
+	defer s.tenantLockMu.Unlock()
+	if s.tenantIngestMu == nil {
+		s.tenantIngestMu = make(map[contracts.TenantID]*sync.Mutex)
+	}
+	mu := s.tenantIngestMu[tenant]
+	if mu == nil {
+		mu = &sync.Mutex{}
+		s.tenantIngestMu[tenant] = mu
+	}
+	return mu
 }
 
 func newServer(a *app, principals map[string]contracts.Principal, log *slog.Logger) *server {

@@ -103,11 +103,19 @@ func TestUploadDocumentConvertsToMarkdownAndTracksJob(t *testing.T) {
 		t.Fatalf("cross-tenant GET /v1/jobs/{id} = %d, want 404", otherRes.StatusCode)
 	}
 
-	srv.ingestMu.Lock()
+	tmu := srv.tenantIngestMutex(contracts.TenantID(tn))
+	tmu.Lock()
 	conflict := postUpload("tok-admin", "concurrent.md", "# Test")
-	srv.ingestMu.Unlock()
+	if !srv.tenantIngestMutex("other-tenant").TryLock() {
+		t.Fatalf("tenant A ingest lock must not block tenant B")
+	}
+	srv.tenantIngestMutex("other-tenant").Unlock()
+	tmu.Unlock()
 	conflict.Body.Close()
 	if conflict.StatusCode != http.StatusConflict {
 		t.Fatalf("concurrent upload while locked = %d, want 409", conflict.StatusCode)
+	}
+	if s1, s2 := sanitizeDocStem("Bảng giá 2026.xlsx"), sanitizeDocStem("Bóng gió 2026.xlsx"); s1 != "bang_gia_2026" || s2 != "bong_gio_2026" || s1 == s2 {
+		t.Fatalf("Vietnamese doc stems must fold cleanly without collision: %q vs %q", s1, s2)
 	}
 }

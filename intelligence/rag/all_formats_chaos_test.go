@@ -53,6 +53,14 @@ func TestAllFormatsNonHappyCaseHardening(t *testing.T) {
 		}); err == nil {
 			t.Fatalf("blank scanned PDF must fail-closed")
 		}
+
+		called := false
+		if _, err := ConvertBytesToMarkdownWithPDF("fake.pdf", []byte("not-a-real-pdf"), func(string) (string, error) {
+			called = true
+			return "should not run", nil
+		}); err == nil || called {
+			t.Fatalf("fake .pdf without %%PDF- magic bytes must be rejected before spawning extractor (called=%v err=%v)", called, err)
+		}
 	})
 
 	t.Run("HTML_StripsScriptStyleAndPreservesBody", func(t *testing.T) {

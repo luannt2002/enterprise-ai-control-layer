@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/luannt2002/enterprise-ai-control-layer/data/ingestion"
 )
 
 func ConvertBytesToMarkdown(filename string, data []byte) (string, error) {
@@ -31,12 +33,12 @@ func ConvertBytesToMarkdownWithPDF(filename string, data []byte, pdfText func(pa
 		}
 		out = CSVToMarkdown(string(data), title, 0, 0)
 	case ".docx":
-		out, err = ParseDOCX(data)
+		out, err = ingestion.ParseDOCX(data)
 	case ".json":
 		out, err = ParseJSON(data)
 	case ".xlsx":
 		out, err = convertTempFile(data, "*.xlsx", func(p string) (string, error) {
-			return ParseXLSXFile(p, nil)
+			return ingestion.ParseXLSXFile(p, nil)
 		})
 	case ".pdf":
 		if pdfText == nil {

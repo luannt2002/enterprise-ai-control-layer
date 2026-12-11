@@ -1,4 +1,4 @@
-package rag
+package ingestion
 
 import (
 	"archive/zip"

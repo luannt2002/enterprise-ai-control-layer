@@ -29,7 +29,7 @@ func TestDocumentTitleDeclaredInSource(t *testing.T) {
 	ctx := context.Background()
 	ten := "Thông tư 09/2020/TT-NHNN"
 
-	docs, err := Collect(ctx, []SourceSpec{{Kind: "files", Path: "tt/*.txt", ACL: []string{"ks"}, Ten: ten}}, FileKinds(nil), "t", dir)
+	docs, err := Collect(ctx, []SourceSpec{{Kind: "files", Path: "tt/*.txt", ACL: []string{"ks"}, Title: ten}}, FileKinds(nil), "t", dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,13 +46,13 @@ func TestDocumentTitleDeclaredInSource(t *testing.T) {
 		t.Fatalf("không khai tên phải giữ luật dòng đầu: %+v %v", docs, err)
 	}
 
-	if docs, err := Collect(ctx, []SourceSpec{{Kind: "files", Path: "md/qt.md", ACL: []string{"ks"}, Ten: "Quy trình mua"}}, FileKinds(nil), "t", dir); err != nil ||
+	if docs, err := Collect(ctx, []SourceSpec{{Kind: "files", Path: "md/qt.md", ACL: []string{"ks"}, Title: "Quy trình mua"}}, FileKinds(nil), "t", dir); err != nil ||
 		docs[0].Title != "Quy trình mua" || strings.Contains(docs[0].Body, "Quy trình cũ") {
 		t.Fatalf(".md khai tên: %+v %v", docs, err)
 	}
 	for name, spec := range map[string]SourceSpec{
-		"một tên cho hai tệp": {Kind: "files", Path: "hai/*.txt", ACL: []string{"ks"}, Ten: ten},
-		"kind markdown":       {Kind: "markdown", Path: "md", Ten: ten},
+		"một tên cho hai tệp": {Kind: "files", Path: "hai/*.txt", ACL: []string{"ks"}, Title: ten},
+		"kind markdown":       {Kind: "markdown", Path: "md", Title: ten},
 	} {
 		if _, err := Collect(ctx, []SourceSpec{spec}, FileKinds(nil), "t", dir); err == nil {
 			t.Errorf("%s: phải lỗi", name)

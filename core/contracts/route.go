@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -34,14 +35,22 @@ const (
 	RouteReject          RouteKind = "REJECT"
 )
 
-var AllRoutes = []RouteKind{
+var allRoutes = []RouteKind{
 	RouteDirectLLM, RouteSQLQuery, RouteFullTextSearch, RouteRAG, RouteHybrid, RouteCalculation,
 	RouteTool, RouteWorkflow, RouteAgent, RouteClarification, RouteHumanEscalation, RouteReject,
 }
 
-var ImplementedRoutes = []RouteKind{
+var implementedRoutes = []RouteKind{
 	RouteSQLQuery, RouteCalculation, RouteRAG, RouteHybrid,
 	RouteClarification, RouteHumanEscalation, RouteReject,
+}
+
+func AllRoutes() []RouteKind {
+	return slices.Clone(allRoutes)
+}
+
+func ImplementedRoutes() []RouteKind {
+	return slices.Clone(implementedRoutes)
 }
 
 func (r RouteKind) Valid() bool {
@@ -170,9 +179,13 @@ const (
 	OutcomeSystemFailure         Outcome = "SYSTEM_FAILURE"
 )
 
-var AllOutcomes = []Outcome{
+var allOutcomes = []Outcome{
 	OutcomeResolved, OutcomeClarificationRequired, OutcomeInsufficientEvidence, OutcomeSourceConflict,
 	OutcomePermissionDenied, OutcomeHumanReviewRequired, OutcomeOutOfScope, OutcomeSystemFailure,
+}
+
+func AllOutcomes() []Outcome {
+	return slices.Clone(allOutcomes)
 }
 
 func (o Outcome) Valid() bool {

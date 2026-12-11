@@ -3,16 +3,26 @@ package contracts
 import "testing"
 
 func TestRoutePlanAndOutcomeValidation(t *testing.T) {
-	for _, r := range AllRoutes {
+	routes := AllRoutes()
+	for _, r := range routes {
 		if !r.Valid() {
 			t.Errorf("AllRoutes chứa route không Valid: %q", r)
 		}
 	}
+	routes[0] = RouteKind("MUTATED")
+	if AllRoutes()[0] == RouteKind("MUTATED") {
+		t.Fatal("AllRoutes() must return an immutable copy")
+	}
 	if RouteKind("BOGUS").Valid() {
 		t.Fatal("route bậy không được Valid")
 	}
-	if len(ImplementedRoutes) != 7 {
-		t.Fatalf("ImplementedRoutes = %d; muốn 7", len(ImplementedRoutes))
+	impl := ImplementedRoutes()
+	if len(impl) != 7 {
+		t.Fatalf("ImplementedRoutes = %d; muốn 7", len(impl))
+	}
+	impl[0] = RouteKind("MUTATED")
+	if ImplementedRoutes()[0] == RouteKind("MUTATED") {
+		t.Fatal("ImplementedRoutes() must return an immutable copy")
 	}
 	if !RouteSQLQuery.Implemented() || RouteAgent.Implemented() {
 		t.Fatal("Implemented() phân loại sai route đã cài vs chưa cài")
@@ -20,10 +30,27 @@ func TestRoutePlanAndOutcomeValidation(t *testing.T) {
 	if RouteSQLQuery.NeedsModel() || !RouteRAG.NeedsModel() {
 		t.Fatal("NeedsModel() sai luật cứng 1")
 	}
-	for _, o := range AllOutcomes {
+	outcomes := AllOutcomes()
+	for _, o := range outcomes {
 		if !o.Valid() {
 			t.Errorf("AllOutcomes chứa outcome không Valid: %q", o)
 		}
+	}
+	outcomes[0] = Outcome("MUTATED")
+	if AllOutcomes()[0] == Outcome("MUTATED") {
+		t.Fatal("AllOutcomes() must return an immutable copy")
+	}
+	if !ClaimEvidence.Valid() || !ClaimExpert.Valid() || ClaimKind("unknown").Valid() {
+		t.Fatal("ClaimKind.Valid() mismatch")
+	}
+	if k, ok := ParseClaimKind("evidence"); !ok || k != ClaimEvidence {
+		t.Fatalf("ParseClaimKind(evidence) = %q, %v", k, ok)
+	}
+	if k, ok := ParseClaimKind("expert"); !ok || k != ClaimExpert {
+		t.Fatalf("ParseClaimKind(expert) = %q, %v", k, ok)
+	}
+	if _, ok := ParseClaimKind("bogus"); ok {
+		t.Fatal("ParseClaimKind(bogus) must return false")
 	}
 	if Outcome("BOGUS").Valid() {
 		t.Fatal("outcome bậy không được Valid")

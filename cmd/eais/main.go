@@ -201,7 +201,13 @@ func serveDev(ctx context.Context, cfg config, addr string, principals map[strin
 		fmt.Fprintln(stderr, "serve:", traces.Sanitize(err.Error()))
 		return 1
 	}
+	flowCfg := LoadFlowLogConfig(ModeDev, os.Getenv)
+	if err := flowCfg.Validate(); err != nil {
+		fmt.Fprintln(stderr, "serve:", err)
+		return 2
+	}
 	srv := newServer(a, principals, log)
+	srv.flowLog = flowCfg.NewLogger(stderr)
 	if signingKey := os.Getenv("EAIS_SSO_SIGNING_KEY"); signingKey != "" {
 		issuer := os.Getenv("EAIS_SSO_ISSUER")
 		if issuer == "" {

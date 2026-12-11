@@ -1,5 +1,7 @@
 package contracts
 
+import "strings"
+
 type Usage struct {
 	InputTokens  int `json:"input_tokens"`
 	OutputTokens int `json:"output_tokens"`
@@ -7,21 +9,38 @@ type Usage struct {
 	CacheWrite   int `json:"cache_write"`
 }
 
-type Claim struct {
-	Text        string   `json:"text"`
-	EvidenceIDs []string `json:"evidence_ids"`
-	Subject     string   `json:"subject,omitempty"`
-	Metric      string   `json:"metric,omitempty"`
-	Period      string   `json:"period,omitempty"`
-	Value       *Value   `json:"value,omitempty"`
-	Source      string   `json:"source,omitempty"`
-	Kind        string   `json:"kind,omitempty"`
-}
+type ClaimKind string
 
 const (
-	ClaimEvidence = "bang_chung"
-	ClaimExpert   = "kien_thuc_nghe"
+	ClaimEvidence ClaimKind = "bang_chung"
+	ClaimExpert   ClaimKind = "kien_thuc_nghe"
 )
+
+func (k ClaimKind) Valid() bool {
+	return k == ClaimEvidence || k == ClaimExpert
+}
+
+func ParseClaimKind(raw string) (ClaimKind, bool) {
+	switch strings.TrimSpace(raw) {
+	case string(ClaimEvidence), "evidence":
+		return ClaimEvidence, true
+	case string(ClaimExpert), "expert":
+		return ClaimExpert, true
+	default:
+		return "", false
+	}
+}
+
+type Claim struct {
+	Text        string    `json:"text"`
+	EvidenceIDs []string  `json:"evidence_ids"`
+	Subject     string    `json:"subject,omitempty"`
+	Metric      string    `json:"metric,omitempty"`
+	Period      string    `json:"period,omitempty"`
+	Value       *Value    `json:"value,omitempty"`
+	Source      string    `json:"source,omitempty"`
+	Kind        ClaimKind `json:"kind,omitempty"`
+}
 
 type Draft struct {
 	Text         string  `json:"text"`

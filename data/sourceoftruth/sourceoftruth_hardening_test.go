@@ -63,3 +63,24 @@ func TestSourceOfTruthBoundsDerivedCollisionsCalendarAndTieBreak(t *testing.T) {
 		t.Fatalf("expected merged UsedSources from both operands, got %v", res.UsedSources)
 	}
 }
+
+func TestReconcileGroupApproxDoesNotPolluteHigherAuthorityExact(t *testing.T) {
+	cat, err := Compile([]MetricDef{
+		{ID: "rev", Unit: "VND", Aggregate: AggSum, Tolerance: "0", Sources: []SourceRank{{Type: "erp", Authority: 1}, {Type: "draft", Authority: 2}}},
+	}, nil, func(string) bool { return true })
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+	day := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
+	store := MemoryStore{
+		{ID: "f-erp", Metric: "rev", EntityID: "e1", OccurredOn: day, Value: contracts.Value{Number: "100", Unit: "VND", Approx: false}, Source: Observation{SourceType: "erp"}},
+		{ID: "f-draft", Metric: "rev", EntityID: "e1", OccurredOn: day, Value: contracts.Value{Number: "100", Unit: "VND", Approx: true}, Source: Observation{SourceType: "draft"}},
+	}
+	res, err := cat.Query(context.Background(), store, MetricQuery{Metric: "rev", EntityIDs: []string{"e1"}, From: day, To: day})
+	if err != nil {
+		t.Fatalf("Query: %v", err)
+	}
+	if res.Approx {
+		t.Fatal("lower-authority approximate source must not mark authoritative exact result as Approx")
+	}
+}

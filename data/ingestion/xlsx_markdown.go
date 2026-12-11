@@ -1,4 +1,4 @@
-package rag
+package ingestion
 
 import (
 	"fmt"
@@ -9,8 +9,13 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
+const maxXLSXMarkdownUnzipBytes = 32 << 20
+
 func ParseXLSXFile(path string, excludeSheets []string) (string, error) {
-	f, err := excelize.OpenFile(path)
+	f, err := excelize.OpenFile(path, excelize.Options{
+		UnzipSizeLimit:    maxXLSXMarkdownUnzipBytes,
+		UnzipXMLSizeLimit: maxXLSXMarkdownUnzipBytes,
+	})
 	if err != nil {
 		return "", fmt.Errorf("xlsx: open %s: %w", filepath.Base(path), err)
 	}
@@ -85,6 +90,8 @@ const (
 	xlsxPipeMaxCellWords = 80
 )
 
+var xlsxCellReplacer = strings.NewReplacer("|", "\\|", "\n", " ", "\r", " ")
+
 func renderXLSXSheet(sheet string, rows [][]string) string {
 	var clean [][]string
 	width := 0
@@ -114,7 +121,7 @@ func renderXLSXSheet(sheet string, rows [][]string) string {
 		cells := make([]string, width)
 		for j := range cells {
 			if j < len(row) {
-				cells[j] = strings.TrimSpace(csvCellReplacer.Replace(row[j]))
+				cells[j] = strings.TrimSpace(xlsxCellReplacer.Replace(row[j]))
 			}
 		}
 		b.WriteString("| " + strings.Join(cells, " | ") + " |\n")

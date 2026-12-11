@@ -34,8 +34,8 @@ func (a *Ask) noteTyped(ctx context.Context, why *traces.Why, prefix string, d c
 	}
 	ys := make([]string, len(d.Claims))
 	for i, c := range d.Claims {
-		kind := c.Kind
-		if kind != contracts.ClaimEvidence && kind != contracts.ClaimExpert {
+		kind := string(c.Kind)
+		if !c.Kind.Valid() {
 			kind = "kiểu không hợp lệ"
 		}
 		ys[i] = fmt.Sprintf("ý %d %s (%d id đoạn)", i+1, kind, len(c.EvidenceIDs))

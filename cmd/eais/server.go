@@ -46,6 +46,7 @@ type server struct {
 	askLimiter     *slidingRateLimiter
 	loginLimiter   *slidingRateLimiter
 	trustedProxies []*net.IPNet
+	flowLog        traces.FlowLogger
 	ingestMu       sync.Mutex
 }
 
@@ -62,6 +63,7 @@ func newServer(a *app, principals map[string]contracts.Principal, log *slog.Logg
 		askLimiter:     newSlidingRateLimiter(envRPM("EAIS_ASK_RPM", 120), time.Minute, 4096),
 		loginLimiter:   newSlidingRateLimiter(envRPM("EAIS_LOGIN_RPM", 20), time.Minute, 4096),
 		trustedProxies: parseTrustedProxies(os.Getenv("EAIS_TRUSTED_PROXIES")),
+		flowLog:        traces.NoopFlowLogger{},
 	}
 }
 
@@ -162,6 +164,9 @@ func (s *server) recoverPanic(next http.Handler) http.Handler {
 func (s *server) logged(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
+		if s.flowLog != nil && s.flowLog.Enabled() {
+			r = r.WithContext(traces.WithFlowLogger(r.Context(), s.flowLog))
+		}
 		sw := &statusWriter{ResponseWriter: w}
 		next.ServeHTTP(sw, r)
 		if r.URL.Path == "/healthz" && sw.status == http.StatusOK {
@@ -192,12 +197,22 @@ func (s *server) authed(h func(http.ResponseWriter, *http.Request, contracts.Pri
 		if tok, ok := auth.BearerToken(r.Header.Get("Authorization")); ok {
 			if s.authenticator != nil {
 				if pr, err := s.authenticator.Authenticate(r.Context(), tok); err == nil {
+					if fl := traces.FlowLoggerFrom(r.Context()); fl.Enabled() {
+						fl.Decision(traces.TraceIDFrom(r.Context()), "AUTH", "allow", "authenticated", map[string]any{
+							"principal_id": pr.ID,
+							"tenant":       pr.TenantID,
+							"roles":        pr.Roles,
+						})
+					}
 					h(w, r, pr.Clone())
 					return
 				} else {
 					reason = err.Error()
 				}
 			}
+		}
+		if fl := traces.FlowLoggerFrom(r.Context()); fl.Enabled() {
+			fl.Decision(traces.TraceIDFrom(r.Context()), "AUTH", "deny", reason, map[string]any{"path": r.URL.Path})
 		}
 		s.cnt.Unauthenticated.Add(1)
 		s.log.Warn("chưa xác thực", "lý do", reason, "method", r.Method, "path", r.URL.Path, "remote", r.RemoteAddr)

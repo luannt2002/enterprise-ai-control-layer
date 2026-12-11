@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/luannt2002/enterprise-ai-control-layer/data/ingestion"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -39,26 +40,26 @@ type SourceSpec struct {
 	EffectiveTo   string   `yaml:"effective_to"`
 	Scope         []string `yaml:"scope"`
 
-	TieuDe        []HeadingRule `yaml:"tieu_de"`
+	Headings      []HeadingRule `yaml:"tieu_de"`
 	ExcludeSheets []string      `yaml:"exclude_sheets"`
 
-	Ten string `yaml:"ten"`
+	Title string `yaml:"ten"`
 }
 
 type HeadingRule struct {
-	Mau string `yaml:"mau"`
-	Cap int    `yaml:"cap"`
+	Pattern string `yaml:"mau"`
+	Level   int    `yaml:"cap"`
 }
 
 func headingRules(rules []HeadingRule) ([]*regexp.Regexp, error) {
 	out := make([]*regexp.Regexp, len(rules))
 	for i, r := range rules {
-		re, err := regexp.Compile(r.Mau)
-		if err != nil || r.Mau == "" {
-			return nil, fmt.Errorf("tieu_de #%d: mẫu %q không dùng được (%v)", i+1, r.Mau, err)
+		re, err := regexp.Compile(r.Pattern)
+		if err != nil || r.Pattern == "" {
+			return nil, fmt.Errorf("tieu_de #%d: mẫu %q không dùng được (%v)", i+1, r.Pattern, err)
 		}
-		if r.Cap < 1 || r.Cap > 5 {
-			return nil, fmt.Errorf("tieu_de #%d: cấp %d phải trong 1..5", i+1, r.Cap)
+		if r.Level < 1 || r.Level > 5 {
+			return nil, fmt.Errorf("tieu_de #%d: cấp %d phải trong 1..5", i+1, r.Level)
 		}
 		out[i] = re
 	}
@@ -74,7 +75,7 @@ func markHeadings(body string, rules []HeadingRule, res []*regexp.Regexp) string
 		t := strings.TrimSpace(l)
 		for k, re := range res {
 			if t != "" && !strings.HasPrefix(t, "#") && !strings.HasPrefix(t, "|") && re.MatchString(t) {
-				lines[i] = strings.Repeat("#", rules[k].Cap+1) + " " + t
+				lines[i] = strings.Repeat("#", rules[k].Level+1) + " " + t
 				break
 			}
 		}
@@ -188,7 +189,7 @@ func markdownSource(spec SourceSpec, baseDir string) (Source, error) {
 		return nil, fmt.Errorf("kind markdown lấy quyền / phiên bản từ acl.json và phần đầu tệp — bỏ các trường khác path")
 	}
 	dir := resolve(baseDir, spec.Path)
-	res, err := headingRules(spec.TieuDe)
+	res, err := headingRules(spec.Headings)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +197,7 @@ func markdownSource(spec SourceSpec, baseDir string) (Source, error) {
 	return SourceFunc(func(_ context.Context, tenant string) ([]Document, error) {
 		docs, err := loadMarkdown(dir, tenant)
 		for i := range docs {
-			docs[i].Body = markHeadings(docs[i].Body, spec.TieuDe, res)
+			docs[i].Body = markHeadings(docs[i].Body, spec.Headings, res)
 		}
 		return docs, err
 	}), nil
@@ -217,7 +218,7 @@ func filesSource(pdfText func(string) (string, error)) SourceFactory {
 		".md":   readText,
 		".txt":  readText,
 		".csv":  csvAsTable,
-		".docx": ParseDOCXFile,
+		".docx": ingestion.ParseDOCXFile,
 	}
 	if pdfText != nil {
 		readers[".pdf"] = pdfText
@@ -226,7 +227,7 @@ func filesSource(pdfText func(string) (string, error)) SourceFactory {
 		if spec.Path == "" || len(spec.ACL) == 0 {
 			return nil, fmt.Errorf("kind files cần path (mẫu glob) và acl (vai được đọc)")
 		}
-		res, err := headingRules(spec.TieuDe)
+		res, err := headingRules(spec.Headings)
 		if err != nil {
 			return nil, err
 		}
@@ -236,7 +237,7 @@ func filesSource(pdfText func(string) (string, error)) SourceFactory {
 		}
 		localReaders := maps.Clone(readers)
 		localReaders[".xlsx"] = func(p string) (string, error) {
-			return ParseXLSXFile(p, spec.ExcludeSheets)
+			return ingestion.ParseXLSXFile(p, spec.ExcludeSheets)
 		}
 		return SourceFunc(func(_ context.Context, tenant string) ([]Document, error) {
 			paths, err := filepath.Glob(pattern)
@@ -246,7 +247,7 @@ func filesSource(pdfText func(string) (string, error)) SourceFactory {
 			if len(paths) == 0 {
 				return nil, fmt.Errorf("mẫu %s không khớp tệp nào", spec.Path)
 			}
-			if spec.Ten != "" && len(paths) != 1 {
+			if spec.Title != "" && len(paths) != 1 {
 				return nil, fmt.Errorf("ten khai cho một tài liệu mà mẫu %s khớp %d tệp", spec.Path, len(paths))
 			}
 			slices.Sort(paths)
@@ -266,19 +267,19 @@ func filesSource(pdfText func(string) (string, error)) SourceFactory {
 					text, dropped = pdfClean(text, res)
 				}
 
-				d, fm, err := parseDocText(p, text, tenant, ext == ".md" || ext == ".docx" || ext == ".xlsx", spec.Ten == "" || ext == ".md" || ext == ".csv" || ext == ".xlsx")
+				d, fm, err := parseDocText(p, text, tenant, ext == ".md" || ext == ".docx" || ext == ".xlsx", spec.Title == "" || ext == ".md" || ext == ".csv" || ext == ".xlsx")
 				if err != nil {
 					return nil, err
 				}
-				if spec.Ten != "" {
-					d.Title = spec.Ten
+				if spec.Title != "" {
+					d.Title = spec.Title
 				}
 				d.Dropped = dropped
 				if !fm {
 					d.Version, d.Status, d.EffectiveFrom, d.EffectiveTo, d.Scope = spec.Version, spec.Status, spec.EffectiveFrom, spec.EffectiveTo, spec.Scope
 				}
 				if ext != ".csv" && ext != ".xlsx" {
-					d.Body = markHeadings(d.Body, spec.TieuDe, res)
+					d.Body = markHeadings(d.Body, spec.Headings, res)
 				}
 				d.ACL = spec.ACL
 				out = append(out, d)
@@ -330,7 +331,7 @@ func csvAsTable(p string) (string, error) {
 }
 
 func (s SourceSpec) hasDefaults() bool {
-	return len(s.ACL) > 0 || s.Version != 0 || s.Status != "" || s.EffectiveFrom != "" || s.EffectiveTo != "" || len(s.Scope) > 0 || s.Ten != ""
+	return len(s.ACL) > 0 || s.Version != 0 || s.Status != "" || s.EffectiveFrom != "" || s.EffectiveTo != "" || len(s.Scope) > 0 || s.Title != ""
 }
 
 var globEscape = strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"regexp"
 	"strings"
 
@@ -54,7 +53,7 @@ func NewRewriter(c ServiceConfig) (*Rewriter, error) {
 	if err != nil {
 		return nil, err
 	}
-	client := &http.Client{Timeout: decideTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := defaultEgressClient(decideTimeout)
 	return &Rewriter{chat: &Chat{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries, Client: client}, BaseURL: base, APIKey: c.APIKey, Model: c.Model, MaxTokens: 1024, GatewayProvider: c.GatewayProvider}}, nil
 }
 

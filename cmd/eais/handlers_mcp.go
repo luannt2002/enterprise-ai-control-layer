@@ -32,6 +32,9 @@ func (g guardedMCPRetriever) Retrieve(ctx context.Context, pr contracts.Principa
 		}
 	}
 	if capName != "" && !g.app.rt.Policy.Allows(pr, capName) {
+		if fl := traces.FlowLoggerFrom(ctx); fl.Enabled() {
+			fl.Decision(traces.TraceIDFrom(ctx), "MCP_GUARD", "deny", "missing capability", map[string]any{"capability": capName, "principal_id": pr.ID})
+		}
 		return nil, contracts.Errorf(contracts.FaultPolicy, "không đủ quyền truy xuất tri thức qua MCP")
 	}
 	if g.app.dlp != nil {

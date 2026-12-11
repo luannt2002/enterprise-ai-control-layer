@@ -11,7 +11,7 @@ func TestRouteUninstalledRejectedLucIngest(t *testing.T) {
 	yes := func(string) bool { return true }
 	chuaCai := map[contracts.RouteKind]bool{contracts.RouteDirectLLM: true, contracts.RouteFullTextSearch: true, contracts.RouteTool: true,
 		contracts.RouteWorkflow: true, contracts.RouteAgent: true}
-	for _, r := range contracts.AllRoutes {
+	for _, r := range contracts.AllRoutes() {
 		_, err := Compile([]Def{{Name: "q", Route: string(r), Keywords: []string{"cấp"}, Capability: "metrics.read"}}, yes, yes)
 		switch {
 		case chuaCai[r] && (err == nil || !strings.Contains(err.Error(), "chưa cài")):

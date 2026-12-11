@@ -102,8 +102,8 @@ func TestSourceHeadingRules(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "qc.txt"), []byte("Quy chế an toàn\nChương I\nĐiều 1. Phạm vi\n1. Quy chế áp dụng cho mọi đơn vị.\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	luat := []HeadingRule{{Mau: `^Chương [IVXLC]+$`, Cap: 1}, {Mau: `^Điều \d+\.`, Cap: 3}}
-	docs, err := Collect(context.Background(), []SourceSpec{{Kind: "files", Path: "*.txt", ACL: []string{"ks"}, TieuDe: luat}}, FileKinds(nil), "t", dir)
+	luat := []HeadingRule{{Pattern: `^Chương [IVXLC]+$`, Level: 1}, {Pattern: `^Điều \d+\.`, Level: 3}}
+	docs, err := Collect(context.Background(), []SourceSpec{{Kind: "files", Path: "*.txt", ACL: []string{"ks"}, Headings: luat}}, FileKinds(nil), "t", dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,8 +114,8 @@ func TestSourceHeadingRules(t *testing.T) {
 	if len(ix.chunks) != 1 || ix.chunks[0].text != "Chương I › Điều 1. Phạm vi\n1. Quy chế áp dụng cho mọi đơn vị." || ix.chunks[0].seq != 2 {
 		t.Errorf("đoạn sau luật tiêu đề: %+v", ix.chunks)
 	}
-	for name, l := range map[string][]HeadingRule{"mẫu hỏng": {{Mau: `(`, Cap: 1}}, "cấp 0": {{Mau: `^Điều`, Cap: 0}}, "cấp 6": {{Mau: `^Điều`, Cap: 6}}, "mẫu rỗng": {{Mau: ``, Cap: 1}}} {
-		if _, err := Collect(context.Background(), []SourceSpec{{Kind: "files", Path: "*.txt", ACL: []string{"ks"}, TieuDe: l}}, FileKinds(nil), "t", dir); err == nil {
+	for name, l := range map[string][]HeadingRule{"mẫu hỏng": {{Pattern: `(`, Level: 1}}, "cấp 0": {{Pattern: `^Điều`, Level: 0}}, "cấp 6": {{Pattern: `^Điều`, Level: 6}}, "mẫu rỗng": {{Pattern: ``, Level: 1}}} {
+		if _, err := Collect(context.Background(), []SourceSpec{{Kind: "files", Path: "*.txt", ACL: []string{"ks"}, Headings: l}}, FileKinds(nil), "t", dir); err == nil {
 			t.Errorf("%s: muốn lỗi cấu hình", name)
 		}
 	}
@@ -185,7 +185,7 @@ func TestNestedListAndTableHeadingGrouping(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "bp.txt"), []byte("Biểu phí\n| Mục | Điều 5 |\n|---|---|\n| a | Điều 6 áp dụng |\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	docs, err := Collect(context.Background(), []SourceSpec{{Kind: "files", Path: "*.txt", ACL: []string{"ks"}, TieuDe: []HeadingRule{{Mau: `Điều \d+`, Cap: 3}}}}, FileKinds(nil), "t", dir)
+	docs, err := Collect(context.Background(), []SourceSpec{{Kind: "files", Path: "*.txt", ACL: []string{"ks"}, Headings: []HeadingRule{{Pattern: `Điều \d+`, Level: 3}}}}, FileKinds(nil), "t", dir)
 	if err != nil || docs[0].Body != "| Mục | Điều 5 |\n|---|---|\n| a | Điều 6 áp dụng |\n" {
 		t.Errorf("luật tiêu đề không được chạm hàng bảng: %q %v", docs[0].Body, err)
 	}

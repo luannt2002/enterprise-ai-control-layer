@@ -81,7 +81,7 @@ func dongPDF(t *testing.T, text string, rules []HeadingRule) []string {
 }
 
 func TestPDFTextJoinsBrokenLines(t *testing.T) {
-	luat := []HeadingRule{{Mau: "^Chương", Cap: 1}, {Mau: "^Mục", Cap: 2}, {Mau: "^Điều", Cap: 3}}
+	luat := []HeadingRule{{Pattern: "^Chương", Level: 1}, {Pattern: "^Mục", Level: 2}, {Pattern: "^Điều", Level: 3}}
 	got := dongPDF(t, pdfTT26, luat)
 	for _, want := range []string{
 		"Điều 1. Phạm vi điều chỉnh",

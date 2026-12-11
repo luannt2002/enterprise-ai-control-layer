@@ -97,8 +97,9 @@ func topPriority(defs []Def) []string {
 func Installed(r contracts.RouteKind) bool { return r.Implemented() }
 
 func installedList() string {
-	names := make([]string, len(contracts.ImplementedRoutes))
-	for i, r := range contracts.ImplementedRoutes {
+	routes := contracts.ImplementedRoutes()
+	names := make([]string, len(routes))
+	for i, r := range routes {
 		names[i] = string(r)
 	}
 	return strings.Join(names, ", ")

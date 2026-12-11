@@ -109,9 +109,20 @@ func (a *Ask) Handle(ctx context.Context, pr contracts.Principal, req contracts.
 		ctx, led = withLedger(ctx)
 	}
 
+	fl := traces.FlowLoggerFrom(ctx)
+	traceID := traces.TraceIDFrom(ctx)
+	if traceID == "" {
+		traceID = req.MessageID
+	}
+	if fl.Enabled() {
+		fl.StageStart(traceID, "S0_NORMALIZE", map[string]any{"tenant": pr.TenantID, "principal_id": pr.ID, "text": req.Text})
+	}
 	in, _ := traces.Measure(tr, "normalize", func() (contracts.NormalizedInput, error) {
 		return a.RT.Normalizer.Normalize(req.Text, normalization.Options{Now: now}), nil
 	})
+	if fl.Enabled() {
+		fl.StageEnd(traceID, "S0_NORMALIZE", tr.TotalMs(), map[string]any{"spans": len(in.Spans)})
+	}
 
 	res, err := traces.Measure(tr, "resolve", func() (contracts.Resolution, error) {
 		return entityresolution.Resolve(ctx, a.Deps.Directory, in)
@@ -176,6 +187,12 @@ func (a *Ask) Handle(ctx context.Context, pr contracts.Principal, req contracts.
 	plan, _ := traces.Measure(tr, "route", func() (contracts.RoutePlan, error) {
 		return router.Route(a.RT.Intents, cls, in, pr, a.RT.Policy, a.RT.Router, lineage), nil
 	})
+	if fl.Enabled() {
+		fl.Decision(traceID, "S4_ROUTER", string(plan.Route), plan.Reason, map[string]any{
+			"intent":   plan.Intent.Name,
+			"entities": len(res.Entities),
+		})
+	}
 	if lineageErr != nil {
 
 		return Outcome{}, lineageErr
@@ -283,6 +300,17 @@ func (a *Ask) Handle(ctx context.Context, pr contracts.Principal, req contracts.
 
 		a.noteDelivered(&why, d.Answer, led)
 		d.Why = finalWhy(why, red)
+	}
+	if fl.Enabled() {
+		fl.Decision(traceID, "S9_VALIDATE", string(resp.Verdict.Action), "", map[string]any{
+			"pass":       resp.Verdict.Pass,
+			"violations": len(resp.Verdict.Violations),
+		})
+		fl.StageEnd(traceID, "S10_COMPLETE", tr.TotalMs(), map[string]any{
+			"outcome":   resp.Outcome,
+			"route":     plan.Route,
+			"citations": len(resp.Citations),
+		})
 	}
 	return Outcome{
 		Response: resp, Plan: plan, Decision: d,

@@ -51,11 +51,12 @@ func TestRetryableAndHTTPStatus(t *testing.T) {
 }
 
 func TestAllTwelveRouteKindsAndNeedsModel(t *testing.T) {
-	if len(AllRoutes) != 12 {
-		t.Fatalf("có %d route, quy ước là 12", len(AllRoutes))
+	routes := AllRoutes()
+	if len(routes) != 12 {
+		t.Fatalf("có %d route, quy ước là 12", len(routes))
 	}
 	seen := map[RouteKind]bool{}
-	for _, r := range AllRoutes {
+	for _, r := range routes {
 		if seen[r] {
 			t.Fatalf("route trùng: %s", r)
 		}

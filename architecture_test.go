@@ -239,12 +239,14 @@ func TestPureDomainLayerImports(t *testing.T) {
 		"core/decimal/",
 		"core/policy/",
 		"intelligence/router/",
+		"intelligence/rag/",
 		"data/sourceoftruth/",
 	}
 	forbidden := []string{
 		"github.com/jackc/pgx",
 		"database/sql",
 		"github.com/xuri/excelize",
+		"archive/zip",
 	}
 	for _, path := range sharedGoFiles(t) {
 		isPure := false
@@ -273,5 +275,139 @@ func TestPureDomainLayerImports(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestImplementedRoutesMatchRouteExecutors(t *testing.T) {
+	contractsRoutes := extractIdentSlice(t, "core/contracts/route.go", "implementedRoutes")
+	executorRoutes := extractMapSelectorKeys(t, "core/pipeline/route_executors.go", "routeExecutors")
+	if len(contractsRoutes) == 0 || len(executorRoutes) == 0 {
+		t.Fatalf("failed to extract routes: contracts=%v executors=%v", contractsRoutes, executorRoutes)
+	}
+	for r := range contractsRoutes {
+		if !executorRoutes[r] {
+			t.Errorf("implemented route %s in core/contracts/route.go has no entry in core/pipeline/route_executors.go", r)
+		}
+	}
+	for r := range executorRoutes {
+		if !contractsRoutes[r] {
+			t.Errorf("executor route %s in core/pipeline/route_executors.go is missing from implementedRoutes in core/contracts/route.go", r)
+		}
+	}
+}
+
+func extractIdentSlice(t *testing.T, path, varName string) map[string]bool {
+	t.Helper()
+	f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatalf("parse %s: %v", path, err)
+	}
+	out := map[string]bool{}
+	ast.Inspect(f, func(n ast.Node) bool {
+		vs, ok := n.(*ast.ValueSpec)
+		if !ok || len(vs.Names) == 0 || vs.Names[0].Name != varName || len(vs.Values) == 0 {
+			return true
+		}
+		cl, ok := vs.Values[0].(*ast.CompositeLit)
+		if !ok {
+			return true
+		}
+		for _, elt := range cl.Elts {
+			if id, ok := elt.(*ast.Ident); ok {
+				out[id.Name] = true
+			}
+		}
+		return false
+	})
+	return out
+}
+
+func extractMapSelectorKeys(t *testing.T, path, varName string) map[string]bool {
+	t.Helper()
+	f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatalf("parse %s: %v", path, err)
+	}
+	out := map[string]bool{}
+	ast.Inspect(f, func(n ast.Node) bool {
+		vs, ok := n.(*ast.ValueSpec)
+		if !ok || len(vs.Names) == 0 || vs.Names[0].Name != varName || len(vs.Values) == 0 {
+			return true
+		}
+		cl, ok := vs.Values[0].(*ast.CompositeLit)
+		if !ok {
+			return true
+		}
+		for _, elt := range cl.Elts {
+			kv, ok := elt.(*ast.KeyValueExpr)
+			if !ok {
+				continue
+			}
+			if sel, ok := kv.Key.(*ast.SelectorExpr); ok {
+				out[sel.Sel.Name] = true
+			}
+		}
+		return false
+	})
+	return out
+}
+
+func TestNoDomainEnvOrModeBranching(t *testing.T) {
+	noEnvPrefixes := []string{
+		"core/",
+		"data/",
+		"intelligence/intent/",
+		"intelligence/router/",
+		"intelligence/rag/",
+		"reliability/",
+		"execution/",
+	}
+	noModePrefixes := append(append([]string{}, noEnvPrefixes...), "intelligence/models/")
+	for _, path := range sharedGoFiles(t) {
+		checkEnv := false
+		for _, pfx := range noEnvPrefixes {
+			if strings.HasPrefix(path, pfx) {
+				checkEnv = true
+				break
+			}
+		}
+		checkMode := checkEnv
+		if !checkMode {
+			for _, pfx := range noModePrefixes {
+				if strings.HasPrefix(path, pfx) {
+					checkMode = true
+					break
+				}
+			}
+		}
+		if !checkMode {
+			continue
+		}
+		fset := token.NewFileSet()
+		f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatalf("parse %s: %v", path, err)
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			if checkEnv {
+				if call, ok := n.(*ast.CallExpr); ok {
+					if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
+						if id, ok := sel.X.(*ast.Ident); ok && id.Name == "os" && (sel.Sel.Name == "Getenv" || sel.Sel.Name == "LookupEnv") {
+							t.Errorf("%s:%d calls os.%s in domain package — inject config from cmd/ instead", path, fset.Position(call.Pos()).Line, sel.Sel.Name)
+						}
+					}
+				}
+			}
+			if bin, ok := n.(*ast.BinaryExpr); ok && (bin.Op == token.EQL || bin.Op == token.NEQ) {
+				for _, side := range []ast.Expr{bin.X, bin.Y} {
+					if lit, ok := side.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+						if v, err := strconv.Unquote(lit.Value); err == nil && (v == "dev" || v == "prod") {
+							t.Errorf("%s:%d branches on runtime mode %q in domain package — violates Dev/Prod Parity", path, fset.Position(bin.Pos()).Line, v)
+						}
+					}
+				}
+			}
+			return true
+		})
 	}
 }

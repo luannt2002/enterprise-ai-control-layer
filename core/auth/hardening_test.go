@@ -53,6 +53,13 @@ func TestSSOUserInfoAndDelegationTTLCap(t *testing.T) {
 	if _, err := sso.Login(ctx, SSOLoginRequest{Email: "", Password: "x"}); err == nil {
 		t.Fatal("expected FaultInput on empty email")
 	}
+	t0 := time.Now()
+	if _, err := sso.Login(ctx, SSOLoginRequest{Email: "nonexistent@corp.local", Password: "WrongPassword#1"}); err == nil {
+		t.Fatal("expected error for nonexistent email")
+	}
+	if elapsed := time.Since(t0); elapsed < 5*time.Millisecond {
+		t.Fatalf("nonexistent email login returned in %v (<5ms); dummy bcrypt timing guard did not run", elapsed)
+	}
 	loginResp, err := sso.Login(ctx, SSOLoginRequest{Email: "bob@corp.local", Password: "StrongPass#2026"})
 	if err != nil {
 		t.Fatalf("Login: %v", err)

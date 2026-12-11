@@ -62,6 +62,7 @@ type sourceCandidate struct {
 	authority int
 	value     string
 	ids       []string
+	approx    bool
 }
 
 func (c *Catalog) Query(ctx context.Context, store Store, q MetricQuery) (Result, error) {
@@ -144,10 +145,7 @@ func reconcileGroup(res *Result, def MetricDef, metric string, k entityDayKey, b
 		if err != nil {
 			return sourceCandidate{}, false, contracts.Label(contracts.FaultData, err)
 		}
-		if approx {
-			res.Approx = true
-		}
-		cands = append(cands, sourceCandidate{src, def.authorityOf(src), v, ids})
+		cands = append(cands, sourceCandidate{src, def.authorityOf(src), v, ids, approx})
 		for _, f := range fs {
 			res.Evidence = append(res.Evidence, factEvidence(def, f))
 		}
@@ -160,6 +158,9 @@ func reconcileGroup(res *Result, def MetricDef, metric string, k entityDayKey, b
 	})
 
 	best := cands[0]
+	if best.approx {
+		res.Approx = true
+	}
 	conflictKey := metric + "|" + k.entity + "|" + k.day
 	unresolved := false
 	for _, other := range cands[1:] {
@@ -181,6 +182,9 @@ func reconcileGroup(res *Result, def MetricDef, metric string, k entityDayKey, b
 		if other.authority == best.authority {
 			conf.NeedsReview = true
 			unresolved = true
+			if other.approx {
+				res.Approx = true
+			}
 		} else {
 			conf.ChosenID = strings.Join(best.ids, ",")
 		}

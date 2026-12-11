@@ -29,15 +29,3 @@ func TestCSVToMarkdownPartitionsLargeTables(t *testing.T) {
 		t.Fatalf("missing partition headings:\n%s", md)
 	}
 }
-
-func TestRenderXLSXSheetSwitchesToRowCardsForWideSheets(t *testing.T) {
-	header := []string{"C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9"}
-	row := []string{"V1", "", "V3", "", "", "", "", "", "V9"}
-	md := renderXLSXSheet("WideMatrix", [][]string{header, row})
-	if !strings.Contains(md, "### Row 1") || !strings.Contains(md, "- C1: V1") || !strings.Contains(md, "- C9: V9") {
-		t.Fatalf("expected row_card rendering for >8 cols:\n%s", md)
-	}
-	if strings.Contains(md, "- C2:") {
-		t.Fatalf("empty cells should be omitted in row_card mode:\n%s", md)
-	}
-}

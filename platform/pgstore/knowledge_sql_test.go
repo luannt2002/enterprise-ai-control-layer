@@ -64,7 +64,7 @@ func TestSourceKnowledgePostgres(t *testing.T) {
 			s.Query = "WITH x AS (DELETE FROM " + tbl + " RETURNING id, title, body) SELECT * FROM x"
 		}, "read-only"},
 		"cột lạ":              {func(s *rag.SourceSpec) { s.Query = "SELECT id, title, body, 1 AS mat_khau FROM " + tbl }, "lạ"},
-		"tieu_de chưa hỗ trợ": {func(s *rag.SourceSpec) { s.TieuDe = []rag.HeadingRule{{Mau: `^Điều \d+\.`, Cap: 3}} }, "tieu_de"},
+		"tieu_de chưa hỗ trợ": {func(s *rag.SourceSpec) { s.Headings = []rag.HeadingRule{{Pattern: `^Điều \d+\.`, Level: 3}} }, "tieu_de"},
 		"cột lạ, không hàng nào": {func(s *rag.SourceSpec) {
 			s.Query = "SELECT id, title, body, 1 AS mat_khau FROM " + tbl + " WHERE false"
 		}, "lạ"},

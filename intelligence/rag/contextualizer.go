@@ -10,7 +10,8 @@ import (
 const (
 	defaultContextSampleRunes = 2500
 	defaultContextTimeout     = 10 * time.Second
-	maxSummaryRunes           = 240
+	maxSummaryRunes           = 160
+	maxFallbackSummaryRunes   = 100
 )
 
 type TextSummarizer interface {
@@ -73,9 +74,12 @@ func structuralFallbackSummary(doc Document) string {
 			continue
 		}
 		if len(cols) == 0 && strings.HasPrefix(l, "|") && !isTableSeparator(l) {
-			for _, cell := range cells(l) {
-				if cell != "" && len(cols) < 6 {
-					cols = append(cols, cell)
+			rowCells := cells(l)
+			if len(rowCells) >= 2 {
+				for _, cell := range rowCells {
+					if cell != "" && utf8.RuneCountInString(cell) <= 40 && len(cols) < 6 {
+						cols = append(cols, cell)
+					}
 				}
 			}
 		}
@@ -87,7 +91,7 @@ func structuralFallbackSummary(doc Document) string {
 	if len(cols) > 0 {
 		parts = append(parts, "Columns: "+strings.Join(cols, ", "))
 	}
-	return truncateRunes(strings.Join(parts, " | "), maxSummaryRunes)
+	return truncateRunes(strings.Join(parts, " | "), maxFallbackSummaryRunes)
 }
 
 func truncateRunes(s string, maxLen int) string {

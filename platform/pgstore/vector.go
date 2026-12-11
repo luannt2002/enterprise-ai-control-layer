@@ -18,21 +18,11 @@ func (s *Store) EmbedKnowledge(ctx context.Context, tenant contracts.TenantID) (
 	if err != nil {
 		return 0, 0, err
 	}
-	have := map[string]bool{}
+	var have map[string]bool
 	if err := s.inTenant(ctx, tenant, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, "SELECT text_hash FROM document_vectors WHERE space = $1", space)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var h string
-			if err := rows.Scan(&h); err != nil {
-				return err
-			}
-			have[h] = true
-		}
-		return rows.Err()
+		var hErr error
+		have, hErr = s.vectors().ExistingHashes(ctx, tx, space)
+		return hErr
 	}); err != nil {
 		return 0, 0, err
 	}

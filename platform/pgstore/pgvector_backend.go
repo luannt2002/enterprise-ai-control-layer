@@ -107,6 +107,27 @@ func ParseVectorLiteral(raw string) ([]float32, error) {
 	return out, nil
 }
 
+func (b PgVectorBackend) ExistingHashes(ctx context.Context, tx pgx.Tx, space string) (map[string]bool, error) {
+	tbl, err := b.validatedTable()
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, fmt.Sprintf("SELECT text_hash FROM %s WHERE space = $1", tbl), space)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	have := map[string]bool{}
+	for rows.Next() {
+		var h string
+		if err := rows.Scan(&h); err != nil {
+			return nil, err
+		}
+		have[h] = true
+	}
+	return have, rows.Err()
+}
+
 func (b PgVectorBackend) Load(ctx context.Context, tx pgx.Tx, space string) (map[string][]float32, []string, error) {
 	tbl, err := b.validatedTable()
 	if err != nil {

@@ -42,12 +42,24 @@ func EmbedKey(text string) string {
 func embedText(c *chunk) string {
 	t := c.text
 	if c.table {
-		t = CleanTabularForEmbedding(t, 120, 6)
+		t = CleanTabularForEmbedding(stripSyntheticPathLine(t, c.doc.Title), 120, 6)
 	}
 	if s := strings.TrimSpace(c.doc.Summary); s != "" {
 		return c.doc.Title + " (" + s + "): " + t
 	}
 	return c.doc.Title + ": " + t
+}
+
+func stripSyntheticPathLine(text, title string) string {
+	idx := strings.IndexByte(text, '\n')
+	if idx < 0 {
+		return text
+	}
+	first := strings.TrimSpace(text[:idx])
+	if strings.EqualFold(first, strings.TrimSpace(title)) || syntheticPartitionHeadingRe.MatchString(first) {
+		return text[idx+1:]
+	}
+	return text
 }
 
 func releasable(d *Document) bool { return d.Status == "" || d.Status == StatusApproved }

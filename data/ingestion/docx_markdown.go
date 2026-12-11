@@ -108,7 +108,7 @@ func extractDOCXParts(zr *zip.Reader, prefix string) []string {
 			continue
 		}
 		text := extractDOCXText(raw)
-		if text == "" {
+		if text == "" || pdfPageNumberRe.MatchString(text) {
 			continue
 		}
 		if _, dup := seen[text]; dup {
@@ -198,8 +198,13 @@ func extractDOCXText(raw []byte) string {
 				b.WriteByte('\n')
 			}
 		case xml.EndElement:
-			if t.Name.Local == "t" {
+			switch t.Name.Local {
+			case "t":
 				inText = false
+			case "p":
+				if b.Len() > 0 && !strings.HasSuffix(b.String(), "\n") {
+					b.WriteByte('\n')
+				}
 			}
 		case xml.CharData:
 			if inText {

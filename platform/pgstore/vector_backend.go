@@ -13,6 +13,7 @@ type VectorRecord struct {
 }
 
 type VectorBackend interface {
+	ExistingHashes(ctx context.Context, tx pgx.Tx, space string) (map[string]bool, error)
 	Load(ctx context.Context, tx pgx.Tx, space string) (map[string][]float32, []string, error)
 	Upsert(ctx context.Context, tx pgx.Tx, tenant contracts.TenantID, space string, records []VectorRecord) error
 	PruneUnused(ctx context.Context, tx pgx.Tx, tenant contracts.TenantID, space string, keepHashes []string) (int, error)
@@ -20,6 +21,23 @@ type VectorBackend interface {
 }
 
 type ArrayVectorBackend struct{}
+
+func (ArrayVectorBackend) ExistingHashes(ctx context.Context, tx pgx.Tx, space string) (map[string]bool, error) {
+	rows, err := tx.Query(ctx, "SELECT text_hash FROM document_vectors WHERE space = $1", space)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	have := map[string]bool{}
+	for rows.Next() {
+		var h string
+		if err := rows.Scan(&h); err != nil {
+			return nil, err
+		}
+		have[h] = true
+	}
+	return have, rows.Err()
+}
 
 func (ArrayVectorBackend) Load(ctx context.Context, tx pgx.Tx, space string) (map[string][]float32, []string, error) {
 	rows, err := tx.Query(ctx, "SELECT text_hash, vec, xmin::text FROM document_vectors WHERE space = $1", space)

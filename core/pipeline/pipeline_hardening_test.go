@@ -45,3 +45,18 @@ func TestPipelineHardeningHistoryConnectorAndEvidenceGuards(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func BenchmarkMemoryHistoryAppendAndRecent(b *testing.B) {
+	ctx := context.Background()
+	h := NewMemoryHistory(128)
+	for i := 0; i < 128; i++ {
+		_ = h.Append(ctx, "t1", "u1", fmt.Sprintf("conv-%d", i), Turn{Question: "q", Answer: "a"})
+	}
+	b.ResetTimer()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		conv := fmt.Sprintf("conv-%d", i%256)
+		_ = h.Append(ctx, "t1", "u1", conv, Turn{Question: "q", Answer: "a"})
+		_, _ = h.Recent(ctx, "t1", "u1", conv, 5)
+	}
+}

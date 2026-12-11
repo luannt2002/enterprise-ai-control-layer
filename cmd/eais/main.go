@@ -154,18 +154,28 @@ func cmdIngest(ctx context.Context, args []string, stdout, stderr io.Writer) int
 func cmdServe(parent context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := newFlags("serve", stderr)
 	var cfg config
-	addr := fs.String("addr", "127.0.0.1:8080", "địa chỉ nghe; chế độ -dev chỉ nhận loopback")
-	dev := fs.Bool("dev", false, "bật chế độ DEV: token dev công khai suy từ world.yaml (CHỈ DEV; bắt buộc hiện nay)")
+	addr := fs.String("addr", "", "địa chỉ nghe; chế độ -dev mặc định 127.0.0.1:8080 và chỉ nhận loopback")
+	dev := fs.Bool("dev", false, "bật chế độ DEV: token dev công khai suy từ world.yaml (CHỈ DEV)")
 	fs.StringVar(&cfg.Pack, "pack", "", "thư mục pack của tenant (bắt buộc)")
-	fs.StringVar(&cfg.World, "world", "", "world.yaml: nguồn principal dev (bắt buộc)")
+	fs.StringVar(&cfg.World, "world", "", "world.yaml: nguồn principal dev (bắt buộc ở -dev)")
 	fs.StringVar(&cfg.Data, "data", "", "thư mục gốc dữ liệu, chứa <tenant>/ (bắt buộc)")
 	fs.StringVar(&cfg.Now, "now", "", `đồng hồ: rỗng = thật · "world" = ngày tham chiếu của world.yaml lúc 10:00 · hoặc RFC3339`)
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if !*dev {
-		fmt.Fprintln(stderr, "serve: chưa có cơ chế xác thực cho môi trường thật (đang chờ quyết định) — chỉ chạy được với -dev, và -dev chỉ nghe loopback")
+		if os.Getenv("EAIS_SSO_SIGNING_KEY") != "" {
+			if fs.NArg() != 0 {
+				fmt.Fprintln(stderr, "serve: không có đối số thừa")
+				return 2
+			}
+			return serveProd(parent, cfg, *addr, stdout, stderr)
+		}
+		fmt.Fprintln(stderr, "serve: chưa có cơ chế xác thực cho môi trường thật (đặt EAIS_SSO_SIGNING_KEY >= 32 bytes) — hoặc chỉ chạy được với -dev, và -dev chỉ nghe loopback")
 		return 2
+	}
+	if *addr == "" {
+		*addr = "127.0.0.1:8080"
 	}
 	if err := checkListenAddr(*addr); err != nil {
 		fmt.Fprintln(stderr, "serve:", err)

@@ -1,7 +1,11 @@
 package keyvault
 
 import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
 	"errors"
+	"io"
 	"strings"
 	"sync"
 	"testing"
@@ -78,4 +82,42 @@ func TestKeyVaultHardeningNilPrecompiledAEADSanitizeAndConcurrency(t *testing.T)
 		}()
 	}
 	wg.Wait()
+}
+
+func BenchmarkKeyRingEncryptDecrypt(b *testing.B) {
+	rawKey := strings.Repeat("a", 32)
+	kr, err := NewKeyRing(1, map[int]string{1: rawKey})
+	if err != nil {
+		b.Fatal(err)
+	}
+	aad := BuildAAD("t1", "k1", "llm-provider")
+	plain := "sk-secret-provider-token-1234567890"
+
+	b.Run("Precompiled_AEAD", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			ct, err := kr.Encrypt(plain, aad)
+			if err != nil {
+				b.Fatal(err)
+			}
+			if _, err := kr.Decrypt(ct, aad); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+
+	b.Run("Fresh_Cipher_Per_Call", func(b *testing.B) {
+		k, _ := deriveKEK(rawKey)
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			blk, _ := aes.NewCipher(k[:])
+			gcm, _ := cipher.NewGCM(blk)
+			nonce := make([]byte, gcm.NonceSize())
+			_, _ = io.ReadFull(rand.Reader, nonce)
+			sealed := gcm.Seal(nil, nonce, []byte(plain), []byte(aad))
+			blk2, _ := aes.NewCipher(k[:])
+			gcm2, _ := cipher.NewGCM(blk2)
+			_, _ = gcm2.Open(nil, nonce, sealed, []byte(aad))
+		}
+	})
 }

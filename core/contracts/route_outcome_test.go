@@ -83,3 +83,26 @@ func TestRoutePlanAndOutcomeValidation(t *testing.T) {
 		}
 	}
 }
+
+func BenchmarkContextPackageIndexVsByID(b *testing.B) {
+	pkg := ContextPackage{Evidence: make([]Evidence, 200)}
+	for i := range pkg.Evidence {
+		pkg.Evidence[i] = Evidence{ID: string(rune('A'+i%26)) + "-" + string(rune('0'+i%10)) + "-" + string(rune('a'+i/26))}
+	}
+	target := pkg.Evidence[199].ID
+
+	b.Run("ByID_Linear_ON", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_, _ = pkg.ByID(target)
+		}
+	})
+	b.Run("Index_Map_O1", func(b *testing.B) {
+		idx := pkg.Index()
+		b.ResetTimer()
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = idx[target]
+		}
+	})
+}

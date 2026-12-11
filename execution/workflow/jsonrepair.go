@@ -3,16 +3,12 @@ package workflow
 import (
 	"encoding/json"
 	"errors"
-	"regexp"
 	"strings"
 )
 
 var (
-	ErrNoJSONFound   = errors.New("workflow: no valid json block found")
-	blockCommentRe   = regexp.MustCompile(`(?s)/\*.*?\*/`)
-	lineCommentRe    = regexp.MustCompile(`(?m)^\s*//.*$`)
-	trailingCommaRe  = regexp.MustCompile(`,\s*([}\]])`)
-	smartQuoteRepl   = strings.NewReplacer("“", `"`, "”", `"`, "‘", "'", "’", "'")
+	ErrNoJSONFound = errors.New("workflow: no valid json block found")
+	smartQuoteRepl = strings.NewReplacer("“", `"`, "”", `"`, "‘", "'", "’", "'")
 )
 
 func ExtractBalancedJSON(text string, maxBlocks int) []string {
@@ -66,10 +62,91 @@ func ExtractBalancedJSON(text string, maxBlocks int) []string {
 
 func RepairJSON(raw string) string {
 	s := smartQuoteRepl.Replace(strings.TrimSpace(raw))
-	s = blockCommentRe.ReplaceAllString(s, "")
-	s = lineCommentRe.ReplaceAllString(s, "")
-	s = trailingCommaRe.ReplaceAllString(s, "$1")
-	return strings.TrimSpace(s)
+	noComments := stripJSONComments(s)
+	return strings.TrimSpace(stripTrailingCommas(noComments))
+}
+
+func stripJSONComments(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	n := len(s)
+	inStr := false
+	escaped := false
+	for i := 0; i < n; i++ {
+		ch := s[i]
+		if inStr {
+			b.WriteByte(ch)
+			if escaped {
+				escaped = false
+			} else if ch == '\\' {
+				escaped = true
+			} else if ch == '"' {
+				inStr = false
+			}
+			continue
+		}
+		if ch == '"' {
+			inStr = true
+			b.WriteByte(ch)
+			continue
+		}
+		if ch == '/' && i+1 < n && s[i+1] == '/' {
+			for i += 2; i < n && s[i] != '\n'; i++ {
+			}
+			if i < n && s[i] == '\n' {
+				b.WriteByte('\n')
+			}
+			continue
+		}
+		if ch == '/' && i+1 < n && s[i+1] == '*' {
+			i += 2
+			for i+1 < n && !(s[i] == '*' && s[i+1] == '/') {
+				i++
+			}
+			i++
+			continue
+		}
+		b.WriteByte(ch)
+	}
+	return b.String()
+}
+
+func stripTrailingCommas(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	n := len(s)
+	inStr := false
+	escaped := false
+	for i := 0; i < n; i++ {
+		ch := s[i]
+		if inStr {
+			b.WriteByte(ch)
+			if escaped {
+				escaped = false
+			} else if ch == '\\' {
+				escaped = true
+			} else if ch == '"' {
+				inStr = false
+			}
+			continue
+		}
+		if ch == '"' {
+			inStr = true
+			b.WriteByte(ch)
+			continue
+		}
+		if ch == ',' {
+			j := i + 1
+			for j < n && (s[j] == ' ' || s[j] == '\t' || s[j] == '\n' || s[j] == '\r') {
+				j++
+			}
+			if j < n && (s[j] == '}' || s[j] == ']') {
+				continue
+			}
+		}
+		b.WriteByte(ch)
+	}
+	return b.String()
 }
 
 func RepairAndUnmarshal(text string, dst any) error {

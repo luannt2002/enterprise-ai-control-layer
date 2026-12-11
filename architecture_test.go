@@ -411,3 +411,39 @@ func TestNoDomainEnvOrModeBranching(t *testing.T) {
 		})
 	}
 }
+
+func TestKnowledgeQueryAlwaysSetsEpochSignature(t *testing.T) {
+	for _, path := range sharedGoFiles(t) {
+		if !strings.HasPrefix(path, "core/pipeline/") && !strings.HasPrefix(path, "cmd/eais/") {
+			continue
+		}
+		fset := token.NewFileSet()
+		f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatalf("parse %s: %v", path, err)
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			cl, ok := n.(*ast.CompositeLit)
+			if !ok {
+				return true
+			}
+			sel, ok := cl.Type.(*ast.SelectorExpr)
+			if !ok || sel.Sel.Name != "KnowledgeQuery" {
+				return true
+			}
+			hasEpoch := false
+			for _, elt := range cl.Elts {
+				if kv, ok := elt.(*ast.KeyValueExpr); ok {
+					if id, ok := kv.Key.(*ast.Ident); ok && id.Name == "EpochSignature" {
+						hasEpoch = true
+						break
+					}
+				}
+			}
+			if !hasEpoch {
+				t.Errorf("%s:%d constructs KnowledgeQuery without EpochSignature — risk of stale pack cache", path, fset.Position(cl.Pos()).Line)
+			}
+			return true
+		})
+	}
+}

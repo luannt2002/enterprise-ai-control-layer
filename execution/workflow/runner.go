@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/tenant/overlay"
 )
@@ -88,13 +89,26 @@ func TopoOrder(g Graph) ([]Node, error) {
 	return order, nil
 }
 
+type runOptions struct {
+	runID            string
+	prior            []StepRecord
+	approvalRequired map[string]bool
+	resumeAt         string
+	failFastOnErr    bool
+}
+
 func (r *Runner) Execute(ctx context.Context, g Graph, initial map[string]any) (RunResult, error) {
+	res, err := r.runEngine(ctx, g, initial, runOptions{})
+	return res.RunResult, err
+}
+
+func (r *Runner) runEngine(ctx context.Context, g Graph, initial map[string]any, opt runOptions) (InterruptibleResult, error) {
 	if issues := ValidateGraph(g); HasErrors(issues) {
-		return RunResult{}, fmt.Errorf("%w: %s", ErrGraphInvalid, issues[0].Message)
+		return InterruptibleResult{}, fmt.Errorf("%w: %s", ErrGraphInvalid, issues[0].Message)
 	}
 	order, err := TopoOrder(g)
 	if err != nil {
-		return RunResult{}, err
+		return InterruptibleResult{}, err
 	}
 
 	outEdges := make(map[string][]Edge, len(g.Nodes))
@@ -133,12 +147,21 @@ func (r *Runner) Execute(ctx context.Context, g Graph, initial map[string]any) (
 		data[k] = v
 	}
 	ov, hasOverlay := overlay.FromContext(ctx)
-	steps := make([]StepRecord, 0, len(order))
+	steps := make([]StepRecord, 0, len(opt.prior)+len(order))
+	steps = append(steps, opt.prior...)
 	stopped := false
+	skipUntilResume := opt.resumeAt != ""
 
 	for _, n := range order {
 		if err := ctx.Err(); err != nil {
-			return RunResult{Data: data, Steps: steps}, err
+			return InterruptibleResult{RunResult: RunResult{Data: data, Steps: steps}}, err
+		}
+		if skipUntilResume {
+			if n.ID != opt.resumeAt {
+				activate(n.ID, []string{MainHandle})
+				continue
+			}
+			skipUntilResume = false
 		}
 		if stopped {
 			steps = append(steps, StepRecord{NodeID: n.ID, Kind: n.Kind, Status: StatusNotStarted})
@@ -160,14 +183,31 @@ func (r *Runner) Execute(ctx context.Context, g Graph, initial map[string]any) (
 			activate(n.ID, []string{MainHandle})
 			continue
 		}
+		if opt.approvalRequired[n.ID] {
+			cp := &Checkpoint{
+				RunID:         opt.runID,
+				PendingNodeID: n.ID,
+				Reason:        "human approval required before executing " + n.ID,
+				Data:          maps.Clone(data),
+				Completed:     append([]StepRecord(nil), steps...),
+			}
+			return InterruptibleResult{
+				RunResult:  RunResult{Data: data, Steps: steps},
+				Paused:     true,
+				Checkpoint: cp,
+			}, nil
+		}
 		execFn, ok := r.executors[n.Kind]
 		if !ok {
 			steps = append(steps, StepRecord{NodeID: n.ID, Kind: n.Kind, Status: StatusFailed, Error: ErrUnknownKind.Error()})
-			return RunResult{Data: data, Steps: steps}, fmt.Errorf("%w: %s", ErrUnknownKind, n.Kind)
+			return InterruptibleResult{RunResult: RunResult{Data: data, Steps: steps}}, fmt.Errorf("%w: %s", ErrUnknownKind, n.Kind)
 		}
 		res, err := execFn(ctx, n, data)
 		if err != nil {
 			steps = append(steps, StepRecord{NodeID: n.ID, Kind: n.Kind, Status: StatusFailed, Error: err.Error()})
+			if opt.failFastOnErr {
+				return InterruptibleResult{RunResult: RunResult{Data: data, Steps: steps}}, err
+			}
 			stopped = true
 			continue
 		}
@@ -183,7 +223,7 @@ func (r *Runner) Execute(ctx context.Context, g Graph, initial map[string]any) (
 		}
 		activate(n.ID, handles)
 	}
-	return RunResult{Data: data, Steps: steps}, nil
+	return InterruptibleResult{RunResult: RunResult{Data: data, Steps: steps}}, nil
 }
 
 func isNodeActive(n Node, expected, got map[string]struct{}) bool {

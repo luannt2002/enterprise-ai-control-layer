@@ -68,3 +68,22 @@ func TestWorkflowHardeningDispatcherPanicRecoveryAndRunnerCancel(t *testing.T) {
 		t.Fatalf("canceled Runner.Execute must not execute nodes, called=%d", called)
 	}
 }
+
+func TestRepairJSONStringAwarePreservesLiterals(t *testing.T) {
+	raw := `{
+		// outer line comment
+		"url": "https://example.com/a/*not-a-comment*/?x=1",
+		"note": "keep trailing comma, ] and // inline", /* block comment */
+		"items": [1, 2,],
+	}`
+	var got map[string]any
+	if err := RepairAndUnmarshal(raw, &got); err != nil {
+		t.Fatalf("RepairAndUnmarshal failed: %v (repaired=%s)", err, RepairJSON(raw))
+	}
+	if got["url"] != "https://example.com/a/*not-a-comment*/?x=1" {
+		t.Fatalf("URL string was corrupted: %q", got["url"])
+	}
+	if got["note"] != "keep trailing comma, ] and // inline" {
+		t.Fatalf("note string was corrupted: %q", got["note"])
+	}
+}

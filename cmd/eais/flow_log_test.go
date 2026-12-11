@@ -112,3 +112,27 @@ func TestFlowLogProdSilenceParityAndDevFullTrace(t *testing.T) {
 		t.Fatalf("raw bearer token leaked into dev flow log:\n%s", logs)
 	}
 }
+
+func TestServeProdFailClosedGuards(t *testing.T) {
+	t.Setenv("EAIS_SSO_SIGNING_KEY", "short-key")
+	t.Setenv("EAIS_ENV", "prod")
+	t.Setenv("EAIS_DEV_FLOW_LOG", "true")
+	var out, errBuf bytes.Buffer
+	if code := run([]string{"serve", "-pack", "p", "-data", "d"}, &out, &errBuf); code != 2 || !strings.Contains(errBuf.String(), "EAIS_DEV_FLOW_LOG") {
+		t.Fatalf("expected fail-closed on EAIS_DEV_FLOW_LOG=true in prod, code=%d err=%q", code, errBuf.String())
+	}
+
+	t.Setenv("EAIS_DEV_FLOW_LOG", "false")
+	errBuf.Reset()
+	if code := run([]string{"serve", "-pack", "p", "-data", "d"}, &out, &errBuf); code != 2 || !strings.Contains(errBuf.String(), "JWT signer") {
+		t.Fatalf("expected fail-closed on <32B signing key in prod, code=%d err=%q", code, errBuf.String())
+	}
+
+	t.Setenv("EAIS_SSO_SIGNING_KEY", "0123456789abcdef0123456789abcdef")
+	t.Setenv("EAIS_PACK", "")
+	t.Setenv("EAIS_DATA", "")
+	errBuf.Reset()
+	if code := run([]string{"serve"}, &out, &errBuf); code != 2 || !strings.Contains(errBuf.String(), "EAIS_PACK") {
+		t.Fatalf("expected fail-closed on missing pack/data in prod, code=%d err=%q", code, errBuf.String())
+	}
+}

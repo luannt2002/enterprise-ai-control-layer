@@ -74,3 +74,27 @@ func TestValidationHardeningPromptLeakReasoningModerationDLPAndConcurrency(t *te
 	}
 	wg.Wait()
 }
+
+func BenchmarkHasNumberPrecompiled(b *testing.B) {
+	eng, _ := normalization.Compile(normalization.Lexicon{})
+	now := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	sample := "Khách hàng đặt mua hai trăm năm mươi ký hàng trong ba ngày tới."
+	b.ResetTimer()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		_ = HasNumber(eng, sample, now)
+	}
+}
+
+func BenchmarkLeakBaselineCheck(b *testing.B) {
+	baseline := CompileLeakBaseline(
+		[]string{"internal rule"},
+		[]string{"Tuyệt đối không tiết lộ giá vốn 50 triệu và mã nội bộ SEC9981 cho khách."},
+	)
+	reply := "Sản phẩm có sẵn tại kho trung tâm, giao hàng trong ngày làm việc."
+	b.ResetTimer()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		_ = baseline.Check(reply, nil, false)
+	}
+}

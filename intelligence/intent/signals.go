@@ -64,7 +64,7 @@ func (s *Set) askedUnit(text, dimension string) bool {
 	if s.opt.UnitAliases == nil {
 		return false
 	}
-	units := s.opt.UnitAliases(dimension)
+	units := slices.Clone(s.opt.UnitAliases(dimension))
 	slices.SortStableFunc(units, func(a, b string) int { return len(b) - len(a) })
 	for _, q := range s.opt.QuantityMarkers {
 		for _, sp := range normalization.PhraseSpans(text, q) {

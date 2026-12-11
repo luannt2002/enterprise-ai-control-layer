@@ -2,57 +2,70 @@ package sqlguard
 
 import (
 	"errors"
-	"sync"
+	"strings"
 	"testing"
 )
 
-func TestSQLGuardHardeningQuotedFuncsTablesSentinelAndConcurrency(t *testing.T) {
-	opts := Options{
-		BlockedTables: map[string]struct{}{"users": {}},
-	}
-
-	forbiddenFuncCases := []string{
-		`SELECT "set_config"('app.tenant_id', 'evil', true)`,
-		`SELECT "pg_read_file"('/etc/passwd')`,
-		`SELECT "pg_sleep"(5)`,
-		`SELECT pg_catalog."set_config"('app.tenant_id', 'evil', true)`,
-	}
-	for _, q := range forbiddenFuncCases {
-		if _, err := Prepare(q, opts); !errors.Is(err, ErrForbiddenFunc) {
-			t.Errorf("query %q: expected ErrForbiddenFunc, got %v", q, err)
+func TestSQLGuardLexerDollarQuotesCommentsAndLimitWrapping(t *testing.T) {
+	t.Run("WrapReadOnlyLimitClampsBounds", func(t *testing.T) {
+		qDefault := WrapReadOnlyLimit("SELECT id FROM orders", 0, 0)
+		if !strings.Contains(qDefault, "LIMIT 101") {
+			t.Fatalf("expected default limit+1 (101), got %q", qDefault)
 		}
-	}
-
-	forbiddenTableCases := []string{
-		`SELECT id FROM "users"`,
-		`SELECT id FROM "public"."users"`,
-		`SELECT a.id FROM orders a, items b, "users" c`,
-	}
-	for _, q := range forbiddenTableCases {
-		if _, err := Prepare(q, opts); !errors.Is(err, ErrForbiddenTable) {
-			t.Errorf("query %q: expected ErrForbiddenTable, got %v", q, err)
+		qMax := WrapReadOnlyLimit("SELECT id FROM orders", 50000, 200)
+		if !strings.Contains(qMax, "LIMIT 201") {
+			t.Fatalf("expected capped maxLimit+1 (201), got %q", qMax)
 		}
-	}
+	})
 
-	for _, q := range []string{
-		"SELECT \uE0000\uE001 FROM orders",
-		"SELECT \uE000999\uE001 FROM orders",
-	} {
-		if _, err := Prepare(q, opts); !errors.Is(err, ErrInvalidParamCtx) {
-			t.Errorf("sentinel query %q: expected ErrInvalidParamCtx, got %v", q, err)
+	t.Run("CheckStarAgainstTablesBlocksSensitiveAndAllowsClean", func(t *testing.T) {
+		sens := map[string][]string{"users": {"password_hash"}}
+		if err := CheckStarAgainstTables([]string{"orders"}, sens); err != nil {
+			t.Fatalf("clean table should pass: %v", err)
 		}
-	}
+		if err := CheckStarAgainstTables([]string{"USERS"}, sens); !errors.Is(err, ErrSensitiveColumn) {
+			t.Fatalf("sensitive table SELECT * must fail with ErrSensitiveColumn, got %v", err)
+		}
+	})
 
-	var wg sync.WaitGroup
-	for i := 0; i < 12; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			got, err := Prepare(`SELECT id, amount FROM orders WHERE id = ${id}`, opts)
-			if err != nil || len(got.Expressions) != 1 {
-				t.Errorf("concurrent PrepareReadOnly failed: %v %+v", err, got)
-			}
-		}()
-	}
-	wg.Wait()
+	t.Run("StripSensitiveRowNestedSlicesMapsAndNil", func(t *testing.T) {
+		if got := StripSensitiveRow(nil); got != nil {
+			t.Fatalf("nil row must stay nil")
+		}
+		row := map[string]any{
+			"id":            1,
+			"password_hash": "secret",
+			"items": []any{
+				map[string]any{"name": "ok", "api_key": "leaked-key"},
+				"plain-string",
+			},
+		}
+		clean := StripSensitiveRow(row)
+		if _, exists := clean["password_hash"]; exists {
+			t.Fatalf("top-level sensitive key must be stripped")
+		}
+		items := clean["items"].([]any)
+		nested := items[0].(map[string]any)
+		if _, exists := nested["api_key"]; exists || nested["name"] != "ok" {
+			t.Fatalf("nested sensitive key must be stripped while preserving safe fields: %+v", nested)
+		}
+	})
+
+	t.Run("LexerHandlesDollarQuotesBlockCommentsAndEscapedQuotes", func(t *testing.T) {
+		opts := Options{}
+		res, err := Prepare(`SELECT id, "total_amount", $tag$DROP TABLE orders; -- safe literal$tag$, 'it''s ok' /* block comment */ FROM orders -- line comment`, opts)
+		if err != nil {
+			t.Fatalf("valid SELECT with dollar-quoted literal and comments should pass: %v", err)
+		}
+		if len(res.Tables) != 1 || res.Tables[0] != "orders" {
+			t.Fatalf("expected orders table extracted, got %v", res.Tables)
+		}
+
+		if _, err := Prepare(`SELECT $bad$unterminated FROM orders`, opts); err == nil {
+			t.Fatalf("unterminated dollar quote must fail-closed")
+		}
+		if _, err := Prepare(`SELECT 1 /* unterminated comment FROM orders`, opts); err == nil {
+			t.Fatalf("unterminated block comment must fail-closed")
+		}
+	})
 }

@@ -244,6 +244,8 @@ func clampIntArg(args map[string]any, key string, def, minVal, maxVal int) int {
 	switch raw := args[key].(type) {
 	case int:
 		v = raw
+	case int64:
+		v = int(raw)
 	case float64:
 		v = int(raw)
 	default:

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
+	"github.com/luannt2002/enterprise-ai-control-layer/data/ingestion"
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 )
@@ -29,6 +30,36 @@ func sanitizeDocStem(filename string) string {
 	return strings.ToLower(clean)
 }
 
+func writeFileAtomic(dir, filename string, data []byte) error {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".upload-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmp.Name()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpPath)
+		return err
+	}
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpPath)
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		return err
+	}
+	if err := os.Rename(tmpPath, filepath.Join(dir, filename)); err != nil {
+		_ = os.Remove(tmpPath)
+		return err
+	}
+	return nil
+}
+
 func (s *server) uploadDocument(w http.ResponseWriter, r *http.Request, pr contracts.Principal) {
 	deadline(w, ingestTimeout+time.Minute)
 	if !s.fullAccess(pr) {
@@ -36,6 +67,12 @@ func (s *server) uploadDocument(w http.ResponseWriter, r *http.Request, pr contr
 		writeJSON(w, http.StatusForbidden, errBody{Error: "vai của bạn không được phép tải lên tài liệu", Fault: contracts.FaultPolicy})
 		return
 	}
+	if !s.ingestMu.TryLock() {
+		writeJSON(w, http.StatusConflict, errBody{Error: "đang có một lần nạp hoặc tải lên khác; thử lại sau", Fault: contracts.FaultData})
+		return
+	}
+	defer s.ingestMu.Unlock()
+
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes+4096)
 	if err := r.ParseMultipartForm(maxUploadBytes); err != nil {
 		writeJSON(w, http.StatusBadRequest, errBody{Error: "yêu cầu phải là multipart/form-data chứa trường file (tối đa 20MB)", Fault: contracts.FaultInput})
@@ -61,7 +98,10 @@ func (s *server) uploadDocument(w http.ResponseWriter, r *http.Request, pr contr
 	}
 	s.jobs.MarkRunning(pr.TenantID, job.ID)
 
-	md, err := rag.ConvertBytesToMarkdown(hdr.Filename, data)
+	pdfReader := ingestion.PdfToText{}
+	md, err := rag.ConvertBytesToMarkdownWithPDF(hdr.Filename, data, func(p string) (string, error) {
+		return pdfReader.PDFTextContext(r.Context(), p)
+	})
 	if err != nil {
 		s.jobs.MarkFailed(pr.TenantID, job.ID, err.Error())
 		writeJSON(w, http.StatusBadRequest, errBody{Error: err.Error(), Fault: contracts.FaultInput})
@@ -70,37 +110,26 @@ func (s *server) uploadDocument(w http.ResponseWriter, r *http.Request, pr contr
 
 	docStem := sanitizeDocStem(hdr.Filename)
 	docsDir := filepath.Join(s.app.tenantDir(), "docs")
-	if err := os.MkdirAll(docsDir, 0o750); err != nil {
-		s.jobs.MarkFailed(pr.TenantID, job.ID, err.Error())
-		writeJSON(w, http.StatusInternalServerError, errBody{Error: "không tạo được thư mục lưu tài liệu", Fault: contracts.FaultCode})
-		return
-	}
-	target := filepath.Join(docsDir, docStem+".md")
-	if err := os.WriteFile(target, []byte(md), 0o600); err != nil {
+	if err := writeFileAtomic(docsDir, docStem+".md", []byte(md)); err != nil {
 		s.jobs.MarkFailed(pr.TenantID, job.ID, err.Error())
 		writeJSON(w, http.StatusInternalServerError, errBody{Error: "không ghi được tệp Markdown đã chuyển đổi", Fault: contracts.FaultCode})
 		return
 	}
 
-	reloaded := false
-	if s.ingestMu.TryLock() {
-		defer s.ingestMu.Unlock()
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), ingestTimeout)
-		defer cancel()
-		if _, err := s.app.ingest(ctx); err != nil {
-			_, msg := traces.SanitizeError(err)
-			s.jobs.MarkFailed(pr.TenantID, job.ID, msg)
-			writeJSON(w, contracts.HTTPStatus(err), errBody{Error: msg, Fault: publicFault(contracts.FaultOf(err))})
-			return
-		}
-		reloaded = true
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), ingestTimeout)
+	defer cancel()
+	if _, err := s.app.ingest(ctx); err != nil {
+		_, msg := traces.SanitizeError(err)
+		s.jobs.MarkFailed(pr.TenantID, job.ID, msg)
+		writeJSON(w, contracts.HTTPStatus(err), errBody{Error: msg, Fault: publicFault(contracts.FaultOf(err))})
+		return
 	}
 
 	doneJob, _ := s.jobs.MarkCompleted(pr.TenantID, job.ID, docStem, len(strings.Split(strings.TrimSpace(md), "\n\n")))
 	writeJSON(w, http.StatusOK, map[string]any{
 		"job":      doneJob,
 		"markdown": md,
-		"reloaded": reloaded,
+		"reloaded": true,
 	})
 }
 

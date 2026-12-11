@@ -50,30 +50,25 @@ func (ix *MemoryIndex) retrieveUncached(ctx context.Context, pr contracts.Princi
 	serving := map[string]int{}
 	live := map[string]bool{}
 	vis := map[*Document]bool{}
+	seen, totalLen := 0, 0
 	for _, d := range ix.docs {
 		if vis[d] = ix.visible(d, pr); !vis[d] {
 			continue
 		}
+		seen += ix.docChunks[d]
+		totalLen += ix.docLens[d]
 		if servable(d, today) {
 			serving[d.ID]++
 		}
 		live[d.ID] = live[d.ID] || d.Status != StatusSuperseded
 	}
 
-	df, seen, totalLen := map[string]int{}, 0, 0
-	for i := range ix.chunks {
-		if vis[ix.chunks[i].doc] {
-			seen++
-			totalLen += max(1, ix.chunks[i].docLen)
-			for t := range ix.chunks[i].terms {
-				df[t]++
-			}
-		}
-	}
 	avgDocLen := 0.0
 	if seen > 0 {
 		avgDocLen = float64(totalLen) / float64(seen)
 	}
+	q := slices.Sorted(maps.Keys(queryTerms(query)))
+	df := ix.queryDF(q, vis)
 	rep := report(ctx)
 	*rep = contracts.RetrievalReport{Path: "từ khoá", Chunks: seen}
 	if ix.Semantic != nil {
@@ -133,18 +128,13 @@ func (ix *MemoryIndex) retrieveUncached(ctx context.Context, pr contracts.Princi
 	if ix.Semantic != nil {
 		return ix.hybrid(ctx, pr, query, k, today, vis, serving, live, df, seen, avgDocLen)
 	}
-	q := slices.Sorted(maps.Keys(queryTerms(query)))
 	type scored struct {
 		c *chunk
 		s float64
 	}
 	var hits []scored
 	noticeID, noticeScore := "", -1.0
-	for i := range ix.chunks {
-		c := &ix.chunks[i]
-		if !vis[c.doc] {
-			continue
-		}
+	scoreChunk := func(c *chunk) {
 		s := ix.lexicalScore(c, q, df, seen, avgDocLen)
 		if ix.Booster != nil {
 			if b := ix.Booster.Compute(query, embedText(c)); b > 0 {
@@ -152,7 +142,7 @@ func (ix *MemoryIndex) retrieveUncached(ctx context.Context, pr contracts.Princi
 			}
 		}
 		if s < ix.MinScore {
-			continue
+			return
 		}
 		switch id := c.doc.ID; {
 		case serving[id] == 1 && servable(c.doc, today):
@@ -160,7 +150,28 @@ func (ix *MemoryIndex) retrieveUncached(ctx context.Context, pr contracts.Princi
 		case serving[id] != 1 && live[id] && (s > noticeScore || s == noticeScore && id < noticeID):
 			noticeID, noticeScore = id, s
 		}
-
+	}
+	if ix.Booster == nil && len(ix.postings) > 0 {
+		candSeen := make(map[int]struct{})
+		for _, t := range q {
+			for _, pos := range ix.postings[t] {
+				if _, dup := candSeen[pos]; dup {
+					continue
+				}
+				candSeen[pos] = struct{}{}
+				c := &ix.chunks[pos]
+				if vis[c.doc] {
+					scoreChunk(c)
+				}
+			}
+		}
+	} else {
+		for i := range ix.chunks {
+			c := &ix.chunks[i]
+			if vis[c.doc] {
+				scoreChunk(c)
+			}
+		}
 	}
 	sort.SliceStable(hits, func(i, j int) bool {
 		if hits[i].s != hits[j].s {
@@ -206,6 +217,22 @@ func report(ctx context.Context) *contracts.RetrievalReport {
 		return kq.Report
 	}
 	return &contracts.RetrievalReport{}
+}
+
+func (ix *MemoryIndex) queryDF(q []string, vis map[*Document]bool) map[string]int {
+	df := make(map[string]int, len(q))
+	for _, t := range q {
+		n := 0
+		for _, pos := range ix.postings[t] {
+			if vis[ix.chunks[pos].doc] {
+				n++
+			}
+		}
+		if n > 0 {
+			df[t] = n
+		}
+	}
+	return df
 }
 
 func (ix *MemoryIndex) lexicalScore(c *chunk, q []string, df map[string]int, seen int, avgDocLen float64) float64 {

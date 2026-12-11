@@ -102,4 +102,12 @@ func TestUploadDocumentConvertsToMarkdownAndTracksJob(t *testing.T) {
 	if otherRes.StatusCode != http.StatusNotFound {
 		t.Fatalf("cross-tenant GET /v1/jobs/{id} = %d, want 404", otherRes.StatusCode)
 	}
+
+	srv.ingestMu.Lock()
+	conflict := postUpload("tok-admin", "concurrent.md", "# Test")
+	srv.ingestMu.Unlock()
+	conflict.Body.Close()
+	if conflict.StatusCode != http.StatusConflict {
+		t.Fatalf("concurrent upload while locked = %d, want 409", conflict.StatusCode)
+	}
 }

@@ -6,7 +6,9 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/data/ingestion"
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
 	"log/slog"
+	"net"
 	"net/http"
+	"os"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -30,34 +32,36 @@ type counters struct {
 }
 
 type server struct {
-	app           *app
-	st            store
-	log           *slog.Logger
-	principals    map[string]contracts.Principal
-	authenticator auth.Authenticator
-	sso           auth.SSOProvider
-	askTimeout    time.Duration
-	hostGuard     bool
-	cnt           counters
-	metrics       *traces.TenantMetricsRegistry
-	jobs          *ingestion.JobRegistry
-	askLimiter    *slidingRateLimiter
-	loginLimiter  *slidingRateLimiter
-	ingestMu      sync.Mutex
+	app            *app
+	st             store
+	log            *slog.Logger
+	principals     map[string]contracts.Principal
+	authenticator  auth.Authenticator
+	sso            auth.SSOProvider
+	askTimeout     time.Duration
+	hostGuard      bool
+	cnt            counters
+	metrics        *traces.TenantMetricsRegistry
+	jobs           *ingestion.JobRegistry
+	askLimiter     *slidingRateLimiter
+	loginLimiter   *slidingRateLimiter
+	trustedProxies []*net.IPNet
+	ingestMu       sync.Mutex
 }
 
 func newServer(a *app, principals map[string]contracts.Principal, log *slog.Logger) *server {
 	return &server{
-		app:           a,
-		st:            a.st,
-		log:           log,
-		principals:    principals,
-		authenticator: auth.NewStaticAuthenticator(principals),
-		askTimeout:    660 * time.Second,
-		metrics:       traces.NewTenantMetricsRegistry(2048),
-		jobs:          ingestion.NewJobRegistry(1024),
-		askLimiter:    newSlidingRateLimiter(envRPM("EAIS_ASK_RPM", 120), time.Minute, 4096),
-		loginLimiter:  newSlidingRateLimiter(envRPM("EAIS_LOGIN_RPM", 20), time.Minute, 4096),
+		app:            a,
+		st:             a.st,
+		log:            log,
+		principals:     principals,
+		authenticator:  auth.NewStaticAuthenticator(principals),
+		askTimeout:     660 * time.Second,
+		metrics:        traces.NewTenantMetricsRegistry(2048),
+		jobs:           ingestion.NewJobRegistry(1024),
+		askLimiter:     newSlidingRateLimiter(envRPM("EAIS_ASK_RPM", 120), time.Minute, 4096),
+		loginLimiter:   newSlidingRateLimiter(envRPM("EAIS_LOGIN_RPM", 20), time.Minute, 4096),
+		trustedProxies: parseTrustedProxies(os.Getenv("EAIS_TRUSTED_PROXIES")),
 	}
 }
 
@@ -186,7 +190,7 @@ func (s *server) authed(h func(http.ResponseWriter, *http.Request, contracts.Pri
 
 func (s *server) limitIP(lim *slidingRateLimiter, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if ok, wait := lim.Allow(clientIPKey(r)); !ok {
+		if ok, wait := lim.Allow(clientIPKey(r, s.trustedProxies)); !ok {
 			writeRateLimited(w, wait)
 			return
 		}

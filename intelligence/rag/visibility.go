@@ -9,12 +9,15 @@ import (
 
 func NewMemoryIndex(tenant string, docs []Document) *MemoryIndex {
 	ix := &MemoryIndex{
-		tenant:   tenant,
-		docsByID: make(map[string][]*Document, len(docs)),
-		aclSet:   make(map[*Document]map[string]struct{}, len(docs)),
-		MinScore: 2.0,
-		vocab:    &lazyVocab{},
-		sections: &lazySections{},
+		tenant:    tenant,
+		docsByID:  make(map[string][]*Document, len(docs)),
+		aclSet:    make(map[*Document]map[string]struct{}, len(docs)),
+		docChunks: make(map[*Document]int, len(docs)),
+		docLens:   make(map[*Document]int, len(docs)),
+		postings:  make(map[string][]int),
+		MinScore:  2.0,
+		vocab:     &lazyVocab{},
+		sections:  &lazySections{},
 	}
 	for i := range docs {
 		d := &docs[i]
@@ -31,8 +34,14 @@ func NewMemoryIndex(tenant string, docs []Document) *MemoryIndex {
 
 		add := func(seq int, text, scored string, whole *wholeTable, path, label string) {
 			terms, docLen := indexTerms(d.Title + " " + scored)
+			pos := len(ix.chunks)
 			ix.chunks = append(ix.chunks, chunk{doc: d, seq: seq, text: text, terms: terms, docLen: docLen, key: EmbedKey(d.Title + ": " + text), whole: whole,
-				pos: len(ix.chunks), path: path, label: label})
+				pos: pos, path: path, label: label})
+			ix.docChunks[d]++
+			ix.docLens[d] += max(1, docLen)
+			for t := range terms {
+				ix.postings[t] = append(ix.postings[t], pos)
+			}
 		}
 		items := parseBody(d.Body)
 		tables := map[int]*wholeTable{}

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/pipeline"
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
@@ -153,8 +154,17 @@ func (a *Adapter) handleAsk(ctx context.Context, pr contracts.Principal, args ma
 	if q == "" {
 		return nil, contracts.Errorf(contracts.FaultInput, "mcp: question is required")
 	}
+	convID := stringArg(args, "conversation_id")
+	if convID == "" {
+		convID = "mcp-" + uuid.NewString()
+	}
+	msgID := stringArg(args, "message_id")
+	if msgID == "" {
+		msgID = "mcp-msg-" + uuid.NewString()
+	}
 	out, err := a.asker(ctx, pr, contracts.AskRequest{
-		ConversationID: stringArg(args, "conversation_id"),
+		ConversationID: convID,
+		MessageID:      msgID,
 		Text:           q,
 	})
 	if err != nil {

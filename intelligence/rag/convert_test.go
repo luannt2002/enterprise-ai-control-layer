@@ -24,4 +24,10 @@ func TestConvertBytesToMarkdownSupportsAllFormatsAndRejectsBadInput(t *testing.T
 	if _, err := ConvertBytesToMarkdown("evil.exe", []byte("MZ")); err == nil {
 		t.Fatal("expected unsupported extension error")
 	}
+	pdfMD, err := ConvertBytesToMarkdownWithPDF("doc.pdf", []byte("%PDF-1.4"), func(string) (string, error) {
+		return "Header\nLine 1\fHeader\nLine 2", nil
+	})
+	if err != nil || !strings.Contains(pdfMD, "Line 1") || !strings.Contains(pdfMD, "Line 2") {
+		t.Fatalf("pdf conversion failed: %q err=%v", pdfMD, err)
+	}
 }

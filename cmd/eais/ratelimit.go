@@ -86,12 +86,11 @@ func (l *slidingRateLimiter) Allow(key string) (bool, time.Duration) {
 	return true, 0
 }
 
-func clientIPKey(r *http.Request) string {
+func clientIPKey(r *http.Request, trusted []*net.IPNet) string {
 	remote := remoteIPOnly(r.RemoteAddr)
 	if remote == "" {
 		return r.RemoteAddr
 	}
-	trusted := parseTrustedProxies(os.Getenv("EAIS_TRUSTED_PROXIES"))
 	if len(trusted) > 0 && isTrustedProxy(remote, trusted) {
 		if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
 			parts := strings.Split(xff, ",")

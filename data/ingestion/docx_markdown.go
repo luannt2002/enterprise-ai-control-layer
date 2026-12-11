@@ -107,8 +107,17 @@ func extractDOCXParts(zr *zip.Reader, prefix string) []string {
 		if err != nil {
 			continue
 		}
-		text := extractDOCXText(raw)
-		if text == "" || pdfPageNumberRe.MatchString(text) {
+		rawText := extractDOCXText(raw)
+		var kept []string
+		for _, line := range strings.Split(rawText, "\n") {
+			t := strings.TrimSpace(line)
+			if t == "" || pdfPageNumberRe.MatchString(t) {
+				continue
+			}
+			kept = append(kept, t)
+		}
+		text := strings.Join(kept, "\n")
+		if text == "" {
 			continue
 		}
 		if _, dup := seen[text]; dup {

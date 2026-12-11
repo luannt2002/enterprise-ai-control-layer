@@ -48,7 +48,12 @@ func IngestDryRun(doc Document) IngestDryRunReport {
 	}
 	if san.DefangedInjection || strings.Contains(doc.Body, "[REDACTED_DIRECTIVE]") {
 		rep.Sanitize.DefangedInjection = true
-		rep.BlockReasons = append(rep.BlockReasons, "prompt injection directive detected in document content")
+		withoutRedacted := strings.TrimSpace(strings.ReplaceAll(doc.Body, "[REDACTED_DIRECTIVE]", ""))
+		if utf8.RuneCountInString(withoutRedacted) < 40 {
+			rep.BlockReasons = append(rep.BlockReasons, "prompt injection directive detected in document content")
+		} else {
+			rep.Warnings = append(rep.Warnings, "prompt injection directive was defanged during sanitization")
+		}
 	}
 	if strings.TrimSpace(doc.Body) == "" {
 		rep.Status = IngestRed

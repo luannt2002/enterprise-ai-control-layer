@@ -144,19 +144,38 @@ func CheckChunkCoverage(source string, chunks []string) (float64, []Span) {
 	}
 	var covered []Span
 	cursor := 0
+	matchPiece := func(piece string) {
+		nc := strings.Join(strings.Fields(piece), " ")
+		if nc == "" {
+			return
+		}
+		if idx := strings.Index(normSrc[cursor:], nc); idx >= 0 {
+			start := cursor + idx
+			covered = append(covered, Span{Start: start, End: start + len(nc)})
+			cursor = start
+		} else if full := strings.Index(normSrc, nc); full >= 0 {
+			covered = append(covered, Span{Start: full, End: full + len(nc)})
+		}
+	}
 	for _, c := range chunks {
 		nc := strings.Join(strings.Fields(c), " ")
 		if nc == "" {
 			continue
 		}
-		idx := strings.Index(normSrc[cursor:], nc)
-		if idx >= 0 {
+		if idx := strings.Index(normSrc[cursor:], nc); idx >= 0 {
 			start := cursor + idx
-			end := start + len(nc)
-			covered = append(covered, Span{Start: start, End: end})
+			covered = append(covered, Span{Start: start, End: start + len(nc)})
 			cursor = start
-		} else if full := strings.Index(normSrc, nc); full >= 0 {
+			continue
+		}
+		if full := strings.Index(normSrc, nc); full >= 0 {
 			covered = append(covered, Span{Start: full, End: full + len(nc)})
+			continue
+		}
+		if strings.Contains(c, "\n") {
+			for _, line := range strings.Split(c, "\n") {
+				matchPiece(line)
+			}
 		}
 	}
 	if len(covered) == 0 {

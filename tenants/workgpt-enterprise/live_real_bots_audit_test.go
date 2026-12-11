@@ -129,7 +129,7 @@ intents:
 			t.Fatalf("%s: BuildGoogleExportURL: %v", src.id, err)
 		}
 		raw := fetchPublicURL(t, exportURL)
-		ext := ".txt"
+		ext := ".docx"
 		if kind == "gsheet" {
 			ext = ".csv"
 		}

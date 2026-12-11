@@ -11,7 +11,7 @@ func TestBuildGoogleExportURLParsesSheetsAndDocs(t *testing.T) {
 		t.Fatalf("unexpected sheet export: u=%q kind=%q err=%v", u, kind, err)
 	}
 	u2, kind2, err := BuildGoogleExportURL("https://docs.google.com/document/d/doc999/edit")
-	if err != nil || kind2 != GoogleKindDoc || u2 != "https://docs.google.com/document/d/doc999/export?format=txt" {
+	if err != nil || kind2 != GoogleKindDoc || u2 != "https://docs.google.com/document/d/doc999/export?format=docx" {
 		t.Fatalf("unexpected doc export: u=%q kind=%q err=%v", u2, kind2, err)
 	}
 	if _, _, err := BuildGoogleExportURL("https://example.com/file"); err == nil {

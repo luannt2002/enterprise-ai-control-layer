@@ -148,4 +148,14 @@ func TestPreLLMWorldClassInvariants(t *testing.T) {
 			t.Fatalf("expected 2 table row chunks without duplicate root-title ghost chunk, got %d: %v", len(texts), texts)
 		}
 	})
+
+	t.Run("Pillar9_StripDecorativeHorizontalRules", func(t *testing.T) {
+		body := "Section A\n________________\nReal content line.\n--------\nAnother real line.\n"
+		ix := NewMemoryIndex("t", []Document{{ID: "D5", Tenant: "t", Title: "Doc", ACL: []string{"user"}, Body: body}})
+		for _, txt := range ix.EmbedTexts() {
+			if strings.Contains(txt, "____") || strings.Contains(txt, "----") {
+				t.Fatalf("decorative horizontal rule must not appear in chunks: %q", txt)
+			}
+		}
+	})
 }

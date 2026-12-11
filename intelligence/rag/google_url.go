@@ -33,7 +33,7 @@ func BuildGoogleExportURL(rawURL string) (exportURL, kind string, err error) {
 		return fmt.Sprintf("https://docs.google.com/spreadsheets/d/%s/export?format=csv%s", m[1], gid), GoogleKindSheet, nil
 	}
 	if m := googleDocRe.FindStringSubmatch(rawURL); m != nil {
-		return fmt.Sprintf("https://docs.google.com/document/d/%s/export?format=txt", m[1]), GoogleKindDoc, nil
+		return fmt.Sprintf("https://docs.google.com/document/d/%s/export?format=docx", m[1]), GoogleKindDoc, nil
 	}
 	return "", "", fmt.Errorf("google_url: unsupported url (expected Google Sheets or Google Docs)")
 }

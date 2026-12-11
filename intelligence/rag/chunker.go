@@ -80,7 +80,7 @@ func parseBody(body string) []item {
 			continue
 		}
 		switch {
-		case line == "" || (isTableSeparator(line) && !delimAfter(n+1, line)):
+		case line == "" || isDecorativeRule(line) || (isTableSeparator(line) && !delimAfter(n+1, line)):
 			continue
 		case !strings.HasPrefix(line, "|") || !delimAfter(n+1, line):
 			if g, last := groupList(lines, n, line, path); g != nil {
@@ -97,6 +97,18 @@ func parseBody(body string) []item {
 	flush(0)
 	attachTableLeadIns(lines, out)
 	return mergeOrphanHeadings(out)
+}
+
+func isDecorativeRule(line string) bool {
+	if utf8.RuneCountInString(line) < 3 {
+		return false
+	}
+	for _, r := range line {
+		if !strings.ContainsRune("_-=*─━—– ", r) {
+			return false
+		}
+	}
+	return strings.TrimSpace(line) != ""
 }
 
 func isOrphanHeading(it item) bool {

@@ -40,10 +40,11 @@ func (a *app) tenantID() string { return a.rt.Meta.Tenant }
 func (a *app) tenantDir() string { return filepath.Join(a.dataRoot, a.tenantID()) }
 
 func (a *app) setAsk(dv string) {
-	d := pipeline.Deps{Directory: a.st, Facts: a.st, Knowledge: a.st, Model: a.model, DataVersion: dv, Now: a.clock,
+	knowledge := WrapKnowledgeWithGlossary(a.st, contracts.TenantID(a.tenantID()), a.rt.PackVersion, a.rt.Meta.Glossary)
+	d := pipeline.Deps{Directory: a.st, Facts: a.st, Knowledge: knowledge, Model: a.model, DataVersion: dv, Now: a.clock,
 		Rewriter: a.rewriter, History: a.history, DLP: a.dlp}
 	if name := a.rt.KnowledgeFallback; name != "" {
-		d.IntentFallback = pipeline.KnowledgeProbeFor(a.st, name, a.rt.KnowledgeMinCover)
+		d.IntentFallback = pipeline.KnowledgeProbeFor(knowledge, name, a.rt.KnowledgeMinCover)
 	}
 	a.ask.Store(&pipeline.Ask{RT: a.rt, Deps: d})
 }

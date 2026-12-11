@@ -85,6 +85,9 @@ func (s *server) ask(w http.ResponseWriter, r *http.Request, pr contracts.Princi
 		writeJSON(w, status, errBody{Error: "không lưu được vết của lượt này nên không giao câu trả lời (không có trace_id; xem log của server)", Fault: publicFault(fault)})
 		return
 	}
+	if s.failures != nil {
+		s.failures.RecordFromResponse(out.Response.TraceID, pr, s.app.rt.PackVersion, req.Text, out.Response)
+	}
 	s.metrics.Record(tenantKey, string(out.Response.Outcome), time.Since(start), out.Response.Outcome == contracts.OutcomeSystemFailure)
 	w.Header().Set("X-Trace-Id", out.Response.TraceID)
 	writeJSON(w, http.StatusOK, out.Response)

@@ -47,10 +47,13 @@ type server struct {
 	loginLimiter   *slidingRateLimiter
 	trustedProxies []*net.IPNet
 	flowLog        traces.FlowLogger
+	enterpriseCfg  EnterpriseRAGConfig
+	failures       *traces.FailureRecorder
 	ingestMu       sync.Mutex
 }
 
 func newServer(a *app, principals map[string]contracts.Principal, log *slog.Logger) *server {
+	ecfg, _ := LoadEnterpriseRAGConfig(os.Getenv)
 	return &server{
 		app:            a,
 		st:             a.st,
@@ -63,6 +66,7 @@ func newServer(a *app, principals map[string]contracts.Principal, log *slog.Logg
 		askLimiter:     newSlidingRateLimiter(envRPM("EAIS_ASK_RPM", 120), time.Minute, 4096),
 		loginLimiter:   newSlidingRateLimiter(envRPM("EAIS_LOGIN_RPM", 20), time.Minute, 4096),
 		trustedProxies: parseTrustedProxies(os.Getenv("EAIS_TRUSTED_PROXIES")),
+		enterpriseCfg:  ecfg,
 		flowLog:        traces.NoopFlowLogger{},
 	}
 }

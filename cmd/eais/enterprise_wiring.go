@@ -1,12 +1,14 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/pipeline"
 	"github.com/luannt2002/enterprise-ai-control-layer/intelligence/rag"
 	"github.com/luannt2002/enterprise-ai-control-layer/platform/safenet"
@@ -98,6 +100,32 @@ func WireKnowledgeRetriever(ix *rag.MemoryIndex, cfg EnterpriseRAGConfig, glossa
 		}
 	}
 	return base
+}
+
+type glossaryRetriever struct {
+	base     pipeline.KnowledgeRetriever
+	glossary *rag.WorkspaceGlossary
+}
+
+func (g *glossaryRetriever) Retrieve(ctx context.Context, pr contracts.Principal, query string, k int) ([]contracts.Evidence, error) {
+	epoch := ""
+	if kq, ok := contracts.KnowledgeQueryFrom(ctx); ok {
+		epoch = kq.EpochSignature
+	}
+	if expanded, ok := g.glossary.Expand(pr, epoch, query); ok {
+		query = expanded
+	}
+	return g.base.Retrieve(ctx, pr, query, k)
+}
+
+func WrapKnowledgeWithGlossary(base pipeline.KnowledgeRetriever, tenantID contracts.TenantID, epoch string, terms map[string]string) pipeline.KnowledgeRetriever {
+	if base == nil || len(terms) == 0 {
+		return base
+	}
+	return &glossaryRetriever{
+		base:     base,
+		glossary: rag.NewWorkspaceGlossary(tenantID, "", epoch, terms),
+	}
 }
 
 func parseBoolEnv(v string) bool {

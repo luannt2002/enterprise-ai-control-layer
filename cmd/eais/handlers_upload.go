@@ -110,12 +110,26 @@ func (s *server) uploadDocument(w http.ResponseWriter, r *http.Request, pr contr
 	s.jobs.MarkRunning(pr.TenantID, job.ID)
 
 	pdfReader := ingestion.PdfToText{}
-	md, err := rag.ConvertBytesToMarkdownWithPDF(hdr.Filename, data, func(p string) (string, error) {
+	parser := BuildTieredParser(s.enterpriseCfg, func(p string) (string, error) {
 		return pdfReader.PDFTextContext(r.Context(), p)
 	})
+	md, dryRunRep, err := parser.Parse(r.Context(), hdr.Filename, data)
 	if err != nil {
 		s.jobs.MarkFailed(pr.TenantID, job.ID, err.Error())
 		writeJSON(w, http.StatusBadRequest, errBody{Error: err.Error(), Fault: contracts.FaultInput})
+		return
+	}
+	if dryRunRep.Status == rag.IngestRed {
+		reason := strings.Join(dryRunRep.BlockReasons, "; ")
+		if reason == "" {
+			reason = "tệp không đạt cổng kiểm tra chất lượng đầu vào"
+		}
+		s.jobs.MarkFailed(pr.TenantID, job.ID, reason)
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
+			"error":         reason,
+			"fault":         contracts.FaultInput,
+			"ingest_report": dryRunRep,
+		})
 		return
 	}
 
@@ -143,11 +157,12 @@ func (s *server) uploadDocument(w http.ResponseWriter, r *http.Request, pr contr
 		return
 	}
 
-	doneJob, _ := s.jobs.MarkCompleted(pr.TenantID, job.ID, docStem, len(strings.Split(strings.TrimSpace(md), "\n\n")))
+	doneJob, _ := s.jobs.MarkCompleted(pr.TenantID, job.ID, docStem, dryRunRep.TotalChunks)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"job":      doneJob,
-		"markdown": md,
-		"reloaded": true,
+		"job":           doneJob,
+		"markdown":      md,
+		"reloaded":      true,
+		"ingest_report": dryRunRep,
 	})
 }
 

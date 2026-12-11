@@ -87,7 +87,7 @@ func ConvertBytesToMarkdownWithPDF(filename string, data []byte, pdfText func(pa
 	var out string
 	var err error
 	switch ext {
-	case ".md", ".markdown", ".txt":
+	case ".md", ".markdown", ".txt", ".yaml", ".yml", ".xml":
 		if err = RejectBinaryText(data, ext); err != nil {
 			return "", err
 		}
@@ -104,6 +104,8 @@ func ConvertBytesToMarkdownWithPDF(filename string, data []byte, pdfText func(pa
 		out = CSVToMarkdown(string(data), title, 0, 0)
 	case ".docx":
 		out, err = ingestion.ParseDOCX(data)
+	case ".pptx":
+		out, err = ingestion.ParsePPTX(data)
 	case ".json", ".jsonl", ".ndjson":
 		out, err = ParseJSON(data)
 	case ".xlsx":
@@ -127,7 +129,7 @@ func ConvertBytesToMarkdownWithPDF(filename string, data []byte, pdfText func(pa
 			return cleaned, nil
 		})
 	default:
-		return "", fmt.Errorf("upload: unsupported extension %q (supported: .md, .txt, .html, .csv, .docx, .xlsx, .json, .pdf)", ext)
+		return "", fmt.Errorf("upload: unsupported extension %q (supported: .md, .txt, .yaml, .xml, .html, .csv, .tsv, .docx, .pptx, .xlsx, .json, .jsonl, .pdf)", ext)
 	}
 	if err != nil {
 		return "", err

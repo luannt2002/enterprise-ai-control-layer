@@ -120,4 +120,15 @@ func TestAllFormatsNonHappyCaseHardening(t *testing.T) {
 			t.Fatalf("HTML headings and table structure must convert to Markdown:\n%s", md)
 		}
 	})
+
+	t.Run("YAML_And_XML_Support", func(t *testing.T) {
+		yml, err := ConvertBytesToMarkdown("pricing.yaml", []byte("\ufeffplan: Pro\r\nprice: 990000"))
+		if err != nil || !strings.Contains(yml, "price: 990000") || strings.Contains(yml, "\ufeff") {
+			t.Fatalf("YAML convert failed: %q err=%v", yml, err)
+		}
+		xmlOut, err := ConvertBytesToMarkdown("feed.xml", []byte("<catalog><item>Package A 500000</item></catalog>"))
+		if err != nil || !strings.Contains(xmlOut, "Package A 500000") {
+			t.Fatalf("XML convert failed: %q err=%v", xmlOut, err)
+		}
+	})
 }

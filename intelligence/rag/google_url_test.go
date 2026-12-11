@@ -14,6 +14,14 @@ func TestBuildGoogleExportURLParsesSheetsAndDocs(t *testing.T) {
 	if err != nil || kind2 != GoogleKindDoc || u2 != "https://docs.google.com/document/d/doc999/export?format=docx" {
 		t.Fatalf("unexpected doc export: u=%q kind=%q err=%v", u2, kind2, err)
 	}
+	u3, kind3, err := BuildGoogleExportURL("https://docs.google.com/presentation/d/sld777/edit")
+	if err != nil || kind3 != GoogleKindSlide || u3 != "https://docs.google.com/presentation/d/sld777/export/pptx" {
+		t.Fatalf("unexpected slide export: u=%q kind=%q err=%v", u3, kind3, err)
+	}
+	u4, kind4, err := BuildGoogleExportURL("https://drive.google.com/file/d/drv888/view")
+	if err != nil || kind4 != GoogleKindDrive || u4 != "https://drive.google.com/uc?export=download&id=drv888" {
+		t.Fatalf("unexpected drive export: u=%q kind=%q err=%v", u4, kind4, err)
+	}
 	if _, _, err := BuildGoogleExportURL("https://example.com/file"); err == nil {
 		t.Fatal("expected error for unsupported URL")
 	}

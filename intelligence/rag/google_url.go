@@ -13,6 +13,8 @@ import (
 const (
 	GoogleKindSheet = "gsheet"
 	GoogleKindDoc   = "gdoc"
+	GoogleKindSlide = "gslide"
+	GoogleKindDrive = "gdrive"
 
 	defaultTableMaxRows  = 25
 	defaultTableMaxWords = 550
@@ -21,6 +23,8 @@ const (
 var (
 	googleSheetRe = regexp.MustCompile(`(?i)docs\.google\.com/spreadsheets/d/([a-zA-Z0-9_-]+)`)
 	googleDocRe   = regexp.MustCompile(`(?i)docs\.google\.com/document/d/([a-zA-Z0-9_-]+)`)
+	googleSlideRe = regexp.MustCompile(`(?i)docs\.google\.com/presentation/d/([a-zA-Z0-9_-]+)`)
+	googleDriveRe = regexp.MustCompile(`(?i)drive\.google\.com/file/d/([a-zA-Z0-9_-]+)`)
 	googleGIDRe   = regexp.MustCompile(`(?i)[?&#]gid=(\d+)`)
 )
 
@@ -35,7 +39,13 @@ func BuildGoogleExportURL(rawURL string) (exportURL, kind string, err error) {
 	if m := googleDocRe.FindStringSubmatch(rawURL); m != nil {
 		return fmt.Sprintf("https://docs.google.com/document/d/%s/export?format=docx", m[1]), GoogleKindDoc, nil
 	}
-	return "", "", fmt.Errorf("google_url: unsupported url (expected Google Sheets or Google Docs)")
+	if m := googleSlideRe.FindStringSubmatch(rawURL); m != nil {
+		return fmt.Sprintf("https://docs.google.com/presentation/d/%s/export/pptx", m[1]), GoogleKindSlide, nil
+	}
+	if m := googleDriveRe.FindStringSubmatch(rawURL); m != nil {
+		return fmt.Sprintf("https://drive.google.com/uc?export=download&id=%s", m[1]), GoogleKindDrive, nil
+	}
+	return "", "", fmt.Errorf("google_url: unsupported url (expected Google Sheets, Docs, Slides, or Drive file)")
 }
 
 func CSVToMarkdown(csvText, title string, maxRows, maxWords int) string {

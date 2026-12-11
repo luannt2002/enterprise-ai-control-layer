@@ -19,7 +19,9 @@ func writeSSE(w http.ResponseWriter, flusher http.Flusher, event string, payload
 	_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, b)
 	if flusher != nil {
 		flusher.Flush()
+		return
 	}
+	_ = http.NewResponseController(w).Flush()
 }
 
 func (s *server) askStream(w http.ResponseWriter, r *http.Request, pr contracts.Principal) {
@@ -55,7 +57,7 @@ func (s *server) askStream(w http.ResponseWriter, r *http.Request, pr contracts.
 	if err != nil {
 		s.metrics.Record(tenantKey, "ERROR", time.Since(start), true)
 		fault, msg := traces.SanitizeError(err)
-		writeSSE(w, flusher, "error", errBody{Error: msg, Fault: publicFault(fault)})
+		writeSSE(w, flusher, "error", errBody{Error: publicMessage(fault, msg), Fault: publicFault(fault)})
 		return
 	}
 

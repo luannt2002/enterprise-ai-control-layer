@@ -33,7 +33,34 @@ const (
 	maxResponse     = 32 << 20
 )
 
-var retryDelayRe = regexp.MustCompile(`"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"`)
+var (
+	retryDelayRe      = regexp.MustCompile(`"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"`)
+	sharedPlainClient = newHTTPClient(60*time.Second, false)
+	sharedSafeClient  = newHTTPClient(60*time.Second, true)
+)
+
+func newHTTPClient(timeout time.Duration, ssrfGuard bool) *http.Client {
+	if ssrfGuard {
+		return safenet.NewClient(safenet.Options{Timeout: timeout, MaxRedirects: 0})
+	}
+	return &http.Client{
+		Timeout: timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+}
+
+func defaultEgressClient(timeout time.Duration) *http.Client {
+	guard := os.Getenv("EAIS_EGRESS_SSRF_GUARD") == "1"
+	if timeout == 60*time.Second {
+		if guard {
+			return sharedSafeClient
+		}
+		return sharedPlainClient
+	}
+	return newHTTPClient(timeout, guard)
+}
 
 func (c *caller) post(ctx context.Context, url string, header http.Header, in, out any) error {
 	body, err := json.Marshal(in)
@@ -42,11 +69,7 @@ func (c *caller) post(ctx context.Context, url string, header http.Header, in, o
 	}
 	client := c.Client
 	if client == nil {
-		if os.Getenv("EAIS_EGRESS_SSRF_GUARD") == "1" {
-			client = safenet.NewClient(safenet.Options{Timeout: 60 * time.Second, MaxRedirects: 0})
-		} else {
-			client = &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-		}
+		client = defaultEgressClient(60 * time.Second)
 	}
 	for attempt := 1; ; attempt++ {
 		raw, hint, retry, err := c.once(ctx, client, url, header, body)

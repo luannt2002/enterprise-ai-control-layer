@@ -45,8 +45,9 @@ var routeStepTemplates = map[contracts.RouteKind][]contracts.Step{
 }
 
 var terminalOutcomes = map[contracts.RouteKind]contracts.Outcome{
-	contracts.RouteClarification: contracts.OutcomeClarificationRequired,
-	contracts.RouteReject:        contracts.OutcomeOutOfScope,
+	contracts.RouteClarification:   contracts.OutcomeClarificationRequired,
+	contracts.RouteHumanEscalation: contracts.OutcomeHumanReviewRequired,
+	contracts.RouteReject:          contracts.OutcomeOutOfScope,
 }
 
 func Route(set *intent.Set, cls intent.Result, in contracts.NormalizedInput, pr contracts.Principal, pol policy.Policy, st Settings,
@@ -65,7 +66,15 @@ func Route(set *intent.Set, cls intent.Result, in contracts.NormalizedInput, pr 
 		return early
 	}
 
-	def, _ := set.Def(cls.Intent.Name)
+	def, ok := set.Def(cls.Intent.Name)
+	if !ok {
+		return contracts.RoutePlan{
+			Route:   contracts.RouteReject,
+			Intent:  cls.Intent,
+			Reason:  "ý định không tồn tại trong bộ định nghĩa: " + cls.Intent.Name,
+			Outcome: contracts.OutcomeOutOfScope,
+		}
+	}
 	held := pol.Holding(pr, def.Capability)
 	if cls.Compare != "" {
 		cdef, _ := set.Def(cls.Compare)
@@ -155,7 +164,7 @@ func routeUnresolvedIntent(set *intent.Set, cls intent.Result, pr contracts.Prin
 	case check("không ý định nào khớp", contracts.RouteKind(st.UnmatchedRoute), cls.Intent.Name == "", pick(cls.Intent.Name == "", "route do pack chọn cho câu không khớp ý định nào", "đã có ý định "+cls.Intent.Name)):
 		r := contracts.RouteKind(st.UnmatchedRoute)
 		return contracts.RoutePlan{
-			Route: r, Template: st.UnmatchedTemplate,
+			Route: r, Steps: slices.Clone(routeStepTemplates[r]), Template: st.UnmatchedTemplate,
 			Reason: "không ý định nào khớp", Outcome: terminalOutcomes[r],
 		}, true
 	}

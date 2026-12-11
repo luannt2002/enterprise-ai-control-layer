@@ -198,7 +198,7 @@ func (a *Ask) fallbackIntent(ctx context.Context, now time.Time, pr contracts.Pr
 
 	var rep contracts.RetrievalReport
 	in = a.canonCodes(in, now)
-	kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: now, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(in), Report: &rep})
+	kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: now, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(in), EpochSignature: a.RT.PackVersion, Report: &rep})
 	use, conf, why, err := f.Fallback(kctx, pr, in, cls)
 	switch {
 	case err != nil && !transientThirdParty(err):

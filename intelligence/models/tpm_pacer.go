@@ -89,8 +89,8 @@ func EstimateTokens(text string) int {
 }
 
 var (
-	conjunctionRe = regexp.MustCompile(`(?i)\b(?:and|or|versus|vs|compare|compared|difference|between|và|hoặc|so sánh|khác nhau|giữa|tổng|bao nhiêu)\b`)
-	aggKeywordRe  = regexp.MustCompile(`(?i)\b(?:total|sum|average|count|how many|compare|all|tổng|trung bình|đếm|so sánh|tất cả)\b`)
+	conjunctionRe = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])(?:and|or|versus|vs|compare|compared|difference|between|và|hoặc|so sánh|khác nhau|giữa|tổng|bao nhiêu)(?:$|[^\p{L}\p{N}])`)
+	aggKeywordRe  = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])(?:total|sum|average|count|how many|compare|all|tổng|trung bình|đếm|so sánh|tất cả)(?:$|[^\p{L}\p{N}])`)
 )
 
 type CascadeTier string
@@ -101,10 +101,10 @@ const (
 )
 
 type ComplexityReport struct {
-	Score         float64
-	HasCompound   bool
-	HasAggregate  bool
-	Recommended   CascadeTier
+	Score        float64
+	HasCompound  bool
+	HasAggregate bool
+	Recommended  CascadeTier
 }
 
 func ClassifyQueryComplexity(query string, strongThreshold float64) ComplexityReport {

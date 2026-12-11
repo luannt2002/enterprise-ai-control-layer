@@ -61,10 +61,12 @@ func CacheScope(ctx context.Context, pr contracts.Principal, k int) string {
 		scopes = slices.Clone(pr.ActedBy.Scopes)
 		slices.Sort(scopes)
 	}
-	entityScope := ""
-	if pr.Attributes != nil {
-		entityScope = pr.Attributes["entity_scope"]
+	var attrPairs []string
+	for ak, av := range pr.Attributes {
+		attrPairs = append(attrPairs, ak+"="+av)
 	}
+	slices.Sort(attrPairs)
+	attrSig := strings.Join(attrPairs, ",")
 	kq, _ := contracts.KnowledgeQueryFrom(ctx)
 	asOf := ""
 	if !kq.AsOf.IsZero() {
@@ -79,7 +81,7 @@ func CacheScope(ctx context.Context, pr contracts.Principal, k int) string {
 		}
 	}
 	raw := fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s|%t|%d|%d|%t|%d|%s",
-		pr.TenantID, pr.WorkspaceID, strings.Join(roles, ","), strings.Join(scopes, ","), entityScope,
+		pr.TenantID, pr.WorkspaceID, strings.Join(roles, ","), strings.Join(scopes, ","), attrSig,
 		asOf, kq.Topic, kq.WholeTables, kq.TableSlots, kq.AdjacentChunks, kq.Answer, k, epochSig)
 	sum := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(sum[:])

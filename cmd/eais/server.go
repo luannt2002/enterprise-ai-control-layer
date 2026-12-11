@@ -117,7 +117,7 @@ func (s *server) handler() http.Handler {
 			mux.HandleFunc("POST /v1/commands/"+name, s.authed(s.command(p)))
 		}
 	}
-	return s.logged(s.guardHost(mux))
+	return s.logged(s.recoverPanic(s.guardHost(mux)))
 }
 
 type statusWriter struct {
@@ -139,7 +139,25 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 	return w.ResponseWriter.Write(b)
 }
 
+func (w *statusWriter) Flush() {
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (s *server) recoverPanic(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if p := recover(); p != nil {
+				s.log.Error("panic trong HTTP handler", "path", r.URL.Path, "panic", p)
+				writeJSON(w, http.StatusInternalServerError, errBody{Error: "lỗi hệ thống nội bộ", Fault: contracts.FaultCode})
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
 
 func (s *server) logged(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

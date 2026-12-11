@@ -58,7 +58,7 @@ func (s *StreamingReasoningStripper) drain(final bool) string {
 		if cur == "" {
 			break
 		}
-		lower := strings.ToLower(cur)
+		lower := asciiLowerString(cur)
 		if s.inThink {
 			idx := strings.Index(lower, s.endTag)
 			if idx < 0 {
@@ -137,4 +137,14 @@ func safeEmitPrefix(raw, lower string) int {
 		return lastLt
 	}
 	return len(raw)
+}
+
+func asciiLowerString(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + ('a' - 'A')
+		}
+	}
+	return string(b)
 }

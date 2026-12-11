@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"unicode"
 )
 
 var (
@@ -182,7 +181,10 @@ func replaceSentinelsInCode(raw string, startIdx int, exprs []string) (string, i
 	var used []string
 	out := sentinelRe.ReplaceAllStringFunc(raw, func(m string) string {
 		sub := sentinelRe.FindStringSubmatch(m)
-		n, _ := strconv.Atoi(sub[1])
+		n, err := strconv.Atoi(sub[1])
+		if err != nil || n < 0 || n >= len(exprs) {
+			return m
+		}
 		idx++
 		used = append(used, exprs[n])
 		return fmt.Sprintf("$%d", idx)
@@ -204,7 +206,12 @@ func replaceSentinelsInString(raw string, startIdx int, exprs []string) (string,
 		if loc[0] > prev {
 			parts = append(parts, "'"+inner[prev:loc[0]]+"'")
 		}
-		n, _ := strconv.Atoi(inner[loc[2]:loc[3]])
+		n, err := strconv.Atoi(inner[loc[2]:loc[3]])
+		if err != nil || n < 0 || n >= len(exprs) {
+			parts = append(parts, "'"+inner[loc[0]:loc[1]]+"'")
+			prev = loc[1]
+			continue
+		}
 		idx++
 		used = append(used, exprs[n])
 		parts = append(parts, fmt.Sprintf("$%d::text", idx))
@@ -238,11 +245,8 @@ func inspectCodeIdentifiers(code string, blockedTables map[string]struct{}) erro
 		if IsSensitiveColumn(word) {
 			return fmt.Errorf("%w: %s", ErrSensitiveColumn, word)
 		}
-		rest := strings.TrimLeftFunc(code[loc[1]:], unicode.IsSpace)
-		if strings.HasPrefix(rest, "(") {
-			if _, ok := forbiddenFuncs[word]; ok {
-				return fmt.Errorf("%w: %s", ErrForbiddenFunc, word)
-			}
+		if _, ok := forbiddenFuncs[word]; ok {
+			return fmt.Errorf("%w: %s", ErrForbiddenFunc, word)
 		}
 	}
 	return nil
@@ -252,11 +256,15 @@ func extractTables(code string) []string {
 	seen := map[string]struct{}{}
 	var out []string
 	for _, m := range tableRefRe.FindAllStringSubmatch(code, -1) {
-		for _, g := range m[1:] {
-			if g == "" {
+		if len(m) < 2 || m[1] == "" {
+			continue
+		}
+		for _, item := range strings.Split(m[1], ",") {
+			fields := strings.Fields(item)
+			if len(fields) == 0 {
 				continue
 			}
-			parts := strings.Split(g, ".")
+			parts := strings.Split(fields[0], ".")
 			name := strings.ToLower(strings.Trim(parts[len(parts)-1], `"`))
 			if name == "" {
 				continue

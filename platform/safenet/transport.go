@@ -48,11 +48,36 @@ func NewTransport(opts Options) *http.Transport {
 	}
 }
 
+type validatingRoundTripper struct {
+	base         http.RoundTripper
+	requireHTTPS bool
+}
+
+func (t *validatingRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req == nil || req.URL == nil {
+		return nil, ErrBlockedAddr
+	}
+	scheme := strings.ToLower(req.URL.Scheme)
+	if t.requireHTTPS && scheme != "https" {
+		return nil, ErrInvalidScheme
+	}
+	if scheme != "http" && scheme != "https" {
+		return nil, ErrInvalidScheme
+	}
+	if req.URL.User != nil {
+		return nil, ErrUserinfo
+	}
+	return t.base.RoundTrip(req)
+}
+
 func NewClient(opts Options) *http.Client {
 	cfg := opts.normalized()
 	return &http.Client{
-		Timeout:   cfg.Timeout,
-		Transport: NewTransport(cfg),
+		Timeout: cfg.Timeout,
+		Transport: &validatingRoundTripper{
+			base:         NewTransport(cfg),
+			requireHTTPS: cfg.RequireHTTPS,
+		},
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if cfg.MaxRedirects <= 0 || len(via) > cfg.MaxRedirects {
 				return ErrRedirectLimit

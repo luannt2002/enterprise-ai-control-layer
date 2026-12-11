@@ -186,12 +186,12 @@ func parseTableNumber(raw string) (*big.Rat, bool) {
 		s = strings.ReplaceAll(s, ",", "")
 	case hasDot:
 		l, r, _ := strings.Cut(s, ".")
-		if len(r) == 3 && len(l) >= 1 && len(l) <= 3 && allDigits(l) && allDigits(r) {
+		if len(r) == 3 && len(l) >= 1 && len(l) <= 3 && l[0] != '0' && allDigits(l) && allDigits(r) {
 			s = l + r
 		}
 	case hasComma:
 		l, r, _ := strings.Cut(s, ",")
-		if len(r) == 3 && len(l) >= 1 && len(l) <= 3 && allDigits(l) && allDigits(r) {
+		if len(r) == 3 && len(l) >= 1 && len(l) <= 3 && l[0] != '0' && allDigits(l) && allDigits(r) {
 			s = l + r
 		} else {
 			s = l + "." + r

@@ -61,7 +61,7 @@ func TestPGAuthStoreFullSSOLifecycle(t *testing.T) {
 		t.Fatalf("UpsertUser: %v", err)
 	}
 
-	signer, err := auth.NewHS256Signer([]byte("pg-e2e-signing-key"), "sso.pg.local", nil)
+	signer, err := auth.NewHS256Signer([]byte("pg-e2e-signing-key-minimum-32-by"), "sso.pg.local", nil)
 	if err != nil {
 		t.Fatalf("NewHS256Signer: %v", err)
 	}

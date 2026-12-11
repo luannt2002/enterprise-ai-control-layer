@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	TraceMaxBytes = 65504
+	TraceMaxBytes  = 65504
 	maxRedactDepth = 8
 	maxRedactSlice = 50
 	maxRedactKeys  = 100
@@ -90,8 +90,8 @@ func RedactTraceText(s string, secrets map[string]string) string {
 			}
 		}
 	}
-	out := PrecutWhitespace(s, maxRedactStr*4)
-	out = promptBlockRe.ReplaceAllString(out, "[REDACTED_PROMPT]")
+	out := promptBlockRe.ReplaceAllString(s, "[REDACTED_PROMPT]")
+	out = PrecutWhitespace(out, maxRedactStr*4)
 	out = RedactValueSecrets(out, secrets)
 	out = Sanitize(out)
 	out = opaqueTokenRe.ReplaceAllString(out, "[REDACTED_TOKEN]")

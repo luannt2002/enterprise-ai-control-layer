@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -73,11 +74,21 @@ func (s *server) uploadDocument(w http.ResponseWriter, r *http.Request, pr contr
 	}
 	defer s.ingestMu.Unlock()
 
-	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes+4096)
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes+64*1024)
 	if err := r.ParseMultipartForm(maxUploadBytes); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeJSON(w, http.StatusRequestEntityTooLarge, errBody{Error: "tệp tải lên vượt quá giới hạn 20MB", Fault: contracts.FaultInput})
+			return
+		}
 		writeJSON(w, http.StatusBadRequest, errBody{Error: "yêu cầu phải là multipart/form-data chứa trường file (tối đa 20MB)", Fault: contracts.FaultInput})
 		return
 	}
+	defer func() {
+		if r.MultipartForm != nil {
+			_ = r.MultipartForm.RemoveAll()
+		}
+	}()
 	f, hdr, err := r.FormFile("file")
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, errBody{Error: "thiếu trường file trong yêu cầu tải lên", Fault: contracts.FaultInput})
@@ -110,6 +121,8 @@ func (s *server) uploadDocument(w http.ResponseWriter, r *http.Request, pr contr
 
 	docStem := sanitizeDocStem(hdr.Filename)
 	docsDir := filepath.Join(s.app.tenantDir(), "docs")
+	targetPath := filepath.Join(docsDir, docStem+".md")
+	prevData, prevErr := os.ReadFile(targetPath)
 	if err := writeFileAtomic(docsDir, docStem+".md", []byte(md)); err != nil {
 		s.jobs.MarkFailed(pr.TenantID, job.ID, err.Error())
 		writeJSON(w, http.StatusInternalServerError, errBody{Error: "không ghi được tệp Markdown đã chuyển đổi", Fault: contracts.FaultCode})
@@ -119,6 +132,11 @@ func (s *server) uploadDocument(w http.ResponseWriter, r *http.Request, pr contr
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), ingestTimeout)
 	defer cancel()
 	if _, err := s.app.ingest(ctx); err != nil {
+		if prevErr == nil {
+			_ = writeFileAtomic(docsDir, docStem+".md", prevData)
+		} else {
+			_ = os.Remove(targetPath)
+		}
 		_, msg := traces.SanitizeError(err)
 		s.jobs.MarkFailed(pr.TenantID, job.ID, msg)
 		writeJSON(w, contracts.HTTPStatus(err), errBody{Error: msg, Fault: publicFault(contracts.FaultOf(err))})

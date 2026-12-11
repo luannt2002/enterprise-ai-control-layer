@@ -133,7 +133,11 @@ func (ing *Ingester) Run(ctx context.Context, dir string, rt *tenant.Runtime, sm
 	if classifier == nil && (len(sm.PlanMarkers) > 0 || len(sm.CorrectionMarkers) > 0) {
 		classifier = NewRuleMessageClassifier(sm.PlanMarkers, sm.CorrectionMarkers)
 	}
-	ix, err := loadIndex(filepath.Join(dir, sm.EntitiesFile), sm.EntityLists)
+	entPath, err := safeUnderDir(dir, sm.EntitiesFile)
+	if err != nil {
+		return Result{}, err
+	}
+	ix, err := loadIndex(entPath, sm.EntityLists)
 	if err != nil {
 		return Result{}, err
 	}
@@ -162,6 +166,9 @@ func (ing *Ingester) Run(ctx context.Context, dir string, rt *tenant.Runtime, sm
 			last:        map[string]string{},
 		}
 		for _, f := range s.Files {
+			if filepath.IsAbs(f.Path) {
+				return res, contracts.Errorf(contracts.FaultPolicy, fmt.Sprintf("nguồn %s: đường dẫn tuyệt đối không được phép: %s", s.Type, f.Path))
+			}
 			paths, err := filepath.Glob(filepath.Join(dir, f.Path))
 			if err != nil {
 				return res, err
@@ -172,7 +179,10 @@ func (ing *Ingester) Run(ctx context.Context, dir string, rt *tenant.Runtime, sm
 			}
 			sort.Strings(paths)
 			for _, p := range paths {
-				rel, _ := filepath.Rel(dir, p)
+				rel, err := safeRelUnderDir(dir, p)
+				if err != nil {
+					return res, err
+				}
 				rows, err := readers.Read(ctx, p, f, ing.Extractor)
 				if err != nil {
 					return res, fmt.Errorf("%s: %w", rel, err)
@@ -191,4 +201,31 @@ func (ing *Ingester) Run(ctx context.Context, dir string, rt *tenant.Runtime, sm
 
 func Ingest(ctx context.Context, dir string, rt *tenant.Runtime, sm SourceMap, x TextExtractor) (Result, error) {
 	return (&Ingester{Readers: DefaultReaderRegistry, Extractor: x}).Run(ctx, dir, rt, sm)
+}
+
+func safeUnderDir(dir, relPath string) (string, error) {
+	if filepath.IsAbs(relPath) {
+		return "", contracts.Errorf(contracts.FaultPolicy, "đường dẫn tuyệt đối không được phép: "+relPath)
+	}
+	joined := filepath.Join(dir, relPath)
+	if _, err := safeRelUnderDir(dir, joined); err != nil {
+		return "", err
+	}
+	return joined, nil
+}
+
+func safeRelUnderDir(dir, target string) (string, error) {
+	baseAbs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	targetAbs, err := filepath.Abs(target)
+	if err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(baseAbs, targetAbs)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", contracts.Errorf(contracts.FaultPolicy, "đường dẫn vượt ra ngoài thư mục dữ liệu: "+target)
+	}
+	return rel, nil
 }

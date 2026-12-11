@@ -210,7 +210,7 @@ func commonType(refs []contracts.EntityRef) string {
 }
 
 func Expand(ctx context.Context, dir Directory, id string) ([]string, error) {
-	if id == "" {
+	if dir == nil || id == "" {
 		return nil, nil
 	}
 	all, err := dir.Entities(ctx)
@@ -237,7 +237,7 @@ func Expand(ctx context.Context, dir Directory, id string) ([]string, error) {
 }
 
 func Lineage(ctx context.Context, dir Directory, id string) ([]string, error) {
-	if id == "" {
+	if dir == nil || id == "" {
 		return nil, nil
 	}
 	all, err := dir.Entities(ctx)

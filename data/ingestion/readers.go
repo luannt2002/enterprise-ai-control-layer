@@ -188,7 +188,15 @@ func readXLSX(path, sheet string, maxBytes int64) ([]map[string]string, error) {
 	if err := checkFileSize(path, maxBytes); err != nil {
 		return nil, err
 	}
-	f, err := excelize.OpenFile(path)
+	limit := maxBytes
+	if limit <= 0 {
+		limit = DefaultMaxFileBytes
+	}
+	unzipLimit := limit * 4
+	f, err := excelize.OpenFile(path, excelize.Options{
+		UnzipSizeLimit:    unzipLimit,
+		UnzipXMLSizeLimit: unzipLimit,
+	})
 	if err != nil {
 		return nil, err
 	}

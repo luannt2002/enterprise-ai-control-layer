@@ -14,6 +14,46 @@ import (
 
 const maxMCPBodyBytes = 1 << 20
 
+type guardedMCPRetriever struct {
+	app *app
+}
+
+func (g guardedMCPRetriever) Retrieve(ctx context.Context, pr contracts.Principal, query string, k int) ([]contracts.Evidence, error) {
+	if err := pr.Validate(); err != nil {
+		return nil, err
+	}
+	if string(pr.TenantID) != g.app.tenantID() {
+		return nil, contracts.Errorf(contracts.FaultPolicy, "principal không thuộc tenant của máy chủ")
+	}
+	capName := ""
+	if g.app.rt.KnowledgeFallback != "" {
+		if def, ok := g.app.rt.Intents.Def(g.app.rt.KnowledgeFallback); ok {
+			capName = def.Capability
+		}
+	}
+	if capName != "" && !g.app.rt.Policy.Allows(pr, capName) {
+		return nil, contracts.Errorf(contracts.FaultPolicy, "không đủ quyền truy xuất tri thức qua MCP")
+	}
+	if g.app.dlp != nil {
+		query, _ = g.app.dlp.Scrub(query)
+	}
+	held := g.app.rt.Policy.Holding(pr, capName)
+	kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{
+		InScope:        g.app.rt.Policy.InScope,
+		EpochSignature: g.app.rt.PackVersion,
+	})
+	ev, err := g.app.st.Retrieve(kctx, held, query, k)
+	if err != nil {
+		return nil, err
+	}
+	if g.app.dlp != nil {
+		for i := range ev {
+			ev[i].Text, _ = g.app.dlp.Scrub(ev[i].Text)
+		}
+	}
+	return ev, nil
+}
+
 func (s *server) mcpPost(w http.ResponseWriter, r *http.Request, pr contracts.Principal) {
 	deadline(w, 2*s.askTimeout)
 	ctx, cancel := context.WithTimeout(r.Context(), s.askTimeout)
@@ -29,7 +69,7 @@ func (s *server) mcpPost(w http.ResponseWriter, r *http.Request, pr contracts.Pr
 		return
 	}
 
-	adapter := mcp.NewAdapter(s.app.st, func(c context.Context, p contracts.Principal, req contracts.AskRequest) (pipeline.Outcome, error) {
+	adapter := mcp.NewAdapter(guardedMCPRetriever{app: s.app}, func(c context.Context, p contracts.Principal, req contracts.AskRequest) (pipeline.Outcome, error) {
 		return s.executeAndPersistMCPAsk(c, r.Context(), p, req)
 	})
 	respBytes, hasResp := adapter.HandleJSONRPC(ctx, pr, body)

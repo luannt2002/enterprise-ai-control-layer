@@ -10,13 +10,13 @@ type viWord int
 
 const (
 	vwDigit viWord = iota + 1
-	vwMuoi
+	vwTen
 	vwTens
 	vwHundred
 	vwScale
 	vwFiller
 	vwHalf
-	vwMuoiOrTens
+	vwTenOrTens
 )
 
 type viNumWord struct {
@@ -29,7 +29,7 @@ var viNumberBase = map[string]viNumWord{
 	"ba": {vwDigit, 3}, "bốn": {vwDigit, 4}, "tư": {vwDigit, 4}, "năm": {vwDigit, 5},
 	"lăm": {vwDigit, 5}, "nhăm": {vwDigit, 5}, "sáu": {vwDigit, 6}, "bảy": {vwDigit, 7},
 	"bẩy": {vwDigit, 7}, "tám": {vwDigit, 8}, "chín": {vwDigit, 9},
-	"mười": {vwMuoi, 10}, "mươi": {vwTens, 10}, "chục": {vwTens, 10},
+	"mười": {vwTen, 10}, "mươi": {vwTens, 10}, "chục": {vwTens, 10},
 	"trăm": {vwHundred, 100}, "nghìn": {vwScale, 1000}, "ngàn": {vwScale, 1000},
 	"triệu": {vwScale, 1000000}, "tỷ": {vwScale, 1000000000}, "tỉ": {vwScale, 1000000000},
 	"linh": {vwFiller, 0}, "lẻ": {vwFiller, 0}, "rưỡi": {vwHalf, 0},
@@ -53,8 +53,8 @@ var viNumberWords = func() map[string]viNumWord {
 		switch {
 		case len(vs) == 1:
 			m[f] = vs[0]
-		case len(vs) == 2 && slices.Contains(vs, viNumWord{vwMuoi, 10}) && slices.Contains(vs, viNumWord{vwTens, 10}):
-			m[f] = viNumWord{vwMuoiOrTens, 10}
+		case len(vs) == 2 && slices.Contains(vs, viNumWord{vwTen, 10}) && slices.Contains(vs, viNumWord{vwTens, 10}):
+			m[f] = viNumWord{vwTenOrTens, 10}
 		}
 	}
 	return m

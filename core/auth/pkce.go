@@ -5,12 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"strings"
 	"sync"
 	"time"
 )
 
 var (
 	ErrStateNotFound = errors.New("auth: oauth state not found or expired")
+	ErrInvalidState  = errors.New("auth: oauth state and verifier are required")
 )
 
 func GeneratePKCEVerifier() (string, error) {
@@ -64,11 +66,22 @@ func NewPendingStateStore(ttl time.Duration, maxEntries int) *PendingStateStore 
 	}
 }
 
-func (s *PendingStateStore) Put(state, verifier, redirect string) {
+func (s *PendingStateStore) Put(state, verifier, redirect string) error {
+	if strings.TrimSpace(state) == "" || strings.TrimSpace(verifier) == "" {
+		return ErrInvalidState
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
 	s.evictExpiredLocked(now)
+	if _, exists := s.entries[state]; exists {
+		for i, k := range s.order {
+			if k == state {
+				s.order = append(s.order[:i], s.order[i+1:]...)
+				break
+			}
+		}
+	}
 	for len(s.entries) >= s.maxEntries && len(s.order) > 0 {
 		oldest := s.order[0]
 		s.order = s.order[1:]
@@ -80,6 +93,7 @@ func (s *PendingStateStore) Put(state, verifier, redirect string) {
 		ExpiresAt: now.Add(s.ttl),
 	}
 	s.order = append(s.order, state)
+	return nil
 }
 
 func (s *PendingStateStore) Take(state string) (PendingOAuthState, error) {

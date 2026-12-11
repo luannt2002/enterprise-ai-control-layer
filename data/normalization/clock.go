@@ -20,12 +20,13 @@ func matchClock(s string, toks []token, i int) (contracts.Span, int, bool) {
 		return contracts.Span{}, i, false
 	}
 	hour, err := strconv.Atoi(toks[i].text)
-	if err != nil || hour > 24 {
+	if err != nil || hour < 0 || hour > 24 {
 		return contracts.Span{}, i, false
 	}
 	j := i + 1
 	minute := 0
 	hasMinute := false
+	isColon := false
 	switch {
 	case j < len(toks) && toks[j].kind == tokWord && (strings.EqualFold(toks[j].text, "h") || strings.EqualFold(toks[j].text, "g")) && toks[j].start == toks[i].end:
 		j++
@@ -36,12 +37,17 @@ func matchClock(s string, toks []token, i int) (contracts.Span, int, bool) {
 		}
 	case j+1 < len(toks) && toks[j].kind == tokSym && toks[j].text == ":" && toks[j+1].kind == tokNum && len(toks[j+1].text) == 2:
 		minute, _ = strconv.Atoi(toks[j+1].text)
-		return clockSpan(s, toks, i, j+2, hour, minute, "time:colon")
+		hasMinute = true
+		isColon = true
+		j += 2
 	default:
 		return contracts.Span{}, i, false
 	}
-	if minute > 59 || !isBoundaryAfter(s, toks[j-1].end) {
+	if minute < 0 || minute > 59 || (hour == 24 && minute > 0) || !isBoundaryAfter(s, toks[j-1].end) {
 		return contracts.Span{}, i, false
+	}
+	if isColon {
+		return clockSpan(s, toks, i, j, hour, minute, "time:colon")
 	}
 
 	if k := skipSpaceToken(toks, j); k < len(toks) && toks[k].kind == tokWord {

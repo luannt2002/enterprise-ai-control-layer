@@ -51,6 +51,9 @@ func NewJobRegistry(maxJobs int) *JobRegistry {
 }
 
 func (r *JobRegistry) Create(tenant contracts.TenantID, source string) (Job, error) {
+	if r == nil {
+		return Job{}, contracts.Errorf(contracts.FaultCode, "ingestion job registry is nil")
+	}
 	if tenant == "" {
 		return Job{}, contracts.Errorf(contracts.FaultPolicy, "ingestion job requires tenant_id")
 	}
@@ -76,6 +79,9 @@ func (r *JobRegistry) Create(tenant contracts.TenantID, source string) (Job, err
 
 func (r *JobRegistry) MarkRunning(tenant contracts.TenantID, jobID string) (Job, bool) {
 	return r.update(tenant, jobID, func(j *Job) {
+		if j.Status == JobCompleted || j.Status == JobFailed {
+			return
+		}
 		j.Status = JobRunning
 	})
 }

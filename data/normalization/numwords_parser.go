@@ -22,8 +22,8 @@ func readViNumberWords(toks []token, i int) (value *big.Rat, next int, hasScale,
 	total := new(big.Rat)
 	var group int64
 	pending := int64(-1)
-	implied := int64(1)
-	lastUnit := int64(1)
+	implied := big.NewInt(1)
+	lastUnit := big.NewInt(1)
 	var scale int64
 	filler := false
 	var prev viWord
@@ -50,8 +50,8 @@ func readViNumberWords(toks []token, i int) (value *big.Rat, next int, hasScale,
 		if !isNum || (j+2 < len(toks) && toks[j+1].kind == tokSpace && ratioWord(t.text, toks[j+2].text)) {
 			break
 		}
-		if w.kind == vwMuoiOrTens {
-			w.kind = vwMuoi
+		if w.kind == vwTenOrTens {
+			w.kind = vwTen
 			if pending >= 0 {
 				w.kind = vwTens
 			}
@@ -65,18 +65,18 @@ func readViNumberWords(toks []token, i int) (value *big.Rat, next int, hasScale,
 			}
 			core = true
 			pending = w.value
-			implied = 1
+			implied = big.NewInt(1)
 			if prev == vwHundred || prev == vwScale {
-				implied = lastUnit / 10
+				implied = new(big.Int).Quo(lastUnit, big.NewInt(10))
 			}
-			lastUnit = 1
-		case vwMuoi:
+			lastUnit = big.NewInt(1)
+		case vwTen:
 			if pending >= 0 {
 				stop = true
 				break
 			}
 			group += 10
-			lastUnit = 10
+			lastUnit = big.NewInt(10)
 			hasScale = true
 			core = true
 		case vwTens:
@@ -86,7 +86,7 @@ func readViNumberWords(toks []token, i int) (value *big.Rat, next int, hasScale,
 			}
 			group += pending * 10
 			pending = -1
-			lastUnit = 10
+			lastUnit = big.NewInt(10)
 			hasScale = true
 		case vwHundred:
 			if group > 0 {
@@ -97,7 +97,7 @@ func readViNumberWords(toks []token, i int) (value *big.Rat, next int, hasScale,
 			}
 			group += pending * 100
 			pending = -1
-			lastUnit = 100
+			lastUnit = big.NewInt(100)
 			hasScale = true
 		case vwScale:
 			g := group
@@ -107,19 +107,20 @@ func readViNumberWords(toks []token, i int) (value *big.Rat, next int, hasScale,
 			if g == 0 && (total.Sign() == 0 || w.value <= scale) {
 				g = 1
 			}
+			wv := big.NewInt(w.value)
 			switch {
 			case w.value > scale:
-
-				total.Mul(total.Add(total, new(big.Rat).SetInt64(g)), new(big.Rat).SetInt64(w.value))
+				total.Mul(total.Add(total, new(big.Rat).SetInt64(g)), new(big.Rat).SetInt(wv))
 				if prev == vwScale {
-					lastUnit *= w.value
+					lastUnit = new(big.Int).Mul(lastUnit, wv)
 				} else {
-					lastUnit = w.value
+					lastUnit = new(big.Int).Set(wv)
 				}
 				scale = w.value
 			default:
-				total.Add(total, new(big.Rat).SetInt64(g*w.value))
-				lastUnit = w.value
+				prod := new(big.Int).Mul(big.NewInt(g), wv)
+				total.Add(total, new(big.Rat).SetInt(prod))
+				lastUnit = new(big.Int).Set(wv)
 			}
 			group, pending = 0, -1
 			hasScale = true
@@ -128,12 +129,15 @@ func readViNumberWords(toks []token, i int) (value *big.Rat, next int, hasScale,
 			filler = true
 		case vwHalf:
 			switch {
-			case lastUnit >= 1000:
-				total.Add(total, new(big.Rat).SetInt64(lastUnit/2))
-			case lastUnit == 100 || lastUnit == 10:
-				group += lastUnit / 2
-			case pending >= 0 && implied > 1:
-				group += pending*implied + implied/2
+			case lastUnit.Cmp(big.NewInt(1000)) >= 0:
+				half := new(big.Int).Quo(lastUnit, big.NewInt(2))
+				total.Add(total, new(big.Rat).SetInt(half))
+			case lastUnit.Cmp(big.NewInt(100)) == 0 || lastUnit.Cmp(big.NewInt(10)) == 0:
+				group += lastUnit.Int64() / 2
+			case pending >= 0 && implied.Cmp(big.NewInt(1)) > 0:
+				part := new(big.Int).Mul(big.NewInt(pending), implied)
+				part.Add(part, new(big.Int).Quo(implied, big.NewInt(2)))
+				total.Add(total, new(big.Rat).SetInt(part))
 				pending = -1
 				colloquial = true
 			case pending >= 0:
@@ -166,8 +170,9 @@ done:
 		return nil, i, false, false, false, false, false
 	}
 	if pending >= 0 {
-		group += pending * implied
-		colloquial = colloquial || implied > 1
+		part := new(big.Int).Mul(big.NewInt(pending), implied)
+		total.Add(total, new(big.Rat).SetInt(part))
+		colloquial = colloquial || implied.Cmp(big.NewInt(1)) > 0
 	}
 	if toks[last].kind == tokWord {
 		if w, _ := lookupNumberWord(toks[last].text); w.kind == vwFiller {

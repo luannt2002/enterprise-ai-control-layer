@@ -33,6 +33,7 @@ type RegisteredTool struct {
 }
 
 type ParallelToolDispatcher struct {
+	mu         sync.RWMutex
 	tools      map[string]RegisteredTool
 	maxRetries int
 }
@@ -48,7 +49,9 @@ func NewParallelToolDispatcher(maxRetries int) *ParallelToolDispatcher {
 }
 
 func (d *ParallelToolDispatcher) Register(name string, tool RegisteredTool) {
+	d.mu.Lock()
 	d.tools[name] = tool
+	d.mu.Unlock()
 }
 
 func (d *ParallelToolDispatcher) Dispatch(ctx context.Context, calls []ToolCallRequest, attempt int) []ToolCallResult {
@@ -58,6 +61,16 @@ func (d *ParallelToolDispatcher) Dispatch(ctx context.Context, calls []ToolCallR
 		wg.Add(1)
 		go func(idx int, req ToolCallRequest) {
 			defer wg.Done()
+			defer func() {
+				if r := recover(); r != nil {
+					results[idx] = ToolCallResult{
+						CallID:    req.CallID,
+						ToolName:  req.ToolName,
+						Err:       fmt.Errorf("tool panic: %v", r),
+						Retriable: false,
+					}
+				}
+			}()
 			results[idx] = d.executeOne(ctx, req, attempt)
 		}(i, call)
 	}
@@ -66,7 +79,9 @@ func (d *ParallelToolDispatcher) Dispatch(ctx context.Context, calls []ToolCallR
 }
 
 func (d *ParallelToolDispatcher) executeOne(ctx context.Context, req ToolCallRequest, attempt int) ToolCallResult {
+	d.mu.RLock()
 	tool, ok := d.tools[req.ToolName]
+	d.mu.RUnlock()
 	if !ok || tool.Handler == nil {
 		return ToolCallResult{
 			CallID:             req.CallID,

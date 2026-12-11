@@ -13,7 +13,11 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-const jwtAlgHS256 = "HS256"
+const (
+	jwtAlgHS256         = "HS256"
+	minHS256SecretBytes = 32
+	jwtClockSkewSeconds = 60
+)
 
 type jwtHeader struct {
 	Alg string `json:"alg"`
@@ -43,8 +47,8 @@ type HS256Signer struct {
 }
 
 func NewHS256Signer(secret []byte, issuer string, now func() time.Time) (*HS256Signer, error) {
-	if len(secret) == 0 {
-		return nil, fmt.Errorf("jwt signer: thiếu khóa bí mật")
+	if len(secret) < minHS256SecretBytes {
+		return nil, fmt.Errorf("jwt signer: khóa bí mật HS256 phải có ít nhất %d bytes", minHS256SecretBytes)
 	}
 	if now == nil {
 		now = time.Now
@@ -144,7 +148,11 @@ func (s *HS256Signer) validateClaims(claims TokenClaims) error {
 	if claims.IssuedAt > 0 && claims.IssuedAt >= claims.ExpiresAt {
 		return fmt.Errorf("%w: token có iat >= exp", ErrUnauthenticated)
 	}
-	if s.now().Unix() >= claims.ExpiresAt {
+	nowUnix := s.now().Unix()
+	if claims.IssuedAt > nowUnix+jwtClockSkewSeconds {
+		return fmt.Errorf("%w: token có iat nằm trong tương lai", ErrUnauthenticated)
+	}
+	if nowUnix >= claims.ExpiresAt {
 		return fmt.Errorf("%w: token đã hết hạn", ErrUnauthenticated)
 	}
 	if s.issuer != "" && claims.Issuer != s.issuer {

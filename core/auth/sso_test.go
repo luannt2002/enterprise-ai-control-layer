@@ -41,7 +41,7 @@ func TestSSOAuthThinJWTAndAgentDelegationFlow(t *testing.T) {
 	now := time.Date(2026, 12, 10, 10, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
 
-	signer, err := NewHS256Signer([]byte("test-enterprise-secret-key"), "sso.corp.local", clock)
+	signer, err := NewHS256Signer([]byte("test-enterprise-secret-key-32byt"), "sso.corp.local", clock)
 	if err != nil {
 		t.Fatalf("NewHS256Signer: %v", err)
 	}
@@ -165,7 +165,7 @@ func TestSSOAuthThinJWTAndAgentDelegationFlow(t *testing.T) {
 func TestTokenRouterAuthenticatorExplicitRouting(t *testing.T) {
 	now := time.Date(2026, 12, 10, 10, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	signer, _ := NewHS256Signer([]byte("secret-key"), "iss", clock)
+	signer, _ := NewHS256Signer([]byte("secret-key-with-at-least-32bytes"), "iss", clock)
 	sessions := NewMemorySessionStore(clock)
 	static := NewStaticAuthenticator(map[string]contracts.Principal{
 		"dev-tok": {

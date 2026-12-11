@@ -139,8 +139,10 @@ func parseMetricBounds(m *MetricDef, fail func(string, ...any)) {
 	if m.Tolerance == "" {
 		m.Tolerance = "0"
 	}
-	if _, ok := decimal.Parse(m.Tolerance); !ok {
+	if tol, ok := decimal.Parse(m.Tolerance); !ok {
 		fail("chỉ số %s: tolerance %q không phải số", m.ID, m.Tolerance)
+	} else if tol.Sign() < 0 {
+		fail("chỉ số %s: tolerance %q không được âm", m.ID, m.Tolerance)
 	}
 	if m.Min != "" {
 		r, ok := decimal.Parse(m.Min)
@@ -156,6 +158,9 @@ func parseMetricBounds(m *MetricDef, fail func(string, ...any)) {
 		}
 		m.maxRat = r
 	}
+	if m.minRat != nil && m.maxRat != nil && m.minRat.Cmp(m.maxRat) > 0 {
+		fail("chỉ số %s: min (%s) không được lớn hơn max (%s)", m.ID, m.Min, m.Max)
+	}
 }
 
 func compileDerived(c *Catalog, derived []DerivedDef, fail func(string, ...any)) {
@@ -165,6 +170,10 @@ func compileDerived(c *Catalog, derived []DerivedDef, fail func(string, ...any))
 		switch {
 		case d.ID == "":
 			fail("chỉ số dẫn xuất thiếu id: %+v", d)
+		case c.metrics[d.ID].ID != "":
+			fail("chỉ số dẫn xuất %s trùng mã với chỉ số gốc", d.ID)
+		case c.derived[d.ID].ID != "":
+			fail("chỉ số dẫn xuất %s khai báo hai lần", d.ID)
 		case d.Op != OpSubtract && d.Op != OpAdd:
 			fail("chỉ số dẫn xuất %s: op phải là %s hoặc %s", d.ID, OpSubtract, OpAdd)
 		case !okL || !okR:

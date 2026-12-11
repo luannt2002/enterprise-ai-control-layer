@@ -8,7 +8,12 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-func NFC(s string) string { return norm.NFC.String(s) }
+func NFC(s string) string {
+	if norm.NFC.IsNormalString(s) {
+		return s
+	}
+	return norm.NFC.String(s)
+}
 
 var foldTable = func() map[rune]rune {
 	groups := map[rune]string{
@@ -30,9 +35,7 @@ var foldTable = func() map[rune]rune {
 	return m
 }()
 
-func FoldRune(r rune) rune { return foldRune(r) }
-
-func foldRune(r rune) rune {
+func FoldRune(r rune) rune {
 	r = unicode.ToLower(r)
 	if f, ok := foldTable[r]; ok {
 		return f
@@ -45,7 +48,7 @@ func Fold(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
 	for _, r := range s {
-		b.WriteRune(foldRune(r))
+		b.WriteRune(FoldRune(r))
 	}
 	return b.String()
 }
@@ -193,9 +196,10 @@ func isBoundaryBefore(s string, i int) bool {
 
 func ContainsPhrase(text, phrase string) bool {
 	text, phrase = NFC(text), NFC(phrase)
+	hasDia := hasDiacriticNFC(text)
 	for i := 0; i < len(text); {
 		if isBoundaryBefore(text, i) {
-			if _, ok := matchAliasAt(text, i, phrase, false); ok {
+			if _, ok := matchAliasAtWithHint(text, i, phrase, false, &hasDia); ok {
 				return true
 			}
 		}
@@ -207,10 +211,11 @@ func ContainsPhrase(text, phrase string) bool {
 
 func PhraseSpans(text, phrase string) [][2]int {
 	text, phrase = NFC(text), NFC(phrase)
+	hasDia := hasDiacriticNFC(text)
 	var out [][2]int
 	for i := 0; i < len(text); {
 		if isBoundaryBefore(text, i) {
-			if j, ok := matchAliasAt(text, i, phrase, false); ok {
+			if j, ok := matchAliasAtWithHint(text, i, phrase, false, &hasDia); ok {
 				out = append(out, [2]int{i, j})
 			}
 		}
@@ -221,7 +226,11 @@ func PhraseSpans(text, phrase string) [][2]int {
 }
 
 func matchAliasAt(s string, i int, alias string, caseSensitive bool) (int, bool) {
-	j, ok := matchAliasPrefix(s, i, alias, caseSensitive)
+	return matchAliasAtWithHint(s, i, alias, caseSensitive, nil)
+}
+
+func matchAliasAtWithHint(s string, i int, alias string, caseSensitive bool, sHasDia *bool) (int, bool) {
+	j, ok := matchAliasPrefixWithHint(s, i, alias, caseSensitive, sHasDia)
 	if !ok || !isBoundaryAfter(s, j) {
 		return 0, false
 	}
@@ -229,6 +238,10 @@ func matchAliasAt(s string, i int, alias string, caseSensitive bool) (int, bool)
 }
 
 func matchAliasPrefix(s string, i int, alias string, caseSensitive bool) (int, bool) {
+	return matchAliasPrefixWithHint(s, i, alias, caseSensitive, nil)
+}
+
+func matchAliasPrefixWithHint(s string, i int, alias string, caseSensitive bool, sHasDia *bool) (int, bool) {
 	if alias == "" || i >= len(s) {
 		return 0, false
 	}
@@ -248,14 +261,22 @@ func matchAliasPrefix(s string, i int, alias string, caseSensitive bool) (int, b
 				return 0, false
 			}
 		case unicode.ToLower(r) == unicode.ToLower(ar):
-		case foldRune(r) == foldRune(ar):
+		case FoldRune(r) == FoldRune(ar):
 		default:
 			return 0, false
 		}
 		j += w
 	}
 	if !caseSensitive && !strings.EqualFold(s[i:j], alias) {
-		if segHasDiacritic || hasDiacriticNFC(s) {
+		hasDia := segHasDiacritic
+		if !hasDia {
+			if sHasDia != nil {
+				hasDia = *sHasDia
+			} else {
+				hasDia = hasDiacriticNFC(s)
+			}
+		}
+		if hasDia {
 			return 0, false
 		}
 	}

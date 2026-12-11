@@ -68,8 +68,11 @@ func (e *Engine) matchUnit(s string, pos int, layout, enclosed bool) (end int, d
 			if u.def.Dimension == "duration" && p != bracketed {
 				if uEnd, ok := matchAliasPrefix(s, p, u.alias, u.def.CaseSensitive); ok && uEnd+2 <= len(s) &&
 					isDigitAt(s, uEnd) && isDigitAt(s, uEnd+1) && isBoundaryAfter(s, uEnd+2) {
-					min := new(big.Rat).SetFrac64(int64((s[uEnd]-'0')*10+(s[uEnd+1]-'0')), 60)
-					return uEnd + 2, u.def, min, true
+					mins := int64((s[uEnd]-'0')*10 + (s[uEnd+1] - '0'))
+					if mins < 60 {
+						min := new(big.Rat).SetFrac64(mins, 60)
+						return uEnd + 2, u.def, min, true
+					}
 				}
 			}
 		}

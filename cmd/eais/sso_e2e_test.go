@@ -82,7 +82,7 @@ func TestSSOLoginThinJWTAndFullAPIFlow(t *testing.T) {
 		},
 	}
 
-	signer, err := auth.NewHS256Signer([]byte("test-e2e-sso-secret"), "sso.demo-corp.local", nil)
+	signer, err := auth.NewHS256Signer([]byte("test-e2e-sso-secret-key-32bytes!"), "sso.demo-corp.local", nil)
 	if err != nil {
 		t.Fatalf("NewHS256Signer: %v", err)
 	}

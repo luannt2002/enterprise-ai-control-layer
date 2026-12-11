@@ -45,6 +45,9 @@ func (h *HedgedGateway) Generate(ctx context.Context, req Request) (contracts.Dr
 		if res.err == nil {
 			return res.draft, nil
 		}
+		if ctx.Err() != nil || !isGatewayOutage(res.err) {
+			return contracts.Draft{}, res.err
+		}
 		return h.Backup.Generate(bCtx, req)
 	case <-ctx.Done():
 		return contracts.Draft{}, ctx.Err()
@@ -55,13 +58,23 @@ func (h *HedgedGateway) Generate(ctx context.Context, req Request) (contracts.Dr
 		}()
 	}
 
-	first := <-ch
+	var first hedgeOutcome
+	select {
+	case first = <-ch:
+	case <-ctx.Done():
+		return contracts.Draft{}, ctx.Err()
+	}
 	if first.err == nil {
 		pCancel()
 		bCancel()
 		return first.draft, nil
 	}
-	second := <-ch
+	var second hedgeOutcome
+	select {
+	case second = <-ch:
+	case <-ctx.Done():
+		return contracts.Draft{}, ctx.Err()
+	}
 	if second.err == nil {
 		return second.draft, nil
 	}

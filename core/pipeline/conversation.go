@@ -2,11 +2,11 @@ package pipeline
 
 import (
 	"cmp"
+	"container/list"
 	"context"
 	"errors"
 	"fmt"
 	"github.com/luannt2002/enterprise-ai-control-layer/observability/traces"
-	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -120,7 +120,7 @@ func (a *Ask) rewrite(ctx context.Context, now time.Time, pr contracts.Principal
 
 		if kp, ok := a.Deps.IntentFallback.(KnowledgeProbe); ok {
 			def, _ := a.RT.Intents.Def(ncls.Intent.Name)
-			kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: now, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(nin)})
+			kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: now, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(nin), EpochSignature: a.RT.PackVersion})
 			ev, err := kp.Knowledge.Retrieve(kctx, a.RT.Policy.Holding(pr, def.Capability), q, knowledgeK)
 			if n := (*contracts.KnowledgeNotice)(nil); err != nil && !errors.As(err, &n) {
 				if transientThirdParty(err) {
@@ -219,8 +219,8 @@ type MemoryHistory struct {
 	mu       sync.Mutex
 	maxTurns int
 	maxConvs int
-	clock    uint64
-	convs    map[historyKey]*memoryConv
+	lru      *list.List
+	convs    map[historyKey]*list.Element
 }
 
 type historyKey struct {
@@ -229,21 +229,23 @@ type historyKey struct {
 }
 
 type memoryConv struct {
-	turns   []Turn
-	touched uint64
+	key   historyKey
+	turns []Turn
 }
 
 func NewMemoryHistory(maxTurns int) *MemoryHistory {
-	return &MemoryHistory{maxTurns: max(maxTurns, 1), maxConvs: maxMemoryConversations, convs: map[historyKey]*memoryConv{}}
+	return &MemoryHistory{maxTurns: max(maxTurns, 1), maxConvs: maxMemoryConversations, lru: list.New(), convs: map[historyKey]*list.Element{}}
 }
 
 func (h *MemoryHistory) Recent(_ context.Context, tenant contracts.TenantID, principalID, conversationID string, n int) ([]Turn, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	c := h.convs[historyKey{tenant, principalID, conversationID}]
-	if c == nil || n <= 0 {
+	el := h.convs[historyKey{tenant, principalID, conversationID}]
+	if el == nil || n <= 0 {
 		return nil, nil
 	}
+	h.lru.MoveToFront(el)
+	c := el.Value.(*memoryConv)
 	return slices.Clone(c.turns[max(0, len(c.turns)-n):]), nil
 }
 
@@ -251,22 +253,26 @@ func (h *MemoryHistory) Append(_ context.Context, tenant contracts.TenantID, pri
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	k := historyKey{tenant, principalID, conversationID}
-	c := h.convs[k]
-	if c == nil {
-		if len(h.convs) >= h.maxConvs {
-			old, at := historyKey{}, uint64(math.MaxUint64)
-			for key, x := range h.convs {
-				if x.touched < at {
-					old, at = key, x.touched
-				}
-			}
-			delete(h.convs, old)
+	el := h.convs[k]
+	var c *memoryConv
+	if el == nil {
+		if h.lru == nil {
+			h.lru = list.New()
 		}
-		c = &memoryConv{}
-		h.convs[k] = c
+		if len(h.convs) >= h.maxConvs {
+			if back := h.lru.Back(); back != nil {
+				old := back.Value.(*memoryConv)
+				delete(h.convs, old.key)
+				h.lru.Remove(back)
+			}
+		}
+		c = &memoryConv{key: k}
+		el = h.lru.PushFront(c)
+		h.convs[k] = el
+	} else {
+		h.lru.MoveToFront(el)
+		c = el.Value.(*memoryConv)
 	}
-	h.clock++
-	c.touched = h.clock
 	c.turns = append(c.turns, Turn{Question: clip(t.Question), Answer: clip(t.Answer)})
 	if len(c.turns) > h.maxTurns {
 		c.turns = slices.Clone(c.turns[len(c.turns)-h.maxTurns:])

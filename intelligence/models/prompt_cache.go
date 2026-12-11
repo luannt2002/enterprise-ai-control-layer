@@ -50,6 +50,11 @@ func SplitDynamicAfterHistory(msgs []PromptMessage, currentUserIdx int) []Prompt
 	if dynamicPart == "" {
 		return slices.Clone(msgs)
 	}
+	if len(msgs) == 1 {
+		first := msgs[0]
+		first.Content = staticPart
+		return []PromptMessage{first, {Role: "system", Content: dynamicPart}}
+	}
 	if currentUserIdx <= 0 || currentUserIdx > len(msgs) {
 		currentUserIdx = len(msgs) - 1
 	}

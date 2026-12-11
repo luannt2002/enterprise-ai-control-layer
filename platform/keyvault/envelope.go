@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 var (
@@ -25,14 +26,14 @@ var (
 
 type KeyRing struct {
 	active int
-	keys   map[int][32]byte
+	aeads  map[int]cipher.AEAD
 }
 
 func NewKeyRing(active int, rawKeys map[int]string) (*KeyRing, error) {
 	if len(rawKeys) == 0 {
 		return nil, ErrInvalidKEK
 	}
-	parsed := make(map[int][32]byte, len(rawKeys))
+	aeads := make(map[int]cipher.AEAD, len(rawKeys))
 	for ver, raw := range rawKeys {
 		if ver <= 0 {
 			return nil, ErrInvalidKEK
@@ -41,12 +42,20 @@ func NewKeyRing(active int, rawKeys map[int]string) (*KeyRing, error) {
 		if err != nil {
 			return nil, err
 		}
-		parsed[ver] = k
+		block, err := aes.NewCipher(k[:])
+		if err != nil {
+			return nil, err
+		}
+		gcm, err := cipher.NewGCM(block)
+		if err != nil {
+			return nil, err
+		}
+		aeads[ver] = gcm
 	}
-	if _, ok := parsed[active]; !ok {
+	if _, ok := aeads[active]; !ok {
 		return nil, ErrUnknownKEKVersion
 	}
-	return &KeyRing{active: active, keys: parsed}, nil
+	return &KeyRing{active: active, aeads: aeads}, nil
 }
 
 func deriveKEK(raw string) ([32]byte, error) {
@@ -70,17 +79,12 @@ func BuildAAD(tenantID, keyID, provider string) string {
 }
 
 func (r *KeyRing) Encrypt(plaintext, aad string) (string, error) {
-	key, ok := r.keys[r.active]
-	if !ok {
+	if r == nil {
 		return "", ErrUnknownKEKVersion
 	}
-	block, err := aes.NewCipher(key[:])
-	if err != nil {
-		return "", err
-	}
-	gcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return "", err
+	gcm, ok := r.aeads[r.active]
+	if !ok {
+		return "", ErrUnknownKEKVersion
 	}
 	nonce := make([]byte, gcm.NonceSize())
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
@@ -99,6 +103,9 @@ func (r *KeyRing) Encrypt(plaintext, aad string) (string, error) {
 }
 
 func (r *KeyRing) Decrypt(encoded, aad string) (string, error) {
+	if r == nil {
+		return "", ErrUnknownKEKVersion
+	}
 	parts := strings.Split(strings.TrimSpace(encoded), ":")
 	if len(parts) != 4 || !strings.HasPrefix(parts[0], "v") {
 		return "", ErrMalformedCipher
@@ -107,7 +114,7 @@ func (r *KeyRing) Decrypt(encoded, aad string) (string, error) {
 	if err != nil || ver <= 0 {
 		return "", ErrMalformedCipher
 	}
-	key, ok := r.keys[ver]
+	gcm, ok := r.aeads[ver]
 	if !ok {
 		return "", ErrUnknownKEKVersion
 	}
@@ -122,14 +129,6 @@ func (r *KeyRing) Decrypt(encoded, aad string) (string, error) {
 	tag, err := base64.StdEncoding.DecodeString(parts[3])
 	if err != nil {
 		return "", ErrMalformedCipher
-	}
-	block, err := aes.NewCipher(key[:])
-	if err != nil {
-		return "", err
-	}
-	gcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return "", err
 	}
 	if len(nonce) != gcm.NonceSize() || len(tag) != gcm.Overhead() {
 		return "", ErrMalformedCipher
@@ -169,10 +168,10 @@ const (
 )
 
 var (
-	quotaMsgRe   = regexp.MustCompile(`(?i)quota|rate.?limit|insufficient|credit|balance|billing|usage.?limit|spending.?limit|exceeded`)
-	authMsgRe    = regexp.MustCompile(`(?i)invalid.?api.?key|unauthorized|authentication|permission|forbidden|revoked|api.?key`)
-	modelMsgRe   = regexp.MustCompile(`(?i)model.*not.?found|does.?not.?exist|unsupported.?model|unknown.?model|not.?supported`)
-	networkMsgRe = regexp.MustCompile(`(?i)timeout|timed.?out|econnreset|econnrefused|eof|connection.?reset|temporarily.?unavailable|overloaded`)
+	quotaMsgRe    = regexp.MustCompile(`(?i)quota|rate.?limit|insufficient|credit|balance|billing|usage.?limit|spending.?limit|exceeded`)
+	authMsgRe     = regexp.MustCompile(`(?i)invalid.?api.?key|unauthorized|authentication|permission|forbidden|revoked|api.?key`)
+	modelMsgRe    = regexp.MustCompile(`(?i)model.*not.?found|does.?not.?exist|unsupported.?model|unknown.?model|not.?supported`)
+	networkMsgRe  = regexp.MustCompile(`(?i)timeout|timed.?out|econnreset|econnrefused|eof|connection.?reset|temporarily.?unavailable|overloaded`)
 	secretTokenRe = regexp.MustCompile(`(?i)(?:bearer\s+[a-z0-9._\-+/=]{12,}|sk-[a-z0-9_\-]{12,}|[a-z0-9_\-]{32,})`)
 )
 
@@ -204,7 +203,11 @@ func ClassifyProviderError(status int, message string) ProviderErrorKind {
 func SanitizeProviderMessage(msg string) string {
 	clean := secretTokenRe.ReplaceAllString(strings.TrimSpace(msg), "[REDACTED]")
 	if len(clean) > 300 {
-		return clean[:300]
+		cut := 300
+		for cut > 0 && !utf8.RuneStart(clean[cut]) {
+			cut--
+		}
+		return clean[:cut]
 	}
 	return clean
 }

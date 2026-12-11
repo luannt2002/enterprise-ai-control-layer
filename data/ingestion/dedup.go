@@ -61,7 +61,7 @@ func (d *Deduplicator) ApplyTR3(res *Result) {
 	if window <= 0 {
 		window = resendWindow
 	}
-	type groupKey struct{ metric, entity, day, number, unit string }
+	type groupKey struct{ source, metric, entity, day, number, unit string }
 	groups := map[groupKey][]int{}
 	for i, o := range res.Observations {
 		if o.SentAt.IsZero() {
@@ -71,7 +71,7 @@ func (d *Deduplicator) ApplyTR3(res *Result) {
 		if c, ok := decimal.Canonical(n); ok {
 			n = c
 		}
-		k := groupKey{o.Metric, o.Entity, o.On.Format(time.DateOnly), n, o.Value.Unit}
+		k := groupKey{o.Source, o.Metric, o.Entity, o.On.Format(time.DateOnly), n, o.Value.Unit}
 		groups[k] = append(groups[k], i)
 	}
 	held := make([]bool, len(res.Observations))

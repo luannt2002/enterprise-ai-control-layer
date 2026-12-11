@@ -24,9 +24,15 @@ func TestPKCEAndPendingStateStoreSingleUse(t *testing.T) {
 	store := NewPendingStateStore(5*time.Minute, 2)
 	store.now = func() time.Time { return now }
 
-	store.Put("s1", verifier, "/a")
-	store.Put("s2", verifier, "/b")
-	store.Put("s3", verifier, "/c")
+	if err := store.Put("s1", verifier, "/a"); err != nil {
+		t.Fatalf("Put s1: %v", err)
+	}
+	if err := store.Put("s2", verifier, "/b"); err != nil {
+		t.Fatalf("Put s2: %v", err)
+	}
+	if err := store.Put("s3", verifier, "/c"); err != nil {
+		t.Fatalf("Put s3: %v", err)
+	}
 
 	if _, err := store.Take("s1"); !errors.Is(err, ErrStateNotFound) {
 		t.Fatalf("expected oldest state s1 evicted, got %v", err)

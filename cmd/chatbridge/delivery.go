@@ -17,6 +17,11 @@ import (
 func (b *bridge) deliver(in inbound, a answerer, t *turnLog, body []byte, parts []string, cut int, outcome, cause, traceID string, start time.Time) {
 	defer b.wg.Done()
 	defer func() { <-b.sending }()
+	defer func() {
+		if p := recover(); p != nil {
+			b.log.Error("panic trong deliver", "message_id", in.MessageID, "panic", p)
+		}
+	}()
 	status, attempts, cbErr := b.callback(in, body)
 	if cbErr == nil && outcome == "answered" {
 		a.delivered(in, strings.Join(parts, "\n\n"))

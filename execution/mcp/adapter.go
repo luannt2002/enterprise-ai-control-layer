@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/google/uuid"
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
@@ -28,6 +29,7 @@ type ToolSpec struct {
 type Adapter struct {
 	retriever pipeline.KnowledgeRetriever
 	asker     func(ctx context.Context, pr contracts.Principal, req contracts.AskRequest) (pipeline.Outcome, error)
+	mu        sync.RWMutex
 	tools     map[string]ToolSpec
 }
 
@@ -45,11 +47,14 @@ func (a *Adapter) RegisterTool(spec ToolSpec) error {
 	if strings.TrimSpace(spec.Schema.Name) == "" || spec.Handler == nil {
 		return fmt.Errorf("mcp: tool name and handler are required")
 	}
+	a.mu.Lock()
 	a.tools[spec.Schema.Name] = spec
+	a.mu.Unlock()
 	return nil
 }
 
 func (a *Adapter) ListTools() []ToolSchema {
+	a.mu.RLock()
 	names := make([]string, 0, len(a.tools))
 	for k := range a.tools {
 		names = append(names, k)
@@ -59,6 +64,7 @@ func (a *Adapter) ListTools() []ToolSchema {
 	for _, n := range names {
 		out = append(out, a.tools[n].Schema)
 	}
+	a.mu.RUnlock()
 	return out
 }
 
@@ -66,7 +72,9 @@ func (a *Adapter) CallTool(ctx context.Context, pr contracts.Principal, name str
 	if err := pr.Validate(); err != nil {
 		return nil, err
 	}
+	a.mu.RLock()
 	spec, ok := a.tools[name]
+	a.mu.RUnlock()
 	if !ok {
 		return nil, contracts.Errorf(contracts.FaultInput, fmt.Sprintf("mcp: unknown tool %q", name))
 	}

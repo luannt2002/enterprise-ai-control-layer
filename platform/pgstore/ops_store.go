@@ -97,12 +97,19 @@ func (s *Store) ConsumeQuota(ctx context.Context, tenantID contracts.TenantID, p
 	}
 	var dec quota.ConsumeDecision
 	err := runTenantTx(ctx, s, tenantID, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO eais_quota_usage (tenant_id, period, used, updated_at)
+			VALUES ($1, $2, 0, now())
+			ON CONFLICT (tenant_id, period) DO NOTHING`,
+			string(tenantID), period); err != nil {
+			return err
+		}
 		var prevUsed int64
 		err := tx.QueryRow(ctx, `
 			SELECT used FROM eais_quota_usage
 			WHERE tenant_id = $1 AND period = $2
 			FOR UPDATE`, string(tenantID), period).Scan(&prevUsed)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if err != nil {
 			return err
 		}
 		nextUsed := prevUsed + amount

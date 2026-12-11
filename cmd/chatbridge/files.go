@@ -60,7 +60,7 @@ func newFileFetcher(hosts []string, max int64) *fileFetcher {
 }
 
 func (f *fileFetcher) urlOK(u *url.URL) error {
-	if u.Scheme != "https" || (u.Port() != "" && u.Port() != "443") || !f.img.hostOK(u.Hostname()) {
+	if u.User != nil || u.Scheme != "https" || (u.Port() != "" && u.Port() != "443") || !f.img.hostOK(u.Hostname()) {
 		return errors.New("URL không phải https cổng 443 tới host trong FILE_HOSTS")
 	}
 	return nil
@@ -162,21 +162,25 @@ func docxImages(zr *zip.Reader, s string) (string, [][]byte, error) {
 			return "", nil, err
 		}
 	}
+	const maxTotalDocxImageBytes = 32 << 20
 	var imgs [][]byte
+	totalImgBytes := 0
 	parts := strings.Split(s, "\x00")
 	for i := 1; i < len(parts); i += 2 {
 		f := zipPart(zr, target[parts[i]])
 		parts[i] = "[ẢNH: không gửi được]"
-		if f == nil || len(imgs) == maxFileImages {
+		if f == nil || len(imgs) == maxFileImages || totalImgBytes >= maxTotalDocxImageBytes {
 			continue
 		}
 		rc, err := openPart(f)
 		if err != nil {
 			continue
 		}
-		b, err := io.ReadAll(rc)
+		remain := int64(maxTotalDocxImageBytes - totalImgBytes)
+		b, err := io.ReadAll(io.LimitReader(rc, remain+1))
 		rc.Close()
-		if err == nil && imageTypes[http.DetectContentType(b)] {
+		if err == nil && int64(len(b)) <= remain && imageTypes[http.DetectContentType(b)] {
+			totalImgBytes += len(b)
 			imgs = append(imgs, b)
 			parts[i] = fmt.Sprintf("[ẢNH %d]", len(imgs))
 		}

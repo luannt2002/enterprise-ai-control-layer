@@ -44,7 +44,7 @@ func sharedGoFiles(t *testing.T) []string {
 	return files
 }
 
-var tenantMarkers = []string{"abc-infra", "xyz-sports", "construction", "sports"}
+var tenantMarkers = []string{"abc-infra", "xyz-sports", "construction", "sports", "workgpt", "chat-commerce"}
 
 func TestSharedCodeHasNoTenantLiterals(t *testing.T) {
 	var hits []string
@@ -214,4 +214,64 @@ func tenantFieldsInRequests(t *testing.T, path string) []string {
 		return true
 	})
 	return out
+}
+
+func TestProductionFileLineCeiling(t *testing.T) {
+	const maxLines = 350
+	for _, path := range sharedGoFiles(t) {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		lines := strings.Count(string(raw), "\n")
+		if len(raw) > 0 && raw[len(raw)-1] != '\n' {
+			lines++
+		}
+		if lines > maxLines {
+			t.Errorf("production file %s has %d lines (ceiling: %d) — split by SRP", path, lines, maxLines)
+		}
+	}
+}
+
+func TestPureDomainLayerImports(t *testing.T) {
+	purePrefixes := []string{
+		"core/contracts/",
+		"core/decimal/",
+		"core/policy/",
+		"intelligence/router/",
+		"data/sourceoftruth/",
+	}
+	forbidden := []string{
+		"github.com/jackc/pgx",
+		"database/sql",
+		"github.com/xuri/excelize",
+	}
+	for _, path := range sharedGoFiles(t) {
+		isPure := false
+		for _, pfx := range purePrefixes {
+			if strings.HasPrefix(path, pfx) {
+				isPure = true
+				break
+			}
+		}
+		if !isPure {
+			continue
+		}
+		fset := token.NewFileSet()
+		f, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatalf("parse imports %s: %v", path, err)
+		}
+		for _, imp := range f.Imports {
+			val, err := strconv.Unquote(imp.Path.Value)
+			if err != nil {
+				continue
+			}
+			for _, bad := range forbidden {
+				if strings.HasPrefix(val, bad) {
+					t.Errorf("pure domain file %s imports forbidden infra package %q — inject via interface (DIP)", path, val)
+				}
+			}
+		}
+	}
 }

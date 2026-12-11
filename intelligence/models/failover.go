@@ -150,7 +150,10 @@ func isGatewayOutage(err error) bool {
 		return false
 	}
 	label := contracts.FaultOf(err)
-	if strings.HasPrefix(label, "third_party:") || strings.HasPrefix(label, "infra:") {
+	if strings.HasPrefix(label, "infra:") {
+		return true
+	}
+	if strings.HasPrefix(label, "third_party:") && !strings.HasSuffix(label, ":"+contracts.KindBadResponse) {
 		return true
 	}
 	msg := err.Error()

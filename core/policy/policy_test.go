@@ -9,8 +9,8 @@ import (
 
 func TestPolicyValidate(t *testing.T) {
 	valid := Policy{Roles: map[string]RoleDef{
-		"director":     {Capabilities: []string{CapMetricsRead, "documents.read"}, Scope: string(ScopeAll)},
-		"site_manager": {Capabilities: []string{CapMetricsRead}, Scope: string(ScopeAttribute)},
+		"director":     {Capabilities: []string{CapMetricsRead, "documents.read"}, Scope: ScopeAll},
+		"site_manager": {Capabilities: []string{CapMetricsRead}, Scope: ScopeAttribute},
 	}}
 	if err := valid.Validate(); err != nil {
 		t.Fatalf("expected valid policy, got %v", err)
@@ -23,8 +23,8 @@ func TestPolicyValidate(t *testing.T) {
 	invalidCases := map[string]Policy{
 		"empty roles":      {},
 		"invalid scope":    {Roles: map[string]RoleDef{"a": {Scope: "wildcard"}}},
-		"empty role name":  {Roles: map[string]RoleDef{" ": {Scope: string(ScopeAll)}}},
-		"blank capability": {Roles: map[string]RoleDef{"a": {Capabilities: []string{" "}, Scope: string(ScopeAll)}}},
+		"empty role name":  {Roles: map[string]RoleDef{" ": {Scope: ScopeAll}}},
+		"blank capability": {Roles: map[string]RoleDef{"a": {Capabilities: []string{" "}, Scope: ScopeAll}}},
 	}
 	for name, pol := range invalidCases {
 		if err := pol.Validate(); err == nil {
@@ -35,8 +35,8 @@ func TestPolicyValidate(t *testing.T) {
 
 func TestPolicyAllowsDefaultDenyAndDelegation(t *testing.T) {
 	pol := Policy{Roles: map[string]RoleDef{
-		"director": {Capabilities: []string{CapMetricsRead, "documents.read"}, Scope: string(ScopeAll)},
-		"viewer":   {Scope: string(ScopeAll)},
+		"director": {Capabilities: []string{CapMetricsRead, "documents.read"}, Scope: ScopeAll},
+		"viewer":   {Scope: ScopeAll},
 	}}
 	pol.Compile()
 
@@ -68,8 +68,8 @@ func TestPolicyAllowsDefaultDenyAndDelegation(t *testing.T) {
 
 func TestPolicyHoldingPreventsCrossRoleScopeBorrowing(t *testing.T) {
 	pol := Policy{Roles: map[string]RoleDef{
-		"site_manager": {Capabilities: []string{CapMetricsRead}, Scope: string(ScopeAttribute)},
-		"viewer":       {Scope: string(ScopeAll)},
+		"site_manager": {Capabilities: []string{CapMetricsRead}, Scope: ScopeAttribute},
+		"viewer":       {Scope: ScopeAll},
 	}}
 	pol.Compile()
 
@@ -93,7 +93,7 @@ func TestPolicyHoldingPreventsCrossRoleScopeBorrowing(t *testing.T) {
 
 func TestPolicyInScopeMultiAttribute(t *testing.T) {
 	pol := Policy{Roles: map[string]RoleDef{
-		"manager": {Capabilities: []string{CapMetricsRead}, Scope: string(ScopeAttribute)},
+		"manager": {Capabilities: []string{CapMetricsRead}, Scope: ScopeAttribute},
 	}}
 	pol.Compile()
 	pr := contracts.Principal{

@@ -105,7 +105,11 @@ func (e *Engine) matchQuantity(s string, toks []token, i int, layout bool) (cont
 	}
 
 	if mEnd, f, frac, ok := e.matchMultiplier(s, end); ok {
-		val = new(big.Rat).Mul(new(big.Rat).Add(val, frac), f)
+		if val.Sign() < 0 {
+			val = new(big.Rat).Mul(new(big.Rat).Sub(val, frac), f)
+		} else {
+			val = new(big.Rat).Mul(new(big.Rat).Add(val, frac), f)
+		}
 		end = mEnd
 		rule += "+multiplier"
 		needUnit = false
@@ -124,7 +128,11 @@ func (e *Engine) matchQuantity(s string, toks []token, i int, layout bool) (cont
 		unit = &u
 		end = uEnd
 		if extra != nil {
-			val = new(big.Rat).Add(val, extra)
+			if val.Sign() < 0 {
+				val = new(big.Rat).Sub(val, extra)
+			} else {
+				val = new(big.Rat).Add(val, extra)
+			}
 		}
 	}
 	if (needUnit || unitOnly) && unit == nil {

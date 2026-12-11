@@ -89,7 +89,7 @@ func TestEnterpriseFullE2EFromUATToPGStore(t *testing.T) {
 		t.Fatalf("UpsertUser sales: %v", err)
 	}
 
-	signer, _ := auth.NewHS256Signer([]byte("workgpt-e2e-signing-key"), "workgpt-sso", nil)
+	signer, _ := auth.NewHS256Signer([]byte("workgpt-e2e-signing-key-32-bytes"), "workgpt-sso", nil)
 	sso, _ := auth.NewDirectorySSOProvider(signer, st, st, nil)
 	jwtAuth := auth.NewJWTAuthenticator(signer, st)
 

@@ -7,6 +7,8 @@ import (
 	"unicode"
 )
 
+var numSepReplacer = strings.NewReplacer(".", "", ",", "")
+
 func extractNormalizedValues(clause string) map[string]struct{} {
 	out := make(map[string]struct{})
 	if clause == "" || exampleRe.MatchString(clause) {
@@ -15,14 +17,28 @@ func extractNormalizedValues(clause string) map[string]struct{} {
 	s := urlScrubRe.ReplaceAllString(clause, " ")
 	s = publicPriceRe.ReplaceAllString(s, " ")
 	s = quotedSampleRe.ReplaceAllString(s, " ")
+	collectValues(s, out)
+	return out
+}
 
+func extractReplyValues(reply string) map[string]struct{} {
+	out := make(map[string]struct{})
+	if reply == "" {
+		return out
+	}
+	s := urlScrubRe.ReplaceAllString(reply, " ")
+	collectValues(s, out)
+	return out
+}
+
+func collectValues(s string, out map[string]struct{}) {
 	for _, m := range vnMoneyRe.FindAllStringSubmatch(s, -1) {
 		if v, ok := parseVNMoney(m[1], m[2], m[3], m[4]); ok && v >= 1000 {
 			out[strconv.FormatInt(v, 10)] = struct{}{}
 		}
 	}
 	for _, raw := range plainNumberRe.FindAllString(s, -1) {
-		digits := strings.NewReplacer(".", "", ",", "").Replace(raw)
+		digits := numSepReplacer.Replace(raw)
 		if v, err := strconv.ParseInt(digits, 10, 64); err == nil && v >= 1000 {
 			out[strconv.FormatInt(v, 10)] = struct{}{}
 		}
@@ -32,7 +48,6 @@ func extractNormalizedValues(clause string) map[string]struct{} {
 			out[strings.ToUpper(raw)] = struct{}{}
 		}
 	}
-	return out
 }
 
 func parseVNMoney(whole, frac, unit, tail string) (int64, bool) {

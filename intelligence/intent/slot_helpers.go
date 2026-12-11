@@ -273,7 +273,12 @@ func distinctPeriods(in contracts.NormalizedInput) []contracts.Span {
 	return kept
 }
 
-var nestingWords = []string{"trong", "thuộc", "của", "vào"}
+var nestingWordSet = map[string]struct{}{
+	"trong": {},
+	"thuoc": {},
+	"cua":   {},
+	"vao":   {},
+}
 
 func covers(outer, inner string) bool {
 	of, ot, _ := strings.Cut(outer, "/")
@@ -291,11 +296,15 @@ func adjacent(raw string, a, b contracts.Span) bool {
 	if b.Start < a.Start {
 		a, b = b, a
 	}
-	if a.End > b.Start || b.Start > len(raw) {
+	if a.End < 0 || a.End > b.Start || b.Start > len(raw) {
 		return false
 	}
 	gap := strings.TrimSpace(raw[a.End:b.Start])
-	return gap == "" || slices.ContainsFunc(nestingWords, func(w string) bool { return normalization.Fold(gap) == normalization.Fold(w) })
+	if gap == "" {
+		return true
+	}
+	_, ok := nestingWordSet[normalization.Fold(gap)]
+	return ok
 }
 
 func hasType(types []string, t string) bool {

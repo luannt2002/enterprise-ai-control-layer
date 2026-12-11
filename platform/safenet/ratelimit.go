@@ -11,11 +11,13 @@ type fixedBucket struct {
 }
 
 type FixedWindowCounter struct {
-	mu      sync.Mutex
-	window  time.Duration
-	sweepAt int
-	now     func() time.Time
-	buckets map[string]fixedBucket
+	mu        sync.Mutex
+	window    time.Duration
+	sweepAt   int
+	maxKeys   int
+	lastSweep time.Time
+	now       func() time.Time
+	buckets   map[string]fixedBucket
 }
 
 func NewFixedWindowCounter(window time.Duration, sweepAt int) *FixedWindowCounter {
@@ -28,6 +30,7 @@ func NewFixedWindowCounter(window time.Duration, sweepAt int) *FixedWindowCounte
 	return &FixedWindowCounter{
 		window:  window,
 		sweepAt: sweepAt,
+		maxKeys: sweepAt * 4,
 		now:     time.Now,
 		buckets: make(map[string]fixedBucket),
 	}
@@ -37,7 +40,8 @@ func (c *FixedWindowCounter) Hit(key string, limit int) (allowed bool, count int
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := c.now()
-	if len(c.buckets) >= c.sweepAt {
+	if len(c.buckets) >= c.sweepAt && (c.lastSweep.IsZero() || now.Sub(c.lastSweep) >= c.window/2) {
+		c.lastSweep = now
 		for k, b := range c.buckets {
 			if !now.Before(b.reset) {
 				delete(c.buckets, k)
@@ -46,6 +50,9 @@ func (c *FixedWindowCounter) Hit(key string, limit int) (allowed bool, count int
 	}
 	b, ok := c.buckets[key]
 	if !ok || !now.Before(b.reset) {
+		if !ok && c.maxKeys > 0 && len(c.buckets) >= c.maxKeys {
+			return false, limit + 1, c.window, 0
+		}
 		if ok && b.count > limit && limit > 0 {
 			prevSuppressed = b.count - limit
 		}
@@ -62,9 +69,9 @@ func (c *FixedWindowCounter) Hit(key string, limit int) (allowed bool, count int
 }
 
 type TwoTierLimiter struct {
-	counter    *FixedWindowCounter
-	globalCap  int
-	perKeyCap  int
+	counter   *FixedWindowCounter
+	globalCap int
+	perKeyCap int
 }
 
 func NewTwoTierLimiter(window time.Duration, globalIPCap, perKeyIPCap int) *TwoTierLimiter {

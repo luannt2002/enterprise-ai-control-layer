@@ -61,6 +61,49 @@ var notNumber = []string{"tỷ lệ", "tỉ lệ", "tỷ trọng", "tỉ trọng
 var measureWords = []string{"độ", "phẩy", "giờ", "phút", "giây", "ngày", "đêm", "tuần", "tháng", "ký", "kí", "lạng", "gam", "mét", "tấn", "tạ", "yến",
 	"lần", "lớp", "mẻ"}
 
+type wordSet struct {
+	exact    map[string]bool
+	folded   map[string]bool
+	toneless map[string]bool
+}
+
+func compileWordSet(items []string) wordSet {
+	s := wordSet{
+		exact:    make(map[string]bool, len(items)),
+		folded:   make(map[string]bool, len(items)),
+		toneless: make(map[string]bool, len(items)),
+	}
+	for _, it := range items {
+		s.exact[it] = true
+		s.folded[normalization.Fold(it)] = true
+		s.toneless[toneless(it)] = true
+	}
+	return s
+}
+
+func (s wordSet) matchesExactOrFolded(w string, allowFold bool) bool {
+	return s.exact[w] || (allowFold && s.folded[w])
+}
+
+func (s wordSet) matchesSpelled(w string, allowFold bool) bool {
+	if s.matchesExactOrFolded(w, allowFold) {
+		return true
+	}
+	if otherMeaning[w] {
+		return false
+	}
+	return s.toneless[toneless(w)] || (normalization.Fold(w) == w && s.folded[w])
+}
+
+var (
+	numberWordSet  = compileWordSet(numberWords)
+	notNumberSet   = compileWordSet(notNumber)
+	measureWordSet = compileWordSet(measureWords)
+	zeroOrFourSet  = compileWordSet([]string{"không", "tư"})
+	fourWordSet    = compileWordSet([]string{"tư"})
+	fourPrefixSet  = compileWordSet([]string{"gấp", "chia", "nhân", "phần", "thứ", "mùng", "mồng"})
+)
+
 func HasNumber(norm *normalization.Engine, text string, now time.Time) bool {
 	return hasNumber(norm, text, now, false)
 }
@@ -112,11 +155,8 @@ func hasNumber(norm *normalization.Engine, text string, now time.Time, perWord b
 	lower := strings.ToLower(raw)
 	plain := normalization.Fold(lower) == lower
 
-	is := func(w, n string) bool {
-		return w == n || (plain || perWord && normalization.Fold(w) == w) && w == normalization.Fold(n)
-	}
-	spelled := func(w, n string) bool {
-		return is(w, n) || !otherMeaning[w] && (toneless(w) == toneless(n) || normalization.Fold(w) == w && w == normalization.Fold(n))
+	allowFold := func(w string) bool {
+		return plain || perWord && normalization.Fold(w) == w
 	}
 	next := func(i int) string {
 		if i+1 < len(words) && strings.TrimSpace(raw[words[i].end:words[i+1].start]) == "" {
@@ -126,22 +166,20 @@ func hasNumber(norm *normalization.Engine, text string, now time.Time, perWord b
 	}
 	measure := func(i int) bool {
 		n := next(i)
-		return n != "" && next(i+1) != "nào" && slices.ContainsFunc(measureWords, func(m string) bool { return is(n, m) })
+		return n != "" && next(i+1) != "nào" && measureWordSet.matchesExactOrFolded(n, allowFold(n))
 	}
 	for i, wd := range words {
 		w := wd.w
-		if n := next(i); n != "" && slices.ContainsFunc(notNumber, func(c string) bool { return spelled(w+" "+n, c) }) {
+		if n := next(i); n != "" && notNumberSet.matchesSpelled(w+" "+n, allowFold(w+" "+n)) {
 			continue
 		}
-		if slices.ContainsFunc(numberWords, func(n string) bool { return spelled(w, n) }) {
+		if numberWordSet.matchesSpelled(w, allowFold(w)) {
 			return true
 		}
-		if (spelled(w, "không") || spelled(w, "tư")) && measure(i) {
+		if zeroOrFourSet.matchesSpelled(w, allowFold(w)) && measure(i) {
 			return true
 		}
-		if spelled(w, "tư") && i > 0 && next(i-1) == w && slices.ContainsFunc([]string{"gấp", "chia", "nhân", "phần", "thứ", "mùng", "mồng"}, func(g string) bool {
-			return is(words[i-1].w, g)
-		}) {
+		if fourWordSet.matchesSpelled(w, allowFold(w)) && i > 0 && next(i-1) == w && fourPrefixSet.matchesExactOrFolded(words[i-1].w, allowFold(words[i-1].w)) {
 			return true
 		}
 	}

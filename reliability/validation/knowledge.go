@@ -51,7 +51,7 @@ func ForbidUnitWords(text string, words []string) []contracts.Violation {
 }
 
 func foldLookalikes(s string) string {
-	return unicodenorm.NFC.String(strings.Map(func(r rune) rune {
+	mapped := strings.Map(func(r rune) rune {
 		switch {
 		case r >= 0xFF01 && r <= 0xFF5E:
 			return r - 0xFEE0
@@ -61,7 +61,11 @@ func foldLookalikes(s string) string {
 			return 'l'
 		}
 		return r
-	}, s))
+	}, s)
+	if unicodenorm.NFC.IsNormalString(mapped) {
+		return mapped
+	}
+	return unicodenorm.NFC.String(mapped)
 }
 
 func isGap(r rune) bool { return r == ' ' || unicode.Is(unicode.Cf, r) }

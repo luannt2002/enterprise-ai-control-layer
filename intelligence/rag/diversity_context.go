@@ -21,6 +21,7 @@ func MMRFilter(chunks []RankedChunk, lambda, simThreshold float64, topK, minKeep
 	}
 	limit := min(topK, len(chunks))
 	selected := make([]RankedChunk, 0, limit)
+	selectedIdx := make([]int, 0, limit)
 	used := make([]bool, len(chunks))
 	trigrams := make([]map[string]struct{}, len(chunks))
 	for i, c := range chunks {
@@ -30,6 +31,7 @@ func MMRFilter(chunks []RankedChunk, lambda, simThreshold float64, topK, minKeep
 	}
 
 	selected = append(selected, chunks[0])
+	selectedIdx = append(selectedIdx, 0)
 	used[0] = true
 
 	for len(selected) < limit {
@@ -42,8 +44,8 @@ func MMRFilter(chunks []RankedChunk, lambda, simThreshold float64, topK, minKeep
 				continue
 			}
 			maxSim := 0.0
-			for _, sel := range selected {
-				sim := chunkSimilarity(chunks[i], sel, trigrams[i], charTrigramsIfEmpty(sel))
+			for j, sel := range selected {
+				sim := chunkSimilarity(chunks[i], sel, trigrams[i], trigrams[selectedIdx[j]])
 				if sim > maxSim {
 					maxSim = sim
 				}
@@ -61,11 +63,13 @@ func MMRFilter(chunks []RankedChunk, lambda, simThreshold float64, topK, minKeep
 		if bestIdx >= 0 {
 			used[bestIdx] = true
 			selected = append(selected, chunks[bestIdx])
+			selectedIdx = append(selectedIdx, bestIdx)
 			continue
 		}
 		if len(selected) < minKeep && fallbackIdx >= 0 {
 			used[fallbackIdx] = true
 			selected = append(selected, chunks[fallbackIdx])
+			selectedIdx = append(selectedIdx, fallbackIdx)
 			continue
 		}
 		break
@@ -204,13 +208,6 @@ func cosineSim32(a, b []float32) float64 {
 		return 0
 	}
 	return dot / (math.Sqrt(na) * math.Sqrt(nb))
-}
-
-func charTrigramsIfEmpty(c RankedChunk) map[string]struct{} {
-	if len(c.Vector) > 0 {
-		return nil
-	}
-	return charTrigrams(c.Content)
 }
 
 func charTrigrams(s string) map[string]struct{} {

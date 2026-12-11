@@ -76,7 +76,11 @@ func (a *Ask) execClarification(ctx context.Context, rc *routeExecContext) error
 func (a *Ask) execStaticTemplate(ctx context.Context, rc *routeExecContext) error {
 	rc.resp.Answer = a.render(rc.plan.Template, rc.vars)
 	a.noteTemplateDraft(ctx, rc.why, "", rc.plan.Template, rc.resp.Answer)
-	rc.resp.Verdict = contracts.Verdict{Pass: true, Action: contracts.ActionAccept}
+	action := contracts.ActionAccept
+	if rc.plan.Route == contracts.RouteHumanEscalation {
+		action = contracts.ActionEscalate
+	}
+	rc.resp.Verdict = contracts.Verdict{Pass: true, Action: action}
 	return nil
 }
 

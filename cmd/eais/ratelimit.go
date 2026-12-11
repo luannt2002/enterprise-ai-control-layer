@@ -76,9 +76,17 @@ func (l *slidingRateLimiter) Allow(key string) (bool, time.Duration) {
 			}
 		}
 		if len(l.buckets) >= l.maxKeys {
-			for k := range l.buckets {
-				delete(l.buckets, k)
-				break
+			var oldestKey string
+			var oldestAt time.Time
+			for k, v := range l.buckets {
+				t := v[len(v)-1]
+				if oldestKey == "" || t.Before(oldestAt) {
+					oldestKey = k
+					oldestAt = t
+				}
+			}
+			if oldestKey != "" {
+				delete(l.buckets, oldestKey)
 			}
 		}
 	}

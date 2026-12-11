@@ -55,7 +55,7 @@ func TestAuthEdgeCasesCredentialsJWTSessionAndRouter(t *testing.T) {
 		t.Error("empty secret should fail NewHS256Signer")
 	}
 	now := time.Date(2026, 10, 20, 10, 0, 0, 0, time.UTC)
-	signer, err := NewHS256Signer([]byte("secret-key"), "eais", func() time.Time { return now })
+	signer, err := NewHS256Signer([]byte("secret-key-with-at-least-32bytes"), "eais", func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}

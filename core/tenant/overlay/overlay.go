@@ -6,9 +6,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"maps"
+	"math"
 	"regexp"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -17,6 +18,8 @@ var (
 	ErrVersionConflict = errors.New("overlay: stale base version")
 	ErrVersionNotFound = errors.New("overlay: version not found")
 	ErrNoDraft         = errors.New("overlay: no active draft")
+	ErrInvalidTenant   = errors.New("overlay: tenant_id is required")
+	ErrInvalidBundle   = errors.New("overlay: invalid config bundle")
 )
 
 type ConfigBundle struct {
@@ -33,9 +36,50 @@ func (b ConfigBundle) Clone() ConfigBundle {
 		out.Temperature = &v
 	}
 	if b.Extra != nil {
-		out.Extra = maps.Clone(b.Extra)
+		out.Extra = deepCloneMap(b.Extra)
 	}
 	return out
+}
+
+func deepCloneMap(m map[string]any) map[string]any {
+	out := make(map[string]any, len(m))
+	for k, v := range m {
+		out[k] = deepCloneAny(v)
+	}
+	return out
+}
+
+func deepCloneAny(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		return deepCloneMap(x)
+	case []any:
+		cp := make([]any, len(x))
+		for i, item := range x {
+			cp[i] = deepCloneAny(item)
+		}
+		return cp
+	default:
+		return v
+	}
+}
+
+func (b ConfigBundle) Validate() error {
+	if b.Temperature != nil {
+		t := *b.Temperature
+		if math.IsNaN(t) || math.IsInf(t, 0) || t < 0 {
+			return ErrInvalidBundle
+		}
+	}
+	if b.MaxTokens < 0 {
+		return ErrInvalidBundle
+	}
+	if b.Extra != nil {
+		if _, err := json.Marshal(b.Extra); err != nil {
+			return ErrInvalidBundle
+		}
+	}
+	return nil
 }
 
 func (b ConfigBundle) Digest() string {
@@ -114,8 +158,8 @@ func FromContext(ctx context.Context) (ContextOverlay, bool) {
 }
 
 var (
-	hexTestSenderRe  = regexp.MustCompile(`^[0-9a-f]{32}$`)
-	allDigitsRe      = regexp.MustCompile(`^[0-9]+$`)
+	hexTestSenderRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	allDigitsRe     = regexp.MustCompile(`^[0-9]+$`)
 )
 
 func IsTestSenderID(senderID string) bool {
@@ -153,6 +197,12 @@ func NewVersionStore() *VersionStore {
 }
 
 func (s *VersionStore) SaveDraft(tenantID string, baseVersion int, bundle ConfigBundle) (Draft, error) {
+	if strings.TrimSpace(tenantID) == "" {
+		return Draft{}, ErrInvalidTenant
+	}
+	if err := bundle.Validate(); err != nil {
+		return Draft{}, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cur := len(s.versions[tenantID])
@@ -161,7 +211,9 @@ func (s *VersionStore) SaveDraft(tenantID string, baseVersion int, bundle Config
 	}
 	d := Draft{BaseVersion: baseVersion, Bundle: bundle.Clone(), UpdatedAt: time.Now().UTC()}
 	s.drafts[tenantID] = &d
-	return d, nil
+	ret := d
+	ret.Bundle = d.Bundle.Clone()
+	return ret, nil
 }
 
 func (s *VersionStore) PublishDraft(tenantID string, expectedBase int) (VersionSnapshot, error) {
@@ -183,7 +235,9 @@ func (s *VersionStore) PublishDraft(tenantID string, expectedBase int) (VersionS
 	}
 	s.versions[tenantID] = append(s.versions[tenantID], snap)
 	delete(s.drafts, tenantID)
-	return snap, nil
+	ret := snap
+	ret.Bundle = snap.Bundle.Clone()
+	return ret, nil
 }
 
 func (s *VersionStore) Rollback(tenantID string, targetVersion int) (VersionSnapshot, error) {
@@ -201,7 +255,9 @@ func (s *VersionStore) Rollback(tenantID string, targetVersion int) (VersionSnap
 		CreatedAt: time.Now().UTC(),
 	}
 	s.versions[tenantID] = append(list, snap)
-	return snap, nil
+	ret := snap
+	ret.Bundle = snap.Bundle.Clone()
+	return ret, nil
 }
 
 func (s *VersionStore) Current(tenantID string) (VersionSnapshot, bool) {

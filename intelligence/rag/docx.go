@@ -120,6 +120,8 @@ func extractDOCXParts(zr *zip.Reader, prefix string) []string {
 	return out
 }
 
+const maxDOCXEntryBytes = 32 << 20
+
 func readZipEntry(zr *zip.Reader, name string) ([]byte, error) {
 	for _, f := range zr.File {
 		if f.Name != name {
@@ -130,7 +132,14 @@ func readZipEntry(zr *zip.Reader, name string) ([]byte, error) {
 			return nil, fmt.Errorf("docx: open %s: %w", name, err)
 		}
 		defer rc.Close()
-		return io.ReadAll(rc)
+		data, err := io.ReadAll(io.LimitReader(rc, maxDOCXEntryBytes+1))
+		if err != nil {
+			return nil, fmt.Errorf("docx: read %s: %w", name, err)
+		}
+		if len(data) > maxDOCXEntryBytes {
+			return nil, fmt.Errorf("docx: %s exceeds %d byte limit", name, maxDOCXEntryBytes)
+		}
+		return data, nil
 	}
 	return nil, fmt.Errorf("docx: missing %s", name)
 }

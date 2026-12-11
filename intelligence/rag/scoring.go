@@ -199,6 +199,9 @@ func (ix *MemoryIndex) retrieveUncached(ctx context.Context, pr contracts.Princi
 		}
 	}
 	hits = kept
+	if k <= 0 {
+		return []contracts.Evidence{}, nil
+	}
 	if len(hits) > k {
 		rep.Beyond, hits = len(hits)-k, hits[:k]
 	}
@@ -245,7 +248,7 @@ func (ix *MemoryIndex) lexicalScore(c *chunk, q []string, df map[string]int, see
 func idfScore(c *chunk, q []string, df map[string]int, seen int) float64 {
 	s := 0.0
 	for _, t := range q {
-		if c.terms[t] > 0 {
+		if c.terms[t] > 0 && df[t] > 0 {
 			s += math.Log(1 + float64(seen)/float64(df[t]))
 		}
 	}

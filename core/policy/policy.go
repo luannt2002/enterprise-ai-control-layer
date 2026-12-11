@@ -21,8 +21,8 @@ func (s ScopeKind) Valid() bool {
 }
 
 type RoleDef struct {
-	Capabilities []string `yaml:"capabilities"`
-	Scope        string   `yaml:"scope"`
+	Capabilities []string  `yaml:"capabilities"`
+	Scope        ScopeKind `yaml:"scope"`
 }
 
 type Policy struct {
@@ -38,7 +38,7 @@ func (p *Policy) Compile() {
 	p.capIndex = make(map[string]map[string]struct{}, len(p.Roles))
 	p.allRoles = make(map[string]struct{}, len(p.Roles))
 	for name, rd := range p.Roles {
-		if ScopeKind(rd.Scope) == ScopeAll {
+		if rd.Scope == ScopeAll {
 			p.allRoles[name] = struct{}{}
 		}
 		caps := make(map[string]struct{}, len(rd.Capabilities))
@@ -65,7 +65,7 @@ func (p *Policy) SetRole(name string, def RoleDef) {
 		p.capIndex[name] = caps
 	}
 	if p.allRoles != nil {
-		if ScopeKind(def.Scope) == ScopeAll {
+		if def.Scope == ScopeAll {
 			p.allRoles[name] = struct{}{}
 		} else {
 			delete(p.allRoles, name)
@@ -82,7 +82,7 @@ func (p Policy) Validate() error {
 		if strings.TrimSpace(name) == "" {
 			errs = append(errs, "policy có tên vai rỗng")
 		}
-		if !ScopeKind(r.Scope).Valid() {
+		if !r.Scope.Valid() {
 			errs = append(errs, fmt.Sprintf("vai %s: scope phải là %s hoặc %s, đang là %q", name, ScopeAll, ScopeAttribute, r.Scope))
 		}
 		for _, cap := range r.Capabilities {
@@ -110,7 +110,7 @@ func (p Policy) roleHasAllScope(role string) bool {
 		_, ok := p.allRoles[role]
 		return ok
 	}
-	return ScopeKind(p.Roles[role].Scope) == ScopeAll
+	return p.Roles[role].Scope == ScopeAll
 }
 
 func (p Policy) Allows(pr contracts.Principal, capability string) bool {
@@ -143,6 +143,9 @@ func (p Policy) Holding(pr contracts.Principal, capability string) contracts.Pri
 }
 
 func (p Policy) InScope(pr contracts.Principal, lineage []string) bool {
+	if len(pr.Roles) == 0 {
+		return false
+	}
 	for _, role := range pr.Roles {
 		if p.roleHasAllScope(role) {
 			return true

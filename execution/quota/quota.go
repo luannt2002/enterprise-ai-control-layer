@@ -8,11 +8,11 @@ import (
 )
 
 type ConsumeDecision struct {
-	Allowed       bool
-	Used          int64
-	Quota         int64
+	Allowed        bool
+	Used           int64
+	Quota          int64
 	OverageCharged int64
-	RemainingWall int64
+	RemainingWall  int64
 }
 
 type QuotaConfig struct {
@@ -90,12 +90,18 @@ func (m *Meter) Consume(tenantID, period string, amount int64, cfg QuotaConfig) 
 	}
 }
 
+type coalesceWaiter struct {
+	ch        chan CoalesceResult
+	cancelled bool
+}
+
 type coalesceSlot struct {
-	seq      int64
+	seq      int
 	messages []string
 	started  time.Time
 	timer    *time.Timer
-	waiters  []chan CoalesceResult
+	waiters  []*coalesceWaiter
+	flushed  bool
 }
 
 type CoalesceResult struct {
@@ -122,17 +128,17 @@ func NewMessageCoalescer(delay time.Duration) *MessageCoalescer {
 }
 
 func (c *MessageCoalescer) Submit(ctx context.Context, key, message string) (CoalesceResult, error) {
-	ch := make(chan CoalesceResult, 1)
+	w := &coalesceWaiter{ch: make(chan CoalesceResult, 1)}
 	c.mu.Lock()
 	slot, ok := c.slots[key]
 	now := time.Now()
-	if !ok {
+	if !ok || slot.flushed {
 		slot = &coalesceSlot{started: now}
 		c.slots[key] = slot
 	}
 	slot.seq++
 	slot.messages = append(slot.messages, strings.TrimSpace(message))
-	slot.waiters = append(slot.waiters, ch)
+	slot.waiters = append(slot.waiters, w)
 	if slot.timer != nil {
 		slot.timer.Stop()
 	}
@@ -148,27 +154,40 @@ func (c *MessageCoalescer) Submit(ctx context.Context, key, message string) (Coa
 	c.mu.Unlock()
 
 	select {
-	case res := <-ch:
+	case res := <-w.ch:
 		return res, nil
 	case <-ctx.Done():
+		c.mu.Lock()
+		w.cancelled = true
+		c.mu.Unlock()
 		return CoalesceResult{}, ctx.Err()
 	}
 }
 
 func (c *MessageCoalescer) flush(key string, slot *coalesceSlot) {
 	c.mu.Lock()
+	if slot.flushed {
+		c.mu.Unlock()
+		return
+	}
+	slot.flushed = true
 	if c.slots[key] == slot {
 		delete(c.slots, key)
 	}
-	waiters := slot.waiters
+	live := make([]chan CoalesceResult, 0, len(slot.waiters))
+	for _, w := range slot.waiters {
+		if !w.cancelled {
+			live = append(live, w.ch)
+		}
+	}
 	merged := DedupeJoin(slot.messages)
 	c.mu.Unlock()
 
-	for i, w := range waiters {
-		if i == len(waiters)-1 {
-			w <- CoalesceResult{Coalesced: false, Merged: merged}
+	for i, ch := range live {
+		if i == len(live)-1 {
+			ch <- CoalesceResult{Coalesced: false, Merged: merged}
 		} else {
-			w <- CoalesceResult{Coalesced: true}
+			ch <- CoalesceResult{Coalesced: true}
 		}
 	}
 }

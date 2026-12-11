@@ -56,7 +56,7 @@ func TestEnterpriseAll6PhasesOfflinePG(t *testing.T) {
 		}
 	}
 
-	signer, _ := auth.NewHS256Signer([]byte("workgpt-offline-6phase-key"), "workgpt-sso", nil)
+	signer, _ := auth.NewHS256Signer([]byte("workgpt-offline-6phase-key-32byt"), "workgpt-sso", nil)
 	sso, _ := auth.NewDirectorySSOProvider(signer, st, st, nil)
 	jwtAuth := auth.NewJWTAuthenticator(signer, st)
 

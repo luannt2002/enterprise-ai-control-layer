@@ -79,7 +79,7 @@ func (g *DLPGuard) Scrub(text string) (string, bool) {
 	}
 	out := text
 	for _, r := range g.rules {
-		out = r.re.ReplaceAllString(out, r.replacement)
+		out = r.re.ReplaceAllLiteralString(out, r.replacement)
 	}
 	return out, out != text
 }

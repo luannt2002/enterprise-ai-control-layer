@@ -31,7 +31,12 @@ func finalizeQueryResult(res *Result, def MetricDef, q MetricQuery, totalRat *bi
 }
 
 func aggregate(def MetricDef, fs []Fact) (value string, ids []string, approx bool, err error) {
-	sort.Slice(fs, func(i, j int) bool { return fs[i].Source.ObservedAt.Before(fs[j].Source.ObservedAt) })
+	sort.Slice(fs, func(i, j int) bool {
+		if !fs[i].Source.ObservedAt.Equal(fs[j].Source.ObservedAt) {
+			return fs[i].Source.ObservedAt.Before(fs[j].Source.ObservedAt)
+		}
+		return fs[i].ID < fs[j].ID
+	})
 	ids = make([]string, 0, len(fs))
 	sum := new(big.Rat)
 	var lastVal string
@@ -118,12 +123,21 @@ func (c *Catalog) combine(ctx context.Context, store Store, id, label, opName, l
 	if err != nil {
 		return Result{}, err
 	}
+	usedSrc := make([]string, 0, len(left.UsedSources)+len(right.UsedSources))
+	seenSrc := make(map[string]struct{}, len(left.UsedSources)+len(right.UsedSources))
+	for _, s := range append(slices.Clone(left.UsedSources), right.UsedSources...) {
+		if _, ok := seenSrc[s]; !ok {
+			seenSrc[s] = struct{}{}
+			usedSrc = append(usedSrc, s)
+		}
+	}
 	res := Result{
 		Metric:      id,
 		Approx:      left.Approx || right.Approx,
 		NeedsReview: left.NeedsReview || right.NeedsReview,
 		Evidence:    append(slices.Clone(left.Evidence), right.Evidence...),
 		Conflicts:   append(slices.Clone(left.Conflicts), right.Conflicts...),
+		UsedSources: usedSrc,
 	}
 	if res.NeedsReview || left.Total == nil || right.Total == nil || !slices.Equal(subjects(left.Evidence), subjects(right.Evidence)) {
 		return res, nil
@@ -169,12 +183,14 @@ func (m MemoryStore) Facts(_ context.Context, metric string, entityIDs []string,
 	for _, id := range entityIDs {
 		allowed[id] = true
 	}
+	fromDay, toDay := from.Format(time.DateOnly), to.Format(time.DateOnly)
 	var out []Fact
 	for _, f := range m {
 		if f.Metric != metric || (len(allowed) > 0 && !allowed[f.EntityID]) {
 			continue
 		}
-		if f.OccurredOn.Before(from) || f.OccurredOn.After(to) {
+		day := f.OccurredOn.Format(time.DateOnly)
+		if day < fromDay || day > toDay {
 			continue
 		}
 		out = append(out, f)

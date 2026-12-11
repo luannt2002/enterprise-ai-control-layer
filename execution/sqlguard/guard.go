@@ -47,7 +47,7 @@ var (
 	rawPlaceholderRe  = regexp.MustCompile(`\$\d+\b`)
 	lockingRe         = regexp.MustCompile(`(?i)\bfor\s+(?:no\s+key\s+)?(?:update|share)\b`)
 	unicodeIdentRe    = regexp.MustCompile(`(?i)\bU&"`)
-	tableRefRe        = regexp.MustCompile(`(?i)\b(?:from|join)\s+([a-z_][a-z0-9_."]*)(?:\s*,\s*([a-z_][a-z0-9_."]*))?`)
+	tableRefRe        = regexp.MustCompile(`(?i)\b(?:from|join)\s+((?:"?[a-z_][a-z0-9_."]*"?)(?:\s*(?:as\s+)?[a-z_][a-z0-9_]*)?(?:\s*,\s*(?:"?[a-z_][a-z0-9_."]*"?)(?:\s*(?:as\s+)?[a-z_][a-z0-9_]*)?)*)`)
 	sensitiveColRe    = regexp.MustCompile(`(?i)(?:^|_)(?:password|passwd|pwd|secret|api_key|apikey|access_token|refresh_token|auth_token|private_key|salt|hash|cookie|session_id|credit_card|cvv|ssn|cccd|key_enc)(?:$|_)`)
 	safeColAllowlist  = map[string]struct{}{"status_cookie": {}, "total_tokens": {}, "used_tokens": {}}
 	forbiddenKeywords = map[string]struct{}{
@@ -95,6 +95,9 @@ func Prepare(rawSQL string, opts Options) (PreparedQuery, error) {
 	}
 	if unicodeIdentRe.MatchString(trimmed) {
 		return PreparedQuery{}, ErrSensitiveColumn
+	}
+	if strings.ContainsAny(trimmed, "\uE000\uE001") {
+		return PreparedQuery{}, ErrInvalidParamCtx
 	}
 
 	var exprs []string

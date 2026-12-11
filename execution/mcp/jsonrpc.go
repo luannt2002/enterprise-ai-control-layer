@@ -40,11 +40,14 @@ func (a *Adapter) HandleJSONRPC(ctx context.Context, pr contracts.Principal, raw
 	if len(id) == 0 {
 		id = json.RawMessage("null")
 	}
+	if req.JSONRPC != "2.0" {
+		return marshalRPC(rpcResponse{JSONRPC: "2.0", ID: id, Error: &rpcError{Code: -32600, Message: "invalid jsonrpc version"}}), true
+	}
 	method := strings.TrimSpace(req.Method)
 	if method == "" {
 		return marshalRPC(rpcResponse{JSONRPC: "2.0", ID: id, Error: &rpcError{Code: -32600, Message: "missing method"}}), true
 	}
-	if method == "notifications/initialized" && len(req.ID) == 0 {
+	if strings.HasPrefix(method, "notifications/") && len(req.ID) == 0 {
 		return nil, false
 	}
 
@@ -62,6 +65,9 @@ func (a *Adapter) HandleJSONRPC(ctx context.Context, pr contracts.Principal, raw
 			},
 		}), true
 	case "tools/list":
+		if err := pr.Validate(); err != nil {
+			return marshalRPC(rpcResponse{JSONRPC: "2.0", ID: id, Error: &rpcError{Code: -32001, Message: "unauthorized"}}), true
+		}
 		return marshalRPC(rpcResponse{
 			JSONRPC: "2.0",
 			ID:      id,

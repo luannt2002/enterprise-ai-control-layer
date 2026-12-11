@@ -60,11 +60,15 @@ func Mul(a, b string) (string, error) {
 }
 
 func Quo(a, b string) (string, error) {
-	y, ok := Parse(b)
-	if ok && y.Sign() == 0 {
+	x, ok1 := Parse(a)
+	y, ok2 := Parse(b)
+	if !ok1 || !ok2 {
+		return "", fmt.Errorf("số không hợp lệ: %q, %q", a, b)
+	}
+	if y.Sign() == 0 {
 		return "", fmt.Errorf("chia cho 0")
 	}
-	return binary(a, b, func(x, y *big.Rat) *big.Rat { return new(big.Rat).Quo(x, y) })
+	return Format(new(big.Rat).Quo(x, y)), nil
 }
 
 func Cmp(a, b string) (int, error) {

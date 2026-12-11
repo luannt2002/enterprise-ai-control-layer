@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 func (c *lexiconCompiler) compileNounsAndMarkers(lex Lexicon) {
@@ -115,14 +116,14 @@ func (c *lexiconCompiler) compileCodes(codes []CodeDef) {
 
 func (c *lexiconCompiler) finalizeIndexes() {
 	e := c.e
-	byLen := func(a, b string) bool { return len([]rune(a)) > len([]rune(b)) }
+	byLen := func(a, b string) bool { return utf8.RuneCountInString(a) > utf8.RuneCountInString(b) }
 	sort.SliceStable(e.units, func(i, j int) bool { return byLen(e.units[i].alias, e.units[j].alias) })
 	sort.SliceStable(e.mults, func(i, j int) bool { return byLen(e.mults[i].alias, e.mults[j].alias) })
 
 	e.allMults = make([]multAlias, 0, len(e.mults)+len(builtinMultipliers))
 	e.allMults = append(e.allMults, e.mults...)
 	e.allMults = append(e.allMults, builtinMultipliers...)
-	sort.SliceStable(e.allMults, func(i, j int) bool { return len(e.allMults[i].alias) > len(e.allMults[j].alias) })
+	sort.SliceStable(e.allMults, func(i, j int) bool { return byLen(e.allMults[i].alias, e.allMults[j].alias) })
 
 	sort.SliceStable(e.terms, func(i, j int) bool { return byLen(e.terms[i].alias, e.terms[j].alias) })
 	sort.SliceStable(e.approx, func(i, j int) bool { return byLen(e.approx[i], e.approx[j]) })

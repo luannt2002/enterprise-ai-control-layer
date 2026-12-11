@@ -9,8 +9,8 @@ import (
 )
 
 var (
-	ErrGraphInvalid   = errors.New("workflow: invalid graph")
-	ErrUnknownKind    = errors.New("workflow: no executor registered for node kind")
+	ErrGraphInvalid = errors.New("workflow: invalid graph")
+	ErrUnknownKind  = errors.New("workflow: no executor registered for node kind")
 )
 
 type NodeStatus string
@@ -137,6 +137,9 @@ func (r *Runner) Execute(ctx context.Context, g Graph, initial map[string]any) (
 	stopped := false
 
 	for _, n := range order {
+		if err := ctx.Err(); err != nil {
+			return RunResult{Data: data, Steps: steps}, err
+		}
 		if stopped {
 			steps = append(steps, StepRecord{NodeID: n.ID, Kind: n.Kind, Status: StatusNotStarted})
 			continue

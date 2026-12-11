@@ -20,7 +20,8 @@ func NewMemoryIndex(tenant string, docs []Document) *MemoryIndex {
 		sections:  &lazySections{},
 	}
 	for i := range docs {
-		d := &docs[i]
+		docCopy := docs[i]
+		d := &docCopy
 		if d.Tenant != tenant {
 			continue
 		}

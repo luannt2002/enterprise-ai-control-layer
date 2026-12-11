@@ -3,6 +3,7 @@ package ingestion
 import (
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 	"github.com/luannt2002/enterprise-ai-control-layer/data/normalization"
@@ -75,8 +76,8 @@ func foldMarkers(markers []string) []string {
 	return out
 }
 
-func isWordChar(b byte) bool {
-	return unicode.IsLetter(rune(b)) || unicode.IsDigit(rune(b))
+func isWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r)
 }
 
 func matchMarkerWithBoundary(foldedText string, markers []string) string {
@@ -89,8 +90,16 @@ func matchMarkerWithBoundary(foldedText string, markers []string) string {
 			}
 			pos := offset + idx
 			end := pos + len(m)
-			beforeOK := pos == 0 || !isWordChar(foldedText[pos-1])
-			afterOK := end == len(foldedText) || !isWordChar(foldedText[end])
+			beforeOK := true
+			if pos > 0 {
+				r, _ := utf8.DecodeLastRuneInString(foldedText[:pos])
+				beforeOK = !isWordRune(r)
+			}
+			afterOK := true
+			if end < len(foldedText) {
+				r, _ := utf8.DecodeRuneInString(foldedText[end:])
+				afterOK = !isWordRune(r)
+			}
 			if beforeOK && afterOK && !hasNegationBefore(foldedText[:pos]) {
 				return m
 			}
@@ -109,7 +118,11 @@ func hasNegationBefore(prefix string) bool {
 	for _, neg := range negationPrefixes {
 		if strings.HasSuffix(trimmedWithSpace, neg) {
 			start := len(trimmedWithSpace) - len(neg)
-			if start == 0 || !isWordChar(trimmedWithSpace[start-1]) {
+			if start == 0 {
+				return true
+			}
+			r, _ := utf8.DecodeLastRuneInString(trimmedWithSpace[:start])
+			if !isWordRune(r) {
 				return true
 			}
 		}

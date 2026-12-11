@@ -31,7 +31,7 @@ func NewDecider(c ServiceConfig) (*Decide, error) {
 	if err != nil {
 		return nil, err
 	}
-	client := &http.Client{Timeout: decideTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := defaultEgressClient(decideTimeout)
 	return &Decide{caller: caller{Provider: c.Provider, MaxRetries: c.MaxRetries, Client: client}, URL: url, APIKey: c.APIKey, Model: c.Model}, nil
 }
 

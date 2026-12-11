@@ -113,7 +113,7 @@ func TestFullAccessTheoPolicy(t *testing.T) {
 		t.Error("nhiều vai: có director thì toàn quyền; không vai thì không")
 	}
 	pol := func(roles map[string]policy.RoleDef) policy.Policy { return policy.Policy{Roles: roles} }
-	all := func(scope string, caps ...string) policy.RoleDef {
+	all := func(scope policy.ScopeKind, caps ...string) policy.RoleDef {
 		return policy.RoleDef{Capabilities: caps, Scope: scope}
 	}
 	for name, c := range map[string]struct {

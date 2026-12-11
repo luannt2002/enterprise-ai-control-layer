@@ -79,7 +79,7 @@ func (a *Ask) sameLead(ctx context.Context, tr *traces.Trace, now time.Time, pr 
 		}
 		asOf, _ := knowledgeAsOf(in, now, askedText(ctx))
 		qin := a.expandAbbr(in, now)
-		kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: asOf, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(qin)})
+		kctx := contracts.WithKnowledgeQuery(ctx, contracts.KnowledgeQuery{AsOf: asOf, InScope: a.RT.Policy.InScope, Topic: KnowledgeTopic(qin), EpochSignature: a.RT.PackVersion})
 		ev, err := traces.Measure(tr, "retrieve", func() ([]contracts.Evidence, error) {
 			return a.Deps.Knowledge.Retrieve(kctx, pr, qin.Raw, knowledgeK)
 		})

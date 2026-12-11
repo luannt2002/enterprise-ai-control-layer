@@ -50,8 +50,16 @@ func (s *MemorySessionStore) Save(_ context.Context, sess Session) error {
 	if err := sess.Principal.Validate(); err != nil {
 		return err
 	}
+	now := s.now()
 	sess.Principal = sess.Principal.Clone()
 	s.mu.Lock()
+	if len(s.sessions) >= 1024 {
+		for id, existing := range s.sessions {
+			if !existing.IsActive(now) {
+				delete(s.sessions, id)
+			}
+		}
+	}
 	s.sessions[sess.ID] = sess
 	s.mu.Unlock()
 	return nil

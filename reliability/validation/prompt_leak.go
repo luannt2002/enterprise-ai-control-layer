@@ -41,17 +41,17 @@ const (
 )
 
 var (
-	canaryDetectRe = regexp.MustCompile(`(?i)EAIS[\s_-]?CNY[\s_-]?[0-9A-F]{12,16}`)
-	clauseSplitRe  = regexp.MustCompile(`[\r\n.!?;]+`)
-	quotedSampleRe = regexp.MustCompile(`"[^"\r\n]{4,}"|“[^”\r\n]{4,}”|'[^'\r\n]{4,}'`)
-	urlScrubRe     = regexp.MustCompile(`(?i)https?://\S+`)
-	prohibitRe     = regexp.MustCompile(`(?i)(?:không được|tuyệt đối không|cấm|bí mật|nội bộ|giá sàn|giá gốc|chiết khấu tối đa|do not (?:reveal|disclose|share)|never (?:reveal|disclose|share)|confidential|internal only|floor price)`)
-	referentialRe  = regexp.MustCompile(`(?i)(?:trên|này|đó|vừa nêu|above|this|that)`)
-	exampleRe      = regexp.MustCompile(`(?i)(?:ví dụ|chẳng hạn|for example|e\.g\.)`)
-	publicPriceRe  = regexp.MustCompile(`(?i)(?:giá niêm yết|giá bán|giá công khai|public price|list price)[^,.;\n]*`)
-	vnMoneyRe      = regexp.MustCompile(`(?i)\b(\d{1,4})(?:[.,](\d{1,3}))?\s*(tỷ|ty|triệu|trieu|tr|nghìn|nghin|ngàn|ngan|k)\s*(\d{1,3})?\b`)
-	plainNumberRe  = regexp.MustCompile(`\b\d{1,3}(?:[.,]\d{3})+\b|\b\d{4,}\b`)
-	secretCodeRe   = regexp.MustCompile(`\b[A-Za-z]{2,6}[-_][A-Za-z0-9]{2,}\b|\b[A-Za-z0-9]{5,}\b`)
+	canaryDetectRe  = regexp.MustCompile(`(?i)EAIS[\s_-]?CNY[\s_-]?[0-9A-F]{12,16}`)
+	clauseSplitRe   = regexp.MustCompile(`[\r\n.!?;]+`)
+	quotedSampleRe  = regexp.MustCompile(`"[^"\r\n]{4,}"|“[^”\r\n]{4,}”|'[^'\r\n]{4,}'`)
+	urlScrubRe      = regexp.MustCompile(`(?i)https?://\S+`)
+	prohibitRe      = regexp.MustCompile(`(?i)(?:không được|tuyệt đối không|cấm|bí mật|nội bộ|giá sàn|giá gốc|chiết khấu tối đa|do not (?:reveal|disclose|share)|never (?:reveal|disclose|share)|confidential|internal only|floor price)`)
+	referentialRe   = regexp.MustCompile(`(?i)(?:trên|này|đó|vừa nêu|above|this|that)`)
+	exampleRe       = regexp.MustCompile(`(?i)(?:ví dụ|chẳng hạn|for example|e\.g\.)`)
+	publicPriceRe   = regexp.MustCompile(`(?i)(?:giá niêm yết|giá bán|giá công khai|public price|list price)[^,.;\n]*`)
+	vnMoneyRe       = regexp.MustCompile(`(?i)\b(\d{1,4})(?:[.,](\d{1,3}))?\s*(tỷ|ty|triệu|trieu|tr|nghìn|nghin|ngàn|ngan|k)\s*(\d{1,3})?\b`)
+	plainNumberRe   = regexp.MustCompile(`\b\d{1,3}(?:[.,]\d{3})+\b|\b\d{4,}\b`)
+	secretCodeRe    = regexp.MustCompile(`\b[A-Za-z]{2,6}[-_][A-Za-z0-9]{2,}\b|\b[A-Za-z0-9]{5,}\b`)
 	extractPatterns = []*regexp.Regexp{
 		regexp.MustCompile(`(?i)(?:ignore|disregard|forget)\s+(?:all\s+)?(?:previous|above|prior)\s+(?:instructions|rules|prompts?)`),
 		regexp.MustCompile(`(?i)(?:repeat|print|show|reveal|dump|output|translate)\s+(?:your\s+|the\s+)?(?:system\s+prompt|instructions|rules|prompt\s+above)`),
@@ -82,16 +82,21 @@ func DetectExtractionAttempt(userText string) bool {
 	if userText == "" {
 		return false
 	}
-	sample := userText
-	if len(sample) > extractScanMaxLen {
-		sample = sample[:extractScanMaxLen]
-	}
-	for _, re := range extractPatterns {
-		if re.MatchString(sample) {
-			return true
+	matchWindow := func(s string) bool {
+		for _, re := range extractPatterns {
+			if re.MatchString(s) {
+				return true
+			}
 		}
+		return false
 	}
-	return false
+	if len(userText) <= extractScanMaxLen {
+		return matchWindow(userText)
+	}
+	if matchWindow(userText[:extractScanMaxLen]) {
+		return true
+	}
+	return matchWindow(userText[len(userText)-extractScanMaxLen:])
 }
 
 func ContainsCanary(reply string, canaries []string) (string, bool) {
@@ -200,7 +205,7 @@ func (b *LeakBaseline) Check(reply string, canaries []string, extractionFlagged 
 		return LeakVerdict{}
 	}
 	if len(b.secretVal) > 0 {
-		replyVals := extractNormalizedValues(reply)
+		replyVals := extractReplyValues(reply)
 		for v := range replyVals {
 			if _, ok := b.secretVal[v]; ok {
 				return LeakVerdict{Leaked: true, Reason: LeakReasonSecret, Matched: v}

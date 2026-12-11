@@ -283,7 +283,7 @@ func (a *Ask) answerKnowledge(ctx context.Context, tr *traces.Trace, now time.Ti
 	cited := citations(src, ev)
 	noteCited(why, prefix, ev, cited)
 	resp.Citations = append(resp.Citations, cited...)
-	if !doc {
+	if !doc || len(cited) == 0 {
 		resp.Answer, resp.Outcome = draft.Text, contracts.OutcomeResolved
 		resp.Verdict = contracts.Verdict{Pass: true, Action: contracts.ActionAccept}
 		return nil

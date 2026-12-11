@@ -115,10 +115,12 @@ func (s *Set) onlyMarkers(clause string, markers []string) bool {
 	return !strings.ContainsFunc(string(b), func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) })
 }
 
+var defaultLabelContext = new(normalization.Engine).LabelContext
+
 func (s *Set) hasFigure(in contracts.NormalizedInput, res contracts.Resolution, start, end int) bool {
 	labels := s.opt.Labels
 	if labels == nil {
-		labels = new(normalization.Engine).LabelContext
+		labels = defaultLabelContext
 	}
 	inName := func(sp contracts.Span) bool {
 		return slices.ContainsFunc(res.Entities, func(e contracts.EntityRef) bool { return e.Start <= sp.Start && sp.End <= e.End }) ||

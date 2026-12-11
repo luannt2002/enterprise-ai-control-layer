@@ -134,8 +134,7 @@ func (m *Messages) Generate(ctx context.Context, req Request) (contracts.Draft, 
 	}
 	client := m.Client
 	if client == nil {
-
-		client = &http.Client{Timeout: 600 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		client = defaultEgressClient(600 * time.Second)
 	}
 	var raw []byte
 	for attempt := 1; ; attempt++ {
@@ -182,14 +181,17 @@ func (m *Messages) Generate(ctx context.Context, req Request) (contracts.Draft, 
 		return typedDraft(text.String(), m.Model, usage), nil
 	}
 	var out struct {
-		Answer      string   `json:"answer"`
+		Answer      *string  `json:"answer"`
 		EvidenceIDs []string `json:"evidence_ids"`
 	}
 	if err := json.Unmarshal([]byte(jsonObject(text.String())), &out); err != nil {
-
 		return contracts.Draft{Text: strings.TrimSpace(text.String()), Model: m.Model, Usage: usage}, nil
 	}
-	d := contracts.Draft{Text: strings.TrimSpace(out.Answer), Model: m.Model, Usage: usage}
+	if out.Answer == nil {
+		return contracts.Draft{Text: strings.TrimSpace(text.String()), Model: m.Model, Usage: usage}, nil
+	}
+	ans := strings.TrimSpace(*out.Answer)
+	d := contracts.Draft{Text: ans, Model: m.Model, Usage: usage, Refused: ans == ""}
 	if d.Text != "" {
 		d.Claims = []contracts.Claim{{Text: d.Text, EvidenceIDs: out.EvidenceIDs}}
 	}

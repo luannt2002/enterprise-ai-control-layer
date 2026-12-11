@@ -64,7 +64,12 @@ type Runtime struct {
 	ExclusiveSubjects [][][]string
 }
 
-func (r *Runtime) Now() time.Time { return time.Now().In(r.Location) }
+func (r *Runtime) Now() time.Time {
+	if r == nil || r.Location == nil {
+		return time.Now().UTC()
+	}
+	return time.Now().In(r.Location)
+}
 
 func Load(dir string) (*Runtime, error) {
 	m, loc, problems, err := meta.Read(dir)

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,8 +15,13 @@ import (
 const (
 	defaultSessionTTL    = 8 * time.Hour
 	defaultDelegationTTL = 1 * time.Hour
-	maxDelegationTTL     = 24 * time.Hour
+	maxDelegationTTL     = defaultSessionTTL
 )
+
+var dummyBcryptHash = sync.OnceValue(func() string {
+	h, _ := HashPassword("eais-timing-guard-placeholder")
+	return h
+})
 
 type UserProfile struct {
 	UserID      string                `json:"user_id"`
@@ -164,7 +170,11 @@ func (p *DirectorySSOProvider) Login(ctx context.Context, req SSOLoginRequest) (
 	if err != nil {
 		return SSOLoginResponse{}, contracts.Label(contracts.FaultCode, err)
 	}
-	if !ok || !VerifyPassword(req.Password, entry.PasswordHash) {
+	if !ok {
+		VerifyPassword(req.Password, dummyBcryptHash())
+		return SSOLoginResponse{}, fmt.Errorf("%w: thông tin đăng nhập không hợp lệ", ErrUnauthenticated)
+	}
+	if !VerifyPassword(req.Password, entry.PasswordHash) {
 		return SSOLoginResponse{}, fmt.Errorf("%w: thông tin đăng nhập không hợp lệ", ErrUnauthenticated)
 	}
 

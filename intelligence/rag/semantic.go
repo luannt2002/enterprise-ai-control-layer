@@ -119,7 +119,11 @@ func (ix *MemoryIndex) hybrid(ctx context.Context, pr contracts.Principal, query
 	if err != nil {
 		return nil, err
 	}
-	if ix.Cache != nil && len(qvec) > 0 {
+	cacheKey := ""
+	if ix.Cache != nil {
+		cacheKey = CacheKey(ctx, pr, query, k)
+	}
+	if ix.Cache != nil && cacheKey != "" && len(qvec) > 0 {
 		if cached, rep, ok := ix.Cache.GetSemantic(CacheScope(ctx, pr, k), qvec, 0.96); ok {
 			if dst := report(ctx); dst != nil {
 				*dst = rep
@@ -148,12 +152,12 @@ func (ix *MemoryIndex) hybrid(ctx context.Context, pr contracts.Principal, query
 		return nil, ix.notice(id, kind, pr)
 	}
 	out := ix.selectHybridResults(ctx, sem, query, k, today, gate, pool, vis, serving, df, seen)
-	if ix.Cache != nil && len(qvec) > 0 {
+	if ix.Cache != nil && cacheKey != "" && len(qvec) > 0 {
 		var rep contracts.RetrievalReport
 		if src := report(ctx); src != nil {
 			rep = *src
 		}
-		ix.Cache.PutWithVector(pr.TenantID, CacheKey(ctx, pr, query, k), CacheScope(ctx, pr, k), qvec, out, rep)
+		ix.Cache.PutWithVector(pr.TenantID, cacheKey, CacheScope(ctx, pr, k), qvec, out, rep)
 	}
 	return out, nil
 }

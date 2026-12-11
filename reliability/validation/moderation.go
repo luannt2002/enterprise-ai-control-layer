@@ -42,6 +42,8 @@ func DecideModeration(policy ModerationPolicy, flagged bool, scores map[string]f
 	}
 	topCat := ""
 	topScore := -1.0
+	var blockCat string
+	blockScore := -1.0
 	for cat, score := range scores {
 		normCat := strings.ToLower(strings.TrimSpace(cat))
 		if _, always := policy.AlwaysBlockCategories[normCat]; always && (flagged || score >= 0.05) {
@@ -51,6 +53,14 @@ func DecideModeration(policy ModerationPolicy, flagged bool, scores map[string]f
 			topScore = score
 			topCat = normCat
 		}
+		catThreshold := threshold
+		if custom, ok := policy.CategoryThresholds[normCat]; ok && custom > 0 {
+			catThreshold = custom
+		}
+		if score >= catThreshold && score > blockScore {
+			blockScore = score
+			blockCat = normCat
+		}
 	}
 	if !flagged {
 		return ModerationResult{Action: ModerationAllow, TopCategory: topCat, TopScore: max(topScore, 0)}
@@ -58,12 +68,8 @@ func DecideModeration(policy ModerationPolicy, flagged bool, scores map[string]f
 	if len(scores) == 0 || policy.Strict {
 		return ModerationResult{Action: ModerationBlock, TopCategory: topCat, TopScore: max(topScore, 0)}
 	}
-	catThreshold := threshold
-	if custom, ok := policy.CategoryThresholds[topCat]; ok && custom > 0 {
-		catThreshold = custom
-	}
-	if topScore >= catThreshold {
-		return ModerationResult{Action: ModerationBlock, TopCategory: topCat, TopScore: topScore}
+	if blockCat != "" {
+		return ModerationResult{Action: ModerationBlock, TopCategory: blockCat, TopScore: blockScore}
 	}
 	return ModerationResult{Action: ModerationSoftFlag, TopCategory: topCat, TopScore: max(topScore, 0)}
 }

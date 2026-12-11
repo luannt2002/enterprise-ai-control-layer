@@ -1,8 +1,10 @@
 package ingestion
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -12,7 +14,10 @@ import (
 	"github.com/luannt2002/enterprise-ai-control-layer/core/contracts"
 )
 
-const DefaultPDFTimeout = 30 * time.Second
+const (
+	DefaultPDFTimeout = 30 * time.Second
+	maxPDFOutputBytes = 32 << 20
+)
 
 type TextExtractor interface {
 	PDFText(path string) (string, error)
@@ -36,9 +41,26 @@ func (p PdfToText) PDFTextContext(ctx context.Context, path string) (string, err
 	}
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, "pdftotext", "-layout", "-enc", "UTF-8", path, "-").Output()
+	cmd := exec.CommandContext(cctx, "pdftotext", "-layout", "-enc", "UTF-8", "--", path, "-")
+	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return "", contracts.Label(contracts.Infra("pdftotext"), fmt.Errorf("pdftotext %s: %w", path, err))
+	}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Start(); err != nil {
+		return "", contracts.Label(contracts.Infra("pdftotext"), fmt.Errorf("pdftotext %s: %w", path, err))
+	}
+	out, readErr := io.ReadAll(io.LimitReader(stdout, maxPDFOutputBytes+1))
+	waitErr := cmd.Wait()
+	if readErr != nil {
+		return "", contracts.Label(contracts.Infra("pdftotext"), fmt.Errorf("pdftotext %s: %w", path, readErr))
+	}
+	if int64(len(out)) > maxPDFOutputBytes {
+		return "", contracts.Errorf(contracts.FaultData, fmt.Sprintf("pdftotext %s vượt giới hạn dung lượng đầu ra", path))
+	}
+	if waitErr != nil {
+		return "", contracts.Label(contracts.Infra("pdftotext"), fmt.Errorf("pdftotext %s: %w (%s)", path, waitErr, strings.TrimSpace(stderr.String())))
 	}
 	return string(out), nil
 }
@@ -50,6 +72,9 @@ func (p PdfToText) PDFText(path string) (string, error) {
 var pdfLine = regexp.MustCompile(`^\s*(\d+)\.\s+(.+?)\s*$`)
 
 func readPDFLines(ctx context.Context, path string, f FileSpec, x TextExtractor) ([]map[string]string, error) {
+	if x == nil {
+		return nil, contracts.Errorf(contracts.FaultCode, "thiếu TextExtractor cho nguồn pdf_lines")
+	}
 	if err := checkFileSize(path, f.MaxBytes); err != nil {
 		return nil, err
 	}

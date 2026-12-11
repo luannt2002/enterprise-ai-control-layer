@@ -20,11 +20,25 @@ func dashTail(raw string, labelEnd, start int) bool {
 	return gap == "-" || gap == "–"
 }
 
-var claimConnectors = []string{"-", "–", "—", "/", "đến", "tới", "hay", "hoặc", "hay là", "hoặc là", "và", "chứ không phải", "không phải", "chứ không", "so với", "thay vì"}
+var (
+	bracketSpaceReplacer = strings.NewReplacer("(", " ", ")", " ", "[", " ", "]", " ")
+	claimConnectorSet    = func() map[string]struct{} {
+		raw := []string{"-", "–", "—", "/", "đến", "tới", "hay", "hoặc", "hay là", "hoặc là", "và", "chứ không phải", "không phải", "chứ không", "so với", "thay vì"}
+		m := make(map[string]struct{}, len(raw))
+		for _, c := range raw {
+			m[normalization.Fold(c)] = struct{}{}
+		}
+		return m
+	}()
+)
 
 func claimConnector(gap string) bool {
-	g := normalization.Fold(normalization.CollapseSpaces(strings.NewReplacer("(", " ", ")", " ", "[", " ", "]", " ").Replace(gap)))
-	return g != "" && slices.ContainsFunc(claimConnectors, func(c string) bool { return g == normalization.Fold(c) })
+	g := normalization.Fold(normalization.CollapseSpaces(bracketSpaceReplacer.Replace(gap)))
+	if g == "" {
+		return false
+	}
+	_, ok := claimConnectorSet[g]
+	return ok
 }
 
 var contrastLeads = []string{"hay", "hoặc", "chứ không", "không phải"}

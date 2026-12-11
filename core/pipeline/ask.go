@@ -247,9 +247,16 @@ func (a *Ask) Handle(ctx context.Context, pr contracts.Principal, req contracts.
 	if traces.Sanitize(in.Raw) != in.Raw || traces.Sanitize(req.Text) != req.Text || slices.ContainsFunc(cls.Why.Reasons, func(l string) bool { return traces.Sanitize(l) != l }) {
 		why = why.WithholdQuoted()
 	}
-	if a.Deps.DLP != nil && resp.Answer != "" {
-		if scrubbed, changed := a.Deps.DLP.Scrub(resp.Answer); changed {
-			resp.Answer = scrubbed
+	if a.Deps.DLP != nil {
+		if resp.Answer != "" {
+			if scrubbed, changed := a.Deps.DLP.Scrub(resp.Answer); changed {
+				resp.Answer = scrubbed
+			}
+		}
+		if resp.Clarification != nil && resp.Clarification.Question != "" {
+			if scrubbed, changed := a.Deps.DLP.Scrub(resp.Clarification.Question); changed {
+				resp.Clarification.Question = scrubbed
+			}
 		}
 	}
 	if a.beforeDecision != nil {
@@ -263,7 +270,11 @@ func (a *Ask) Handle(ctx context.Context, pr contracts.Principal, req contracts.
 	var histErr error
 
 	if h := a.Deps.History; h != nil && plan.Route == contracts.RouteRAG {
-		histErr = h.Append(ctx, pr.TenantID, pr.ID, req.ConversationID, Turn{Question: req.Text, Answer: resp.Answer})
+		histQ := req.Text
+		if a.Deps.DLP != nil {
+			histQ, _ = a.Deps.DLP.Scrub(histQ)
+		}
+		histErr = h.Append(ctx, pr.TenantID, pr.ID, req.ConversationID, Turn{Question: histQ, Answer: resp.Answer})
 	}
 	if !a.noWhy {
 		if histErr != nil {

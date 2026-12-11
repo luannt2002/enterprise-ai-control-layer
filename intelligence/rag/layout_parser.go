@@ -8,9 +8,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/luannt2002/enterprise-ai-control-layer/data/ingestion"
 )
 
 const (
@@ -86,13 +89,22 @@ func (p *HTTPLayoutParser) ParseLayout(ctx context.Context, filename string, dat
 }
 
 type TieredParser struct {
-	LocalPDF func(path string) (string, error)
-	Sidecar  LayoutParser
+	LocalPDF      func(path string) (string, error)
+	Sidecar       LayoutParser
+	ExcludeSheets []string
 }
 
 func (p *TieredParser) Parse(ctx context.Context, filename string, data []byte) (string, IngestDryRunReport, error) {
 	title := strings.TrimSuffix(filepath.Base(filename), filepath.Ext(filename))
-	md, localErr := ConvertBytesToMarkdownWithPDF(filename, data, p.LocalPDF)
+	var (
+		md       string
+		localErr error
+	)
+	if strings.EqualFold(filepath.Ext(filename), ".xlsx") && len(p.ExcludeSheets) > 0 {
+		md, localErr = parseXLSXBytesWithExclude(filename, data, p.ExcludeSheets)
+	} else {
+		md, localErr = ConvertBytesToMarkdownWithPDF(filename, data, p.LocalPDF)
+	}
 	if localErr == nil {
 		rep := IngestDryRun(Document{ID: title, Title: title, Body: md})
 		if rep.Status != IngestRed || p.Sidecar == nil {
@@ -112,4 +124,21 @@ func (p *TieredParser) Parse(ctx context.Context, filename string, data []byte) 
 	}
 	rep := IngestDryRun(Document{ID: title, Title: title, Body: sidecarMD})
 	return sidecarMD, rep, nil
+}
+
+func parseXLSXBytesWithExclude(filename string, data []byte, excludeSheets []string) (string, error) {
+	tmp, err := os.CreateTemp("", "eais-xlsx-*"+filepath.Ext(filename))
+	if err != nil {
+		return "", err
+	}
+	tmpPath := tmp.Name()
+	defer os.Remove(tmpPath)
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return "", err
+	}
+	if err := tmp.Close(); err != nil {
+		return "", err
+	}
+	return ingestion.ParseXLSXFile(tmpPath, excludeSheets)
 }

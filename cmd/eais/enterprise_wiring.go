@@ -27,6 +27,7 @@ type EnterpriseRAGConfig struct {
 	CRAGEnabled        bool
 	CRAGConfidentHigh  float64
 	EgressSSRFGuard    bool
+	ExcludeSheets      []string
 }
 
 func LoadEnterpriseRAGConfig(getenv func(string) string) (EnterpriseRAGConfig, error) {
@@ -63,6 +64,13 @@ func LoadEnterpriseRAGConfig(getenv func(string) string) (EnterpriseRAGConfig, e
 		}
 		cfg.CRAGConfidentHigh = v
 	}
+	if raw := strings.TrimSpace(getenv("EAIS_XLSX_EXCLUDE_SHEETS")); raw != "" {
+		for _, part := range strings.Split(raw, ",") {
+			if s := strings.TrimSpace(part); s != "" {
+				cfg.ExcludeSheets = append(cfg.ExcludeSheets, s)
+			}
+		}
+	}
 	return cfg, nil
 }
 
@@ -79,7 +87,7 @@ func BuildTieredParser(cfg EnterpriseRAGConfig, localPDF func(string) (string, e
 			Client:   client,
 		}
 	}
-	return &rag.TieredParser{LocalPDF: localPDF, Sidecar: sidecar}
+	return &rag.TieredParser{LocalPDF: localPDF, Sidecar: sidecar, ExcludeSheets: cfg.ExcludeSheets}
 }
 
 func BuildAutoContextualizer(summarizer rag.TextSummarizer) *rag.AutoContextualizer {

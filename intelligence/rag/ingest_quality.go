@@ -55,7 +55,7 @@ func CleanTabularForEmbedding(markdown string, maxCellLen, maxDelims int) string
 	lines := strings.Split(markdown, "\n")
 	for i, line := range lines {
 		trimmed := strings.TrimSpace(line)
-		if !strings.HasPrefix(trimmed, "|") || !strings.HasSuffix(trimmed, "|") {
+		if len(trimmed) < 2 || !strings.HasPrefix(trimmed, "|") || !strings.HasSuffix(trimmed, "|") {
 			continue
 		}
 		cells := strings.Split(trimmed[1:len(trimmed)-1], "|")

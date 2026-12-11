@@ -29,6 +29,7 @@ const usageText = `eais — ứng dụng EAIS (Enterprise AI Integration Referen
   eais trace diff -tenant T <id1> <id2>        bước đầu tiên hai lượt cho kết quả khác nhau
   eais quarantine -tenant T <mã lần nạp>       báo cáo bản ghi cách ly của một lần nạp
   eais gaps -tenant T                          báo cáo lỗ hổng kho (INSUFFICIENT_EVIDENCE / OUT_OF_SCOPE / SOURCE_CONFLICT, bản bị cổng nạp giữ)
+  eais eval-report -input P -out R.html        chạy X-Ray 5 chặng trên thư mục/tệp tài liệu và xuất báo cáo HTML trực quan
 
 Cờ đứng trước đối số. DSN: EAIS_PG_ADMIN_DSN (vai quản trị, chỉ cho migrate), EAIS_PG_DSN (vai ứng dụng eais_app, cho mọi lệnh khác).
 `
@@ -60,6 +61,8 @@ func runCtx(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return cmdQuarantine(ctx, args[1:], stdout, stderr)
 	case "gaps":
 		return cmdGaps(ctx, args[1:], stdout, stderr)
+	case "eval-report":
+		return cmdEvalReport(ctx, args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usageText)
 		return 0
@@ -236,6 +239,7 @@ func serveDev(ctx context.Context, cfg config, addr string, principals map[strin
 		srv.withSSO(sso, auth.NewJWTAuthenticator(signer, st))
 	}
 	srv.hostGuard = true
+	srv.inspectorEnabled = true
 	ln, err := listenLoopback(addr)
 	if err != nil {
 		fmt.Fprintln(stderr, "serve:", err)

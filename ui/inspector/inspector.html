@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EAIS Visual RAG & Control Inspector</title>
+<style>
+:root{--bg:#0b1020;--panel:#131a2e;--panel2:#0f1628;--border:#24304d;--text:#e5ecf8;--muted:#93a4c3;--green:#22c55e;--yellow:#eab308;--red:#ef4444;--blue:#3b82f6;--cyan:#06b6d4}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+header{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--panel2)}
+h1{margin:0;font-size:17px;letter-spacing:.2px}.auth-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input,select,textarea,button{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 11px;font-size:13px}
+button{cursor:pointer;background:var(--blue);border-color:var(--blue);font-weight:600}button.sec{background:var(--panel);border-color:var(--border)}button:disabled{opacity:.5;cursor:not-allowed}
+nav.tabs{display:flex;gap:6px;padding:10px 20px;border-bottom:1px solid var(--border);background:var(--panel2);flex-wrap:wrap}
+nav.tabs button{background:transparent;border-color:transparent;color:var(--muted)}nav.tabs button.active{background:var(--panel);border-color:var(--border);color:var(--text)}
+main{max-width:1360px;margin:0 auto;padding:18px 20px}
+.pane{display:none}.pane.active{display:block}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:14px 0}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px}
+.kpi-l{font-size:11px;color:var(--muted);text-transform:uppercase}.kpi-v{font-size:21px;font-weight:700;margin-top:4px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+.GREEN{background:#14532d;color:#86efac}.YELLOW{background:#713f12;color:#fde047}.RED{background:#7f1d1d;color:#fca5a5}.INFO{background:#1e3a5f;color:#93c5fd}
+.drop{border:2px dashed var(--border);border-radius:12px;padding:22px;text-align:center;background:var(--panel2);margin-bottom:14px}
+.hist{display:flex;gap:10px;align-items:flex-end;height:86px;margin:12px 0 16px}
+.hcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}.hbar{width:100%;background:var(--cyan);border-radius:4px 4px 0 0;min-height:2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+pre{margin:0;white-space:pre-wrap;word-break:break-word;background:#080d18;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12px;max-height:240px;overflow:auto}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-top:10px}
+th,td{padding:9px 11px;border-bottom:1px solid var(--border);text-align:left;font-size:13px;vertical-align:top}th{color:var(--muted);background:var(--panel2)}
+.bar-bg{position:relative;height:14px;background:#1e293b;border-radius:99px;overflow:hidden;min-width:140px}
+.bar-fill{height:100%;background:var(--cyan)}.bar-thr{position:absolute;top:0;bottom:0;left:50%;width:2px;background:var(--red)}
+.span-bar{height:12px;background:var(--blue);border-radius:4px;min-width:4px}
+.err{color:#fca5a5;background:#450a0a;border:1px solid #991b1b;padding:10px 12px;border-radius:8px;margin:10px 0;display:none}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>EAIS Visual RAG & Control Inspector</h1><small style="color:var(--muted)">Dev-Only 5-Stage X-Ray Workbench (Parse · Chunk · Embed · Rerank · S0–S10)</small></div>
+  <div class="auth-bar">
+    <input id="tok" type="password" placeholder="Bearer token (vd: dev-tenant-admin)" style="min-width:240px">
+    <button class="sec" onclick="checkHealth()">Kiểm tra kết nối</button>
+    <span id="health-pill" class="badge INFO">IDLE</span>
+  </div>
+</header>
+<nav class="tabs">
+  <button class="active" onclick="openTab('ingest',this)">1. Ingest & Chunk X-Ray</button>
+  <button onclick="openTab('evidence',this)">2. Retrieval & Rerank Lab</button>
+  <button onclick="openTab('pipeline',this)">3. Pipeline S0→S10 Trace</button>
+  <button onclick="openTab('metrics',this)">4. Metrics & Export</button>
+</nav>
+<main>
+  <div id="err" class="err"></div>
+
+  <section id="tab-ingest" class="pane active">
+    <div class="drop">
+      <input id="file-in" type="file" style="margin-bottom:10px">
+      <div class="row" style="justify-content:center;margin:0 0 8px">
+        <input id="verify-q" placeholder="Câu hỏi kiểm chứng tùy chọn (vd: giá gói A?)" style="min-width:280px">
+      </div>
+      <div class="row" style="justify-content:center;margin:0">
+        <button onclick="runInspectIngest(false)">Dry-Run X-Ray (Không ghi DB)</button>
+        <button onclick="runVerifySteps()">Verify Từng Step (Có Chứng Thực)</button>
+        <button class="sec" onclick="runInspectIngest(true)">Upload & Nạp thật (/v1/ingest/upload)</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-top:8px">Hỗ trợ 13 định dạng: .csv .tsv .xlsx .docx .pptx .pdf .json .jsonl .html .md .txt .yaml .xml</div>
+    </div>
+    <div id="verify-out"></div>
+    <div id="ingest-out"></div>
+  </section>
+
+  <section id="tab-evidence" class="pane">
+    <div class="row">
+      <input id="ev-q" placeholder="Nhập câu hỏi thực tế của user (vd: giá triệt lông vùng mép bao nhiêu?)" style="flex:1;min-width:300px">
+      <select id="ev-k"><option value="4">Top 4</option><option value="6" selected>Top 6</option><option value="10">Top 10</option><option value="12">Top 12</option></select>
+      <button onclick="runInspectEvidence()">Chạy Retrieval & Rerank</button>
+    </div>
+    <div id="ev-out"></div>
+  </section>
+
+  <section id="tab-pipeline" class="pane">
+    <div class="row">
+      <input id="ask-q" placeholder="Nhập câu hỏi chạy toàn luồng S0→S10 + S9 Validation..." style="flex:1;min-width:300px">
+      <button onclick="runAskTrace()">Chạy /v1/ask + Soi Trace</button>
+    </div>
+    <div id="ask-out"></div>
+  </section>
+
+  <section id="tab-metrics" class="pane">
+    <div class="row">
+      <button onclick="loadMetrics()">Tải /v1/metrics</button>
+      <button class="sec" onclick="exportSessionJSON()">Xuất JSON phiên kiểm tra</button>
+    </div>
+    <div id="metrics-out"></div>
+  </section>
+</main>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const state = { ingest: null, evidence: null, ask: null, trace: null };
+const tokEl = document.getElementById('tok');
+tokEl.value = sessionStorage.getItem('eais_inspector_token') || '';
+tokEl.oninput = () => sessionStorage.setItem('eais_inspector_token', tokEl.value.trim());
+
+function headers(json) {
+  const h = {};
+  const t = tokEl.value.trim();
+  if (t) h['Authorization'] = t.startsWith('Bearer ') ? t : 'Bearer ' + t;
+  if (json) h['Content-Type'] = 'application/json';
+  return h;
+}
+function showErr(msg) {
+  const el = document.getElementById('err');
+  el.textContent = msg || '';
+  el.style.display = msg ? 'block' : 'none';
+}
+function openTab(id, btn) {
+  showErr('');
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+async function checkHealth() {
+  showErr('');
+  const pill = document.getElementById('health-pill');
+  try {
+    const r = await fetch('/healthz');
+    const j = await r.json();
+    pill.textContent = r.ok ? 'ONLINE' : (j.status || 'DEGRADED');
+    pill.className = 'badge ' + (r.ok ? 'GREEN' : 'RED');
+  } catch (e) { pill.textContent = 'OFFLINE'; pill.className = 'badge RED'; }
+}
+
+async function runVerifySteps() {
+  showErr('');
+  const f = document.getElementById('file-in').files[0];
+  if (!f) return showErr('Vui lòng chọn 1 tệp tài liệu trước.');
+  const fd = new FormData();
+  fd.append('file', f);
+  const q = document.getElementById('verify-q').value.trim();
+  if (q) fd.append('query', q);
+  const r = await fetch('/v1/inspect/verify', { method: 'POST', headers: headers(false), body: fd });
+  const j = await r.json().catch(() => ({ error: 'Invalid JSON' }));
+  if (!r.ok) return showErr(`HTTP ${r.status}: ${j.error || JSON.stringify(j)}`);
+  const v = j.verification || {};
+  const cls = v.overall_status === 'PASS' ? 'GREEN' : (v.overall_status === 'WARN' ? 'YELLOW' : 'RED');
+  document.getElementById('verify-out').innerHTML = `
+    <div class="card" style="margin-bottom:14px">
+      <div class="row" style="justify-content:space-between;margin:0 0 8px">
+        <div><strong>Chứng thực 5 Steps:</strong> <span class="badge ${cls}">${esc(v.overall_status)} (${v.overall_score??0}/100)</span></div>
+        <div><small style="color:var(--muted)">SHA-256 Cert:</small> <code>${esc(v.certificate_hash||'-')}</code></div>
+      </div>
+      <table>
+        <thead><tr><th>Step</th><th>Status</th><th>Score</th><th>Latency</th><th>Checks (Expected → Actual)</th></tr></thead>
+        <tbody>${(v.steps||[]).map(st => {
+          const sc = st.status === 'PASS' ? 'GREEN' : (st.status === 'WARN' ? 'YELLOW' : (st.status === 'SKIPPED' ? 'INFO' : 'RED'));
+          const chk = (st.checks||[]).map(c => `<div>${c.passed?'✅':'❌'} <code>${esc(c.name)}</code>: ${esc(c.expected)} → <strong>${esc(c.actual)}</strong></div>`).join('') || '<small style="color:var(--muted)">skipped</small>';
+          return `<tr><td><code>${esc(st.step)}</code></td><td><span class="badge ${sc}">${esc(st.status)}</span></td><td>${st.score??0}/100</td><td>${st.duration_ms||0}ms</td><td>${chk}</td></tr>`;
+        }).join('')}</tbody>
+      </table>
+    </div>`;
+}
+
+async function runInspectIngest(commit) {
+  showErr('');
+  const f = document.getElementById('file-in').files[0];
+  if (!f) return showErr('Vui lòng chọn 1 tệp tài liệu trước.');
+  const fd = new FormData();
+  fd.append('file', f);
+  const url = commit ? '/v1/ingest/upload' : '/v1/inspect/ingest';
+  const r = await fetch(url, { method: 'POST', headers: headers(false), body: fd });
+  const j = await r.json().catch(() => ({ error: 'Invalid JSON response' }));
+  if (!r.ok && !j.ingest_report) return showErr(`HTTP ${r.status}: ${j.error || JSON.stringify(j)}`);
+  state.ingest = j;
+  if (commit) {
+    const rep = j.ingest_report || {};
+    document.getElementById('ingest-out').innerHTML = `<div class="card"><span class="badge ${esc(rep.Status||'INFO')}">${esc(rep.Status||'DONE')}</span> Job: <strong>${esc(j.job_id||'-')}</strong> · Doc: ${esc(j.document||f.name)}<pre style="margin-top:10px">${esc(JSON.stringify(j,null,2))}</pre></div>`;
+    return;
+  }
+  const ins = j.inspect || {};
+  const sc = ins.scorecard || {};
+  const dry = ins.dry_run || {};
+  const aud = ins.audit || {};
+  const as = aud.scores || {};
+  const defects = aud.defects || [];
+  const hist = sc.length_histogram || [];
+  const maxH = Math.max(1, ...hist.map(b => b.count || 0));
+  window._chunks = ins.chunks || [];
+  const vCls = aud.verdict === 'PASS' ? 'GREEN' : (aud.verdict === 'WARN' ? 'YELLOW' : 'RED');
+  document.getElementById('ingest-out').innerHTML = `
+    <div class="kpis">
+      <div class="card"><div class="kpi-l">Chứng thực (Verdict)</div><div class="kpi-v"><span class="badge ${vCls}">${esc(aud.verdict||dry.Status)}</span> ${as.overall??0}/100</div></div>
+      <div class="card"><div class="kpi-l">Parse / Chunk</div><div class="kpi-v" style="font-size:16px">${as.parse??0} / ${as.chunking??0}</div></div>
+      <div class="card"><div class="kpi-l">EmbedPrep / SelfRecall</div><div class="kpi-v" style="font-size:16px">${as.embed_prep??0} / ${Math.round((aud.self_recall_at_3||0)*100)}%</div></div>
+      <div class="card"><div class="kpi-l">Coverage</div><div class="kpi-v">${((sc.coverage||0)*100).toFixed(1)}%</div></div>
+      <div class="card"><div class="kpi-l">Chunks (Tiny/Low)</div><div class="kpi-v" style="font-size:16px">${sc.total_chunks||0} (${sc.tiny_chunks||0}/${sc.low_quality_chunks||0})</div></div>
+      <div class="card"><div class="kpi-l">Cert SHA-256</div><div class="kpi-v" style="font-size:12px"><code>${esc(aud.certificate_hash||'-')}</code></div></div>
+    </div>
+    ${defects.length ? `<div class="card" style="margin-bottom:12px"><strong>Phát hiện lỗi Chunking (${defects.length}):</strong><table><thead><tr><th>Mã lỗi</th><th>Mức độ</th><th>Chunk</th><th>Chi tiết</th></tr></thead><tbody>${defects.map(d => `<tr><td><code>${esc(d.code)}</code></td><td><span class="badge ${d.severity==='CRITICAL'?'RED':'YELLOW'}">${esc(d.severity)}</span></td><td><code>${esc(d.chunk_id||'-')}</code></td><td>${esc(d.detail)}</td></tr>`).join('')}</tbody></table></div>` : `<div class="card" style="margin-bottom:12px"><span class="badge GREEN">0 LỖI CHUNKING</span> Chứng thực tất định đã xác minh toàn bộ ${sc.total_chunks||0} chunks & ${aud.probe_count||0} mẫu Self-Retrieval.</div>`}
+    <div class="card">
+      <div><strong>Auto Summary:</strong> ${esc(ins.summary || '(trống)')} · <small style="color:var(--muted)">${j.elapsed_ms||0}ms · ${j.raw_bytes||0} bytes</small></div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px">Warnings: ${esc((dry.Warnings||[]).join(' | ')||'none')} · BlockReasons: ${esc((dry.BlockReasons||[]).join(' | ')||'none')}</div>
+      <div class="hist">${hist.map(b => `<div class="hcol"><small>${b.count}</small><div class="hbar" style="height:${Math.round((b.count/maxH)*54)+2}px"></div><small>${esc(b.label)}</small></div>`).join('')}</div>
+      <div class="row"><select id="cf" onchange="renderChunks()"><option value="all">Tất cả chunks</option><option value="table">Chỉ bảng</option><option value="flood">Đã nén Flood</option><option value="tiny">Tiny (&lt;35r)</option><option value="low">Low Quality</option></select></div>
+      <div id="chunk-list"></div>
+    </div>`;
+  renderChunks();
+}
+
+function renderChunks() {
+  const mode = document.getElementById('cf')?.value || 'all';
+  const items = (window._chunks || []).filter(c => {
+    if (mode === 'table') return c.is_table;
+    if (mode === 'flood') return c.flood_cleaned;
+    if (mode === 'tiny') return c.tiny;
+    if (mode === 'low') return !c.quality_passed;
+    return true;
+  }).slice(0, 40);
+  document.getElementById('chunk-list').innerHTML = items.map(c => `
+    <div style="border-top:1px solid var(--border);padding:10px 0">
+      <div style="font-size:12px"><strong>#${c.index}</strong> <code>${esc(c.id)}</code> [${esc(c.section||'body')}] · ${c.is_table?'TABLE':'TEXT'} · Quality: ${(c.quality_score*100).toFixed(0)}% · Runes: ${c.canonical_runes}→${c.embed_runes} ${c.flood_cleaned?'<span class="badge YELLOW">FLOOD</span>':''} ${c.tiny?'<span class="badge RED">TINY</span>':''}</div>
+      <div class="grid2"><div><small>CanonicalText (LLM & S9)</small><pre>${esc(c.canonical_text)}</pre></div><div><small>EmbedText (Vector Index)</small><pre>${esc(c.embed_text)}</pre></div></div>
+    </div>`).join('') || '<small style="color:var(--muted)">Không có chunk khớp bộ lọc.</small>';
+}
+
+async function runInspectEvidence() {
+  showErr('');
+  const text = document.getElementById('ev-q').value.trim();
+  const k = Number(document.getElementById('ev-k').value) || 6;
+  if (!text) return showErr('Vui lòng nhập câu hỏi.');
+  const r = await fetch('/v1/inspect/evidence', { method: 'POST', headers: headers(true), body: JSON.stringify({ text, k }) });
+  const j = await r.json().catch(() => ({ error: 'Invalid JSON' }));
+  if (!r.ok) return showErr(`HTTP ${r.status}: ${j.error || JSON.stringify(j)}`);
+  state.evidence = j;
+  const rep = j.report || {};
+  const ev = j.evidence || [];
+  document.getElementById('ev-out').innerHTML = `
+    <div class="card">
+      <div><strong>Raw Query:</strong> ${esc(j.raw_query)} → <strong>Expanded/Search Query:</strong> <code>${esc(rep.query || j.raw_query)}</code></div>
+      <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap">
+        <span class="badge INFO">Path: ${esc(rep.path||'-')}</span>
+        <span class="badge ${rep.silence?'RED':'GREEN'}">Silence: ${rep.silence}</span>
+        <span class="badge ${rep.floored>0?'YELLOW':'INFO'}">Floored: ${rep.floored||0}</span>
+        <span class="badge INFO">Restored: ${rep.restored||false}</span>
+        <span class="badge INFO">${j.elapsed_ms||0}ms</span>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>#</th><th>Chunk ID</th><th>Confidence (vạch đỏ = 0.50)</th><th>Trích đoạn (Canonical)</th></tr></thead>
+      <tbody>${ev.map((e, i) => `<tr>
+        <td>${i+1}</td>
+        <td><code>${esc(e.id||e.ID)}</code><div style="font-size:11px;color:var(--muted)">${esc(e.source||e.Source||'')}</div></td>
+        <td><div class="bar-bg"><div class="bar-fill" style="width:${Math.min(100,Math.round((e.confidence||e.Confidence||0)*100))}%"></div><div class="bar-thr"></div></div><strong>${(e.confidence||e.Confidence||0).toFixed(3)}</strong></td>
+        <td><pre>${esc(e.text||e.Text||'')}</pre></td>
+      </tr>`).join('') || '<tr><td colspan="4">Không tìm thấy bằng chứng vượt ngưỡng.</td></tr>'}</tbody>
+    </table>`;
+}
+
+async function runAskTrace() {
+  showErr('');
+  const text = document.getElementById('ask-q').value.trim();
+  if (!text) return showErr('Vui lòng nhập câu hỏi.');
+  const r = await fetch('/v1/ask', { method: 'POST', headers: headers(true), body: JSON.stringify({ text }) });
+  const j = await r.json().catch(() => ({ error: 'Invalid JSON' }));
+  if (!r.ok) return showErr(`HTTP ${r.status}: ${j.error || JSON.stringify(j)}`);
+  state.ask = j;
+  const tid = j.trace_id || r.headers.get('X-Trace-Id');
+  let trace = null;
+  if (tid) {
+    const tr = await fetch('/v1/trace/' + encodeURIComponent(tid), { headers: headers(false) });
+    if (tr.ok) trace = await tr.json();
+  }
+  state.trace = trace;
+  const spans = trace?.steps || trace?.Steps || [];
+  const maxMs = Math.max(1, ...spans.map(s => s.duration_ms || s.DurationMs || 0));
+  document.getElementById('ask-out').innerHTML = `
+    <div class="kpis">
+      <div class="card"><div class="kpi-l">Outcome</div><div class="kpi-v"><span class="badge ${j.outcome==='ANSWERED'?'GREEN':'YELLOW'}">${esc(j.outcome||'-')}</span></div></div>
+      <div class="card"><div class="kpi-l">Trace ID</div><div class="kpi-v" style="font-size:13px"><code>${esc(tid||'-')}</code></div></div>
+      <div class="card"><div class="kpi-l">Citations</div><div class="kpi-v">${(j.citations||[]).length}</div></div>
+      <div class="card"><div class="kpi-l">Total Latency</div><div class="kpi-v">${trace?.total_ms ?? trace?.TotalMs ?? '-'}ms</div></div>
+    </div>
+    <div class="card"><strong>Câu trả lời:</strong><pre style="margin-top:8px">${esc(j.answer || j.message || JSON.stringify(j,null,2))}</pre></div>
+    ${spans.length ? `<table><thead><tr><th>Stage</th><th>Name</th><th>Status / Reason</th><th>Latency</th></tr></thead><tbody>${spans.map(s => {
+      const ms = s.duration_ms || s.DurationMs || 0;
+      return `<tr><td><code>${esc(s.stage||s.Stage)}</code></td><td>${esc(s.name||s.Name)}</td><td>${esc(s.reason||s.Reason||s.status||s.Status||'ok')}</td><td><div class="span-bar" style="width:${Math.max(4,Math.round((ms/maxMs)*180))}px"></div><small>${ms}ms</small></td></tr>`;
+    }).join('')}</tbody></table>` : ''}`;
+}
+
+async function loadMetrics() {
+  showErr('');
+  const r = await fetch('/v1/metrics', { headers: headers(false) });
+  const j = await r.json().catch(() => ({ error: 'Invalid JSON' }));
+  if (!r.ok) return showErr(`HTTP ${r.status}: ${j.error || JSON.stringify(j)}`);
+  document.getElementById('metrics-out').innerHTML = `<div class="card"><pre>${esc(JSON.stringify(j,null,2))}</pre></div>`;
+}
+function exportSessionJSON() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'eais-inspector-session.json';
+  a.click();
+}
+checkHealth();
+</script>
+</body>
+</html>

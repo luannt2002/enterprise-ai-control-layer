@@ -37,6 +37,7 @@ type JobRegistry struct {
 	now     func() time.Time
 	order   []string
 	byID    map[string]Job
+	store   JobStore
 }
 
 func NewJobRegistry(maxJobs int) *JobRegistry {
@@ -74,6 +75,9 @@ func (r *JobRegistry) Create(tenant contracts.TenantID, source string) (Job, err
 	}
 	r.order = append(r.order, id)
 	r.byID[id] = job
+	if r.store != nil {
+		_ = r.store.Save(job)
+	}
 	return job, nil
 }
 
@@ -146,6 +150,9 @@ func (r *JobRegistry) update(tenant contracts.TenantID, jobID string, fn func(*J
 	}
 	fn(&j)
 	r.byID[jobID] = j
+	if r.store != nil {
+		_ = r.store.Save(j)
+	}
 	return cloneJob(j), true
 }
 

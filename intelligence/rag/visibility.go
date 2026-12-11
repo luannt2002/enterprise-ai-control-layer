@@ -39,11 +39,20 @@ func NewMemoryIndex(tenant string, docs []Document) *MemoryIndex {
 		if s := strings.TrimSpace(d.Summary); s != "" {
 			titlePrefix += " " + s
 		}
+		items := parseBody(d.Body)
+		seenKeys := make(map[string]struct{})
+		dedupText := len(items) > 10
 		add := func(seq int, text, scored string, whole *wholeTable, path, label string, isTable bool) {
 			terms, docLen := indexTerms(titlePrefix + " " + scored)
 			pos := len(ix.chunks)
 			c := chunk{doc: d, seq: seq, text: text, terms: terms, docLen: docLen, whole: whole, pos: pos, path: path, label: label, table: isTable}
 			c.key = EmbedKey(embedText(&c))
+			if dedupText && !isTable {
+				if _, dup := seenKeys[c.key]; dup {
+					return
+				}
+				seenKeys[c.key] = struct{}{}
+			}
 			ix.chunks = append(ix.chunks, c)
 			ix.docChunks[d]++
 			ix.docLens[d] += max(1, docLen)
@@ -51,7 +60,6 @@ func NewMemoryIndex(tenant string, docs []Document) *MemoryIndex {
 				ix.postings[t] = append(ix.postings[t], pos)
 			}
 		}
-		items := parseBody(d.Body)
 		tables := map[int]*wholeTable{}
 		for _, it := range items {
 			if it.table && it.text != "" {

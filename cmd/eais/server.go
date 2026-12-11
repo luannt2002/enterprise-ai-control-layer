@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -38,9 +39,10 @@ type server struct {
 	principals     map[string]contracts.Principal
 	authenticator  auth.Authenticator
 	sso            auth.SSOProvider
-	askTimeout     time.Duration
-	hostGuard      bool
-	cnt            counters
+	askTimeout       time.Duration
+	hostGuard        bool
+	inspectorEnabled bool
+	cnt              counters
 	metrics        *traces.TenantMetricsRegistry
 	jobs           *ingestion.JobRegistry
 	askLimiter     *slidingRateLimiter
@@ -81,6 +83,16 @@ func newServer(a *app, principals map[string]contracts.Principal, log *slog.Logg
 			failures = rec
 		}
 	}
+	jobs := ingestion.NewJobRegistry(1024)
+	if jobPath := strings.TrimSpace(os.Getenv("EAIS_JOBS_STATE_PATH")); jobPath != "" {
+		if fStore, jErr := ingestion.NewFileJobStore(jobPath); jErr == nil {
+			if pReg, pErr := ingestion.NewPersistentJobRegistry(1024, fStore); pErr == nil {
+				jobs = pReg
+			}
+		} else if log != nil {
+			log.Warn("failed to open persistent job store, falling back to memory", "err", jErr.Error())
+		}
+	}
 	return &server{
 		app:            a,
 		st:             a.st,
@@ -89,7 +101,7 @@ func newServer(a *app, principals map[string]contracts.Principal, log *slog.Logg
 		authenticator:  auth.NewStaticAuthenticator(principals),
 		askTimeout:     660 * time.Second,
 		metrics:        traces.NewTenantMetricsRegistry(2048),
-		jobs:           ingestion.NewJobRegistry(1024),
+		jobs:           jobs,
 		askLimiter:     newSlidingRateLimiter(envRPM("EAIS_ASK_RPM", 120), time.Minute, 4096),
 		loginLimiter:   newSlidingRateLimiter(envRPM("EAIS_LOGIN_RPM", 20), time.Minute, 4096),
 		trustedProxies: parseTrustedProxies(os.Getenv("EAIS_TRUSTED_PROXIES")),
@@ -145,6 +157,12 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("GET /v1/jobs/{id}", s.authed(s.jobGet))
 	mux.HandleFunc("GET /v1/trace/{id}", s.authed(s.traceGet))
 	mux.HandleFunc("GET /v1/metrics", s.authed(s.metricsGet))
+	if s.inspectorEnabled {
+		mux.HandleFunc("GET /debug/inspector", s.inspectorUI)
+		mux.HandleFunc("POST /v1/inspect/ingest", s.authed(s.inspectIngest))
+		mux.HandleFunc("POST /v1/inspect/evidence", s.authed(s.limitPrincipal(s.askLimiter, s.inspectEvidence)))
+		mux.HandleFunc("POST /v1/inspect/verify", s.authed(s.inspectVerify))
+	}
 
 	for _, name := range s.app.tools.Names() {
 		if p := s.app.cmds[name]; p != nil {

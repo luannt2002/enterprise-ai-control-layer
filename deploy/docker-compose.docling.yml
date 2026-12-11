@@ -1,0 +1,13 @@
+services:
+  docling-parser:
+    image: quay.io/docling-project/docling-serve-cpu:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5001:5001"
+    environment:
+      DOCLING_SERVE_ENABLE_UI: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:5001/health\")'"]
+      interval: 15s
+      timeout: 5s
+      retries: 5

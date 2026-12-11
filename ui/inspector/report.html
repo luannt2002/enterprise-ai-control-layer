@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EAIS 5-Stage Evaluation Report</title>
+<style>
+:root{--bg:#0b1020;--panel:#131a2e;--border:#24304d;--text:#e5ecf8;--muted:#93a4c3;--green:#22c55e;--yellow:#eab308;--red:#ef4444;--blue:#3b82f6;--cyan:#06b6d4}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+header{padding:18px 24px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+h1{margin:0;font-size:19px}small{color:var(--muted)}
+main{max-width:1360px;margin:0 auto;padding:20px 24px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px}
+.kpi-label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.kpi-val{font-size:24px;font-weight:700;margin-top:4px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+.GREEN{background:#14532d;color:#86efac}.YELLOW{background:#713f12;color:#fde047}.RED{background:#7f1d1d;color:#fca5a5}
+.toolbar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+input,select{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:13px}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:22px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--border);text-align:left;font-size:13px;vertical-align:top}
+th{color:var(--muted);font-weight:600;background:#0f1628}
+tr.doc-row{cursor:pointer}tr.doc-row:hover{background:#1a2440}
+.bar-wrap{width:100px;height:8px;background:#1e293b;border-radius:99px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}
+.bar{height:100%;background:var(--cyan)}
+.detail-box{display:none;background:#0e1526;border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:22px}
+.hist{display:flex;gap:10px;align-items:flex-end;height:84px;margin:12px 0 18px}
+.hcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+.hbar{width:100%;background:var(--blue);border-radius:4px 4px 0 0;min-height:2px}
+.chunk-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+pre{margin:0;white-space:pre-wrap;word-break:break-word;background:#090e1a;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12px;max-height:220px;overflow:auto}
+@media(max-width:860px){.chunk-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="r-title">EAIS Evaluation Report</h1><small id="r-time"></small></div>
+  <div id="r-ab"></div>
+</header>
+<main>
+  <section class="kpis" id="kpis"></section>
+  <div class="toolbar">
+    <input id="q-filter" placeholder="Lọc theo tên tài liệu..." style="min-width:260px">
+    <select id="s-filter"><option value="">Tất cả trạng thái</option><option value="GREEN">GREEN</option><option value="YELLOW">YELLOW</option><option value="RED">RED</option></select>
+  </div>
+  <table>
+    <thead><tr><th>Tài liệu</th><th>Format</th><th>Trạng thái</th><th>Điểm Audit</th><th>Coverage</th><th>Chunks</th><th>Tiny / LowQual</th><th>Cert SHA-256</th></tr></thead>
+    <tbody id="doc-body"></tbody>
+  </table>
+  <section id="detail" class="detail-box"></section>
+  <section id="cat-sec" style="display:none">
+    <h2 style="font-size:16px;margin:0 0 10px">Phân Tích Theo Nhóm Câu Hỏi (6-Category Taxonomy)</h2>
+    <table>
+      <thead><tr><th>Category</th><th>Số câu</th><th>Hit@4</th><th>Recall@5</th><th>MRR</th><th>NDCG</th></tr></thead>
+      <tbody id="cat-body"></tbody>
+    </table>
+  </section>
+  <section id="queries-sec" style="display:none">
+    <h2 style="font-size:16px;margin:0 0 10px">Retrieval, Rerank & S9 Query Scorecard</h2>
+    <table>
+      <thead><tr><th>Query</th><th>Path</th><th>Top Score</th><th>Recall@5</th><th>MRR</th><th>Outcome</th><th>S9</th><th>Latency</th></tr></thead>
+      <tbody id="q-body"></tbody>
+    </table>
+  </section>
+</main>
+<script>
+const REPORT = __EAIS_REPORT_JSON__;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+document.getElementById('r-title').textContent = REPORT.title || 'EAIS Evaluation Report';
+document.getElementById('r-time').textContent = 'Generated: ' + (REPORT.generated_at || '');
+if (REPORT.ab) {
+  const ab = REPORT.ab;
+  const cls = ab.significant ? 'GREEN' : 'YELLOW';
+  document.getElementById('r-ab').innerHTML = `<span class="badge ${cls}">A/B McNemar: ${ab.before_pass}→${ab.after_pass}/${ab.total_cases} (p=${ab.p_value.toFixed(4)})</span>`;
+}
+const s = REPORT.summary || {};
+const kpiData = [
+  ['Tổng tài liệu', s.total_docs || 0],
+  ['GREEN / YELLOW / RED', `${s.green_docs||0} / ${s.yellow_docs||0} / ${s.red_docs||0}`],
+  ['Avg Coverage', ((s.avg_coverage||0)*100).toFixed(1) + '%'],
+  ['Tổng Chunks', s.total_chunks || 0],
+  ['Tiny / LowQual', `${s.tiny_chunks||0} / ${s.low_quality_chunks||0}`],
+  ['Flood Cleaned', s.flood_cells_cleaned || 0],
+  ['Avg Audit Score', (s.avg_audit_score||0).toFixed(1) + '/100']
+];
+if ((REPORT.queries || []).length) {
+  kpiData.push(['Recall@5 / MRR', `${((s.avg_recall_at_5||0)*100).toFixed(1)}% / ${(s.avg_mrr||0).toFixed(2)}`]);
+  kpiData.push(['S9 Pass Rate', ((s.s9_pass_rate||0)*100).toFixed(1) + '%']);
+}
+document.getElementById('kpis').innerHTML = kpiData.map(([k,v]) => `<div class="card"><div class="kpi-label">${esc(k)}</div><div class="kpi-val">${esc(v)}</div></div>`).join('');
+
+function renderDocs() {
+  const q = document.getElementById('q-filter').value.toLowerCase();
+  const st = document.getElementById('s-filter').value;
+  const rows = (REPORT.documents || []).filter(d => {
+    const status = d.parse_error ? 'RED' : (d.inspect?.dry_run?.Status || 'RED');
+    return (!q || d.name.toLowerCase().includes(q)) && (!st || status === st);
+  });
+  document.getElementById('doc-body').innerHTML = rows.map((d, idx) => {
+    const sc = d.inspect?.scorecard || {};
+    const aud = d.inspect?.audit || {};
+    const status = d.parse_error ? 'RED' : (d.inspect?.dry_run?.Status || 'RED');
+    const cov = Math.round((sc.coverage || 0) * 100);
+    const vCls = aud.verdict === 'PASS' ? 'GREEN' : (aud.verdict === 'WARN' ? 'YELLOW' : 'RED');
+    return `<tr class="doc-row" data-idx="${idx}">
+      <td><strong>${esc(d.name)}</strong>${d.parse_error ? `<div style="color:var(--red);font-size:12px">${esc(d.parse_error)}</div>`:''}</td>
+      <td>${esc(d.format)}</td>
+      <td><span class="badge ${esc(status)}">${esc(status)}</span></td>
+      <td><span class="badge ${vCls}">${esc(aud.verdict||'-')} ${aud.scores?.overall??0}/100</span></td>
+      <td><span class="bar-wrap"><span class="bar" style="width:${cov}%"></span></span>${cov}%</td>
+      <td>${sc.total_chunks||0}</td>
+      <td>${sc.tiny_chunks||0} / ${sc.low_quality_chunks||0}</td>
+      <td><code>${esc(aud.certificate_hash||'-')}</code></td>
+    </tr>`;
+  }).join('');
+  document.querySelectorAll('tr.doc-row').forEach((tr, i) => tr.onclick = () => showDetail(rows[i]));
+}
+
+function showDetail(d) {
+  const box = document.getElementById('detail');
+  box.style.display = 'block';
+  const sc = d.inspect?.scorecard || {};
+  const hist = sc.length_histogram || [];
+  const maxC = Math.max(1, ...hist.map(b => b.count || 0));
+  const chunks = (d.inspect?.chunks || []).slice(0, 20);
+  box.innerHTML = `<h3 style="margin:0 0 6px">${esc(d.name)} <small>(${esc(d.inspect?.summary || 'no summary')})</small></h3>
+    <div style="font-size:12px;color:var(--muted)">Warnings: ${esc((d.inspect?.dry_run?.Warnings||[]).join(' | ') || 'none')} · Block: ${esc((d.inspect?.dry_run?.BlockReasons||[]).join(' | ') || 'none')}</div>
+    <div class="hist">${hist.map(b => `<div class="hcol"><small>${b.count}</small><div class="hbar" style="height:${Math.round((b.count/maxC)*54)+2}px"></div><small>${esc(b.label)}</small></div>`).join('')}</div>
+    ${chunks.map(c => `<div style="margin-bottom:12px">
+      <div style="font-size:12px;margin-bottom:4px"><strong>#${c.index}</strong> [${esc(c.section || 'body')}] ${c.is_table?'TABLE':'TEXT'} · Quality: ${(c.quality_score*100).toFixed(0)}% · Runes: ${c.canonical_runes}→${c.embed_runes} ${c.flood_cleaned?'<span class="badge YELLOW">FLOOD CLEANED</span>':''} ${c.tiny?'<span class="badge RED">TINY</span>':''}</div>
+      <div class="chunk-grid"><div><small>CanonicalText (LLM & S9)</small><pre>${esc(c.canonical_text)}</pre></div><div><small>EmbedText (Vector Index)</small><pre>${esc(c.embed_text)}</pre></div></div>
+    </div>`).join('')}`;
+  box.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+document.getElementById('q-filter').oninput = renderDocs;
+document.getElementById('s-filter').onchange = renderDocs;
+renderDocs();
+
+if ((REPORT.summary?.by_category || []).length) {
+  document.getElementById('cat-sec').style.display = 'block';
+  document.getElementById('cat-body').innerHTML = REPORT.summary.by_category.map(c => `<tr>
+    <td><strong>${esc(c.category)}</strong></td><td>${c.count}</td>
+    <td>${(c.hit_at_4*100).toFixed(1)}%</td><td>${(c.recall_at_5*100).toFixed(1)}%</td>
+    <td>${c.mrr.toFixed(3)}</td><td>${c.ndcg.toFixed(3)}</td>
+  </tr>`).join('');
+}
+if ((REPORT.queries || []).length) {
+  document.getElementById('queries-sec').style.display = 'block';
+  document.getElementById('q-body').innerHTML = REPORT.queries.map(q => `<tr>
+    <td>${esc(q.query)}</td><td>${esc(q.path)}</td><td>${(q.top_score||0).toFixed(3)}</td>
+    <td>${((q.recall_at_5||0)*100).toFixed(0)}%</td><td>${(q.mrr||0).toFixed(2)}</td>
+    <td>${esc(q.outcome)}</td><td><span class="badge ${q.s9_passed?'GREEN':'RED'}">${q.s9_passed?'PASS':'FAIL'}</span></td>
+    <td>${q.total_ms||0}ms</td>
+  </tr>`).join('');
+}
+</script>
+</body>
+</html>

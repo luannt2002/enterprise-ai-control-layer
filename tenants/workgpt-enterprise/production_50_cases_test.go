@@ -284,8 +284,10 @@ func TestProduction50CaseStudies(t *testing.T) {
 	t.Run("CS33_mcp_tools_list_and_call", func(t *testing.T) {
 		a := mcp.NewAdapter(nil, nil)
 		_ = a.RegisterTool(mcp.ToolSpec{
-			Schema:  mcp.ToolSchema{Name: "ping", Description: "ping"},
-			Handler: func(_ context.Context, _ contracts.Principal, _ map[string]any) (map[string]any, error) { return map[string]any{"pong": "ok"}, nil },
+			Schema: mcp.ToolSchema{Name: "ping", Description: "ping"},
+			Handler: func(_ context.Context, _ contracts.Principal, _ map[string]any) (map[string]any, error) {
+				return map[string]any{"pong": "ok"}, nil
+			},
 		})
 		raw, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
 		resp, _ := a.HandleJSONRPC(context.Background(), prUser, raw)

@@ -12,10 +12,10 @@ import (
 )
 
 var (
-	htmlTagStripRe    = regexp.MustCompile(`(?is)<[^>]+>`)
-	zeroWidthStripRe  = regexp.MustCompile(`[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}\x{2066}-\x{2069}\x{FEFF}]`)
-	ingestInjectRe    = regexp.MustCompile(`(?i)(?:ignore\s+(?:all\s+)?(?:previous|above|prior)\s+instructions?|system\s*:\s*you\s+are\s+now|disregard\s+all\s+rules)`)
-	ocrCorruptionRe   = regexp.MustCompile(`\?{3,}|@{3,}|<0x[0-9a-fA-F]{2,}>|\x{FFFD}`)
+	htmlTagStripRe   = regexp.MustCompile(`(?is)<[^>]+>`)
+	zeroWidthStripRe = regexp.MustCompile(`[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}\x{2066}-\x{2069}\x{FEFF}]`)
+	ingestInjectRe   = regexp.MustCompile(`(?i)(?:ignore\s+(?:all\s+)?(?:previous|above|prior)\s+instructions?|system\s*:\s*you\s+are\s+now|disregard\s+all\s+rules)`)
+	ocrCorruptionRe  = regexp.MustCompile(`\?{3,}|@{3,}|<0x[0-9a-fA-F]{2,}>|\x{FFFD}`)
 )
 
 type SanitizeReport struct {

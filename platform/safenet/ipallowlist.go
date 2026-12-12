@@ -10,12 +10,12 @@ import (
 )
 
 type IPAllowlist struct {
-	mu          sync.RWMutex
-	prefixes    []netip.Prefix
-	hosts       []string
-	resolved    map[string][]netip.Addr
-	resolveFn   func(ctx context.Context, host string) ([]netip.Addr, error)
-	failClosed  bool
+	mu         sync.RWMutex
+	prefixes   []netip.Prefix
+	hosts      []string
+	resolved   map[string][]netip.Addr
+	resolveFn  func(ctx context.Context, host string) ([]netip.Addr, error)
+	failClosed bool
 }
 
 func NewIPAllowlist(entries []string, failClosed bool) *IPAllowlist {

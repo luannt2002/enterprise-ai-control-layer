@@ -7,16 +7,16 @@ import (
 )
 
 var (
-	mdScaffoldRe      = regexp.MustCompile(`[|*_` + "`" + `#~>\-]+`)
-	critiqueTokenRe   = regexp.MustCompile(`(?i)\[\s*(supported|unsupported)\s*\]`)
-	answerNumRe       = regexp.MustCompile(`\b\d+(?:[.,]\d+)*\b`)
+	mdScaffoldRe    = regexp.MustCompile(`[|*_` + "`" + `#~>\-]+`)
+	critiqueTokenRe = regexp.MustCompile(`(?i)\[\s*(supported|unsupported)\s*\]`)
+	answerNumRe     = regexp.MustCompile(`\b\d+(?:[.,]\d+)*\b`)
 )
 
 type DegenerationResult struct {
-	Degenerated        bool
-	DistinctWordRatio  float64
-	DistinctTriRatio   float64
-	WordCount          int
+	Degenerated       bool
+	DistinctWordRatio float64
+	DistinctTriRatio  float64
+	WordCount         int
 }
 
 func DetectDegeneration(answer string, minWords int, minWordRatio, minTriRatio float64) DegenerationResult {
